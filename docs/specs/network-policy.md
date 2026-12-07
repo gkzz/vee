@@ -12,6 +12,8 @@ Default to local Git objects and local evidence. Make authorization explicit at 
 
 `--allow-network` permits use of the optional release transport once a user-owned mapping explicitly binds the module path to the approved public GitHub owner/repository and applicable tag prefix. The mapping affects release lookup only. This flag cannot change scanner isolation or authorize DB or image downloads. Apply private Go path rules before preparing requests, supplement them with an explicit public allowlist, and skip unknown visibility. Do not transmit module paths, staged bytes, Git refs, or git credentials to the release service. Use a bounded HTTPS client with an explicit host, no arbitrary redirects, sanitized errors and no implicit credential forwarding. Validate pagination links before following. Record enabled providers and attempted destinations in local diagnostics. Keep cache and report publication separate.
 
+## Manual scanner preparation
+
 Document how to acquire and verify the digest-pinned official image and prepare the Go OSV DB outside the review using the provider’s supported workflow. Record origin, digest, and acquisition time for the DB, promote immutable DB revisions atomically, and let each invocation pin one revision. vee does not provide a preparation or update command in the MVP. Allow prepositioned release/Go metadata bundles keyed by exact version and mapping identity, with size and age limits, restrictive permissions and atomic updates. Missing or expired entries surface as coverage/freshness issues.
 
 ## Local Docker boundary

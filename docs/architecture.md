@@ -10,7 +10,8 @@ flowchart LR
   Q --> E[default policy evaluation]
   C --> E
   C --> T[report text and JSON]
-  E --> T
+  E --> V[snapshot revalidation]
+  V --> T
   T --> X[CLI exit status]
 ```
 

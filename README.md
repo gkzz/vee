@@ -14,7 +14,7 @@ vee review --staged --format json
 
 A basic review will use local Git data and pre-positioned evidence, without a GitHub token or Renovate. The proposed vulnerability provider uses a pinned official OSV-Scanner image in local Docker and a pre-positioned database, subject to validation of its per-target evidence contract. The optional network flag applies only to release notes for user-approved public upstreams.
 
-The [default policy](docs/specs/cli.md#default-policy-and-exit-status) blocks on confirmed introduced advisories or incomplete required vulnerability checks, including comparisons that cannot be established. Supporting evidence gaps appear in the report without blocking on their own. The report retains usable evidence when a check fails. A successful exit means the policy allowed the reviewed change within its documented scope.
+The [default policy](docs/specs/cli.md#default-policy-and-exit-status) blocks on confirmed introduced advisories or incomplete required vulnerability checks, including comparisons that cannot be established. Supporting evidence gaps appear in the report without blocking on their own. The report retains usable evidence when a check fails. A successful exit requires the policy to allow the reviewed change and vee to revalidate HEAD and the relevant index entries.
 
 ## Design review
 
