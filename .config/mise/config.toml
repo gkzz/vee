@@ -11,7 +11,7 @@ pnpm = "12.23.0"
 
 [tasks.install-docs-deps]
 description = "Install documentation dependencies from the pnpm lockfile"
-run = "pnpm install --frozen-lockfile"
+run = "pnpm install --frozen-lockfile --prod=false"
 
 [tasks.versions]
 description = "Show the documentation tool versions"
