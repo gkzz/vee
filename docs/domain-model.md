@@ -21,6 +21,6 @@
 | Policy result | Allow or block, stable stop reasons, references to required checks and confirmed transitions |
 | Report | Schema version, both snapshots, network mode, scope, changes, evidence, coverage, requirements, execution status, policy result, checklist |
 
-Dependency presence is separate from vulnerability status. Distinguish known absence from missing or unreadable input. Scope identical dependencies in separate manifests independently and share collection results only for identical provider inputs. A remapped replacement has an effective identity only within the supported declaration scope.
+Dependency presence is separate from vulnerability status. Distinguish known absence from missing or unreadable input. Scope identical dependencies in separate manifests independently. Share collection results only for identical provider inputs. A remapped replacement has an effective identity only within the supported declaration scope.
 
 Evidence is an observation. A comparison or checklist item is a derivation with references to observations. Preserve provenance across deduplication. See [evidence rules](specs/evidence.md).
