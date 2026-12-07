@@ -7,7 +7,7 @@ task.run_auto_install = false
 
 [tools]
 node = "24.22.3"
-pnpm = "12.21.0"
+pnpm = "12.23.0"
 
 [tasks.install-docs-deps]
 description = "Install documentation dependencies from the pnpm lockfile"

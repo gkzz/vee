@@ -5,7 +5,7 @@ MISE := mise
 DOCS_TOOLS := node pnpm
 TASKS := docs-lint versions
 
-.PHONY: help install install-apply install-docs-apply tasks docs-ready $(TASKS)
+.PHONY: help install install-apply install-docs-apply tasks docs-ready docs-deps-ready $(TASKS)
 
 help:
 	@printf '%s\n' \
@@ -31,10 +31,23 @@ tasks:
 
 docs-ready:
 	@set -e; for tool in $(DOCS_TOOLS); do \
-	  $(MISE) which "$$tool" >/dev/null || { \
-	    printf '%s\n' 'Run make install-docs-apply to install the locked tools.' >&2; exit 1; \
-	  }; \
+	  expected=$$($(MISE) config get --file .config/mise/config.toml "tools.$$tool"); \
+	  if ! actual=$$($(MISE) which --version "$$tool"); then \
+	    printf 'Cannot resolve %s %s. Run make install-docs-apply to install the locked tools.\n' "$$tool" "$$expected" >&2; \
+	    exit 1; \
+	  fi; \
+	  if [ "$$actual" != "$$expected" ]; then \
+	    printf 'Expected %s %s, selected %s. Check mise overrides and run make install-docs-apply if needed.\n' "$$tool" "$$expected" "$$actual" >&2; \
+	    exit 1; \
+	  fi; \
 	done
+
+docs-deps-ready: docs-ready
+	@test -x node_modules/.bin/textlint || { \
+	  printf '%s\n' 'Run make install-docs-apply to install documentation dependencies.' >&2; exit 1; \
+	}
+
+docs-lint: docs-deps-ready
 
 $(TASKS): docs-ready
 	$(MISE) run $@
