@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Editor and IDE
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/*
+
+# Logs and local scratch files
+*.log
+*.swp
+local/
+*~
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Subversion
+.svn
+
+
+# Documentation tooling
+node_modules/
