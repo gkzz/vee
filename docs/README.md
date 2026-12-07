@@ -1,0 +1,23 @@
+# vee documentation
+
+## Development
+
+- [Development workflow](development.md)
+- [Specification-driven TDD](tdd.md)
+- [Testing strategy](testing.md)
+- [Writing guide](writing.md)
+
+## Product and design
+
+- [Specification index](specs/README.md)
+- [Product vision](vision.md) and [MVP non-goals](non-goals.md)
+- [Architecture](architecture.md), [domain model](domain-model.md), and [threat model](threat-model.md)
+- [Implementation plan](roadmap.md)
+- [Tool research](existing-tools.md) and [renodash design history](migration.md)
+
+## Architecture decisions
+
+- [0001 Review staged dependency changes](adr/0001-product-direction.md)
+- [0002 Reuse targeted tool capabilities](adr/0002-existing-tool-integration.md)
+- [0003 Store observations independently of coverage](adr/0003-evidence-model.md)
+- [0004 Default to local inputs](adr/0004-network-policy.md)
