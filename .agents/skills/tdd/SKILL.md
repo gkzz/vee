@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Use specification-driven TDD for vee features and bug fixes, or review how vee specifications are covered by implementation and tests.
+description: Use specification-driven TDD to implement vee features, fix bugs, create or update behavioral specifications, and review specification and test coverage.
 ---
 
 # Specification-driven TDD

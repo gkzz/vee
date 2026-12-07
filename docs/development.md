@@ -10,4 +10,4 @@ From the repository root, run `git diff --check` for unstaged tracked changes an
 
 Go module setup, test and build commands, lint, CI, and a documentation lint command are future bootstrap work. droidctl pins textlint and its rules in the documentation toolchain and exposes them through `make docs-lint`. Evaluate a similar target for vee during bootstrap once the maintenance cost and rule set are understood. See [droidctl's writing guide](https://github.com/gkzz/droidctl/blob/c1fe4886de6bda045688a26264fdeb75eb3fbb1c/docs/writing.md).
 
-The next product-development task is the [scanner adoption spike](specs/evidence.md#scanner-adoption-gate). Keep its real-provider runs separate from routine checks.
+See the [implementation plan](roadmap.md) for development priorities. Keep real-provider verification separate from routine checks.
