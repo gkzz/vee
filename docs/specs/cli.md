@@ -8,7 +8,7 @@ vee review --staged --allow-network
 
 Require `--staged` for this command. Default to text, no network, and a bounded review. Accept trusted local evidence and DB paths and release mappings via explicit invocation or user-owned settings. Derive review scope from the captured Git changes. Repository-owned settings cannot exclude dependencies or expand permissions in the MVP.
 
-Text and JSON share one normalized report. JSON carries a schema version, deterministic ordering, actual review scope, required checks, planned and completed work, exclusions or skips with reasons, per-side observations, coverage, provenance, and a separate policy result with every applicable stop reason. Diagnostics go to stderr. A provider deadline yields a partial report if core inputs remain valid.
+Text and JSON share one normalized report. JSON includes a schema version and deterministic ordering. It records review scope, required checks and planned and completed work. Include exclusions or skips with their reasons. Record per-side observations with coverage and provenance. Report the policy result separately with every applicable stop reason. Diagnostics go to stderr. A provider deadline yields a partial report if core inputs remain valid.
 
 ## Default policy and exit status
 
@@ -25,7 +25,7 @@ After comparison, evaluate the fixed policy over the [required checks](evidence.
 
 Fatal failures and user interrupts have their own statuses. When both policy stop reasons apply, return `3` and retain both reasons and all confirmed findings in the report. A failure to capture or parse core inputs, or to determine a bounded review scope, returns `1`. Emit trustworthy partial results when possible. An unresolved target within an identified scope returns `3`.
 
-With complete required checks, Resolved and Persisting advisories allow the commit and remain visible. Supporting evidence failures, missing release notes, a higher minimum Go version, unchecked API compatibility, and documented scope limits are reported and do not block on their own. Exit `0` provides no safety guarantee.
+With complete required checks, Resolved and Persisting advisories allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher minimum Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
 
 An empty execution plan requires neither Docker nor a DB. An empty plan can still block if requirements are unresolved or unsupported. A trustworthy review with no relevant vulnerability changes passes without starting Docker after revalidation.
 

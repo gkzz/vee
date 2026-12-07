@@ -13,7 +13,7 @@ Use plain English, specific verbs, short sentences, and descriptive headings. Ke
 | Observed upstream | A result reproduced with a recorded upstream version and setup |
 | Illustrative | An example of expected input or output, with synthetic data where applicable |
 
-Keep observations, inferred review items, coverage, comparisons, and policy decisions distinct. Attribute findings to their scope and source. State the verified runtime profile and conditions for isolation claims.
+Distinguish observations from inferred review items. Keep coverage, comparisons and policy decisions distinct. Attribute findings to their scope and source. State the verified runtime profile and conditions for isolation claims.
 
 Use evidence-specific wording.
 
@@ -30,5 +30,5 @@ An allowed review covers the stated policy and inputs. Declaration analysis cove
 - Check relative links from the containing file and verify heading targets.
 - Check terminology and technical claims against the relevant contract, implementation, or recorded observation.
 - Run command examples when available and appropriate. Label planned commands and synthetic output clearly.
-- Check diagram labels and relationships against the text, and preview Markdown and Mermaid when a suitable renderer is available.
+- Check diagram labels and relationships against the text. Preview Markdown and Mermaid when a suitable renderer is available.
 - Run the checks in the [development guide](development.md) and report anything that remains unverified.

@@ -1,6 +1,6 @@
 # Testing strategy
 
-Keep ordinary tests independent of Docker, installed OSV-Scanner binaries, live DBs, external network access, and GitHub credentials. Use synthetic or sanitized fixtures, deterministic clocks, and bounded synchronization. Use small test doubles behind interfaces owned by consumers. Prefer table-driven Go tests for related inputs and expected outcomes.
+Keep ordinary tests independent of Docker and installed OSV-Scanner binaries. They also run without live DBs, external network access or GitHub credentials. Use synthetic or sanitized fixtures, deterministic clocks, and bounded synchronization. Use small test doubles behind interfaces owned by consumers. Prefer table-driven Go tests for related inputs and expected outcomes.
 
 ## Verification levels
 
@@ -13,7 +13,7 @@ Keep ordinary tests independent of Docker, installed OSV-Scanner binaries, live 
 | Provider integration | Observed behavior of the pinned Docker profile, scanner image, and immutable offline DB |
 | End-to-end | A real Git commit attempt invokes the hook and is allowed or stopped as expected |
 
-Run provider checks explicitly with authorized local prerequisites. Record the image digest, scanner version, runtime profile, DB revision, and fixture assumptions. Adapter tests with fake runners establish behavior at the adapter boundary. Real Docker isolation and scanner coverage require provider integration evidence. See the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate).
+Run provider checks explicitly with authorized local prerequisites. Record the image digest, scanner version and runtime profile. Also record the DB revision and fixture assumptions. Adapter tests with fake runners establish behavior at the adapter boundary. Real Docker isolation and scanner coverage require provider integration evidence. See the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate).
 
 ## Cases to cover
 

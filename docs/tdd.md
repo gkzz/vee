@@ -2,7 +2,7 @@
 
 ## Development cycle
 
-1. **Specification.** Identify an observable behavior in the [specification index](specs/README.md). Resolve ambiguity before implementation. State the conditions, outputs, failure behavior, and expected side effects, including actions that must never occur under those conditions.
+1. **Specification.** Identify an observable behavior in the [specification index](specs/README.md). Resolve ambiguity before implementation. State the conditions, outputs and failure behavior. Specify expected side effects and actions that must never occur.
 2. **Red.** Write a focused test with expectations derived from the contract. Run it and confirm the intended behavioral assertion fails. A compilation error, missing fixture, or unavailable tool cannot establish behavioral Red.
 3. **Green.** Make the smallest implementation change that meets the contract and rerun the test. Resolve disagreements among the specification, implementation, and test explicitly. Preserve assertions and expected values unless a contract change justifies editing them.
 4. **Refactor.** Simplify while preserving behavior, then rerun affected tests.
@@ -17,4 +17,4 @@ In this example, run the review in default offline mode. A staged dependency upd
 
 ## Specification coverage review
 
-For each behavior in scope, record the contract section, implementation entry point, test and assertion, [verification level](testing.md#verification-levels), observed result, and remaining gap. Distinguish unimplemented behavior, missing tests, intentional exclusions, and checks that could not run. Record which assumptions remain upstream or environment dependent.
+For each behavior in scope, record the contract section and implementation entry point. Record the test and assertion, [verification level](testing.md#verification-levels) and observed result. Identify remaining gaps. Distinguish unimplemented behavior, missing tests, intentional exclusions, and checks that could not run. Record which assumptions remain upstream or environment dependent.
