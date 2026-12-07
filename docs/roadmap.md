@@ -6,7 +6,7 @@
 4. **Compare Go declarations.** Use x/mod for declarations, version comparison and directives. Test supported workspace membership and replacement precedence, manifest correspondence and ambiguous moves.
 5. **Build the local review CLI.** Emit deterministic text and JSON. Include scope, required checks and coverage. Report the policy result and map it to an exit status. A provider-free build can show the diff while reporting unperformed required checks as incomplete.
 6. **Implement vulnerability evidence.** Add the verified adapter and before and after observations. Handle advisory identity and aliases. Report transitions, partial results and DB metadata. Test the default policy with both completed and incomplete required comparisons.
-7. **Implement supporting evidence.** Start with vetted local release and Go metadata. Add bounded optional release fetch and caching. Retain provenance, coverage and a checklist. Changelog collection remains deferred.
+7. **Implement supporting evidence.** Start with vetted local release and Go metadata. Add bounded optional release fetch and caching. Keep provenance, coverage and a checklist. Changelog collection remains deferred.
 8. **Validate pre-commit acceptance.** Use end-to-end fixtures to verify policy, output and latency. Check local isolation and unchanged Git state. Document installation and hook usage when verified.
 
-Reachability, API surfaces and project-specific effects are later work. Transitive graph analysis, additional ecosystems and integrations are also deferred.
+Reachability, API surfaces and project-specific effects are later work. Transitive graph analysis, other ecosystems and integrations are also deferred.

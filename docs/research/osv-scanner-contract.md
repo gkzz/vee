@@ -2,7 +2,7 @@
 
 ## Decision
 
-**Reject candidate under the evaluated v2.5.1 JSON and offline DB contract.** The production adoption gate has **0 of 8 gates passed**. The pinned implementation can silently discard an unreadable or invalid advisory member of an otherwise readable ZIP. It can then return the target row without the advisory, with no structured indication of the omission. This is a source-confirmed counterexample to treating a successful scan with a known ZIP digest as proof of complete applicability checking. A separately validated database and a restricted, proven scanner mode would be a different contract and would require a new gate decision.
+**Reject candidate under the evaluated v2.5.1 JSON and offline DB contract.** The production adoption gate has **0 of 8 gates passed**. The pinned implementation can silently discard an unreadable or invalid advisory member of an otherwise readable ZIP. It can then return the target row without the advisory, with no structured record of the omission. This is a source-confirmed counterexample to treating a successful scan with a known ZIP digest as proof of complete applicability checking. A separately validated database and a restricted, proven scanner mode would be a different contract and would require a new gate decision.
 
 The first input to exercise on an authorized runtime is a generated `go.mod` with only exact `require` coordinates. CycloneDX is the second candidate, especially for an explicit multi-version inventory, but has separate reporting and matcher normalization paths. All real provider and Docker lifecycle experiments are **NOT RUN**.
 
@@ -46,7 +46,7 @@ In a constrained run, a specific package, full archive validation and evidence t
 | 129 | API failure sentinel. It does not authorize an online retry. |
 | 130 | Scanner command code for invalid configuration. The outer runner must recognize its own cancellation rather than infer it from this number. |
 
-Parsing a partial envelope requires a complete valid JSON document with trusted, uniquely attributable observation records. Keep independently valid positives with provenance and retain the associated execution/coverage failure. Reject a truncated envelope and keep already captured independent results. Separate scanner, Docker transport and vee policy statuses. [Dispatch][dispatch], [source command][source-command], [scan result handling][scan]
+Parsing a partial envelope requires a complete valid JSON document with trusted, uniquely attributable observation records. Keep independently valid positives with provenance and keep the associated execution/coverage failure. Reject a truncated envelope and keep already captured independent results. Separate scanner, Docker transport and vee policy statuses. [Dispatch][dispatch], [source command][source-command], [scan result handling][scan]
 
 ## Offline database
 
@@ -56,7 +56,7 @@ Record SHA-256 of the exact archive bytes, origin and acquisition UTC time outsi
 
 ## Experiment matrix
 
-Each row states the strongest available evidence. Provider command, stdout, stderr, real exit, elapsed time and cleanup are absent because provider execution did not run. Source-confirmed **FAIL** means a reviewed branch contradicts the needed general contract. Fixture input generation does not validate scanner behavior.
+Each row states the strongest available evidence. Provider command, stdout, stderr, real exit, elapsed time and cleanup are absent because provider execution did not run. Source-confirmed **FAIL** means a reviewed branch contradicts the needed general contract. Fixture input generation cannot verify scanner behavior.
 
 | ID | Scenario and acceptance condition | Result and evidence |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ Use a trusted Docker binary, explicit local Unix endpoint, fixed cwd outside the
 
 Require the pinned local image, `--pull=never`, `--network none`, non-root UID/GID, capability drop, no-new-privileges, read-only root and read-only input/DB. Apply CPU, memory, PID, scratch, output and deadline limits; inspect the actual container configuration. Avoid host credentials, repository, home, socket, remote log drivers and unnecessary host mounts. Verify no external connectivity and capture network observation separately from the effective flags. These were not measured in this investigation.
 
-Reserve the name and ownership label before create, retain returned ID and verify the reservation before starting. Run `start --attach` separately. Killing the local client does not confirm the daemon removed anything. Reconcile with an independent cleanup deadline via reserved name/ID and label. On create interruption, one missing response while create may still be in flight is insufficient. Wait for known request settlement or report cleanup unverified. Positive evidence already captured can survive cleanup failure, but the required run is incomplete. [vee network policy](../specs/network-policy.md#lifecycle-and-cancellation), [create](https://docs.docker.com/reference/cli/docker/container/create/), [start](https://docs.docker.com/reference/cli/docker/container/start/), [remove](https://docs.docker.com/reference/cli/docker/container/rm/)
+Reserve the name and ownership label before create, keep the returned ID and verify the reservation before starting. Run `start --attach` separately. Killing the local client does not confirm the daemon removed anything. Reconcile with an independent cleanup deadline via reserved name/ID and label. On create interruption, one missing response while create may still be in flight is insufficient. Wait for known request settlement or report cleanup unverified. Positive evidence already captured can survive cleanup failure, but the required run is incomplete. [vee network policy](../specs/network-policy.md#lifecycle-and-cancellation), [create](https://docs.docker.com/reference/cli/docker/container/create/), [start](https://docs.docker.com/reference/cli/docker/container/start/), [remove](https://docs.docker.com/reference/cli/docker/container/rm/)
 
 | Case | Cleanup expectation | Result |
 | --- | --- | --- |
@@ -127,7 +127,7 @@ Reserve the name and ownership label before create, retain returned ID and verif
 | G7 JSON and exit contract | INCONCLUSIVE | Pinned model, serialization and command dispatch traced. Raw observed outputs and exit codes pending. |
 | G8 Execution and cleanup | INCONCLUSIVE | Lifecycle protocol specified. No daemon or fake-runner evidence. |
 
-Changing input formats or choosing another v2.5.1 report format does not repair the local ZIP loader. Source inspection of v2.7.1 also found silent member omission in its pinned Scalibr dependency and no per-target checked marker in the scanner JSON model. Both releases therefore need additional coverage evidence. [v2.7.1 dependency](https://github.com/google/osv-scanner/blob/v2.7.1/go.mod#L13), [v2.7.1 loader dependency](https://github.com/google/osv-scalibr/blob/c80efcc25cd9/enricher/vulnmatch/osvlocal/zip.go#L184), [v2.7.1 report model](https://github.com/google/osv-scanner/blob/v2.7.1/pkg/models/results.go#L192)
+Changing input formats or choosing another v2.5.1 report format does not repair the local ZIP loader. Source inspection of v2.7.1 also found silent member omission in its pinned Scalibr dependency and no per-target checked marker in the scanner JSON model. Both releases need more coverage evidence. [v2.7.1 dependency](https://github.com/google/osv-scanner/blob/v2.7.1/go.mod#L13), [v2.7.1 loader dependency](https://github.com/google/osv-scalibr/blob/c80efcc25cd9/enricher/vulnmatch/osvlocal/zip.go#L184), [v2.7.1 report model](https://github.com/google/osv-scanner/blob/v2.7.1/pkg/models/results.go#L192)
 
 The next independent candidate is Trivy. Upstream documents Go targets and an air-gapped mode, which warrants a pinned source check of exact-coordinate lookup and incomplete coverage reporting. Its documented `--list-all-pkgs` flag lists packages in JSON; that inventory alone cannot prove lookup completion. Its gate status is unverified. On an authorized OSV-Scanner runtime, the first remaining control is silent member loss with a one-target invocation and the two fixture archives. [Trivy Go coverage](https://trivy.dev/docs/latest/coverage/language/golang/), [Trivy air-gap instructions](https://trivy.dev/docs/latest/advanced/air-gap/), [Trivy CLI flags](https://trivy.dev/docs/latest/guide/references/configuration/cli/trivy_repository/) If a revised candidate can establish strict coverage, then run the same-revision positive/negative controls and Docker teardown matrix before implementation. Current specifications already require this evidence; no specification changes are proposed.
 

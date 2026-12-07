@@ -6,8 +6,24 @@ Start with [AGENTS.md](../AGENTS.md) and the [specification index](specs/README.
 
 From the repository root, run `git diff --check` for unstaged tracked changes. Run `git diff --cached --check` for staged changes. Review whitespace in new untracked files directly. Check relative links and heading targets, and review examples and technical claims using the [writing guide](writing.md#review-checklist). Report each check with its observed result and any limits.
 
-## Tooling planned for bootstrap
+## Documentation tooling
 
-Bootstrap work will establish the Go module and its test and build commands. It will also add lint, CI and a documentation lint command. droidctl pins textlint and its rules in the documentation toolchain and exposes them through `make docs-lint`. Evaluate a similar target for vee during bootstrap once the maintenance cost and rule set are understood. See [droidctl's writing guide](https://github.com/gkzz/droidctl/blob/c1fe4886de6bda045688a26264fdeb75eb3fbb1c/docs/writing.md).
+Install Make and [mise](https://mise.jdx.dev/). Check the required mise version in the [project config](../.config/mise/config.toml). Review that config, then run these commands from the repository root:
 
-See the [implementation plan](roadmap.md) for development priorities. Keep real-provider verification separate from routine checks.
+```sh
+mise trust .config/mise/config.toml
+make install
+make install-apply
+make docs-lint
+```
+
+`make install` previews setup. Make delegates the dependency install and lint tasks to mise. The [mise lockfile](../.config/mise/mise.lock) records tool downloads, and [pnpm-lock.yaml](../pnpm-lock.yaml) pins the textlint dependencies.
+
+- Run `make tasks` to list mise tasks and `make versions` to show the installed versions.
+- See the `lint:docs` script in [package.json](../package.json) for the lint scope and the [textlint config](../.config/textlint/.textlintrc.json) for the rules.
+- Fix textlint findings by hand, then rerun `make docs-lint`.
+- Run `mise lock` after changing tool pins, and `mise exec -- pnpm install --lockfile-only` after changing documentation dependencies. Verify setup again with `make install-apply`.
+
+## Tooling planned for Go bootstrap
+
+Go bootstrap will establish the Go module, build and test commands, Go lint and CI. See the [implementation plan](roadmap.md) for development priorities. Keep real-provider verification separate from routine checks.

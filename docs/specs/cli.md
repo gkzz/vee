@@ -12,7 +12,7 @@ Text and JSON share one normalized report. JSON includes a schema version and de
 
 ## Default policy and exit status
 
-After comparison, evaluate the fixed policy over the [required checks](evidence.md#required-checks-and-provider-planning) and advisory transitions. The report includes the allow or block decision and its reasons with references to the underlying evidence. Revalidate the [snapshot](git-snapshot.md#snapshot-revalidation) before finalizing the decision and rendering the report. Map the final result to the CLI status after rendering.
+After comparison, apply the fixed policy over the [required checks](evidence.md#required-checks-and-provider-planning) and advisory transitions. The report includes the allow or block decision and its reasons with references to the underlying evidence. Revalidate the [snapshot](git-snapshot.md#snapshot-revalidation) before finalizing the decision and rendering the report. Map the final result to the CLI status after rendering.
 
 | Proposed status | Meaning |
 | --- | --- |
@@ -23,9 +23,9 @@ After comparison, evaluate the fixed policy over the [required checks](evidence.
 | `4` | At least one confirmed Introduced advisory |
 | `130` | Handled user interrupt |
 
-Fatal failures and user interrupts have their own statuses. When both policy stop reasons apply, return `3` and retain both reasons and all confirmed findings in the report. A failure to capture or parse core inputs, or to determine a bounded review scope, returns `1`. Emit trustworthy partial results when possible. An unresolved target within an identified scope returns `3`.
+Fatal failures and user interrupts have their own statuses. When both policy stop reasons apply, return `3` and keep both reasons and all confirmed findings in the report. A failure to capture or parse core inputs, or to determine a bounded review scope, returns `1`. Emit trustworthy partial results when possible. An unresolved target within an identified scope returns `3`.
 
-With complete required checks, Resolved and Persisting advisories allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher minimum Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
+With complete required checks, Resolved and Persisting advisories allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher required Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
 
 An empty execution plan requires neither Docker nor a DB. An empty plan can still block if requirements are unresolved or unsupported. A trustworthy review with no relevant vulnerability changes passes without starting Docker after revalidation.
 
@@ -35,7 +35,7 @@ Call `vee review --staged` once as an independent step in the user-owned hook an
 
 ## Recovery guidance
 
-Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Retain every applicable reason and its evidence links. Link to local preparation documentation where applicable.
+Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Keep every applicable reason and its evidence links. Link to local preparation documentation where applicable.
 
 | Stop reason | Guidance |
 | --- | --- |
