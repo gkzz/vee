@@ -15,6 +15,11 @@
 - [Implementation plan](roadmap.md)
 - [Tool research](existing-tools.md) and [renodash design history](migration.md)
 
+## Provider investigations
+
+- [OSV-Scanner offline evidence contract](research/osv-scanner-contract.md)
+- [OSV-SCALIBR offline matching](research/osv-scalibr-matcher.md)
+
 ## Architecture decisions
 
 - [0001 Review staged dependency changes](adr/0001-product-direction.md)
