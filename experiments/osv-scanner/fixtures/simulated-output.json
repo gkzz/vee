@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "source": {"path": "/input/go.mod", "type": "go.mod"},
+      "packages": [
+        {
+          "package": {"ecosystem": "Go", "name": "example.invalid/affected", "version": "1.2.0"},
+          "vulnerabilities": [
+            {
+              "id": "VEE-FIXTURE-01",
+              "modified": "2026-01-02T00:00:00Z",
+              "aliases": ["VEE-ALIAS-01"]
+            }
+          ]
+        },
+        {
+          "package": {"ecosystem": "Go", "name": "example.invalid/fixed", "version": "1.3.0"}
+        }
+      ]
+    }
+  ],
+  "experimental_config": {"licenses": {"summary": false, "allowlist": null}}
+}
