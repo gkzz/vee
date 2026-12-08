@@ -6,6 +6,7 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-x64", "macos-arm64"]
 task.run_auto_install = false
 
 [tools]
+go = "1.26.0"
 node = "24.22.3"
 pnpm = "12.23.0"
 
