@@ -1,5 +1,7 @@
 # CLI proposal
 
+See the [offline vulnerability slice](offline-vuln.md) for the commands currently implemented.
+
 ```sh
 vee review --staged
 vee review --staged --format json
@@ -20,14 +22,14 @@ After comparison, apply the fixed policy over the [required checks](evidence.md#
 | `1` | Fatal capture, manifest parse, scope determination, snapshot change or revalidation failure, or output failure |
 | `2` | Invalid arguments |
 | `3` | A required vulnerability observation or comparison is incomplete, failed, or Unknown |
-| `4` | At least one confirmed Introduced advisory |
+| `4` | At least one newly reported finding in a required comparison |
 | `130` | Handled user interrupt |
 
 Fatal failures and user interrupts have their own statuses. When both policy stop reasons apply, return `3` and keep both reasons and all confirmed findings in the report. A failure to capture or parse core inputs, or to determine a bounded review scope, returns `1`. Emit trustworthy partial results when possible. An unresolved target within an identified scope returns `3`.
 
-With complete required checks, Resolved and Persisting advisories allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher required Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
+With complete required checks, findings that are no longer reported or still reported allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher required Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
 
-An empty execution plan requires neither Docker nor a DB. An empty plan can still block if requirements are unresolved or unsupported. A trustworthy review with no relevant vulnerability changes passes without starting Docker after revalidation.
+An empty execution plan requires neither a provider nor a DB. An empty plan can still block if requirements are unresolved or unsupported. A trustworthy review with no relevant vulnerability changes passes without starting a provider after revalidation.
 
 ## Pre-commit integration
 
@@ -40,11 +42,10 @@ Include stable stop reasons and an actionable message in terminal and JSON outpu
 | Stop reason | Guidance |
 | --- | --- |
 | `database_missing` | Prepare and select a verified offline DB revision using the [manual preparation guidance](network-policy.md#manual-scanner-preparation). |
-| `image_missing` | Acquire and verify the pinned image on the trusted daemon outside the review. See [manual preparation](network-policy.md#manual-scanner-preparation). |
-| `docker_unavailable` | Start the supported local runtime and verify the trusted endpoint and permissions. See the [Docker boundary](network-policy.md#local-docker-boundary). |
+| `provider_unavailable` | Prepare the pinned detector and its supported local runtime outside the review. |
 | `scan_timeout` | Check local runtime health and resource constraints, then rerun the review. |
 | `unsupported_target` | Identify the affected declaration and side, and describe the unsupported coordinate or mapping and any supported way to resolve it. |
-| `advisory_introduced` | Show the advisory ID, affected module and version, and the advisory URL when available. |
+| `advisory_newly_reported` | Show the advisory ID, affected module and version, and the advisory URL when available. |
 | `snapshot_changed_during_review` | Explain that HEAD or staged dependency inputs changed. Rerun `vee review --staged`. |
 | `snapshot_revalidation_failed` | Explain the read or consistency error, then rerun after resolving it. |
 
@@ -53,7 +54,7 @@ Include stable stop reasons and an actionable message in terminal and JSON outpu
 ```text
 HEAD → Git index   Network disabled
 go.mod · example.org/library  v1.2.0 → v1.5.0
-  Advisory EXAMPLE-1 resolved (declared module scope)
+  Advisory EXAMPLE-1 no longer reported (declared module scope)
   Vulnerability coverage  Complete
   Database revision      sha256:…
   Database acquired      2026-06-10 (180 days before review)

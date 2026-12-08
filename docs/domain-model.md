@@ -7,13 +7,13 @@
 | Dependency version | Original version, declared/effective identity when established, indirect annotation and replacement metadata |
 | Dependency change | Before and after presence, kind, directive and indirect changes, references to snapshots |
 | Evidence source | Provider and version, source URL or local artifact identity, dataset digest, acquisition time, source update time when available, freshness |
-| Evidence scope | Snapshot, owning manifest, exact package/version or version interval, scan mode and filters |
-| Collection result | Observations, coverage, stable reason codes, sanitized errors |
-| Advisory observation | Source ID, aliases, modification time, applicability, record references |
+| Evidence scope | Snapshot, owning manifest, exact package/version or version interval, detection mode, reported scope and filters |
+| Collection result | Observations, coverage, execution status, limitations, stable reason codes, sanitized errors |
+| Advisory observation | Source ID, aliases, modification time, provider-reported status, record references |
 | Manifest correspondence | Before and after paths, pairing basis or proven one-sided presence, ambiguity reason |
 | Review scope | Changed declarations and potentially affected targets within captured manifest scopes |
 | Required vulnerability check | Scoped dependency, required sides and comparison, proven absence or reason a side is excluded, unsupported or unresolved |
-| Planned vulnerability check | Eligible snapshot side, exact module and version, execution completion and coverage reasons |
+| Planned vulnerability check | Eligible snapshot side, provider input scope, target identities when available, execution completion and coverage reasons |
 | Advisory comparison | Scoped advisory group, before and after status, transition, comparison limitations |
 | Release observation | Module version mapping, upstream/tag, published time, notes and source |
 | Go requirement | Project or upstream module Go directive, optional toolchain suggestion, source metadata |
