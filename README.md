@@ -25,7 +25,7 @@ The current CLI covers changed `require` versions in regular staged `go.mod` fil
 
 Automatic evidence collection, a bundled vulnerability detector, retraction and release-age checks are pending. The [provider decision](docs/adr/0005-delegate-vulnerability-detection.md) records why a tested provider profile still needs to establish exact-target coverage. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [implementation plan](docs/roadmap.md) describe the broader design.
 
-Contributor workflows and design references are listed in the [documentation index](docs/README.md).
+See the [contribution guide](CONTRIBUTING.md) for commit messages and pull requests. The [documentation index](docs/README.md) lists development guides and design references.
 
 ## Development setup
 
