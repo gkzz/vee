@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -68,7 +69,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		file = filepath.Join(config, "vee", "evidence.json")
 	}
 	if sync {
-		if err := installEvidence(source, file, now); err != nil {
+		if err := installEvidence(ctx, source, file, now); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return 130
+			}
 			fmt.Fprintln(stderr, err)
 			return 1
 		}

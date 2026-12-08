@@ -413,3 +413,52 @@ func TestReviewAdvisoryIdentityConflict(t *testing.T) {
 		t.Fatalf("unexpected identity conflict report: %+v", result)
 	}
 }
+
+func TestSyncCancellationPreservesEvidence(t *testing.T) {
+	t.Chdir(t.TempDir())
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	const original = `{
+		"schema":1,"source":"fixture","provider_version":"v1.0.0","dataset":"r1",
+		"generated_at":"2026-12-08T00:00:00Z","dataset_updated_at":"2026-12-07T00:00:00Z","targets":[]
+	}`
+	writeFile(t, "incoming.json", []byte(strings.Replace(original, "r1", "r2", 1)))
+	for _, name := range []string{"already canceled", "before rename"} {
+		t.Run(name, func(t *testing.T) {
+			writeFile(t, "installed.json", []byte(original))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var syncCtx context.Context = ctx
+			source := "incoming.json"
+			if name == "already canceled" {
+				cancel()
+				source = "missing.json"
+			} else {
+				syncCtx = cancelWhenEvidenceTempExists{ctx, cancel}
+			}
+			var out bytes.Buffer
+			if code := run(syncCtx, []string{"sync", "--from", source, "--evidence", "installed.json"}, &out, &out, now); code != 130 {
+				t.Errorf("sync status %d, want 130: %s", code, &out)
+			}
+			if data, err := os.ReadFile("installed.json"); err != nil || string(data) != original {
+				t.Errorf("installed evidence changed: %q, %v", data, err)
+			}
+			if files, err := os.ReadDir("."); err != nil || len(files) != 2 {
+				t.Errorf("sync left files behind: %v, %v", files, err)
+			}
+		})
+	}
+}
+
+// Cancel when sync checks the context with a temporary snapshot ready to install.
+type cancelWhenEvidenceTempExists struct {
+	context.Context
+	cancel context.CancelFunc
+}
+
+func (c cancelWhenEvidenceTempExists) Err() error {
+	files, _ := filepath.Glob(".vee-evidence-*")
+	if len(files) > 0 {
+		c.cancel()
+	}
+	return c.Context.Err()
+}

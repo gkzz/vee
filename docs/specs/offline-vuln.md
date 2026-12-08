@@ -17,6 +17,8 @@ This slice implements the staged declaration workflow with a trusted, local evid
 
 Sync preserves an unreadable or malformed destination. Move it aside before retrying. Sync creates a sibling `.lock` file while comparing and replacing the destination. A concurrent sync fails and can be retried. If a sync process is forcibly terminated, remove the leftover lock once no sync is running.
 
+After validating the arguments, sync checks for cancellation before reading the source and immediately before renaming the prepared file. If either check observes cancellation, sync returns 130, preserves the previous evidence and removes any temporary file and lock it created. A successful rename commits the installation and returns 0.
+
 ## Evidence format
 
 A schema 1 JSON file has `source`, `provider_version`, an immutable upstream revision identifier in `dataset`, `dataset_updated_at`, `generated_at` and a `targets` array. Both timestamps use RFC 3339. Schema 1 files created before the provenance fields were added still decode. Required lookups report `dataset_freshness_unknown` when the dataset update time is missing or null and `provider_version_unknown` when only the provider version is missing. Each target names a `module` and `version`, an optional `published` flag and an explicit `findings` array. An empty array asserts that the external producer completed a lookup for the exact Go module and version. Each finding has an `id`, optional `aliases` and optional `url`. The producer must exclude withdrawn records and restrict findings to the exact coordinate. A missing target leaves coverage unknown. The snapshot identity in review is the SHA-256 of the imported bytes.
@@ -35,7 +37,7 @@ Use temporary Git repositories and exact-target fixture snapshots. Exercise clea
 
 Verify that a `go.work` symbolic link added with `git add -N` leaves the review and index identity unchanged. Fully staging the link should block as a workspace change. Verify that review reports unavailable evidence for a symbolic link and that sync rejects linked sources and destinations without changing the links or their targets.
 
-Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 and include the raw findings.
+Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 and include the raw findings. Cancel sync before reading the source and before the rename, and verify that the previous evidence is unchanged and no lock or temporary file remains.
 
 ## Design review against the handoff
 

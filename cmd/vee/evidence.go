@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -182,7 +183,10 @@ func checkEvidenceKeys(decoder *json.Decoder) error {
 	return err
 }
 
-func installEvidence(source, destination string, now time.Time) error {
+func installEvidence(ctx context.Context, source, destination string, now time.Time) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	data, snapshot, err := readEvidence(source)
 	if err != nil {
 		return err
@@ -228,6 +232,9 @@ func installEvidence(source, destination string, now time.Time) error {
 		return err
 	}
 	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return os.Rename(temp.Name(), destination)
