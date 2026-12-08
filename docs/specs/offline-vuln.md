@@ -13,6 +13,10 @@ This slice implements the staged declaration workflow with a trusted, local evid
 | Replacement | Serialize syncs targeting the same file. For the same source, reject an older observation or an older dataset, even when the exact target set changes. A schema 1 snapshot without a dataset timestamp can be refreshed by a snapshot with an equal or newer observation time. |
 | Deferred | Automatic acquisition, project-policy overrides, retraction and release age, resolved graphs, release notes, and Renovate integration. |
 
+## Git index selection
+
+Resolve a relative `GIT_INDEX_FILE` from the worktree root, even when the command runs from a subdirectory. Use an absolute `GIT_INDEX_FILE` as supplied. Git selects its usual index when no alternate file is set. Review fixes the alternate index path at startup and uses it for both the initial snapshot and the final check.
+
 ## Sync recovery
 
 Sync preserves an unreadable or malformed destination. Move it aside before retrying. Sync creates a sibling `.lock` file while comparing and replacing the destination. A concurrent sync fails and can be retried. If a sync process is forcibly terminated, remove the leftover lock once no sync is running.
@@ -38,6 +42,8 @@ Use temporary Git repositories and exact-target fixture snapshots. Exercise clea
 Verify that a `go.work` symbolic link added with `git add -N` leaves the review and index identity unchanged. Fully staging the link should block as a workspace change. Verify that review reports unavailable evidence for a symbolic link and that sync rejects linked sources and destinations without changing the links or their targets.
 
 Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 and include the raw findings. Cancel sync before reading the source and before the rename, and verify that the previous evidence is unchanged and no lock or temporary file remains.
+
+Compare the default index with a distinct alternate index. Run review from the root and a subdirectory with the same relative alternate path and compare the results with an absolute path. Change the selected index during review and verify that the final check reports the change and blocks.
 
 ## Design review against the handoff
 

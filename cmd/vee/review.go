@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"path"
@@ -250,8 +251,12 @@ func suggestAlternative(item *change, candidates []observation) {
 	}
 }
 
-func review(g gitReader, file string, now time.Time) (report, int, error) {
+func review(ctx context.Context, file string, now time.Time) (report, int, error) {
 	result := report{Schema: 1, EvaluatedAt: now, Decision: "BLOCK"}
+	g, err := newGitReader(ctx)
+	if err != nil {
+		return result, 1, err
+	}
 	snapshot, err := g.capture()
 	if err != nil {
 		return result, 1, err

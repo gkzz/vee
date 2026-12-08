@@ -78,7 +78,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		}
 		return 0
 	}
-	result, status, err := review(gitReader{ctx}, file, now)
+	result, status, err := review(ctx, file, now)
 	if ctx.Err() != nil {
 		return 130
 	}

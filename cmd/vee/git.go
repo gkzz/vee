@@ -5,18 +5,46 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
 
-type gitReader struct{ ctx context.Context }
+type gitReader struct {
+	ctx   context.Context
+	dir   string
+	index string
+}
+
+func newGitReader(ctx context.Context) (gitReader, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return gitReader{}, err
+	}
+	g := gitReader{ctx: ctx, dir: dir}
+	root, err := g.read("rev-parse", "--show-toplevel")
+	if err != nil {
+		return gitReader{}, err
+	}
+	g.index = os.Getenv("GIT_INDEX_FILE")
+	if g.index != "" && !filepath.IsAbs(g.index) {
+		// Preserve path components so the filesystem resolves symlinks and "..".
+		g.index = strings.TrimSuffix(root, "\n") + string(filepath.Separator) + g.index
+	}
+	return g, nil
+}
 
 func (g gitReader) read(args ...string) (string, error) {
 	options := []string{"--no-pager", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}
 	cmd := exec.CommandContext(g.ctx, "git", append(options, args...)...)
+	cmd.Dir = g.dir
 	cmd.Env = append(cmd.Environ(), "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_TRACE=0", "GIT_TRACE_PACKET=0", "GIT_TRACE_PACK_ACCESS=0", "GIT_TRACE_PERFORMANCE=0", "GIT_TRACE_SETUP=0", "GIT_TRACE_SHALLOW=0", "GIT_TRACE_REFS=0", "GIT_TRACE2=0", "GIT_TRACE2_EVENT=0", "GIT_TRACE2_PERF=0")
+	if g.index != "" {
+		cmd.Env = append(cmd.Env, "GIT_INDEX_FILE="+g.index)
+	}
 	// vee uses a top-level pathspec independently of the caller's settings.
 	cmd.Env = append(cmd.Env, "GIT_LITERAL_PATHSPECS=0", "GIT_GLOB_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
 	output, err := cmd.Output()
@@ -66,13 +94,6 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 
 func (g gitReader) capture() (gitSnapshot, error) {
 	var snapshot gitSnapshot
-	inside, err := g.read("rev-parse", "--is-inside-work-tree")
-	if err != nil {
-		return snapshot, err
-	}
-	if strings.TrimSpace(inside) != "true" {
-		return snapshot, fmt.Errorf("review requires a Git worktree")
-	}
 	head, err := g.read("rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
 		ref, refErr := g.read("symbolic-ref", "-q", "HEAD")
