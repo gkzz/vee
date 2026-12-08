@@ -19,15 +19,23 @@ Sync preserves an unreadable or malformed destination. Move it aside before retr
 
 ## Evidence format
 
-A schema 1 JSON file has `source`, `provider_version`, an immutable upstream revision identifier in `dataset`, `dataset_updated_at`, `generated_at` and a `targets` array. Both timestamps use RFC 3339. Schema 1 files created before the provenance fields were added still decode. Required lookups report `dataset_freshness_unknown` when the dataset update time is missing or null and `provider_version_unknown` when only the provider version is missing. Each target names a `module` and `version`, an optional `published` flag and an explicit `findings` array. An empty array asserts that the external producer completed a lookup for the exact Go module and version. Each finding has an `id`, optional `aliases` and optional `url`. The producer must exclude withdrawn records and restrict findings to the exact coordinate. A missing target leaves coverage unknown. Comparing IDs and aliases uses connected components across both observations. The snapshot identity in review is the SHA-256 of the imported bytes.
+A schema 1 JSON file has `source`, `provider_version`, an immutable upstream revision identifier in `dataset`, `dataset_updated_at`, `generated_at` and a `targets` array. Both timestamps use RFC 3339. Schema 1 files created before the provenance fields were added still decode. Required lookups report `dataset_freshness_unknown` when the dataset update time is missing or null and `provider_version_unknown` when only the provider version is missing. Each target names a `module` and `version`, an optional `published` flag and an explicit `findings` array. An empty array asserts that the external producer completed a lookup for the exact Go module and version. Each finding has an `id`, optional `aliases` and optional `url`. The producer must exclude withdrawn records and restrict findings to the exact coordinate. A missing target leaves coverage unknown. The snapshot identity in review is the SHA-256 of the imported bytes.
 
 Select files from a trusted producer outside the reviewed change and use trusted parent directories. Review treats an evidence file that is a symbolic link as unavailable. Sync rejects symbolic links at the source or destination, including dangling links, and preserves the destination. A structural check cannot prove that a producer evaluated a coordinate or correctly represented an upstream record. Existing detector investigations remain the adoption criteria for a bundled producer.
+
+## Advisory identity
+
+Compare IDs and aliases through connected components across both observations. Repeated identifiers and shared or transitive aliases can represent the same advisory. A component is ambiguous if it contains distinct identifiers from the same recognized namespace. Recognized namespaces use the case-sensitive prefixes `CVE-`, `GHSA-` and `GO-`. Check both primary IDs and aliases. Provider-specific identifiers can link records and carry no namespace uniqueness check.
+
+An ambiguous component makes the comparison UNKNOWN with reason `advisory_identity_conflict` and exit status 3. Keep the raw findings visible. The producer must supply aliases that refer to the same advisory.
 
 ## Acceptance
 
 Use temporary Git repositories and exact-target fixture snapshots. Exercise clean and newly affected staged versions, an aliased continued finding, and a candidate affected by a different advisory. Verify missing, stale, and unsupported inputs, suggestions for both continued and new findings, and preservation of the previous bytes after invalid or older imports. Exercise the shared default path, a legacy snapshot refresh, and a busy sync destination. Recheck HEAD and the relevant index inventory before returning a decision.
 
 Verify that a `go.work` symbolic link added with `git add -N` leaves the review and index identity unchanged. Fully staging the link should block as a workspace change. Verify that review reports unavailable evidence for a symbolic link and that sync rejects linked sources and destinations without changing the links or their targets.
+
+Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 and include the raw findings.
 
 ## Design review against the handoff
 

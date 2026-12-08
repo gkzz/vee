@@ -17,10 +17,14 @@ func TestIntroducedWithSharedAndTransitiveAliases(t *testing.T) {
 	}
 	for range 2 {
 		for range 2 {
-			if got := introduced(before, after); len(got) != 1 || got[0].ID != "unrelated" {
+			root := advisoryRoots(before, after)
+			if advisoryIdentityConflict(root, before, after) {
+				t.Fatal("shared aliases were reported as conflicting")
+			}
+			if got := introduced(root, before, after); len(got) != 1 || got[0].ID != "unrelated" {
 				t.Fatalf("introduced = %+v for before=%+v after=%+v", got, before, after)
 			}
-			if got := introduced(after, before); len(got) != 0 {
+			if got := introduced(advisoryRoots(after, before), after, before); len(got) != 0 {
 				t.Fatalf("introduced after swapping observations = %+v", got)
 			}
 			slices.Reverse(after)

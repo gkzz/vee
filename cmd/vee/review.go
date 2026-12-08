@@ -142,10 +142,9 @@ func changes(g gitReader, snapshot gitSnapshot) ([]change, []string, error) {
 }
 
 // A shared ID or alias links records transitively across both observations.
-func introduced(before, after []finding) []finding {
+func advisoryRoots(before, after []finding) func(string) string {
 	groups := make(map[string]string)
-	var root func(string) string
-	root = func(id string) string {
+	root := func(id string) string {
 		for groups[id] != "" && groups[id] != id {
 			parent := groups[id]
 			if groups[parent] != "" {
@@ -162,6 +161,31 @@ func introduced(before, after []finding) []finding {
 			}
 		}
 	}
+	return root
+}
+
+func advisoryIdentityConflict(root func(string) string, observations ...[]finding) bool {
+	type namespaceInGroup struct{ root, namespace string }
+	seen := make(map[namespaceInGroup]string)
+	for _, records := range observations {
+		for _, record := range records {
+			for _, id := range slices.Concat([]string{record.ID}, record.Aliases) {
+				namespace, _, _ := strings.Cut(id, "-")
+				switch namespace {
+				case "CVE", "GHSA", "GO":
+					key := namespaceInGroup{root(id), namespace}
+					if previous, found := seen[key]; found && previous != id {
+						return true
+					}
+					seen[key] = id
+				}
+			}
+		}
+	}
+	return false
+}
+
+func introduced(root func(string) string, before, after []finding) []finding {
 	known := make(map[string]bool)
 	for _, record := range before {
 		known[root(record.ID)] = true
@@ -196,8 +220,13 @@ func evaluate(item *change, targets map[coordinate]observation, candidates []obs
 		item.Result, item.Reason = "UNKNOWN", "observation_missing"
 		return
 	}
-	item.Introduced = introduced(before.Findings, after.Findings)
-	item.Resolved = introduced(after.Findings, before.Findings)
+	root := advisoryRoots(before.Findings, after.Findings)
+	if advisoryIdentityConflict(root, before.Findings, after.Findings) {
+		item.Result, item.Reason = "UNKNOWN", "advisory_identity_conflict"
+		return
+	}
+	item.Introduced = introduced(root, before.Findings, after.Findings)
+	item.Resolved = introduced(root, after.Findings, before.Findings)
 	if len(item.Introduced) == 0 {
 		item.Result, item.Reason = "PASS", "no_new_advisory"
 	} else {

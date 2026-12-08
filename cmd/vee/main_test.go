@@ -385,3 +385,31 @@ func TestEvidenceSymlinks(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewAdvisoryIdentityConflict(t *testing.T) {
+	testRepository(t)
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	fixture := evidence{
+		Schema:     1,
+		provenance: provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "r1", DatasetUpdatedAt: &now, GeneratedAt: now},
+		Targets: []observation{
+			{Module: "example.org/lib", Version: "v1.0.0", Findings: []finding{
+				{ID: "GO-2026-0001", Aliases: []string{"CVE-2026-1001", "provider-alias"}},
+			}},
+			{Module: "example.org/lib", Version: "v1.1.0", Findings: []finding{
+				{ID: "provider-record", Aliases: []string{"CVE-2026-1002", "provider-alias"}},
+			}},
+		},
+	}
+	data, err := json.Marshal(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, "installed.json", data)
+	result := reviewOutput(t, now, 3)
+	item := result.Changes[0]
+	if result.Decision != "BLOCK" || item.Result != "UNKNOWN" || item.Reason != "advisory_identity_conflict" ||
+		len(item.Introduced) != 0 || len(item.Resolved) != 0 || len(item.BeforeFindings) != 1 || len(item.AfterFindings) != 1 {
+		t.Fatalf("unexpected identity conflict report: %+v", result)
+	}
+}
