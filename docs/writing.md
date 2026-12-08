@@ -21,7 +21,7 @@ Use evidence-specific wording.
 - “The advisory is no longer applicable within the reviewed scope.”
 - “All required declared targets were checked.”
 - “The scanner runs with the verified network isolation profile.”
-- “The declared Go version requirement is unchanged.”
+- “The declared Go version is unchanged.”
 
 An allowed review covers the stated policy and inputs. Declaration analysis covers declared targets, while selected dependency graphs require separate evidence. Advisory applicability and vulnerable-code reachability also require distinct evidence.
 

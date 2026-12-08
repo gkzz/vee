@@ -21,3 +21,7 @@ The [default policy](docs/specs/cli.md#default-policy-and-exit-status) blocks on
 This repository is in the design phase. See the [MVP contract](docs/specs/mvp.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [implementation plan](docs/roadmap.md). Tool findings and upstream design history are recorded in the [research notes](docs/existing-tools.md) and [renodash migration notes](docs/migration.md).
 
 Contributor workflows and design references are listed in the [documentation index](docs/README.md).
+
+## Development setup
+
+See the [development guide](docs/development.md#documentation-tooling) to set up and run documentation checks. Run `make help` to list the available targets.
