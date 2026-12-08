@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -63,9 +64,13 @@ func TestReviewDetectsAlternateIndexChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	root, err := exec.Command(realGit, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("VEE_TEST_REAL_GIT", realGit)
 	t.Setenv("VEE_TEST_REPLACEMENT_INDEX", replacement)
-	t.Setenv("VEE_TEST_ALTERNATE_INDEX", filepath.Join(repo, "alternate.index"))
+	t.Setenv("VEE_TEST_ALTERNATE_INDEX", filepath.Join(strings.TrimSuffix(string(root), "\n"), "alternate.index"))
 	unexpectedIndex := filepath.Join(repo, "unexpected-index")
 	t.Setenv("VEE_TEST_UNEXPECTED_INDEX", unexpectedIndex)
 	bin := t.TempDir()
