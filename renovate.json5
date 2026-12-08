@@ -10,6 +10,22 @@
     "github>gkzz/renovate-config:go-preset.json5",
   ],
 
+  // ignorePaths replaces the inherited list. Keep the :ignoreModulesAndTests
+  // patterns from config:recommended alongside the OSV Scanner fixtures.
+  ignorePaths: [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**",
+    "**/examples/**",
+    "**/__tests__/**",
+    "**/test/**",
+    "**/tests/**",
+    "**/__fixtures__/**",
+    "**/.mise/locks/**",
+    "**/.config/mise/locks/**",
+    "experiments/osv-scanner/fixtures/**",
+  ],
+
   customManagers: [
     {
       // Track the minimum mise version for contributors and the separate CI pin.
