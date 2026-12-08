@@ -14,30 +14,28 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - uses: jdx/mise-action@v4
-        with:
-          version: '2026.11.12'
-          install: false
-          cache: false
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
       - name: Install documentation dependencies
-        run: |
-          mise trust .config/mise/config.toml
-          make install-apply
+        run: make install-apply
       - name: Lint documentation
         run: make docs-lint
       - name: Check Go formatting
         run: |
-          unformatted=$(gofmt -l cmd)
+          unformatted=$(mise exec go -- gofmt -l cmd)
           if [[ -n "$unformatted" ]]; then
             printf '%s\n' "$unformatted"
             exit 1
           fi
       - name: Vet Go code
-        run: go vet ./...
+        run: mise exec go -- go vet ./...

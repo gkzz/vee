@@ -26,13 +26,14 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: Download Go dependencies
-        run: go mod download
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
           GOSUMDB: 'off'
-        run: go test -count=1 ./...
+        run: mise exec go -- go test -count=1 ./...
