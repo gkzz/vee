@@ -24,6 +24,6 @@ make docs-lint
 - Fix textlint findings by hand, then rerun `make docs-lint`.
 - Run `mise lock` after changing tool pins, and `mise exec -- pnpm install --lockfile-only` after changing documentation dependencies. Verify setup again with `make install-apply`.
 
-## Tooling planned for Go bootstrap
+## Go checks
 
-Go bootstrap will establish the Go module, build and test commands, Go lint and CI. See the [implementation plan](roadmap.md) for development priorities. Keep real-provider verification separate from routine checks.
+Run `go test ./...` and `go vet ./...` from the repository root. The tests use temporary Git repositories and fixture evidence. With the Go dependencies already cached, set `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to prevent dependency and toolchain downloads during the checks. Real-provider verification remains separate.

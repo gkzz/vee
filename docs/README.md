@@ -19,6 +19,7 @@
 
 - [OSV-Scanner offline evidence contract](research/osv-scanner-contract.md)
 - [OSV-SCALIBR offline matching](research/osv-scalibr-matcher.md)
+- [govulncheck provider profile](research/govulncheck-provider-profile.md)
 
 ## Architecture decisions
 
@@ -26,3 +27,4 @@
 - [0002 Reuse targeted tool capabilities](adr/0002-existing-tool-integration.md)
 - [0003 Store observations independently of coverage](adr/0003-evidence-model.md)
 - [0004 Default to local inputs](adr/0004-network-policy.md)
+- [0005 Delegate vulnerability detection](adr/0005-delegate-vulnerability-detection.md)

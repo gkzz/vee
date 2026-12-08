@@ -1,5 +1,7 @@
 # vee specifications
 
+- [Offline vulnerability slice](offline-vuln.md) defines the implemented staged review and evidence import. The remaining documents describe the proposed broader MVP.
+
 - [MVP](mvp.md) defines the scope, supported workspace semantics, and acceptance fixtures.
 - [CLI](cli.md) defines output, default policy and exit status. It also covers hook integration and recovery.
 - [Git snapshot](git-snapshot.md) defines staged input capture, manifest correspondence, and snapshot revalidation.

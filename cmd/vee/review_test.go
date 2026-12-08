@@ -1,0 +1,34 @@
+package main
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestIntroducedWithSharedAndTransitiveAliases(t *testing.T) {
+	before := []finding{
+		{ID: "GO-2026-0001", Aliases: []string{"CVE-2026-1001"}},
+		{ID: "provider-duplicate", Aliases: []string{"CVE-2026-1001"}},
+	}
+	after := []finding{
+		{ID: "CVE-2026-1001", Aliases: []string{"GHSA-2222-3333-4444"}},
+		{ID: "provider-transitive", Aliases: []string{"GHSA-2222-3333-4444"}},
+		{ID: "unrelated"},
+	}
+	for range 2 {
+		for range 2 {
+			root := advisoryRoots(before, after)
+			if advisoryIdentityConflict(root, before, after) {
+				t.Fatal("shared aliases were reported as conflicting")
+			}
+			if got := introduced(root, before, after); len(got) != 1 || got[0].ID != "unrelated" {
+				t.Fatalf("introduced = %+v for before=%+v after=%+v", got, before, after)
+			}
+			if got := introduced(advisoryRoots(after, before), after, before); len(got) != 0 {
+				t.Fatalf("introduced after swapping observations = %+v", got)
+			}
+			slices.Reverse(after)
+		}
+		slices.Reverse(before)
+	}
+}

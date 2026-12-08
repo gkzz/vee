@@ -1,0 +1,43 @@
+name: Lint
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: jdx/mise-action@v4
+        with:
+          version: '2026.11.12'
+          install: false
+          cache: false
+      - name: Install documentation dependencies
+        run: |
+          mise trust .config/mise/config.toml
+          make install-apply
+      - name: Lint documentation
+        run: make docs-lint
+      - name: Check Go formatting
+        run: |
+          unformatted=$(gofmt -l cmd)
+          if [[ -n "$unformatted" ]]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+      - name: Vet Go code
+        run: go vet ./...
