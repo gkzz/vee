@@ -121,12 +121,10 @@ func (g gitReader) capture() (gitSnapshot, error) {
 			snapshot.changed += name + "\x00"
 		}
 	}
-	for name, item := range snapshot.after {
+	for name := range snapshot.after {
 		if snapshot.before[name].mode == "" && !visible[name] {
-			// A new regular index entry absent from the cached diff is intent-to-add.
-			if item.mode == "100644" || item.mode == "100755" {
-				delete(snapshot.after, name)
-			}
+			// The cached diff hides intent-to-add entries, including symlinks.
+			delete(snapshot.after, name)
 		}
 	}
 	return snapshot, nil

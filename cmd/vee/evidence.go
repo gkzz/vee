@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -71,14 +72,15 @@ func supported(path, version string) bool {
 
 func readEvidence(path string) ([]byte, evidence, error) {
 	var snapshot evidence
-	info, err := os.Stat(path)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, snapshot, err
 	}
 	if !info.Mode().IsRegular() {
 		return nil, snapshot, fmt.Errorf("evidence must be a regular file")
 	}
-	file, err := os.Open(path)
+	// Keep a swap between Lstat and open from following a symlink or blocking on a FIFO.
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, snapshot, err
 	}

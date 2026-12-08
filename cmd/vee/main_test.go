@@ -313,3 +313,75 @@ func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
 		t.Fatalf("default review = %d: %s", code, &out)
 	}
 }
+
+func TestReviewSymlinkIntentToAdd(t *testing.T) {
+	testRepository(t)
+	now := time.Now()
+	baseline := reviewOutput(t, now, 3)
+	if err := os.Symlink("missing.work", "go.work"); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, "add", "-N", "go.work")
+	result := reviewOutput(t, now, 3)
+	if result.Index != baseline.Index || len(result.Changes) != 1 ||
+		result.Changes[0].Reason != "evidence_unavailable" {
+		t.Errorf("intent-to-add changed the review: %+v", result)
+	}
+
+	testGit(t, "add", "go.work")
+	result = reviewOutput(t, now, 3)
+	if result.Index == baseline.Index || !strings.Contains(strings.Join(result.Reasons, "\n"), "unsupported_workspace_change: go.work") {
+		t.Errorf("staged symlink should block as a workspace change: %+v", result)
+	}
+}
+
+func TestEvidenceSymlinks(t *testing.T) {
+	testRepository(t)
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	const snapshot = `{
+		"schema":1,"source":"fixture","provider_version":"v1.0.0","dataset":"r1",
+		"generated_at":"2026-12-08T00:00:00Z","dataset_updated_at":"2026-12-07T00:00:00Z",
+		"targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[]},
+		           {"module":"example.org/lib","version":"v1.1.0","findings":[]}]
+	}`
+	writeFile(t, "actual.json", []byte(snapshot))
+	if err := os.Symlink("actual.json", "installed.json"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing.json", "dangling.json"); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("review", func(t *testing.T) {
+		result := reviewOutput(t, now, 3)
+		if len(result.Changes) != 1 || result.Changes[0].Reason != "evidence_unavailable" {
+			t.Errorf("review should report unavailable evidence: %+v", result)
+		}
+	})
+	for _, test := range []struct {
+		name, from, to string
+	}{
+		{"source", "installed.json", "unused.json"},
+		{"destination", "actual.json", "installed.json"},
+		{"dangling destination", "actual.json", "dangling.json"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if code := run(context.Background(), []string{"sync", "--from", test.from, "--evidence", test.to}, &out, &out, now); code != 1 {
+				t.Errorf("sync status %d, want 1: %s", code, &out)
+			}
+		})
+	}
+	for name, want := range map[string]string{"installed.json": "actual.json", "dangling.json": "missing.json"} {
+		if target, err := os.Readlink(name); err != nil || target != want {
+			t.Errorf("link %s changed: %q, %v", name, target, err)
+		}
+	}
+	if data, err := os.ReadFile("actual.json"); err != nil || string(data) != snapshot {
+		t.Errorf("link target changed: %q, %v", data, err)
+	}
+	for _, name := range []string{"unused.json", "missing.json"} {
+		if _, err := os.Lstat(name); !os.IsNotExist(err) {
+			t.Errorf("%s should remain absent: %v", name, err)
+		}
+	}
+}
