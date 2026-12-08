@@ -1,0 +1,82 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  extends: [
+    // Apply the shared review and scheduling policy via its explicit preset file.
+    "github>gkzz/renovate-config:renovate.json5",
+    // Track gh-actions-lock versions pinned in workflow install commands.
+    "github>gkzz/renovate-config:actions-lock",
+    // Apply the shared Go module update rules, including go mod tidy and review notes.
+    "github>gkzz/renovate-config:go-preset.json5",
+  ],
+
+  customManagers: [
+    {
+      // Track the minimum mise version for contributors and the separate CI pin.
+      customType: "regex",
+      managerFilePatterns: [
+        "/^\\.config/mise/config\\.toml$/",
+        "/^\\.github/actions/setup-mise/action\\.yml$/",
+      ],
+      matchStrings: [
+        'min_version = "(?<currentValue>[0-9.]+)"',
+        'MISE_VERSION: "(?<currentValue>[0-9.]+)"',
+      ],
+      depNameTemplate: "mise",
+      packageNameTemplate: "jdx/mise",
+      datasourceTemplate: "github-releases",
+      versioningTemplate: "semver",
+      // Match stable release tags and strip the leading v from proposed versions.
+      extractVersionTemplate: "^v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$",
+    },
+    {
+      // Group platform checksum updates with the CI pin. CI stops if the selected
+      // archive does not match its pinned checksum.
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/actions/setup-mise/action\\.yml$/"],
+      matchStrings: [
+        '# mise (?<currentValue>v[0-9.]+) (?<depName>[^\\s]+)\\n[ \\t]+MISE_SHA256_[A-Z0-9_]+: "(?<currentDigest>[a-f0-9]{64})"',
+      ],
+      packageNameTemplate: "jdx/mise",
+      datasourceTemplate: "github-release-attachments",
+      versioningTemplate: "semver",
+    },
+  ],
+
+  packageRules: [
+    {
+      // Apply these rules to the mise CLI detected by the regex manager.
+      matchManagers: ["custom.regex"],
+      matchPackageNames: ["jdx/mise"],
+      groupName: "mise CLI",
+      groupSlug: "mise-cli",
+      // Review both version pins and the platform checksums in the same update PR.
+      separateMajorMinor: false,
+      // Show release age, changelog availability, and review guidance in update PRs.
+      prBodyColumns: [
+        "Package",
+        "Update type",
+        "Current -> Target",
+        "Current age",
+        "Target released",
+        "Target age",
+        "Changelog",
+        "Review stance",
+        "Pending",
+      ],
+      prBodyDefinitions: {
+        "Update type": "`{{{updateType}}}`",
+        "Current -> Target": "`{{{displayFrom}}}` -> `{{{displayTo}}}`",
+        "Current age": "{{#if currentVersionTimestamp}}`{{{currentVersionAgeInDays}}} days`{{else}}n/a{{/if}}",
+        "Target released": "{{#if releaseTimestamp}}`{{{releaseTimestamp}}}`{{else}}n/a{{/if}}",
+        "Target age": "{{#if releaseTimestamp}}`{{{newVersionAgeInDays}}} days`{{else}}n/a{{/if}}",
+        Changelog: "{{#if hasReleaseNotes}}included below{{else}}{{#if sourceUrl}}check {{{sourceUrl}}}{{else}}n/a{{/if}}{{/if}}",
+        "Review stance": "{{#if vulnerabilitySeverity}}security: prioritize{{else}}{{#if isMajor}}major: migration review{{else}}{{#if isMinor}}minor: value/risk check{{else}}routine: low temperature{{/if}}{{/if}}{{/if}}",
+        Pending: "{{#if displayPending}}{{{displayPending}}}{{else}}-{{/if}}",
+      },
+    },
+  ],
+
+  // go.mod declares the minimum Go version. Manage the development and CI toolchain
+  // separately in .config/mise/config.toml and its lockfile.
+}
