@@ -200,9 +200,15 @@ func evaluate(item *change, targets map[coordinate]observation, candidates []obs
 	item.Resolved = introduced(after.Findings, before.Findings)
 	if len(item.Introduced) == 0 {
 		item.Result, item.Reason = "PASS", "no_new_advisory"
-		return
+	} else {
+		item.Result, item.Reason = "FAIL", "advisory_newly_reported"
 	}
-	item.Result, item.Reason = "FAIL", "advisory_newly_reported"
+	if len(after.Findings) > 0 {
+		suggestAlternative(item, candidates)
+	}
+}
+
+func suggestAlternative(item *change, candidates []observation) {
 	item.AlternativeStatus = "no_eligible_observed_candidate"
 	for _, target := range candidates {
 		if target.Published && len(target.Findings) == 0 &&

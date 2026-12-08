@@ -8,3 +8,9 @@
 6. **Enforce the staged review.** Compare evidence, generate the checklist, apply policy and produce deterministic terminal and JSON output. Verify real pre-commit behavior and unchanged Git state.
 
 The first three steps can proceed before provider selection. A provider-free build must report unavailable required evidence as incomplete and block the affected review. Reachability, full graph reconstruction, other ecosystems and integrations are deferred.
+
+## Next offline review milestone
+
+Build and verify a reproducible producer with real upstream inputs. Verify exact-version observations against an adopted detector and use Go module release data for published candidates. Record the provider version, immutable dataset revision and upstream update time. Import the snapshot, then run the staged review with a built vee binary under network isolation. Refresh the upstream inputs and verify that the decision changes with the same vee binary and policy.
+
+The producer and isolated integration check remain planned. Git output, manifest size and command duration limits are also pending.

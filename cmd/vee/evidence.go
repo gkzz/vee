@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -29,17 +30,28 @@ type observation struct {
 }
 
 type provenance struct {
-	Source      string    `json:"source"`
-	Dataset     string    `json:"dataset"`
-	GeneratedAt time.Time `json:"generated_at"`
+	Source           string     `json:"source"`
+	ProviderVersion  string     `json:"provider_version,omitempty"`
+	DatasetUpdatedAt *time.Time `json:"dataset_updated_at,omitempty"`
+	Dataset          string     `json:"dataset"`
+	GeneratedAt      time.Time  `json:"generated_at"`
 }
 
 func (p provenance) freshnessIssue(now time.Time) string {
+	const maxAge = 30 * 24 * time.Hour
 	switch {
 	case p.GeneratedAt.After(now):
 		return "evidence_from_future"
-	case now.Sub(p.GeneratedAt) > 30*24*time.Hour:
+	case now.Sub(p.GeneratedAt) > maxAge:
 		return "evidence_stale"
+	case p.DatasetUpdatedAt == nil || p.DatasetUpdatedAt.IsZero():
+		return "dataset_freshness_unknown"
+	case p.DatasetUpdatedAt.After(p.GeneratedAt):
+		return "dataset_after_observation"
+	case now.Sub(*p.DatasetUpdatedAt) > maxAge:
+		return "dataset_stale"
+	case strings.TrimSpace(p.ProviderVersion) == "":
+		return "provider_version_unknown"
 	default:
 		return ""
 	}
@@ -174,9 +186,34 @@ func installEvidence(source, destination string, now time.Time) error {
 		return err
 	}
 	if issue := snapshot.freshnessIssue(now); issue != "" {
-		return fmt.Errorf("%s: evidence generated at %s", issue, snapshot.GeneratedAt.Format(time.RFC3339))
+		return fmt.Errorf("%s: %q", issue, source)
 	}
-	temp, err := os.CreateTemp(filepath.Dir(destination), ".vee-evidence-*")
+	dir := filepath.Dir(destination)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	lockPath := destination + ".lock"
+	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("lock evidence destination: %w", err)
+	}
+	defer os.Remove(lockPath)
+	if err := lock.Close(); err != nil {
+		return err
+	}
+
+	_, installed, err := readEvidence(destination)
+	switch {
+	case err == nil && installed.Source == snapshot.Source:
+		olderDataset := installed.DatasetUpdatedAt != nil && snapshot.DatasetUpdatedAt.Before(*installed.DatasetUpdatedAt)
+		if snapshot.GeneratedAt.Before(installed.GeneratedAt) || olderDataset {
+			return fmt.Errorf("evidence_downgrade: %q is older than %q", source, destination)
+		}
+	case err != nil && !errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("read installed evidence: %w", err)
+	}
+
+	temp, err := os.CreateTemp(dir, ".vee-evidence-*")
 	if err != nil {
 		return err
 	}

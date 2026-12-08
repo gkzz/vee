@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -20,7 +21,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.Time) int {
-	const usage = "Usage: vee review --staged [--format json] [--evidence FILE]\n       vee sync --from FILE --evidence FILE"
+	const usage = "Usage: vee review --staged [--format json] [--evidence FILE]\n       vee sync --from FILE [--evidence FILE]"
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		if _, err := fmt.Fprintln(stdout, usage); err != nil {
 			return 1
@@ -53,18 +54,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		command.Usage()
 		return 2
 	}
-	if args[0] == "sync" {
-		if file == "" || source == "" {
-			command.Usage()
-			return 2
-		}
-		if err := installEvidence(source, file, now); err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		return 0
-	}
-	if !staged || (format != "text" && format != "json") {
+	sync := args[0] == "sync"
+	if (sync && source == "") || (!sync && (!staged || (format != "text" && format != "json"))) {
 		command.Usage()
 		return 2
 	}
@@ -74,7 +65,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		file = config + "/vee/evidence.json"
+		file = filepath.Join(config, "vee", "evidence.json")
+	}
+	if sync {
+		if err := installEvidence(source, file, now); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	}
 	result, status, err := review(gitReader{ctx}, file, now)
 	if ctx.Err() != nil {
@@ -100,6 +98,9 @@ func render(writer io.Writer, result report) error {
 	var text strings.Builder
 	if result.Evidence != nil {
 		fmt.Fprintf(&text, "Evidence %q (%q), generated %s, %s\n", result.Evidence.Source, result.Evidence.Dataset, result.Evidence.GeneratedAt.Format(time.RFC3339), result.EvidenceID)
+		if result.Evidence.DatasetUpdatedAt != nil {
+			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
+		}
 	}
 	for _, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)

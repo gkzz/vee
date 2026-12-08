@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -44,7 +46,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	existing := []finding{{ID: "GO-EXISTING", Aliases: []string{"CVE-EXISTING"}}}
 	fixture := evidence{
 		Schema:     1,
-		provenance: provenance{Source: "fixture", Dataset: "fixture-1", GeneratedAt: now},
+		provenance: provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "fixture-1", DatasetUpdatedAt: &now, GeneratedAt: now},
 		Targets: []observation{
 			{Module: "example.org/lib", Version: "v1.0.0", Findings: existing},
 			{Module: "example.org/lib", Version: "v1.1.0", Findings: []finding{{ID: "CVE-EXISTING"}}},
@@ -78,7 +80,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	writeFile(t, "go.mod", []byte("unstaged content"))
 	install()
 	allowed := reviewOutput(t, now, 0)
-	if allowed.Changes[0].After != "v1.1.0" || allowed.Changes[0].Result != "PASS" {
+	if allowed.Changes[0].After != "v1.1.0" || allowed.Changes[0].Result != "PASS" || allowed.Changes[0].Suggestion != "v1.3.0" {
 		t.Fatalf("unexpected review: %+v", allowed)
 	}
 
@@ -110,7 +112,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	}
 	fixture.Targets = fixture.Targets[:1]
 	install()
-	if missing := reviewOutput(t, now, 3).Changes[0]; missing.Reason != "observation_missing" {
+	if missing := reviewOutput(t, now, 3).Changes[0]; missing.Reason != "observation_missing" || missing.AlternativeStatus != "" || missing.Suggestion != "" {
 		t.Fatalf("unexpected missing observation: %+v", missing)
 	}
 	currentIndex, err := os.ReadFile(".git/index")
@@ -202,6 +204,7 @@ func TestSyncRejectsUnusableEvidence(t *testing.T) {
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
 	original := []byte(`{
   "schema":1,"source":"fixture","dataset":"r1","generated_at":"2026-12-08T00:00:00Z",
+  "provider_version":"v1.0.0","dataset_updated_at":"2026-12-07T00:00:00Z",
   "targets":[
     {"module":"example.org/lib","version":"v1.0.0","findings":[]},
     {"module":"example.org/lib","version":"v1.1.0","findings":[{"id":"EXAMPLE-1"}]}
@@ -233,5 +236,80 @@ func TestSyncRejectsUnusableEvidence(t *testing.T) {
 			}
 			reviewOutput(t, now, 4)
 		})
+	}
+}
+
+func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
+	testRepository(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	const input = `{
+		"schema":1,"source":"fixture","provider_version":"v1.0.0","dataset":"r1",
+		"generated_at":"2026-12-08T00:00:00Z","dataset_updated_at":"2026-12-07T00:00:00Z",
+		"targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[]},
+		           {"module":"example.org/lib","version":"v1.1.0","findings":[]}]
+	}`
+	writeFile(t, "incoming.json", []byte(input))
+	var out bytes.Buffer
+	if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 0 {
+		t.Fatalf("default sync = %d: %s", code, &out)
+	}
+	config, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, data, reason string
+	}{
+		{"older dataset", strings.Replace(input, "2026-12-07", "2026-12-06", 1), "evidence_downgrade"},
+		{"older observation", strings.Replace(input, "2026-12-08", "2026-12-07", 1), "evidence_downgrade"},
+		{"stale dataset", strings.Replace(input, "2026-12-07", "2026-10-01", 1), "dataset_stale"},
+		{"unknown dataset freshness", strings.Replace(input, `,"dataset_updated_at":"2026-12-07T00:00:00Z"`, "", 1), "dataset_freshness_unknown"},
+		{"dataset after observation", strings.Replace(input, "2026-12-07", "2026-12-09", 1), "dataset_after_observation"},
+		{"unknown provider version", strings.Replace(input, `"provider_version":"v1.0.0",`, "", 1), "provider_version_unknown"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			writeFile(t, "incoming.json", []byte(test.data))
+			out.Reset()
+			if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 1 || !strings.Contains(out.String(), test.reason) {
+				t.Fatalf("sync = %d, want %s: %s", code, test.reason, &out)
+			}
+			installed, err := os.ReadFile(filepath.Join(config, "vee", "evidence.json"))
+			if err != nil || string(installed) != input {
+				t.Fatalf("installed evidence changed: %s, %v", installed, err)
+			}
+			if test.reason != "evidence_downgrade" {
+				out.Reset()
+				if code := run(context.Background(), []string{"review", "--staged", "--evidence", "incoming.json"}, &out, &out, now); code != 3 || !strings.Contains(out.String(), test.reason) {
+					t.Fatalf("review = %d, want %s: %s", code, test.reason, &out)
+				}
+			}
+		})
+	}
+	destination := filepath.Join(config, "vee", "evidence.json")
+	legacy := strings.Replace(input, `,"dataset_updated_at":"2026-12-07T00:00:00Z"`, "", 1)
+	writeFile(t, destination, []byte(legacy))
+	writeFile(t, "incoming.json", []byte(input))
+	writeFile(t, destination+".lock", nil)
+	out.Reset()
+	if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 1 || !strings.Contains(out.String(), "lock evidence destination") {
+		t.Fatalf("sync while locked = %d: %s", code, &out)
+	}
+	installed, err := os.ReadFile(destination)
+	if err != nil || string(installed) != legacy {
+		t.Fatalf("locked destination changed: %s, %v", installed, err)
+	}
+	if err := os.Remove(destination + ".lock"); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 0 {
+		t.Fatalf("legacy refresh = %d: %s", code, &out)
+	}
+	out.Reset()
+	if code := run(context.Background(), []string{"review", "--staged"}, &out, &out, now); code != 0 {
+		t.Fatalf("default review = %d: %s", code, &out)
 	}
 }
