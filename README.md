@@ -2,7 +2,9 @@
 
 **Know before you upgrade.**
 
-vee (Version Evidence Explorer) is a local CLI for reviewing staged Go dependency updates. It compares module requirements in HEAD and the Git index. The built-in policy blocks newly reported advisories and incomplete required comparisons. A finding that persists across the update remains visible. An evidence refresh can change the decision without changing the policy or binary.
+vee (Version Evidence Explorer) is a local CLI for reviewing staged Go dependency changes before committing them.
+
+It shows how reported vulnerabilities and required Go versions change when you update a dependency. vee complements vulnerability scanners and dependency update tools by reviewing changes you selected, using local evidence and showing where information is unavailable.
 
 ## Use
 
@@ -12,10 +14,12 @@ Build with Go 1.26 or later. The current tests use Git 2.56.1.
 go build -o /tmp/vee ./cmd/vee
 /tmp/vee sync --from /path/to/prepared-evidence.json
 /tmp/vee review --staged
-/tmp/vee review --staged --format json
+/tmp/vee review --staged --go-evidence /path/to/go-requirements.json --format json
 ```
 
-Keep the evidence file outside the changes being reviewed. Both commands default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Sync and required review lookups require a known provider version and both timestamps within 30 days. A review with no required lookups can run without evidence. The [evidence format and current contract](docs/specs/offline-vuln.md) describe what a producer must supply.
+Keep evidence files outside the changes being reviewed. For vulnerability evidence, both commands default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Sync and required review lookups require a known provider version and both timestamps within 30 days. A review with no required lookups can run without evidence. The [evidence format and current contract](docs/specs/offline-vuln.md) describe what a producer must supply.
+
+Supply optional [Go version requirement evidence](docs/specs/go-requirements.md) with `--go-evidence FILE`. vee compares exact module versions and checks the target's directive against the owning project's staged go directive. Check results are advisory and independent of the vulnerability decision. The build environment is outside this comparison.
 
 Review reads local Git data and local evidence. It runs no detector and performs no implicit downloads. Exit `0` allows the change, `3` reports incomplete required evidence or unsupported scope, and `4` reports a newly introduced advisory. Execution failures return `1` and invalid invocation returns `2`. When the target has a reported advisory, vee can suggest the lowest newer stable release in the same module and major version with a complete, clean observation in the snapshot. The suggestion leaves the policy decision unchanged.
 
@@ -23,7 +27,7 @@ Review reads local Git data and local evidence. It runs no detector and performs
 
 The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and imported findings. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.
 
-Automatic evidence collection, a bundled vulnerability detector, retraction and release-age checks are pending. The [provider decision](docs/adr/0005-delegate-vulnerability-detection.md) records why a tested provider profile still needs to establish exact-target coverage. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), [threat model](docs/threat-model.md), and [implementation plan](docs/roadmap.md) describe the broader design.
+The [roadmap](docs/roadmap.md) tracks automatic evidence collection, release information, and provider integration. The [provider decision](docs/adr/0005-delegate-vulnerability-detection.md) records why a tested provider profile still needs to establish exact-target coverage. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), and [threat model](docs/threat-model.md) describe the broader design.
 
 See the [contribution guide](CONTRIBUTING.md) for commit messages and pull requests. The [documentation index](docs/README.md) lists development guides and design references.
 

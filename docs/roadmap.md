@@ -1,16 +1,78 @@
-# Implementation plan
+# Roadmap
 
-1. **Bootstrap Go.** Choose the Go and Git baselines. Use the prospective module path `github.com/gkzz/vee`. Add a minimal CLI, build and test targets, linting and CI. Keep the existing documentation checks. Decide the license before distribution.
-2. **Capture Git snapshots.** Verify read-only HEAD and index capture, including unborn HEAD, staged deletion and unstaged divergence. Check bounds, consistency and revalidation.
-3. **Compare Go declarations.** Use x/mod for parsing and version comparison. Test workspace membership, replacement precedence and correspondence. Derive required checks independently of provider availability.
-4. **Integrate one detector.** Verify one supported workflow with targeted fixtures. Use the [adoption criteria](specs/evidence.md#scanner-adoption-gate). Preserve structured observations, actual scope, provenance and limitations.
-5. **Collect supporting evidence.** Reuse detector advisory details. Add local and optional mapped release evidence and cached Go requirements.
-6. **Enforce the staged review.** Compare evidence, generate the checklist, apply policy and produce deterministic terminal and JSON output. Verify real pre-commit behavior and unchanged Git state.
+## Product direction
 
-The first three steps can proceed before provider selection. A provider-free build must report unavailable required evidence as incomplete and block the affected review. Reachability, full graph reconstruction, other ecosystems and integrations are deferred.
+vee is a local CLI for reviewing staged Go dependency changes before committing them. It helps developers make decisions about the updates they have selected, whether they made the changes manually or started from an automated update.
 
-## Next offline review milestone
+vee complements dependency update tools and vulnerability scanners. It reviews vulnerability changes and Go version requirements using local evidence. Release information is planned.
 
-Build and verify a reproducible producer with real upstream inputs. Verify exact-version observations against an adopted detector and use Go module release data for published candidates. Record the provider version, immutable dataset revision and upstream update time. Import the snapshot, then run the staged review with a built vee binary under network isolation. Refresh the upstream inputs and verify that the decision changes with the same vee binary and policy.
+## Implementation milestones
 
-The producer and isolated integration check remain planned. Git output, manifest size and command duration limits are also pending.
+### Phase 0 — Staged review foundation
+
+Implemented for supported Go declarations.
+
+- Compare HEAD and the Git index without writing to either.
+- Detect Go dependency declaration changes.
+- Import local vulnerability evidence and apply policy to advisory changes.
+- Produce deterministic terminal and JSON reports from prepared evidence offline.
+
+### Phase 1 — Go version requirements
+
+Implemented for supported changed declarations with prepared local metadata.
+
+- Compare the upstream Go requirements of the old and new dependency versions.
+- Compare the target Go version with the owning staged project's go directive.
+- Show unavailable metadata and preserve independent vulnerability and Go results.
+- Exercise the workflow with local fixtures from [published Go module versions](specs/go-requirements.md#verification).
+
+### Phase 2 — Release metadata
+
+- Collect version timestamps and describe what each source timestamp represents.
+- Report version changes, pre-releases, and retractions.
+- Preserve provenance and show missing metadata.
+
+### Phase 3 — Release notes
+
+- Collect release notes for the reviewed version range.
+- Support explicitly mapped upstream repositories.
+- Report partial or unavailable release information.
+
+### Phase 4 — Vulnerability evidence integration
+
+- Adopt an established detector under a [verified provider profile](specs/evidence.md#scanner-adoption-gate).
+- Build a reproducible evidence producer with real upstream inputs.
+- Preserve exact-target coverage, provenance, and dataset freshness.
+- Verify import and staged review with a built vee binary under network isolation.
+- Verify that fresh evidence can change a review decision with the same binary and policy.
+
+### Phase 5 — Upgrade review policy
+
+- Define configurable policies for independent review checks.
+- Improve recovery guidance and test pre-commit integration.
+- Test the workflow in real Go projects.
+
+## Engineering backlog
+
+- Refine manifest correspondence detection by module identity ([#10](https://github.com/gkzz/vee/issues/10)).
+- Bound Git output, manifest size, and command duration.
+- Improve supported declaration contexts and regression coverage.
+
+Address review correctness and safety issues across milestones.
+
+## Non-goals
+
+- Implementing an independent vulnerability matching engine.
+- Automatically updating project dependencies.
+- Guaranteeing backward compatibility or upgrade safety.
+- Reconstructing the complete resolved dependency graph.
+- Supporting other ecosystems before validating the Go workflow.
+
+## Design principles
+
+- Review actual staged changes.
+- Keep evidence acquisition separate from offline review.
+- Preserve evidence provenance and coverage.
+- Distinguish unknown information from successful checks.
+- Keep individual review checks independent.
+- Preserve policy behavior until an explicit policy change.
