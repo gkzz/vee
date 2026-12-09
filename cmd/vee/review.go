@@ -16,31 +16,33 @@ import (
 )
 
 type change struct {
-	Path              string    `json:"path"`
-	Module            string    `json:"module"`
-	Before            string    `json:"before,omitempty"`
-	After             string    `json:"after,omitempty"`
-	Scanner           string    `json:"scanner"`
-	Result            string    `json:"result"`
-	Reason            string    `json:"reason"`
-	BeforeFindings    []finding `json:"before_findings,omitempty"`
-	AfterFindings     []finding `json:"after_findings,omitempty"`
-	Introduced        []finding `json:"introduced,omitempty"`
-	Resolved          []finding `json:"resolved,omitempty"`
-	Suggestion        string    `json:"suggestion,omitempty"`
-	AlternativeStatus string    `json:"alternative_status,omitempty"`
+	GoRequirements    *goRequirementReview `json:"go_requirements,omitempty"`
+	Path              string               `json:"path"`
+	Module            string               `json:"module"`
+	Before            string               `json:"before,omitempty"`
+	After             string               `json:"after,omitempty"`
+	Scanner           string               `json:"scanner"`
+	Result            string               `json:"result"`
+	Reason            string               `json:"reason"`
+	BeforeFindings    []finding            `json:"before_findings,omitempty"`
+	AfterFindings     []finding            `json:"after_findings,omitempty"`
+	Introduced        []finding            `json:"introduced,omitempty"`
+	Resolved          []finding            `json:"resolved,omitempty"`
+	Suggestion        string               `json:"suggestion,omitempty"`
+	AlternativeStatus string               `json:"alternative_status,omitempty"`
 }
 
 type report struct {
-	Schema      int         `json:"schema"`
-	Head        string      `json:"head,omitempty"`
-	Index       string      `json:"index"`
-	EvaluatedAt time.Time   `json:"evaluated_at"`
-	Evidence    *provenance `json:"evidence,omitempty"`
-	EvidenceID  string      `json:"evidence_id,omitempty"`
-	Changes     []change    `json:"changes"`
-	Reasons     []string    `json:"reasons"`
-	Decision    string      `json:"decision"`
+	GoEvidenceError string      `json:"go_evidence_error,omitempty"`
+	Schema          int         `json:"schema"`
+	Head            string      `json:"head,omitempty"`
+	Index           string      `json:"index"`
+	EvaluatedAt     time.Time   `json:"evaluated_at"`
+	Evidence        *provenance `json:"evidence,omitempty"`
+	EvidenceID      string      `json:"evidence_id,omitempty"`
+	Changes         []change    `json:"changes"`
+	Reasons         []string    `json:"reasons"`
+	Decision        string      `json:"decision"`
 }
 
 func declarations(raw, name string) (*modfile.File, error) {
@@ -79,7 +81,8 @@ func changes(g gitReader, snapshot gitSnapshot) ([]change, []string, error) {
 		added = added || before.mode == ""
 		versions := [2]map[string]string{}
 		owners := [2]string{}
-		unsupported := false
+		var projectGo string
+		unsupported, unsupportedGo := false, false
 		for side, value := range []entry{before, after} {
 			versions[side] = make(map[string]string)
 			if value.mode == "" {
@@ -95,6 +98,7 @@ func changes(g gitReader, snapshot gitSnapshot) ([]change, []string, error) {
 				continue
 			}
 			if value.mode != "100644" && value.mode != "100755" {
+				unsupportedGo = true
 				reasons = append(reasons, "unsupported_manifest: "+name)
 				continue
 			}
@@ -107,6 +111,9 @@ func changes(g gitReader, snapshot gitSnapshot) ([]change, []string, error) {
 				return nil, nil, err
 			}
 			owners[side] = manifest.Module.Mod.Path
+			if side == 1 && manifest.Go != nil {
+				projectGo = manifest.Go.Version
+			}
 			unsupported = unsupported || len(manifest.Replace) != 0 || len(manifest.Exclude) != 0
 			for _, req := range manifest.Require {
 				if _, duplicate := versions[side][req.Mod.Path]; duplicate {
@@ -129,15 +136,27 @@ func changes(g gitReader, snapshot gitSnapshot) ([]change, []string, error) {
 			if old == next {
 				continue
 			}
-			item := change{Path: name, Module: key, Before: old, After: next, Scanner: "vuln"}
+			item := change{
+				Path: name, Module: key, Before: old, After: next, Scanner: "vuln",
+				GoRequirements: &goRequirementReview{Project: projectGo},
+			}
 			if workspace || unsupported || (old != "" && !supported(key, old)) || (next != "" && !supported(key, next)) {
 				item.Result, item.Reason = "UNKNOWN", "unsupported_target"
+			}
+			if unsupportedGo || item.Reason == "unsupported_target" {
+				item.GoRequirements.Reason = "unsupported_target"
 			}
 			result = append(result, item)
 		}
 	}
 	if removed && added {
 		reasons = append(reasons, "unsupported_manifest_correspondence")
+		for i := range result {
+			item := &result[i]
+			if snapshot.before[item.Path].mode == "" || snapshot.after[item.Path].mode == "" {
+				item.GoRequirements.Reason = "unsupported_target"
+			}
+		}
 	}
 	return result, reasons, nil
 }
@@ -251,7 +270,7 @@ func suggestAlternative(item *change, candidates []observation) {
 	}
 }
 
-func review(ctx context.Context, file string, now time.Time) (report, int, error) {
+func review(ctx context.Context, file, goFile string, now time.Time) (report, int, error) {
 	result := report{Schema: 1, EvaluatedAt: now, Decision: "BLOCK"}
 	g, err := newGitReader(ctx)
 	if err != nil {
@@ -298,12 +317,20 @@ func review(ctx context.Context, file string, now time.Time) (report, int, error
 		}
 		break
 	}
+	var requirements map[coordinate]goRequirement
+	if goFile != "" && len(result.Changes) != 0 {
+		requirements, err = readGoRequirements(goFile, now)
+		if err != nil {
+			result.GoEvidenceError = err.Error()
+		}
+	}
 	status := 0
 	if len(result.Reasons) != 0 {
 		status = 3
 	}
 	for i := range result.Changes {
 		item := &result.Changes[i]
+		evaluateGoRequirements(item, requirements, result.GoEvidenceError != "")
 		evaluate(item, targets, candidates[item.Module], unavailable)
 		switch item.Result {
 		case "UNKNOWN":

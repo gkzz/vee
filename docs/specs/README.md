@@ -1,6 +1,6 @@
 # vee specifications
 
-- [Offline vulnerability slice](offline-vuln.md) defines the implemented staged review and evidence import. The remaining documents describe the proposed broader MVP.
+- [Offline vulnerability slice](offline-vuln.md) defines the implemented staged review and evidence import. The [Go requirements contract](go-requirements.md) defines the implemented supporting check. The remaining documents describe the proposed broader MVP.
 
 - [MVP](mvp.md) defines the scope, supported workspace semantics, and acceptance fixtures.
 - [CLI](cli.md) defines output, default policy and exit status. It also covers hook integration and recovery.

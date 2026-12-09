@@ -22,7 +22,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.Time) int {
-	const usage = "Usage: vee review --staged [--format json] [--evidence FILE]\n       vee sync --from FILE [--evidence FILE]"
+	const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE]\n       vee sync --from FILE [--evidence FILE]"
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		if _, err := fmt.Fprintln(stdout, usage); err != nil {
 			return 1
@@ -35,12 +35,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	}
 	command := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	command.SetOutput(stderr)
-	var file, source, format string
+	var file, source, format, goFile string
 	var staged bool
 	command.StringVar(&file, "evidence", "", "trusted local evidence file")
 	if args[0] == "sync" {
 		command.StringVar(&source, "from", "", "prepared evidence file to import")
 	} else {
+		command.StringVar(&goFile, "go-evidence", "", "trusted local Go requirement evidence file")
 		command.StringVar(&format, "format", "text", "output format (text or json)")
 		command.BoolVar(&staged, "staged", false, "review staged changes")
 	}
@@ -78,7 +79,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 		}
 		return 0
 	}
-	result, status, err := review(ctx, file, now)
+	result, status, err := review(ctx, file, goFile, now)
 	if ctx.Err() != nil {
 		return 130
 	}
@@ -106,6 +107,7 @@ func render(writer io.Writer, result report) error {
 			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
 		}
 	}
+	hasAdvisory := false
 	for _, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
 		for _, advisory := range item.Introduced {
@@ -121,12 +123,32 @@ func render(writer io.Writer, result report) error {
 			}
 			fmt.Fprintln(&text)
 		}
+		if check := item.GoRequirements; check != nil {
+			hasAdvisory = true
+			fmt.Fprintf(&text, "  Upstream Go requirement %s → %s (%s)\n",
+				endpointGoVersion(check.Before, item.Before), endpointGoVersion(check.After, item.After), check.Change)
+			project := check.Project
+			if project == "" {
+				project = "Unknown"
+			}
+			fmt.Fprintf(&text, "  Project Go requirement %s\n", project)
+			fmt.Fprintf(&text, "  [%s] Go requirement (advisory) (%s)\n", check.Compatibility, check.Reason)
+			if check.Reason == "project_go_too_low" {
+				fmt.Fprintf(&text, "  The target module requires Go %s. Review the project's Go directive and build environment before upgrading.\n", check.After.GoVersion)
+			}
+		}
 		if item.AlternativeStatus != "" {
 			fmt.Fprintf(&text, "  Alternative %s %s\n", item.AlternativeStatus, item.Suggestion)
 		}
 	}
+	if result.GoEvidenceError != "" {
+		fmt.Fprintf(&text, "  Go evidence unavailable: %q\n", result.GoEvidenceError)
+	}
 	for _, reason := range result.Reasons {
 		fmt.Fprintf(&text, "  %q\n", reason)
+	}
+	if hasAdvisory {
+		fmt.Fprintln(&text, "Advisory checks do not affect the decision.")
 	}
 	fmt.Fprintln(&text, result.Decision)
 	_, err := io.WriteString(writer, text.String())

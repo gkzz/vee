@@ -13,7 +13,7 @@
   ],
 
   // ignorePaths replaces the inherited list. Keep the :ignoreModulesAndTests
-  // patterns from config:recommended alongside the OSV Scanner fixtures.
+  // patterns from config:recommended alongside the Go and OSV Scanner fixtures.
   ignorePaths: [
     "**/node_modules/**",
     "**/bower_components/**",
@@ -23,6 +23,7 @@
     "**/test/**",
     "**/tests/**",
     "**/__fixtures__/**",
+    "**/testdata/**",
     "**/.mise/locks/**",
     "**/.config/mise/locks/**",
     "experiments/osv-scanner/fixtures/**",

@@ -71,45 +71,60 @@ func supported(path, version string) bool {
 	return module.Check(path, version) == nil && module.CanonicalVersion(version) == version
 }
 
-func readEvidence(path string) ([]byte, evidence, error) {
-	var snapshot evidence
+func readLocalEvidence(path string) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, snapshot, err
+		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, snapshot, fmt.Errorf("evidence must be a regular file")
+		return nil, fmt.Errorf("evidence must be a regular file")
 	}
 	// Keep a swap between Lstat and open from following a symlink or blocking on a FIFO.
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, snapshot, err
+		return nil, err
 	}
 	defer file.Close()
 	info, err = file.Stat()
 	if err != nil {
-		return nil, snapshot, err
+		return nil, err
 	}
 	const maxSize = 32 << 20
 	if !info.Mode().IsRegular() || info.Size() > maxSize {
-		return nil, snapshot, fmt.Errorf("evidence must be a regular file of at most %d bytes", maxSize)
+		return nil, fmt.Errorf("evidence must be a regular file of at most %d bytes", maxSize)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxSize+1))
 	if err != nil {
-		return nil, snapshot, err
+		return nil, err
 	}
 	if len(data) > maxSize {
-		return nil, snapshot, fmt.Errorf("evidence exceeds %d bytes", maxSize)
+		return nil, fmt.Errorf("evidence exceeds %d bytes", maxSize)
 	}
+	return data, nil
+}
+
+func decodeEvidence(data []byte, destination any) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&snapshot); err != nil {
-		return nil, snapshot, err
+	if err := decoder.Decode(destination); err != nil {
+		return err
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		return nil, snapshot, fmt.Errorf("trailing evidence data")
+		return fmt.Errorf("trailing evidence data")
 	}
 	if err := checkEvidenceKeys(json.NewDecoder(bytes.NewReader(data))); err != nil {
+		return err
+	}
+	return nil
+}
+
+func readEvidence(path string) ([]byte, evidence, error) {
+	var snapshot evidence
+	data, err := readLocalEvidence(path)
+	if err != nil {
+		return nil, snapshot, err
+	}
+	if err := decodeEvidence(data, &snapshot); err != nil {
 		return nil, snapshot, err
 	}
 	if snapshot.Schema != 1 || snapshot.Source == "" || snapshot.Dataset == "" || snapshot.GeneratedAt.IsZero() || snapshot.Targets == nil {
