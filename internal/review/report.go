@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/staged"
 )
 
 type Change struct {
+	observeAmbiguous  bool
 	GoRequirements    *GoRequirementReview `json:"go_requirements,omitempty"`
 	Path              string               `json:"path"`
 	Module            string               `json:"module"`
@@ -28,16 +30,17 @@ type Change struct {
 }
 
 type Report struct {
-	GoEvidenceError string               `json:"go_evidence_error,omitempty"`
-	Schema          int                  `json:"schema"`
-	Head            string               `json:"head,omitempty"`
-	Index           string               `json:"index"`
-	EvaluatedAt     time.Time            `json:"evaluated_at"`
-	Evidence        *evidence.Provenance `json:"evidence,omitempty"`
-	EvidenceID      string               `json:"evidence_id,omitempty"`
-	Changes         []Change             `json:"changes"`
-	Reasons         []string             `json:"reasons"`
-	Decision        string               `json:"decision"`
+	ManifestMoves   []staged.ManifestMove `json:"manifest_moves,omitempty"`
+	GoEvidenceError string                `json:"go_evidence_error,omitempty"`
+	Schema          int                   `json:"schema"`
+	Head            string                `json:"head,omitempty"`
+	Index           string                `json:"index"`
+	EvaluatedAt     time.Time             `json:"evaluated_at"`
+	Evidence        *evidence.Provenance  `json:"evidence,omitempty"`
+	EvidenceID      string                `json:"evidence_id,omitempty"`
+	Changes         []Change              `json:"changes"`
+	Reasons         []string              `json:"reasons"`
+	Decision        string                `json:"decision"`
 }
 
 func Print(writer io.Writer, format string, result Report) error {
@@ -54,6 +57,9 @@ func Print(writer io.Writer, format string, result Report) error {
 			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
 		}
 	}
+	for _, move := range result.ManifestMoves {
+		fmt.Fprintf(&text, "Manifest move %q → %q (module declaration %q)\n", move.BeforePath, move.AfterPath, move.Module)
+	}
 	hasAdvisory := false
 	for _, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
@@ -62,6 +68,13 @@ func Print(writer io.Writer, format string, result Report) error {
 		}
 		for _, advisory := range item.Resolved {
 			fmt.Fprintf(&text, "  No longer reported %q %q\n", advisory.ID, advisory.URL)
+		}
+		if item.Reason == staged.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
+			fmt.Fprint(&text, "  Advisories observed at baseline")
+			for _, advisory := range item.BeforeFindings {
+				fmt.Fprintf(&text, " %q", advisory.ID)
+			}
+			fmt.Fprintln(&text)
 		}
 		if len(item.AfterFindings) > len(item.Introduced) {
 			fmt.Fprint(&text, "  Advisories observed at target")

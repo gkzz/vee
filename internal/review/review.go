@@ -32,6 +32,7 @@ func Run(ctx context.Context, evidenceFile, goEvidenceFile string, now time.Time
 
 	result.Changes = prepareChanges(stagedChanges.Requirements)
 	result.Reasons = stagedChanges.Reasons
+	result.ManifestMoves = stagedChanges.ManifestMoves
 	vulnerabilities := loadVulnerabilities(&result, evidenceFile, now)
 	requirements := loadGoRequirements(&result, goEvidenceFile, now)
 	status := evaluateChanges(&result, vulnerabilities, requirements)
@@ -54,9 +55,10 @@ func prepareChanges(requirements []staged.RequirementChange) []Change {
 			Before: requirement.Before, After: requirement.After,
 			Scanner: "vuln", GoRequirements: &GoRequirementReview{Project: requirement.ProjectGo},
 		}
-		if requirement.Unsupported ||
-			(item.Before != "" && !evidence.Supported(item.Module, item.Before)) ||
-			(item.After != "" && !evidence.Supported(item.Module, item.After)) {
+		unsupportedCoordinate := (item.Before != "" && !evidence.Supported(item.Module, item.Before)) ||
+			(item.After != "" && !evidence.Supported(item.Module, item.After))
+		item.observeAmbiguous = requirement.ObserveAmbiguous && !unsupportedCoordinate
+		if !item.observeAmbiguous && (requirement.Unsupported || unsupportedCoordinate) {
 			item.Result, item.Reason = "UNKNOWN", "unsupported_target"
 		}
 		if requirement.GoCheckUnsupported || item.Reason == "unsupported_target" {
@@ -110,7 +112,7 @@ func loadVulnerabilities(result *Report, file string, now time.Time) vulnerabili
 
 func needsVulnerabilityEvidence(changes []Change) bool {
 	for _, item := range changes {
-		if item.Result == "" && item.After != "" {
+		if item.Result == "" && (item.observeAmbiguous || item.After != "") {
 			return true
 		}
 	}

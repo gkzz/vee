@@ -5,12 +5,19 @@ import (
 	"strings"
 
 	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
 
 func evaluateVulnerabilities(item *Change, targets map[evidence.Coordinate]evidence.Observation, candidates []evidence.Observation, unavailable string) {
 	if item.Result != "" {
+		return
+	}
+	if item.observeAmbiguous {
+		item.BeforeFindings = targets[evidence.Coordinate{Module: item.Module, Version: item.Before}].Findings
+		item.AfterFindings = targets[evidence.Coordinate{Module: item.Module, Version: item.After}].Findings
+		item.Result, item.Reason = "UNKNOWN", staged.AmbiguousCorrespondence
 		return
 	}
 	if item.After == "" {

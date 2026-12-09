@@ -61,6 +61,10 @@ func (g gitReader) read(args ...string) (string, error) {
 
 type entry struct{ mode, oid, stage string }
 
+func (value entry) regular() bool {
+	return value.mode == "100644" || value.mode == "100755"
+}
+
 type gitSnapshot struct {
 	head          string
 	before, after map[string]entry
@@ -165,7 +169,7 @@ func (g gitReader) manifest(value entry, name string) (string, error) {
 	if value.mode == "" {
 		return "", nil
 	}
-	if value.mode != "100644" && value.mode != "100755" {
+	if !value.regular() {
 		return "", fmt.Errorf("non-regular manifest %q", name)
 	}
 	return g.read("cat-file", "blob", value.oid)
