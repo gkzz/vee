@@ -13,33 +13,40 @@ import (
 	"golang.org/x/mod/semver"
 )
 
+const (
+	statusAllowed     = 0
+	statusFatal       = 1
+	statusIncomplete  = 3
+	statusNewAdvisory = 4
+)
+
 func Run(ctx context.Context, evidenceFile, goEvidenceFile string, now time.Time) (Report, int, error) {
-	changes, err := staged.ReadChanges(ctx)
+	stagedChanges, err := staged.ReadChanges(ctx)
 	result := Report{
 		Schema: 1, EvaluatedAt: now, Decision: "BLOCK",
-		Head: changes.Head, Index: changes.Index,
+		Head: stagedChanges.Head, Index: stagedChanges.Index,
 	}
 	if err != nil {
-		return result, 1, err
+		return result, statusFatal, err
 	}
 
-	result.Changes = reviewChanges(changes.Requirements)
-	result.Reasons = changes.Reasons
+	result.Changes = prepareChanges(stagedChanges.Requirements)
+	result.Reasons = stagedChanges.Reasons
 	vulnerabilities := loadVulnerabilities(&result, evidenceFile, now)
 	requirements := loadGoRequirements(&result, goEvidenceFile, now)
 	status := evaluateChanges(&result, vulnerabilities, requirements)
 
-	if issue := changes.RevalidationIssue(); issue != "" {
+	if issue := stagedChanges.RevalidationIssue(); issue != "" {
 		result.Reasons = append(result.Reasons, issue)
-		return result, 1, nil
+		return result, statusFatal, nil
 	}
-	if status == 0 {
+	if status == statusAllowed {
 		result.Decision = "ALLOW"
 	}
 	return result, status, nil
 }
 
-func reviewChanges(requirements []staged.RequirementChange) []Change {
+func prepareChanges(requirements []staged.RequirementChange) []Change {
 	changes := make([]Change, 0, len(requirements))
 	for _, requirement := range requirements {
 		item := Change{
@@ -67,9 +74,7 @@ type vulnerabilityEvidence struct {
 }
 
 func loadVulnerabilities(result *Report, file string, now time.Time) vulnerabilityEvidence {
-	if !slices.ContainsFunc(result.Changes, func(item Change) bool {
-		return item.Result == "" && item.After != ""
-	}) {
+	if !needsVulnerabilityEvidence(result.Changes) {
 		return vulnerabilityEvidence{}
 	}
 
@@ -103,6 +108,15 @@ func loadVulnerabilities(result *Report, file string, now time.Time) vulnerabili
 	return loaded
 }
 
+func needsVulnerabilityEvidence(changes []Change) bool {
+	for _, item := range changes {
+		if item.Result == "" && item.After != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func loadGoRequirements(result *Report, file string, now time.Time) map[evidence.Coordinate]evidence.GoRequirement {
 	if file == "" || len(result.Changes) == 0 {
 		return nil
@@ -115,9 +129,9 @@ func loadGoRequirements(result *Report, file string, now time.Time) map[evidence
 }
 
 func evaluateChanges(result *Report, vulnerabilities vulnerabilityEvidence, requirements map[evidence.Coordinate]evidence.GoRequirement) int {
-	status := 0
+	status := statusAllowed
 	if len(result.Reasons) != 0 {
-		status = 3
+		status = statusIncomplete
 	}
 	for i := range result.Changes {
 		item := &result.Changes[i]
@@ -125,10 +139,10 @@ func evaluateChanges(result *Report, vulnerabilities vulnerabilityEvidence, requ
 		evaluateVulnerabilities(item, vulnerabilities.targets, vulnerabilities.candidates[item.Module], vulnerabilities.unavailable)
 		switch item.Result {
 		case "UNKNOWN":
-			status = 3
+			status = statusIncomplete
 		case "FAIL":
-			if status == 0 {
-				status = 4
+			if status == statusAllowed {
+				status = statusNewAdvisory
 			}
 		}
 	}

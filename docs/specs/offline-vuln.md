@@ -28,7 +28,7 @@ Resolve a relative `GIT_INDEX_FILE` from the worktree root, even when the comman
 
 ## Sync recovery
 
-Sync preserves an unreadable or malformed destination. Move it aside before retrying. Sync creates a sibling `.lock` file while comparing and replacing the destination. A concurrent sync fails and can be retried. If a sync process is forcibly terminated, remove the leftover lock once no sync is running.
+Sync serializes imports targeting the same file. Sync preserves an unreadable or malformed destination. Move it aside before retrying. Sync creates a sibling `.lock` file while comparing and replacing the destination. A concurrent sync fails and can be retried. If a sync process is forcibly terminated, remove the leftover lock once no sync is running.
 
 After validating the arguments, sync checks for cancellation before reading the source and immediately before renaming the prepared file. If either check observes cancellation, sync returns 130, preserves the previous evidence and removes any temporary file and lock it created. A successful rename commits the installation and returns 0.
 

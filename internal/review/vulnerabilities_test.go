@@ -1,9 +1,10 @@
 package review
 
 import (
-	"github.com/gkzz/vee/internal/evidence"
 	"slices"
 	"testing"
+
+	"github.com/gkzz/vee/internal/evidence"
 )
 
 func TestIntroducedWithSharedAndTransitiveAliases(t *testing.T) {

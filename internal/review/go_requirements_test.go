@@ -2,11 +2,12 @@ package review
 
 import (
 	"encoding/json"
-	"github.com/gkzz/vee/internal/evidence"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/gkzz/vee/internal/evidence"
 )
 
 func TestEvaluateGoRequirements(t *testing.T) {

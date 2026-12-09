@@ -25,7 +25,7 @@ After comparison, apply the fixed policy over the [required checks](evidence.md#
 | `4` | At least one newly reported finding in a required comparison |
 | `130` | Handled user interrupt |
 
-When statuses `3` and `4` both apply, return `3` and keep both reasons and all confirmed findings. An unresolved target within an identified scope returns `3`. Emit trustworthy partial results when possible.
+When statuses `3` and `4` both apply, return `3` and keep both reasons and all confirmed findings. Return `1` if vee cannot capture or parse core inputs or determine a bounded review scope. An unresolved target within an identified scope returns `3`. Emit trustworthy partial results when possible.
 
 With complete required checks, findings that are no longer reported or still reported allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher required Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
 
