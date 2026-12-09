@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: Also run Go tests on macOS
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,9 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
+        # Temporarily opt in to macOS due to hosted runner allocation failures.
+        # https://github.com/orgs/community/discussions/211885
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.include_macos) && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
