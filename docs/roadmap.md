@@ -26,6 +26,8 @@ Implemented for supported changed declarations with prepared local metadata.
 - Show unavailable metadata and preserve independent vulnerability and Go results.
 - Exercise the workflow with local fixtures from [published Go module versions](specs/go-requirements.md#verification).
 
+Remaining work includes automatic acquisition of upstream Go module metadata and manifest correspondence improvements ([#10](https://github.com/gkzz/vee/issues/10)). Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-policy).
+
 ### Phase 2 — Release metadata
 
 - Collect version timestamps and describe what each source timestamp represents.

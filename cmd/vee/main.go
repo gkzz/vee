@@ -107,6 +107,7 @@ func render(writer io.Writer, result report) error {
 			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
 		}
 	}
+	hasAdvisory := false
 	for _, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
 		for _, advisory := range item.Introduced {
@@ -123,6 +124,7 @@ func render(writer io.Writer, result report) error {
 			fmt.Fprintln(&text)
 		}
 		if check := item.GoRequirements; check != nil {
+			hasAdvisory = true
 			fmt.Fprintf(&text, "  Upstream Go requirement %s → %s (%s)\n",
 				endpointGoVersion(check.Before, item.Before), endpointGoVersion(check.After, item.After), check.Change)
 			project := check.Project
@@ -130,7 +132,7 @@ func render(writer io.Writer, result report) error {
 				project = "Unknown"
 			}
 			fmt.Fprintf(&text, "  Project Go requirement %s\n", project)
-			fmt.Fprintf(&text, "  Go compatibility %s (%s)\n", check.Compatibility, check.Reason)
+			fmt.Fprintf(&text, "  [%s] Go requirement (advisory) (%s)\n", check.Compatibility, check.Reason)
 			if check.Reason == "project_go_too_low" {
 				fmt.Fprintf(&text, "  The target module requires Go %s. Review the project's Go directive and build environment before upgrading.\n", check.After.GoVersion)
 			}
@@ -144,6 +146,9 @@ func render(writer io.Writer, result report) error {
 	}
 	for _, reason := range result.Reasons {
 		fmt.Fprintf(&text, "  %q\n", reason)
+	}
+	if hasAdvisory {
+		fmt.Fprintln(&text, "Advisory checks do not affect the decision.")
 	}
 	fmt.Fprintln(&text, result.Decision)
 	_, err := io.WriteString(writer, text.String())

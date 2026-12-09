@@ -50,9 +50,17 @@ func readGoRequirements(file string, now time.Time) (map[coordinate]goRequiremen
 	for _, record := range input.Modules {
 		key := coordinate{record.Module, record.Version}
 		_, duplicate := requirements[key]
-		if duplicate || !supported(key.module, key.version) || strings.TrimSpace(record.Source) == "" ||
-			record.AcquiredAt.IsZero() || record.AcquiredAt.After(now) {
-			return nil, fmt.Errorf("invalid or duplicate Go evidence for %q@%q", key.module, key.version)
+		switch {
+		case duplicate:
+			return nil, fmt.Errorf("duplicate Go evidence for %q@%q", key.module, key.version)
+		case !supported(key.module, key.version):
+			return nil, fmt.Errorf("invalid module coordinate in Go evidence for %q@%q", key.module, key.version)
+		case strings.TrimSpace(record.Source) == "":
+			return nil, fmt.Errorf("missing source in Go evidence for %q@%q", key.module, key.version)
+		case record.AcquiredAt.IsZero():
+			return nil, fmt.Errorf("acquired_at is required in Go evidence for %q@%q", key.module, key.version)
+		case record.AcquiredAt.After(now):
+			return nil, fmt.Errorf("acquired_at is in the future for Go evidence at %q@%q", key.module, key.version)
 		}
 		manifest, err := modfile.ParseLax(key.module+"@"+key.version, []byte(record.GoMod), nil)
 		if err != nil {
