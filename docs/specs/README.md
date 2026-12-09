@@ -8,4 +8,10 @@
 - [Evidence](evidence.md) defines required checks, coverage, advisory comparisons, and the scanner adoption gate.
 - [Network policy](network-policy.md) defines offline defaults, the Docker boundary, and optional release access.
 
+## Implementation entry points
+
+[Executable](../../cmd/vee/main.go) → [CLI dispatch](../../internal/cli/cli.go) → [Review](../../internal/review/review.go)
+
+The implemented contracts link to the source and tests for each step.
+
 See the [documentation index](../README.md) for architecture decisions and development guides.

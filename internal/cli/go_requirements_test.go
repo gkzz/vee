@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/review"
 )
 
 func TestReviewGoRequirements(t *testing.T) {
@@ -46,14 +49,14 @@ func TestReviewGoRequirements(t *testing.T) {
 	}
 	writeFile(t, goFile, input)
 	vulnFile := filepath.Join(repo, "vuln-evidence.json")
-	vulnEvidence := evidence{
+	vulnEvidence := evidence.Snapshot{
 		Schema: 1,
-		provenance: provenance{
+		Provenance: evidence.Provenance{
 			Source: "fixture", Dataset: "fixture", GeneratedAt: now, DatasetUpdatedAt: &now, ProviderVersion: "1",
 		},
-		Targets: []observation{
-			{Module: module, Version: "v0.17.0", Findings: []finding{{ID: "EXAMPLE-1"}}},
-			{Module: module, Version: "v0.43.0", Findings: []finding{}},
+		Targets: []evidence.Observation{
+			{Module: module, Version: "v0.17.0", Findings: []evidence.Finding{{ID: "EXAMPLE-1"}}},
+			{Module: module, Version: "v0.43.0", Findings: []evidence.Finding{}},
 		},
 	}
 	writeJSON(t, vulnFile, vulnEvidence)
@@ -62,7 +65,7 @@ func TestReviewGoRequirements(t *testing.T) {
 		t.Helper()
 		args := []string{"review", "--staged", "--evidence", vulnInput, "--go-evidence", goInput, "--format", format}
 		var out, diagnostics bytes.Buffer
-		if status := run(context.Background(), args, &out, &diagnostics, now); status != wantStatus {
+		if status := Run(context.Background(), args, &out, &diagnostics, now); status != wantStatus {
 			t.Fatalf("status = %d, want %d: %s %s", status, wantStatus, &out, &diagnostics)
 		}
 		return out.String()
@@ -96,13 +99,13 @@ func TestReviewGoRequirements(t *testing.T) {
 			Decision        string `json:"decision"`
 			GoEvidenceError string `json:"go_evidence_error"`
 			Changes         []struct {
-				Path       string    `json:"path"`
-				Module     string    `json:"module"`
-				Before     string    `json:"before"`
-				After      string    `json:"after"`
-				Reason     string    `json:"reason"`
-				Introduced []finding `json:"introduced"`
-				Resolved   []finding `json:"resolved"`
+				Path       string             `json:"path"`
+				Module     string             `json:"module"`
+				Before     string             `json:"before"`
+				After      string             `json:"after"`
+				Reason     string             `json:"reason"`
+				Introduced []evidence.Finding `json:"introduced"`
+				Resolved   []evidence.Finding `json:"resolved"`
 				Go         *struct {
 					Before        json.RawMessage `json:"before"`
 					After         json.RawMessage `json:"after"`
@@ -145,7 +148,7 @@ func TestReviewGoRequirements(t *testing.T) {
 				continue
 			}
 			want := endpoint{side.directive, "https://raw.githubusercontent.com/golang/mod/" + side.release + "/go.mod",
-				now.AddDate(0, -2, 0), evidenceID([]byte(fixtures[side.release]))}
+				now.AddDate(0, -2, 0), evidence.ID([]byte(fixtures[side.release]))}
 			var observation endpoint
 			if err := json.Unmarshal(side.observation, &observation); err != nil {
 				t.Fatalf("decode endpoint for %s: %v", side.release, err)
@@ -186,42 +189,10 @@ func TestReviewGoRequirements(t *testing.T) {
 	writeFile(t, "go.mod", manifest("1.26.0", "v0.43.0"))
 	testGit(t, "add", "go.mod")
 	assertReport(testReview(vulnFile, goFile, "text", 0), "[PASS] Go requirement (advisory) (project_go_meets_requirement)")
-	vulnEvidence.Targets[1].Findings = []finding{{ID: "EXAMPLE-2"}}
+	vulnEvidence.Targets[1].Findings = []evidence.Finding{{ID: "EXAMPLE-2"}}
 	writeJSON(t, vulnFile, vulnEvidence)
 	assertJSON(vulnFile, goFile, 4, "BLOCK", "advisory_newly_reported", "1.26.0",
 		"go_requirement_increased", "PASS", "project_go_meets_requirement")
-}
-
-func TestEvaluateGoRequirements(t *testing.T) {
-	tests := []struct {
-		name, before, after, project, movement, compatibility, reason string
-	}{
-		{"increase", "1.23.0", "1.25.0", "1.23.0", "increased", "REVIEW REQUIRED", "project_go_too_low"},
-		{"same", "1.25.0", "1.25.0", "1.25.0", "unchanged", "PASS", "project_go_meets_requirement"},
-		{"decrease", "1.25.0", "1.23.0", "1.25.0", "decreased", "PASS", "project_go_meets_requirement"},
-		{"patch", "1.25.1", "1.25.2", "1.25.1", "increased", "REVIEW REQUIRED", "project_go_too_low"},
-		{"missing target", "1.23.0", "", "1.23.0", "change_unknown", "UNKNOWN", "target_go_evidence_missing"},
-		{"missing baseline", "", "1.25.0", "1.23.0", "change_unknown", "REVIEW REQUIRED", "project_go_too_low"},
-		{"missing project directive", "1.23.0", "1.25.0", "", "increased", "UNKNOWN", "project_go_directive_missing"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			const module = "example.org/lib"
-			item := change{Module: module, Before: "v1.0.0", After: "v1.1.0", GoRequirements: &goRequirementReview{Project: tt.project}}
-			requirements := make(map[coordinate]goRequirement)
-			if tt.before != "" {
-				requirements[coordinate{module, item.Before}] = goRequirement{GoVersion: tt.before}
-			}
-			if tt.after != "" {
-				requirements[coordinate{module, item.After}] = goRequirement{GoVersion: tt.after}
-			}
-			evaluateGoRequirements(&item, requirements, false)
-			got := item.GoRequirements
-			if got.Change != "go_requirement_"+tt.movement || got.Compatibility != tt.compatibility || got.Reason != tt.reason {
-				t.Fatalf("Go check = %+v", got)
-			}
-		})
-	}
 }
 
 func TestReviewGoRequirementsWithUnrelatedManifestCorrespondence(t *testing.T) {
@@ -245,7 +216,7 @@ func TestReviewGoRequirementsWithUnrelatedManifestCorrespondence(t *testing.T) {
 	writeFile(t, goFile, []byte(`{"schema":1,"modules":[{"module":"example.org/lib","version":"v1.0.0","go_mod":"module example.org/lib\n\ngo 1.25.0\n","source":"fixture","acquired_at":"2026-12-08T00:00:00Z"}]}`))
 	vulnFile := filepath.Join(repo, "vuln-evidence.json")
 	writeFile(t, vulnFile, []byte(`{"schema":1,"source":"fixture","provider_version":"1","dataset":"fixture","dataset_updated_at":"2026-12-08T00:00:00Z","generated_at":"2026-12-08T00:00:00Z","targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[]}]}`))
-	result, status, err := review(context.Background(), vulnFile, goFile, now)
+	result, status, err := review.Run(context.Background(), vulnFile, goFile, now)
 	if err != nil || status != 3 || result.Decision != "BLOCK" || len(result.Reasons) != 1 ||
 		result.Reasons[0] != "unsupported_manifest_correspondence" || len(result.Changes) != 2 {
 		t.Fatalf("review = %+v, %d, %v", result, status, err)
@@ -258,61 +229,6 @@ func TestReviewGoRequirementsWithUnrelatedManifestCorrespondence(t *testing.T) {
 		if check := item.GoRequirements; check == nil || check.Compatibility != status || check.Reason != reason {
 			t.Errorf("%s Go check = %+v, want %s (%s)", item.Path, check, status, reason)
 		}
-	}
-}
-
-func TestReadGoRequirementsUsesDependencyDirectives(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	file := filepath.Join(t.TempDir(), "go-evidence.json")
-	for _, tt := range []struct {
-		name, directive string
-		wantError       bool
-	}{
-		{"missing directive", "", false},
-		{"ignores main and unknown directives", "1.25.0", false},
-		{"rejects a version that lax parsing would rewrite", "v1.25.0", true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			raw := "module example.org/lib\n\n"
-			if tt.directive != "" {
-				raw += "go " + tt.directive + " // upstream minimum\n\n"
-			}
-			raw += "replace example.org/local => ..\\local\nfutureDirective enabled\n"
-			input, err := json.Marshal(map[string]any{
-				"schema": 1,
-				"modules": []map[string]any{{
-					"module": "example.org/lib", "version": "v1.0.0", "go_mod": raw,
-					"source": "fixture", "acquired_at": now,
-				}},
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			writeFile(t, file, input)
-			requirements, err := readGoRequirements(file, now)
-			if tt.wantError {
-				if err == nil {
-					t.Fatal("invalid version was accepted")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := requirements[coordinate{"example.org/lib", "v1.0.0"}]
-			if got.GoVersion != tt.directive || got.ModID != evidenceID([]byte(raw)) {
-				t.Fatalf("Go observation = %+v", got)
-			}
-			if tt.directive == "" {
-				item := change{Module: "example.org/lib", After: "v1.0.0", GoRequirements: &goRequirementReview{Project: "1.25.0"}}
-				evaluateGoRequirements(&item, requirements, false)
-				check := item.GoRequirements
-				if check.Compatibility != "UNKNOWN" || check.Reason != "target_go_directive_missing" ||
-					check.After == nil || *check.After != got {
-					t.Fatalf("missing go directive check = %+v", check)
-				}
-			}
-		})
 	}
 }
 
@@ -358,7 +274,7 @@ func TestReviewGoRequirementOwners(t *testing.T) {
 	writeFile(t, vulnFile, []byte(`{"schema":1,"source":"fixture","provider_version":"1","dataset":"fixture","dataset_updated_at":"2026-12-08T00:00:00Z","generated_at":"2026-12-08T00:00:00Z","targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[]},{"module":"example.org/lib","version":"v1.1.0","findings":[]}]}`))
 	var out, diagnostics bytes.Buffer
 	args := []string{"review", "--staged", "--evidence", vulnFile, "--go-evidence", goFile}
-	status := run(context.Background(), args, &out, &diagnostics, now)
+	status := Run(context.Background(), args, &out, &diagnostics, now)
 	if status != 3 {
 		t.Fatalf("status = %d, want 3: %s %s", status, &out, &diagnostics)
 	}
@@ -372,7 +288,7 @@ func TestReviewGoRequirementOwners(t *testing.T) {
 	}
 	out.Reset()
 	diagnostics.Reset()
-	if status := run(context.Background(), append(args, "--format", "json"), &out, &diagnostics, now); status != 3 {
+	if status := Run(context.Background(), append(args, "--format", "json"), &out, &diagnostics, now); status != 3 {
 		t.Fatalf("JSON status = %d, want 3: %s %s", status, &out, &diagnostics)
 	}
 	var result struct {
@@ -432,37 +348,4 @@ func TestReviewGoRequirementOwners(t *testing.T) {
 		}
 	}
 
-}
-
-func TestRejectInvalidGoEvidence(t *testing.T) {
-	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
-	file := filepath.Join(t.TempDir(), "go-evidence.json")
-	for _, tt := range []struct {
-		name, version, manifest, source, want string
-		acquiredAt                            time.Time
-		duplicate                             bool
-	}{
-		{"identity mismatch", "v1.0.0", "module example.org/other\n", "fixture", "Go evidence module directive does not match", now, false},
-		{"duplicate", "v1.0.0", "module example.org/lib\n", "fixture", "duplicate Go evidence for", now, true},
-		{"invalid coordinate", "v2.0.0", "module example.org/lib\n", "fixture", "invalid module coordinate", now, false},
-		{"missing source", "v1.0.0", "module example.org/lib\n", " ", "missing source", now, false},
-		{"zero timestamp", "v1.0.0", "module example.org/lib\n", "fixture", "acquired_at is required", time.Time{}, false},
-		{"future timestamp", "v1.0.0", "module example.org/lib\n", "fixture", "acquired_at is in the future", now.Add(time.Second), false},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			record := map[string]any{
-				"module": "example.org/lib", "version": tt.version, "go_mod": tt.manifest,
-				"source": tt.source, "acquired_at": tt.acquiredAt,
-			}
-			modules := []map[string]any{record}
-			if tt.duplicate {
-				modules = append(modules, record)
-			}
-			writeJSON(t, file, map[string]any{"schema": 1, "modules": modules})
-			got, err := readGoRequirements(file, now)
-			if got != nil || err == nil || !strings.HasPrefix(err.Error(), tt.want) {
-				t.Fatalf("requirements = %v, error = %v, want rejection with %q", got, err, tt.want)
-			}
-		})
-	}
 }

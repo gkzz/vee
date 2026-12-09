@@ -1,7 +1,8 @@
-package main
+package staged
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -157,7 +158,7 @@ func (snapshot gitSnapshot) indexID() string {
 		item := snapshot.after[name]
 		fmt.Fprintf(&inventory, "%q %s %s %s\n", name, item.mode, item.oid, item.stage)
 	}
-	return evidenceID([]byte(inventory.String()))
+	return fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(inventory.String())))
 }
 
 func (g gitReader) manifest(value entry, name string) (string, error) {

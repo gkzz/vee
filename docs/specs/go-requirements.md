@@ -4,19 +4,19 @@ Run `vee review --staged --go-evidence FILE` with a prepared local JSON file. Th
 
 ## Local input
 
-Schema 1 contains a `schema` number and a `modules` array. Each record contains `module`, `version`, `go_mod` (the original .mod content as a JSON string), `source` (its origin) and `acquired_at` (an RFC 3339 timestamp). Use a trusted source for the exact version. vee verifies the module directive and computes a SHA-256 identifier for the content. The source and version are supplied by the preparer.
+Schema 1 contains a `schema` number and a `modules` array. Each record contains `module`, `version`, `go_mod` (the original .mod content as a JSON string), `source` (its origin) and `acquired_at` (an RFC 3339 timestamp). The preparer supplies the source and exact version. Use a trusted source.
 
-An unreadable or invalid file leaves the Go check unknown and adds a Go-specific diagnostic. Valid files use canonical module coordinates without duplicates. Each manifest must declare the named module. Use dependency parsing rules for upstream metadata so directives that apply only to the main module do not affect the check. The observed go directive must be valid as written. A missing go directive provides no observed version. Acquisition times must be nonzero and no later than review time. Vulnerability database age limits do not apply to version-specific Go metadata.
+Valid files use canonical module coordinates without duplicates. Each manifest must declare the named module. Use dependency parsing rules for upstream metadata so directives that apply only to the main module do not affect the check. The observed go directive must be valid as written. A missing go directive provides no observed version. Acquisition times must be nonzero and no later than review time. Vulnerability database age limits do not apply to version-specific Go metadata.
 
 ## Review and acceptance
 
-- For each changed supported declaration, look up each applicable endpoint by exact coordinate. Compare two observed directives using Go version ordering, including patch versions. Report increased, unchanged, decreased, or unknown.
+- For each changed supported declaration, look up each applicable endpoint by exact coordinate. Compare two observed directives using [Go version ordering](https://go.dev/doc/toolchain#version), including patch versions. Report increased, unchanged, decreased, or unknown.
 - Compare the target directive to the owning project's staged `go` directive. Report `REVIEW REQUIRED` when the target exceeds it, `PASS` when the staged directive meets it, and `UNKNOWN` when either input is missing. A removal has no target and is not applicable. Unsupported declaration contexts remain unknown. Ambiguous correspondence between added and deleted manifests limits the Go check for those paths. Checks in other manifests can still produce results.
 - Report the observed upstream values and the staged project directive. Label the Go check as advisory in terminal output and explain that advisory checks leave the decision unchanged. The build environment is outside the check.
 - In schema 1 JSON, each change reports its owning manifest in `path` and its dependency in `module`. The change's `go_requirements` object contains `change`, `compatibility` and `reason` codes. It includes `project` when a staged project directive is available.
 - Within `go_requirements`, include `before` and `after` only for available endpoint observations. Each observation contains `source`, `acquired_at` and a SHA-256 `mod_id`. Include `go_version` only when the upstream manifest declares it. An added or removed dependency has no observation for the absent endpoint.
-- Report a Go evidence read or validation error in the optional top-level `go_evidence_error` field. Keep the top-level `decision` and policy `reasons` independent of Go evidence.
-- Preserve the vulnerability result, policy reasons and exit status independently. Go metadata can contribute a result when vulnerability evidence is unavailable.
+- An unreadable or invalid Go evidence file leaves the Go check unknown and adds the optional top-level `go_evidence_error` diagnostic.
+- Go evidence leaves the vulnerability result, policy reasons, decision and exit status unchanged. Go metadata can contribute a result when vulnerability evidence is unavailable.
 - Read local files and the Git snapshots without downloads or writes. Unstaged edits have no effect.
 
 ## Illustrative input
@@ -36,7 +36,15 @@ An unreadable or invalid file leaves the Go check unknown and adds a Go-specific
 }
 ```
 
-Go version ordering follows the [Go toolchain documentation](https://go.dev/doc/toolchain#version). The check uses observed directives. A manifest with no directive leaves the corresponding observation unknown.
+## Implementation and tests
+
+| Step | Source | Tests |
+| --- | --- | --- |
+| Validate local observations | [Go evidence reader](../../internal/evidence/go_requirements.go) | [Invalid inputs](../../internal/evidence/go_requirements_test.go) |
+| Read the owning project's staged directive | [Manifest reader](../../internal/staged/changes.go) | [CLI integration](../../internal/cli/go_requirements_test.go) |
+| Compare directives and report the advisory result | [Comparison](../../internal/review/go_requirements.go), [rendering](../../internal/review/report.go) | [Version ordering and dependency parsing](../../internal/review/go_requirements_test.go), [CLI integration](../../internal/cli/go_requirements_test.go) |
+
+The CLI tests use [local module fixtures](../../internal/cli/testdata/go-requirements).
 
 ## Verification
 

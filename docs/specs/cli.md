@@ -1,6 +1,6 @@
 # CLI proposal
 
-See the [offline vulnerability slice](offline-vuln.md) for the commands currently implemented.
+Current commands and output are documented in the [offline vulnerability slice](offline-vuln.md). See [CLI dispatch](../../internal/cli/cli.go) and [report rendering](../../internal/review/report.go) for the implementation.
 
 ```sh
 vee review --staged
@@ -25,7 +25,7 @@ After comparison, apply the fixed policy over the [required checks](evidence.md#
 | `4` | At least one newly reported finding in a required comparison |
 | `130` | Handled user interrupt |
 
-Fatal failures and user interrupts have their own statuses. When both policy stop reasons apply, return `3` and keep both reasons and all confirmed findings in the report. A failure to capture or parse core inputs, or to determine a bounded review scope, returns `1`. Emit trustworthy partial results when possible. An unresolved target within an identified scope returns `3`.
+When statuses `3` and `4` both apply, return `3` and keep both reasons and all confirmed findings. An unresolved target within an identified scope returns `3`. Emit trustworthy partial results when possible.
 
 With complete required checks, findings that are no longer reported or still reported allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher required Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
 

@@ -1,5 +1,7 @@
 # Evidence contract proposal
 
+The [evidence package](../../internal/evidence) reads [local vulnerability observations](offline-vuln.md#evidence-format) and [Go requirement evidence](go-requirements.md#local-input).
+
 ## Coverage and provenance
 
 Coverage is independent of findings. Complete means every expected item within the stated scope was covered. Partial retains usable results alongside omissions. Failed means collection was attempted but produced no usable result for that scope. NotChecked records an explicit skip or missing prerequisite. Record the subject and snapshot identity. Record the provider and its version. Include the source or dataset identity and retrieval time. Record coverage and its reason. Track freshness separately and show the observation date. Preserve concrete causes such as `database_missing`, `version_unmapped`, `scan_timeout`, and `package_not_reported`.

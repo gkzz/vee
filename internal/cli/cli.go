@@ -1,0 +1,126 @@
+// Package cli handles vee's command-line arguments, output, and exit status.
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/review"
+)
+
+const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE]\n       vee sync --from FILE [--evidence FILE]"
+
+type options struct {
+	command        string
+	evidenceFile   string
+	source         string
+	format         string
+	goEvidenceFile string
+	staged         bool
+}
+
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.Time) int {
+	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+		if _, err := fmt.Fprintln(stdout, usage); err != nil {
+			return 1
+		}
+		return 0
+	}
+
+	opts, err := parseOptions(args, stderr)
+	if err == flag.ErrHelp {
+		return 0
+	}
+	if err != nil {
+		return 2
+	}
+	if opts.evidenceFile == "" {
+		config, err := os.UserConfigDir()
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		opts.evidenceFile = filepath.Join(config, "vee", "evidence.json")
+	}
+
+	if opts.command == "sync" {
+		return runSync(ctx, opts, stderr, now)
+	}
+	return runReview(ctx, opts, stdout, stderr, now)
+}
+
+func parseOptions(args []string, stderr io.Writer) (options, error) {
+	var opts options
+	invalid := errors.New("invalid arguments")
+	if len(args) == 0 || (args[0] != "review" && args[0] != "sync") {
+		fmt.Fprintln(stderr, usage)
+		return opts, invalid
+	}
+	opts.command = args[0]
+	flags := flag.NewFlagSet(opts.command, flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { fmt.Fprintln(stderr, usage) }
+	flags.StringVar(&opts.evidenceFile, "evidence", "", "trusted local evidence file")
+	if opts.command == "sync" {
+		flags.StringVar(&opts.source, "from", "", "prepared evidence file to import")
+	} else {
+		flags.StringVar(&opts.goEvidenceFile, "go-evidence", "", "trusted local Go requirement evidence file")
+		flags.StringVar(&opts.format, "format", "text", "output format (text or json)")
+		flags.BoolVar(&opts.staged, "staged", false, "review staged changes")
+	}
+	if err := flags.Parse(args[1:]); err != nil {
+		return opts, err
+	}
+	if flags.NArg() != 0 {
+		flags.Usage()
+		return opts, invalid
+	}
+	switch opts.command {
+	case "sync":
+		if opts.source != "" {
+			return opts, nil
+		}
+	case "review":
+		if opts.staged && (opts.format == "text" || opts.format == "json") {
+			return opts, nil
+		}
+	}
+	flags.Usage()
+	return opts, invalid
+}
+
+func runSync(ctx context.Context, opts options, stderr io.Writer, now time.Time) int {
+	err := evidence.Install(ctx, opts.source, opts.evidenceFile, now)
+	switch {
+	case err == nil:
+		return 0
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
+		return 130
+	default:
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+}
+
+func runReview(ctx context.Context, opts options, stdout, stderr io.Writer, now time.Time) int {
+	result, status, err := review.Run(ctx, opts.evidenceFile, opts.goEvidenceFile, now)
+	if ctx.Err() != nil {
+		return 130
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if err := review.Print(stdout, opts.format, result); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return status
+}

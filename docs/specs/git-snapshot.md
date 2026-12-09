@@ -1,5 +1,11 @@
 # Read-only Git snapshot proposal
 
+The current CLI resolves relative `GIT_INDEX_FILE` paths from the worktree root, including when invoked from a subdirectory. See [Git index selection](offline-vuln.md#git-index-selection).
+
+[Git capture](../../internal/staged/git.go) · [Manifest comparison and revalidation](../../internal/staged/changes.go) · [Index tests](../../internal/cli/git_test.go)
+
+## Proposed snapshot capture
+
 Resolve the worktree root from the invocation directory and run all snapshot Git reads from that root. Require a worktree and preserve Git’s effective index selection before changing directories. In particular, anchor a relative `GIT_INDEX_FILE` to the original invocation directory. Use repository-relative paths throughout. This keeps manifests across the repository in scope when vee runs from a subdirectory.
 
 Resolve HEAD to its exact commit and tree once. A verified unborn branch uses an empty baseline. Broken or unavailable objects are errors. List tree entries with `git ls-tree -r -z` and capture the active index using `git ls-files --stage -z`. Honor the index selected by Git for a partial commit or linked worktree. Read regular manifest blobs by validated object ID with `git cat-file`. Use one captured index inventory. Record the digest algorithm and list relevant paths with their modes and IDs in canonical order. Missing captured objects stop core analysis.
