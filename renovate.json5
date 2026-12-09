@@ -6,6 +6,8 @@
     "github>gkzz/renovate-config:renovate.json5",
     // Track gh-actions-lock versions pinned in workflow install commands.
     "github>gkzz/renovate-config:actions-lock",
+    // Apply the shared Node.js update rules to the mise pin.
+    "github>gkzz/renovate-config:node-preset.json5",
     // Apply the shared Go module update rules, including go mod tidy and review notes.
     "github>gkzz/renovate-config:go-preset.json5",
   ],
