@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gkzz/vee/internal/review"
+	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestReviewManifestMoves(t *testing.T) {
@@ -130,6 +132,12 @@ func TestReviewManifestMoves(t *testing.T) {
 			if tc.duplicate || tc.hidden || tc.nonregular || tc.unknownIdentity {
 				if status != 3 || got.Decision != "BLOCK" || len(got.ManifestMoves) != 0 {
 					t.Fatalf("review = %+v, status %d", got, status)
+				}
+				if tc.unknownIdentity {
+					want := []staged.ManifestCause{{Reason: "unknown_module_identity", BeforePaths: []string{"other/go.mod"}, AfterPaths: []string{"other/go.mod"}}}
+					if len(got.ManifestConflicts) != 1 || !reflect.DeepEqual(got.ManifestConflicts[0].Causes, want) {
+						t.Fatalf("manifest conflicts = %+v, want causes %+v", got.ManifestConflicts, want)
+					}
 				}
 				if tc.hidden || tc.nonregular {
 					if len(got.Changes) != 2 {

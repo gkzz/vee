@@ -30,17 +30,18 @@ type Change struct {
 }
 
 type Report struct {
-	ManifestMoves   []staged.ManifestMove `json:"manifest_moves,omitempty"`
-	GoEvidenceError string                `json:"go_evidence_error,omitempty"`
-	Schema          int                   `json:"schema"`
-	Head            string                `json:"head,omitempty"`
-	Index           string                `json:"index"`
-	EvaluatedAt     time.Time             `json:"evaluated_at"`
-	Evidence        *evidence.Provenance  `json:"evidence,omitempty"`
-	EvidenceID      string                `json:"evidence_id,omitempty"`
-	Changes         []Change              `json:"changes"`
-	Reasons         []string              `json:"reasons"`
-	Decision        string                `json:"decision"`
+	ManifestMoves     []staged.ManifestMove     `json:"manifest_moves,omitempty"`
+	ManifestConflicts []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
+	GoEvidenceError   string                    `json:"go_evidence_error,omitempty"`
+	Schema            int                       `json:"schema"`
+	Head              string                    `json:"head,omitempty"`
+	Index             string                    `json:"index"`
+	EvaluatedAt       time.Time                 `json:"evaluated_at"`
+	Evidence          *evidence.Provenance      `json:"evidence,omitempty"`
+	EvidenceID        string                    `json:"evidence_id,omitempty"`
+	Changes           []Change                  `json:"changes"`
+	Reasons           []string                  `json:"reasons"`
+	Decision          string                    `json:"decision"`
 }
 
 func Print(writer io.Writer, format string, result Report) error {
@@ -59,6 +60,13 @@ func Print(writer io.Writer, format string, result Report) error {
 	}
 	for _, move := range result.ManifestMoves {
 		fmt.Fprintf(&text, "Manifest move %q → %q (module declaration %q)\n", move.BeforePath, move.AfterPath, move.Module)
+	}
+	for _, conflict := range result.ManifestConflicts {
+		fmt.Fprintf(&text, "Ambiguous manifest correspondence for %q: HEAD %q → index %q\n",
+			conflict.Module, conflict.BeforePaths, conflict.AfterPaths)
+		for _, cause := range conflict.Causes {
+			fmt.Fprintf(&text, "  %s (HEAD %q, index %q)\n", cause.Reason, cause.BeforePaths, cause.AfterPaths)
+		}
 	}
 	hasAdvisory := false
 	for _, item := range result.Changes {

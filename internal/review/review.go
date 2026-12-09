@@ -33,6 +33,7 @@ func Run(ctx context.Context, evidenceFile, goEvidenceFile string, now time.Time
 	result.Changes = prepareChanges(stagedChanges.Requirements)
 	result.Reasons = stagedChanges.Reasons
 	result.ManifestMoves = stagedChanges.ManifestMoves
+	result.ManifestConflicts = stagedChanges.ManifestConflicts
 	vulnerabilities := loadVulnerabilities(&result, evidenceFile, now)
 	requirements := loadGoRequirements(&result, goEvidenceFile, now)
 	status := evaluateChanges(&result, vulnerabilities, requirements)

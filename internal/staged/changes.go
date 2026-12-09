@@ -23,10 +23,11 @@ type RequirementChange struct {
 }
 
 type Changes struct {
-	Head, Index   string
-	Requirements  []RequirementChange
-	Reasons       []string
-	ManifestMoves []ManifestMove
+	Head, Index       string
+	Requirements      []RequirementChange
+	Reasons           []string
+	ManifestMoves     []ManifestMove
+	ManifestConflicts []ManifestConflict
 
 	reader   gitReader
 	snapshot gitSnapshot
@@ -47,7 +48,9 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 		reader:   reader,
 		snapshot: snapshot,
 	}
-	changes.Requirements, changes.Reasons, changes.ManifestMoves, err = compareManifests(reader, snapshot)
+	requirements, reasons, matches, err := compareManifests(reader, snapshot)
+	changes.Requirements, changes.Reasons = requirements, reasons
+	changes.ManifestMoves, changes.ManifestConflicts = matches.moves, matches.conflicts
 	return changes, err
 }
 
@@ -64,7 +67,7 @@ func (changes Changes) RevalidationIssue() string {
 	}
 }
 
-func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, []string, []ManifestMove, error) {
+func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, []string, manifestMatches, error) {
 	result := []RequirementChange{}
 	reasons := []string{}
 	workspace := false
@@ -75,14 +78,20 @@ func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, [
 	}
 	changed := strings.Split(snapshot.changed, "\x00")
 	reader := manifestReader{g, make(map[string]*modfile.File)}
-	moves, ambiguous, err := matchManifestMoves(reader, snapshot, changed)
+	matches, err := matchManifestMoves(reader, snapshot, changed)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, manifestMatches{}, err
 	}
 	from, moved := make(map[string]string), make(map[string]bool)
-	for _, move := range moves {
+	for _, move := range matches.moves {
 		from[move.AfterPath] = move.BeforePath
 		moved[move.BeforePath] = true
+	}
+	ambiguous := make(map[string]bool)
+	for _, conflict := range matches.conflicts {
+		for _, name := range slices.Concat(conflict.BeforePaths, conflict.AfterPaths) {
+			ambiguous[name] = true
+		}
 	}
 	for _, name := range changed {
 		if path.Base(name) == "go.work" {
@@ -98,11 +107,11 @@ func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, [
 		before, after := snapshot.before[oldPath], snapshot.after[name]
 		beforeManifest, err := readManifest(reader, snapshot.before, oldPath)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, manifestMatches{}, err
 		}
 		afterManifest, err := readManifest(reader, snapshot.after, name)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, manifestMatches{}, err
 		}
 		if beforeManifest.nonRegular {
 			reasons = append(reasons, "unsupported_manifest: "+oldPath)
@@ -137,7 +146,7 @@ func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, [
 	if len(ambiguous) != 0 {
 		reasons = append(reasons, AmbiguousCorrespondence)
 	}
-	return result, reasons, moves, nil
+	return result, reasons, matches, nil
 }
 
 type manifestDeclarations struct {
@@ -152,7 +161,7 @@ func readManifest(reader manifestReader, inventory map[string]entry, name string
 	result := manifestDeclarations{versions: make(map[string]string)}
 	value := inventory[name]
 	if value.mode == "" {
-		result.obscured = obscured(inventory, name)
+		result.obscured = obscuringPath(inventory, name) != ""
 		return result, nil
 	}
 	if !value.regular() {
