@@ -17,13 +17,16 @@ import (
 
 func TestReviewManifestMoves(t *testing.T) {
 	for _, tc := range []struct {
-		name                                           string
-		otherManifest                                  string
-		unknownIdentity                                bool
-		pure, duplicate, hidden, nonregular, workspace bool
+		name                                     string
+		otherManifest                            string
+		unknownIdentity                          bool
+		unchangedDependencies                    bool
+		projectGo                                string
+		duplicate, hidden, nonregular, workspace bool
 	}{
-		{name: "pure move", pure: true},
-		{name: "pure move in workspace", pure: true, workspace: true},
+		{name: "pure move", unchangedDependencies: true, projectGo: "1.23.0"},
+		{name: "move with project Go directive change", unchangedDependencies: true},
+		{name: "pure move in workspace", unchangedDependencies: true, projectGo: "1.23.0", workspace: true},
 		{name: "upgrade"},
 		{name: "unrelated malformed requirement", otherManifest: "module example.org/other\nrequire malformed\n"},
 		{name: "unrelated malformed requirement block", otherManifest: "require (\n malformed\n)\nmodule (\n require // module path\n)\n"},
@@ -78,10 +81,14 @@ func TestReviewManifestMoves(t *testing.T) {
 				testGit(t, "add", "old/go.mod")
 			}
 			next := "v1.1.0"
-			if tc.pure {
+			if tc.unchangedDependencies {
 				next = "v1.0.0"
 			}
-			writeFile(t, "new/go.mod", []byte(app+"1.24.0"+req+next+"\n"))
+			projectGo := tc.projectGo
+			if projectGo == "" {
+				projectGo = "1.24.0"
+			}
+			writeFile(t, "new/go.mod", []byte(app+projectGo+req+next+"\n"))
 			testGit(t, "add", "new/go.mod")
 			if tc.unknownIdentity {
 				if err := os.Mkdir("third", 0700); err != nil {
@@ -106,7 +113,7 @@ func TestReviewManifestMoves(t *testing.T) {
 			}
 			index := read(filepath.Join(repo, ".git", "index"))
 			vulnFile, goFile := filepath.Join(repo, "vuln.json"), filepath.Join(repo, "go.json")
-			if !tc.pure {
+			if !tc.unchangedDependencies {
 				writeFile(t, vulnFile, []byte(`{"schema":1,"source":"fixture","provider_version":"1","dataset":"fixture","dataset_updated_at":"2026-12-08T00:00:00Z","generated_at":"2026-12-08T00:00:00Z","targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[{"id":"EXAMPLE-1"}]},{"module":"example.org/lib","version":"v1.1.0","findings":[{"id":"EXAMPLE-1"}]}]}`))
 				writeFile(t, goFile, []byte(`{"schema":1,"modules":[{"module":"example.org/lib","version":"v1.1.0","go_mod":"module example.org/lib\n\ngo 1.25.0\n","source":"fixture","acquired_at":"2026-12-08T00:00:00Z"}]}`))
 			}
@@ -183,9 +190,9 @@ func TestReviewManifestMoves(t *testing.T) {
 			if status != 0 || !strings.Contains(stdout.String(), `"old/go.mod" → "new/go.mod"`) {
 				t.Fatalf("text report = %q, status %d, stderr %q", stdout.String(), status, stderr.String())
 			}
-			if tc.pure {
+			if tc.unchangedDependencies {
 				if len(got.Changes) != 0 || got.Evidence != nil {
-					t.Fatalf("pure move triggered dependency checks: %+v", got)
+					t.Fatalf("move with unchanged dependencies triggered dependency checks: %+v", got)
 				}
 				return
 			}

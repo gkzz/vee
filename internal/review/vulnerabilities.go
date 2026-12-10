@@ -15,9 +15,17 @@ func evaluateVulnerabilities(item *Change, targets map[evidence.Coordinate]evide
 		return
 	}
 	if item.observeAmbiguous {
-		item.BeforeFindings = targets[evidence.Coordinate{Module: item.Module, Version: item.Before}].Findings
-		item.AfterFindings = targets[evidence.Coordinate{Module: item.Module, Version: item.After}].Findings
 		item.Result, item.Reason = "UNKNOWN", staged.AmbiguousCorrespondence
+		if unavailable != "" {
+			item.EvidenceReason = unavailable
+			return
+		}
+		before, hasBefore := targets[evidence.Coordinate{Module: item.Module, Version: item.Before}]
+		after, hasAfter := targets[evidence.Coordinate{Module: item.Module, Version: item.After}]
+		item.BeforeFindings, item.AfterFindings = before.Findings, after.Findings
+		if (item.Before != "" && !hasBefore) || (item.After != "" && !hasAfter) {
+			item.EvidenceReason = "observation_missing"
+		}
 		return
 	}
 	if item.After == "" {

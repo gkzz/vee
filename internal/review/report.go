@@ -21,6 +21,7 @@ type Change struct {
 	Scanner           string               `json:"scanner"`
 	Result            string               `json:"result"`
 	Reason            string               `json:"reason"`
+	EvidenceReason    string               `json:"evidence_reason,omitempty"`
 	BeforeFindings    []evidence.Finding   `json:"before_findings,omitempty"`
 	AfterFindings     []evidence.Finding   `json:"after_findings,omitempty"`
 	Introduced        []evidence.Finding   `json:"introduced,omitempty"`
@@ -71,6 +72,9 @@ func Print(writer io.Writer, format string, result Report) error {
 	hasAdvisory := false
 	for _, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
+		if item.EvidenceReason != "" {
+			fmt.Fprintf(&text, "  Evidence (%s)\n", item.EvidenceReason)
+		}
 		for _, advisory := range item.Introduced {
 			fmt.Fprintf(&text, "  Newly reported %q %q\n", advisory.ID, advisory.URL)
 		}
