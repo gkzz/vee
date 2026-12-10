@@ -195,7 +195,7 @@ func TestReviewGoRequirements(t *testing.T) {
 		"go_requirement_increased", "PASS", "project_go_meets_requirement")
 }
 
-func TestReviewGoRequirementsWithUnrelatedManifestCorrespondence(t *testing.T) {
+func TestReviewGoRequirementsWithIndependentManifestChanges(t *testing.T) {
 	repo := testRepository(t)
 	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
 	writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.23.0\n"))
@@ -204,7 +204,7 @@ func TestReviewGoRequirementsWithUnrelatedManifestCorrespondence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	writeFile(t, "old/go.mod", []byte("module example.org/old\n\ngo 1.23.0\n"))
+	writeFile(t, "old/go.mod", []byte("module example.org/old\n\ngo 1.23.0\n\nrequire example.org/retired v1.0.0\n"))
 	testGit(t, "add", "go.mod", "old/go.mod")
 	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline manifests")
 	writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.23.0\n\nrequire example.org/lib v1.0.0\n"))
@@ -217,14 +217,16 @@ func TestReviewGoRequirementsWithUnrelatedManifestCorrespondence(t *testing.T) {
 	vulnFile := filepath.Join(repo, "vuln-evidence.json")
 	writeFile(t, vulnFile, []byte(`{"schema":1,"source":"fixture","provider_version":"1","dataset":"fixture","dataset_updated_at":"2026-12-08T00:00:00Z","generated_at":"2026-12-08T00:00:00Z","targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[]}]}`))
 	result, status, err := review.Run(context.Background(), vulnFile, goFile, now)
-	if err != nil || status != 3 || result.Decision != "BLOCK" || len(result.Reasons) != 1 ||
-		result.Reasons[0] != "unsupported_manifest_correspondence" || len(result.Changes) != 2 {
+	if err != nil || status != 0 || result.Decision != "ALLOW" || len(result.Reasons) != 0 || len(result.Changes) != 3 {
 		t.Fatalf("review = %+v, %d, %v", result, status, err)
 	}
 	for _, item := range result.Changes {
-		status, reason := "UNKNOWN", "unsupported_target"
-		if item.Path == "go.mod" {
-			status, reason = "REVIEW REQUIRED", "project_go_too_low"
+		status, reason := "REVIEW REQUIRED", "project_go_too_low"
+		if item.Path == "old/go.mod" {
+			status, reason = "NOT APPLICABLE", "requirement_removed"
+			if item.Result != "PASS" || item.Before != "v1.0.0" || item.After != "" {
+				t.Errorf("independent removal = %+v", item)
+			}
 		}
 		if check := item.GoRequirements; check == nil || check.Compatibility != status || check.Reason != reason {
 			t.Errorf("%s Go check = %+v, want %s (%s)", item.Path, check, status, reason)

@@ -61,6 +61,10 @@ func (g gitReader) read(args ...string) (string, error) {
 
 type entry struct{ mode, oid, stage string }
 
+func (value entry) regular() bool {
+	return value.mode == "100644" || value.mode == "100755"
+}
+
 type gitSnapshot struct {
 	head          string
 	before, after map[string]entry
@@ -78,19 +82,38 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 		if !found || len(fields) != 3 {
 			return nil, fmt.Errorf("invalid Git inventory")
 		}
-		if path.Base(name) != "go.mod" && path.Base(name) != "go.work" && fields[0] != "160000" && fields[0] != "120000" {
-			continue
-		}
 		value := entry{mode: fields[0], oid: fields[2]}
 		if staged {
 			value.oid, value.stage = fields[1], fields[2]
-			if value.stage != "0" {
+			if value.stage != "0" && reviewEntry(name, value) {
 				return nil, fmt.Errorf("unmerged path %q", name)
 			}
 		}
 		entries[name] = value
 	}
 	return entries, nil
+}
+
+func reviewEntry(name string, value entry) bool {
+	base := path.Base(name)
+	return base == "go.mod" || base == "go.work" || value.mode == "160000" || value.mode == "120000"
+}
+
+// Keep ordinary files only if they occupy a parent path of a manifest on
+// the opposite side. Unrelated file changes are outside snapshot revalidation.
+func retainManifestAncestors(inventory, opposite map[string]entry) {
+	ancestors := make(map[string]bool)
+	for name := range opposite {
+		if path.Base(name) != "go.mod" {
+			continue
+		}
+		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+			ancestors[parent] = true
+		}
+	}
+	maps.DeleteFunc(inventory, func(name string, value entry) bool {
+		return !reviewEntry(name, value) && !ancestors[name]
+	})
 }
 
 func (g gitReader) capture() (gitSnapshot, error) {
@@ -133,20 +156,27 @@ func (g gitReader) capture() (gitSnapshot, error) {
 	if err != nil {
 		return snapshot, err
 	}
+	changedPaths := strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00")
 	visible := make(map[string]bool)
-
-	for _, name := range strings.Split(changed, "\x00") {
-		_, before := snapshot.before[name]
-		_, after := snapshot.after[name]
-		if before || after {
-			visible[name] = true
-			snapshot.changed += name + "\x00"
+	for _, name := range changedPaths {
+		visible[name] = true
+	}
+	for name, value := range snapshot.after {
+		if snapshot.before[name].mode == "" && !visible[name] && value.stage == "0" {
+			// The cached diff hides intent-to-add entries.
+			delete(snapshot.after, name)
 		}
 	}
-	for name := range snapshot.after {
-		if snapshot.before[name].mode == "" && !visible[name] {
-			// The cached diff hides intent-to-add entries, including symlinks.
-			delete(snapshot.after, name)
+	retainManifestAncestors(snapshot.before, snapshot.after)
+	retainManifestAncestors(snapshot.after, snapshot.before)
+	for _, name := range slices.Sorted(maps.Keys(snapshot.after)) {
+		if snapshot.after[name].stage != "0" {
+			return snapshot, fmt.Errorf("unmerged path %q", name)
+		}
+	}
+	for _, name := range changedPaths {
+		if snapshot.before[name].mode != "" || snapshot.after[name].mode != "" {
+			snapshot.changed += name + "\x00"
 		}
 	}
 	return snapshot, nil
@@ -165,7 +195,7 @@ func (g gitReader) manifest(value entry, name string) (string, error) {
 	if value.mode == "" {
 		return "", nil
 	}
-	if value.mode != "100644" && value.mode != "100755" {
+	if !value.regular() {
 		return "", fmt.Errorf("non-regular manifest %q", name)
 	}
 	return g.read("cat-file", "blob", value.oid)

@@ -19,12 +19,15 @@ type RequirementChange struct {
 	ProjectGo          string
 	Unsupported        bool
 	GoCheckUnsupported bool
+	ObserveAmbiguous   bool
 }
 
 type Changes struct {
-	Head, Index  string
-	Requirements []RequirementChange
-	Reasons      []string
+	Head, Index       string
+	Requirements      []RequirementChange
+	Reasons           []string
+	ManifestMoves     []ManifestMove
+	ManifestConflicts []ManifestConflict
 
 	reader   gitReader
 	snapshot gitSnapshot
@@ -45,7 +48,9 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 		reader:   reader,
 		snapshot: snapshot,
 	}
-	changes.Requirements, changes.Reasons, err = compareManifests(reader, snapshot)
+	requirements, reasons, matches, err := compareManifests(reader, snapshot)
+	changes.Requirements, changes.Reasons = requirements, reasons
+	changes.ManifestMoves, changes.ManifestConflicts = matches.moves, matches.conflicts
 	return changes, err
 }
 
@@ -62,7 +67,7 @@ func (changes Changes) RevalidationIssue() string {
 	}
 }
 
-func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, []string, error) {
+func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, []string, manifestMatches, error) {
 	result := []RequirementChange{}
 	reasons := []string{}
 	workspace := false
@@ -71,33 +76,51 @@ func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, [
 			workspace = workspace || path.Base(name) == "go.work"
 		}
 	}
-	removed, added := false, false
-	for _, name := range strings.Split(snapshot.changed, "\x00") {
+	changed := strings.Split(snapshot.changed, "\x00")
+	reader := manifestReader{g, make(map[string]*modfile.File)}
+	matches, err := matchManifestMoves(reader, snapshot, changed)
+	if err != nil {
+		return nil, nil, manifestMatches{}, err
+	}
+	from, moved := make(map[string]string), make(map[string]bool)
+	for _, move := range matches.moves {
+		from[move.AfterPath] = move.BeforePath
+		moved[move.BeforePath] = true
+	}
+	ambiguous := make(map[string]bool)
+	for _, conflict := range matches.conflicts {
+		for _, name := range slices.Concat(conflict.BeforePaths, conflict.AfterPaths) {
+			ambiguous[name] = true
+		}
+	}
+	for _, name := range changed {
 		if path.Base(name) == "go.work" {
 			reasons = append(reasons, "unsupported_workspace_change: "+name)
 		}
-		if path.Base(name) != "go.mod" {
+		if path.Base(name) != "go.mod" || moved[name] {
 			continue
 		}
-		before, after := snapshot.before[name], snapshot.after[name]
-		removed = removed || after.mode == ""
-		added = added || before.mode == ""
-		beforeManifest, err := readManifest(g, snapshot.before, name)
+		oldPath := name
+		if source, ok := from[name]; ok {
+			oldPath = source
+		}
+		before, after := snapshot.before[oldPath], snapshot.after[name]
+		beforeManifest, err := readManifest(reader, snapshot.before, oldPath)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, manifestMatches{}, err
 		}
-		afterManifest, err := readManifest(g, snapshot.after, name)
+		afterManifest, err := readManifest(reader, snapshot.after, name)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, manifestMatches{}, err
 		}
-
-		// Keep one reason per non-regular side, in HEAD then index order.
-		for _, manifest := range []manifestDeclarations{beforeManifest, afterManifest} {
-			if manifest.nonRegular {
-				reasons = append(reasons, "unsupported_manifest: "+name)
-			}
+		if beforeManifest.nonRegular {
+			reasons = append(reasons, "unsupported_manifest: "+oldPath)
 		}
-		unsupported := beforeManifest.unsupported || afterManifest.unsupported
+		if afterManifest.nonRegular {
+			reasons = append(reasons, "unsupported_manifest: "+name)
+		}
+		unsupportedDeclaration := beforeManifest.unsupported || afterManifest.unsupported
+		unsupported := unsupportedDeclaration || (workspace && oldPath != name) || beforeManifest.obscured || afterManifest.obscured
 		if before.mode != "" && after.mode != "" && beforeManifest.owner != afterManifest.owner {
 			reasons = append(reasons, "unsupported_module_identity_change: "+name)
 			unsupported = true
@@ -112,24 +135,18 @@ func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, [
 			if old == next {
 				continue
 			}
-			item := RequirementChange{
+			result = append(result, RequirementChange{
 				Path: name, Module: key, Before: old, After: next, ProjectGo: afterManifest.goVersion,
 				Unsupported:        workspace || unsupported,
-				GoCheckUnsupported: beforeManifest.nonRegular || afterManifest.nonRegular,
-			}
-			result = append(result, item)
+				GoCheckUnsupported: beforeManifest.nonRegular || afterManifest.nonRegular || ambiguous[name],
+				ObserveAmbiguous:   ambiguous[name] && !workspace && !unsupportedDeclaration,
+			})
 		}
 	}
-	if removed && added {
-		reasons = append(reasons, "unsupported_manifest_correspondence")
-		for i := range result {
-			item := &result[i]
-			if snapshot.before[item.Path].mode == "" || snapshot.after[item.Path].mode == "" {
-				item.GoCheckUnsupported = true
-			}
-		}
+	if len(ambiguous) != 0 {
+		reasons = append(reasons, AmbiguousCorrespondence)
 	}
-	return result, reasons, nil
+	return result, reasons, matches, nil
 }
 
 type manifestDeclarations struct {
@@ -137,31 +154,22 @@ type manifestDeclarations struct {
 	versions         map[string]string
 	unsupported      bool
 	nonRegular       bool
+	obscured         bool
 }
 
-func readManifest(g gitReader, inventory map[string]entry, name string) (manifestDeclarations, error) {
+func readManifest(reader manifestReader, inventory map[string]entry, name string) (manifestDeclarations, error) {
 	result := manifestDeclarations{versions: make(map[string]string)}
 	value := inventory[name]
 	if value.mode == "" {
-		// An ancestor symlink or submodule can hide the manifest on this side.
-		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
-			if inventory[parent].mode != "" {
-				result.unsupported = true
-				break
-			}
-		}
+		result.obscured = obscuringPath(inventory, name) != ""
 		return result, nil
 	}
-	if value.mode != "100644" && value.mode != "100755" {
+	if !value.regular() {
 		result.nonRegular = true
 		return result, nil
 	}
 
-	raw, err := g.manifest(value, name)
-	if err != nil {
-		return result, err
-	}
-	manifest, err := declarations(raw, name)
+	manifest, err := reader.parse(value, name)
 	if err != nil {
 		return result, err
 	}
@@ -189,6 +197,9 @@ func declarations(raw, name string) (*modfile.File, error) {
 	}
 	if manifest.Module == nil {
 		return nil, fmt.Errorf("module directive missing in %q", name)
+	}
+	if manifest.Module.Mod.Path == "" {
+		return nil, fmt.Errorf("empty module path in %q", name)
 	}
 	return manifest, nil
 }

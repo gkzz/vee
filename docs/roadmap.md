@@ -13,7 +13,7 @@ vee complements dependency update tools and vulnerability scanners. It reviews v
 Implemented for supported Go declarations.
 
 - Compare HEAD and the Git index without writing to either.
-- Detect Go dependency declaration changes.
+- Detect Go dependency declaration changes and match unique manifest moves by module declaration ([#10](https://github.com/gkzz/vee/issues/10)).
 - Import local vulnerability evidence and apply policy to advisory changes.
 - Produce deterministic terminal and JSON reports from prepared evidence offline.
 
@@ -26,7 +26,7 @@ Implemented for supported changed declarations with prepared local metadata.
 - Show unavailable metadata and preserve independent vulnerability and Go results.
 - Exercise the workflow with local fixtures from [published Go module versions](specs/go-requirements.md#verification).
 
-Remaining work includes automatic acquisition of upstream Go module metadata and manifest correspondence improvements ([#10](https://github.com/gkzz/vee/issues/10)). Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-policy).
+Remaining work includes automatic acquisition of upstream Go module metadata. Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-policy).
 
 ### Phase 2 — Release metadata
 
@@ -56,7 +56,6 @@ Remaining work includes automatic acquisition of upstream Go module metadata and
 
 ## Engineering backlog
 
-- Refine manifest correspondence detection by module identity ([#10](https://github.com/gkzz/vee/issues/10)).
 - Bound Git output, manifest size, and command duration.
 - Improve supported declaration contexts and regression coverage.
 

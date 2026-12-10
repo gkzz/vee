@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/staged"
 )
 
 type Change struct {
+	observeAmbiguous  bool
 	GoRequirements    *GoRequirementReview `json:"go_requirements,omitempty"`
 	Path              string               `json:"path"`
 	Module            string               `json:"module"`
@@ -19,6 +21,7 @@ type Change struct {
 	Scanner           string               `json:"scanner"`
 	Result            string               `json:"result"`
 	Reason            string               `json:"reason"`
+	EvidenceReason    string               `json:"evidence_reason,omitempty"`
 	BeforeFindings    []evidence.Finding   `json:"before_findings,omitempty"`
 	AfterFindings     []evidence.Finding   `json:"after_findings,omitempty"`
 	Introduced        []evidence.Finding   `json:"introduced,omitempty"`
@@ -28,16 +31,18 @@ type Change struct {
 }
 
 type Report struct {
-	GoEvidenceError string               `json:"go_evidence_error,omitempty"`
-	Schema          int                  `json:"schema"`
-	Head            string               `json:"head,omitempty"`
-	Index           string               `json:"index"`
-	EvaluatedAt     time.Time            `json:"evaluated_at"`
-	Evidence        *evidence.Provenance `json:"evidence,omitempty"`
-	EvidenceID      string               `json:"evidence_id,omitempty"`
-	Changes         []Change             `json:"changes"`
-	Reasons         []string             `json:"reasons"`
-	Decision        string               `json:"decision"`
+	ManifestMoves     []staged.ManifestMove     `json:"manifest_moves,omitempty"`
+	ManifestConflicts []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
+	GoEvidenceError   string                    `json:"go_evidence_error,omitempty"`
+	Schema            int                       `json:"schema"`
+	Head              string                    `json:"head,omitempty"`
+	Index             string                    `json:"index"`
+	EvaluatedAt       time.Time                 `json:"evaluated_at"`
+	Evidence          *evidence.Provenance      `json:"evidence,omitempty"`
+	EvidenceID        string                    `json:"evidence_id,omitempty"`
+	Changes           []Change                  `json:"changes"`
+	Reasons           []string                  `json:"reasons"`
+	Decision          string                    `json:"decision"`
 }
 
 func Print(writer io.Writer, format string, result Report) error {
@@ -54,14 +59,34 @@ func Print(writer io.Writer, format string, result Report) error {
 			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
 		}
 	}
+	for _, move := range result.ManifestMoves {
+		fmt.Fprintf(&text, "Manifest move %q → %q (module declaration %q)\n", move.BeforePath, move.AfterPath, move.Module)
+	}
+	for _, conflict := range result.ManifestConflicts {
+		fmt.Fprintf(&text, "Ambiguous manifest correspondence for %q: HEAD %q → index %q\n",
+			conflict.Module, conflict.BeforePaths, conflict.AfterPaths)
+		for _, cause := range conflict.Causes {
+			fmt.Fprintf(&text, "  %s (HEAD %q, index %q)\n", cause.Reason, cause.BeforePaths, cause.AfterPaths)
+		}
+	}
 	hasAdvisory := false
 	for _, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
+		if item.EvidenceReason != "" {
+			fmt.Fprintf(&text, "  Evidence (%s)\n", item.EvidenceReason)
+		}
 		for _, advisory := range item.Introduced {
 			fmt.Fprintf(&text, "  Newly reported %q %q\n", advisory.ID, advisory.URL)
 		}
 		for _, advisory := range item.Resolved {
 			fmt.Fprintf(&text, "  No longer reported %q %q\n", advisory.ID, advisory.URL)
+		}
+		if item.Reason == staged.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
+			fmt.Fprint(&text, "  Advisories observed at baseline")
+			for _, advisory := range item.BeforeFindings {
+				fmt.Fprintf(&text, " %q", advisory.ID)
+			}
+			fmt.Fprintln(&text)
 		}
 		if len(item.AfterFindings) > len(item.Introduced) {
 			fmt.Fprint(&text, "  Advisories observed at target")
