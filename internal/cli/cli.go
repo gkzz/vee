@@ -15,7 +15,7 @@ import (
 	"github.com/gkzz/vee/internal/review"
 )
 
-const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE]\n       vee sync --from FILE [--evidence FILE]"
+const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE"
 
 type options struct {
 	command        string
@@ -32,6 +32,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 			return 1
 		}
 		return 0
+	}
+
+	if len(args) >= 2 && args[0] == "evidence" && args[1] == "go" {
+		return runGoAcquisition(ctx, args[2:], stderr, now, nil)
 	}
 
 	opts, err := parseOptions(args, stderr)
