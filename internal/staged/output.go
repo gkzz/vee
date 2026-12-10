@@ -9,7 +9,7 @@ import (
 )
 
 // EvidenceDestination resolves the output parent and prevents writes to the
-// worktree, Git metadata directories and a separately configured index.
+// worktree, Git metadata directories, the index and its lock.
 func (changes Changes) EvidenceDestination(destination string) (string, error) {
 	parent, name := filepath.Split(destination)
 	switch name {
@@ -59,32 +59,64 @@ func (changes Changes) EvidenceDestination(destination string) (string, error) {
 		}
 		index = strings.TrimSuffix(value, "\n")
 	}
-	indexInfo, indexErr := os.Stat(index)
+	indexInfo, err := os.Lstat(index)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	// Git can use the symlink target for both the index and its lock, even
+	// when the target is missing.
+	if indexInfo != nil && indexInfo.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("Git index must not be a symlink during Go evidence acquisition")
+	}
 	outputInfo, outputErr := os.Stat(destination)
-	if indexErr == nil && outputErr == nil {
-		if os.SameFile(indexInfo, outputInfo) {
-			return "", fmt.Errorf("Go evidence destination must not be the Git index")
-		}
-		return destination, nil
+	if outputErr != nil && !errors.Is(outputErr, os.ErrNotExist) {
+		return "", outputErr
 	}
-	if (indexErr == nil && errors.Is(outputErr, os.ErrNotExist)) ||
-		(outputErr == nil && errors.Is(indexErr, os.ErrNotExist)) {
-		return destination, nil
-	}
-	// A configured index and the destination can both be absent.
-	indexParent, indexName := filepath.Split(index)
-	if strings.EqualFold(indexName, filepath.Base(destination)) {
-		indexDir, err := os.Stat(indexParent)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return "", err
-		}
-		outDir, err := os.Stat(parent)
+	for _, protected := range []struct {
+		path, label      string
+		lockMayBeChanged bool
+	}{
+		{index, "Git index", false},
+		{index + ".lock", "Git index lock", true},
+	} {
+		same, err := matchesGitPath(protected.path, destination, outputInfo, protected.lockMayBeChanged)
 		if err != nil {
 			return "", err
 		}
-		if indexDir != nil && os.SameFile(indexDir, outDir) {
-			return "", fmt.Errorf("Go evidence destination must not be the Git index")
+		if same {
+			return "", fmt.Errorf("Go evidence destination must not be the %s", protected.label)
 		}
 	}
 	return destination, nil
+}
+
+func matchesGitPath(protected, destination string, outputInfo os.FileInfo, lockMayBeChanged bool) (bool, error) {
+	info, err := os.Stat(protected)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if info != nil && outputInfo != nil && os.SameFile(info, outputInfo) {
+		return true, nil
+	}
+	protectedParent, protectedName := filepath.Split(protected)
+	outputName := filepath.Base(destination)
+	// On case-insensitive filesystems, a lock can appear or disappear
+	// between the two stats. Reserve its case variants in the same directory.
+	foldNames := lockMayBeChanged || (info == nil && outputInfo == nil)
+	if protectedName != outputName &&
+		!(foldNames && strings.EqualFold(protectedName, outputName)) {
+		return false, nil
+	}
+	protectedDir, err := os.Stat(protectedParent)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	outputDir, err := os.Stat(filepath.Dir(destination))
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(protectedDir, outputDir), nil
 }

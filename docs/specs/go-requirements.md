@@ -4,7 +4,7 @@ Run `vee review --staged --go-evidence FILE` with a prepared local JSON file. Th
 
 ## Acquisition and acceptance
 
-Run `vee evidence go --staged --allow-module MODULE --out FILE` to collect observations for staged changes. Repeat `--allow-module` for each public module you permit. Matching uses the exact, case-sensitive module path. Use a trusted output path. The output directory must already exist. vee rejects paths in the worktree or Git metadata and paths that would replace an alternate index.
+Run `vee evidence go --staged --allow-module MODULE --out FILE` to collect observations for staged changes. Repeat `--allow-module` for each public module you permit. Matching uses the exact, case-sensitive module path. Use a trusted output path. The output directory must already exist. Before sending requests, vee rejects paths in the worktree or Git metadata and paths that would replace the Git index or its lock. Acquisition rejects a Git index that is a symbolic link, including a link with a missing target.
 
 - Read supported changes from HEAD and the index, using the same manifest correspondence and Go check scope as review. Deduplicate exact module and version pairs across manifests. A missing endpoint needs no lookup. Skip module paths that match the process's `GOPRIVATE` patterns.
 - Fetch only the [versioned .mod endpoint](https://go.dev/ref/mod#goproxy-protocol) from `https://proxy.golang.org`. Send the escaped module path and version for each authorized coordinate. Use direct HTTPS, reject redirects, and ignore proxy environment settings.

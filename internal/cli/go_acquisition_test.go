@@ -258,14 +258,16 @@ func TestGoAcquisitionProtectsGitInputs(t *testing.T) {
 	index := readAcquisitionFile(t, filepath.Join(repo, ".git", "index"))
 	writeFile(t, alternate, index)
 	manifest := readAcquisitionFile(t, "go.mod")
-	transport := goRoundTripper(func(request *http.Request) (*http.Response, error) {
-		t.Fatalf("invalid destination allowed request %s", request.URL)
-		return nil, nil
-	})
+	rejectTransport := func(t *testing.T) goRoundTripper {
+		return func(request *http.Request) (*http.Response, error) {
+			t.Fatalf("invalid destination allowed request %s", request.URL)
+			return nil, nil
+		}
+	}
 	for _, file := range []string{"go.mod", ".git/index", alternate} {
 		var diagnostics bytes.Buffer
 		args := []string{"--staged", "--out", file, "--allow-module", "example.org/lib"}
-		status := runGoAcquisition(context.Background(), args, &diagnostics, time.Now(), transport)
+		status := runGoAcquisition(context.Background(), args, &diagnostics, time.Now(), rejectTransport(t))
 		if status != 1 || !strings.Contains(diagnostics.String(), "destination must") {
 			t.Errorf("expected destination error for %s, got %d: %s", file, status, &diagnostics)
 		}
@@ -274,6 +276,60 @@ func TestGoAcquisitionProtectsGitInputs(t *testing.T) {
 		!bytes.Equal(index, readAcquisitionFile(t, ".git/index")) ||
 		!bytes.Equal(index, readAcquisitionFile(t, alternate)) {
 		t.Fatal("Git inputs changed")
+	}
+
+	t.Run("alternate index lock", func(t *testing.T) {
+		lock := alternate + ".lock"
+		var diagnostics bytes.Buffer
+		args := []string{"--staged", "--out", lock, "--allow-module", "example.org/lib"}
+		for _, existing := range []bool{false, true} {
+			if existing {
+				writeFile(t, lock, []byte("Git lock contents"))
+			}
+			diagnostics.Reset()
+			status := runGoAcquisition(context.Background(), args, &diagnostics, time.Now(), rejectTransport(t))
+			if status != 1 || !strings.Contains(diagnostics.String(), "Git index lock") {
+				t.Fatalf("expected lock protection, got %d: %s", status, &diagnostics)
+			}
+			if existing {
+				if string(readAcquisitionFile(t, lock)) != "Git lock contents" {
+					t.Fatal("existing lock changed")
+				}
+			} else if _, err := os.Lstat(lock); !os.IsNotExist(err) {
+				t.Fatalf("expected lock to remain absent, got %v", err)
+			}
+		}
+	})
+
+	for _, test := range []struct {
+		name, target, destination string
+	}{
+		{"dangling index symlink", alternate + ".missing", alternate + ".missing"},
+		{"lock of symlinked index", alternate, alternate + ".lock"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			link := filepath.Join(t.TempDir(), "linked.index")
+			if err := os.Symlink(test.target, link); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GIT_INDEX_FILE", link)
+			if test.target == alternate {
+				writeFile(t, test.destination, []byte("Git lock contents"))
+			}
+			var diagnostics bytes.Buffer
+			args := []string{"--staged", "--out", test.destination, "--allow-module", "example.org/lib"}
+			status := runGoAcquisition(context.Background(), args, &diagnostics, time.Now(), rejectTransport(t))
+			if status != 1 || !strings.Contains(diagnostics.String(), "Git index must not be a symlink") {
+				t.Fatalf("expected symlink protection, got %d: %s", status, &diagnostics)
+			}
+			if test.target == alternate {
+				if string(readAcquisitionFile(t, test.destination)) != "Git lock contents" {
+					t.Fatal("existing lock changed")
+				}
+			} else if _, err := os.Lstat(test.destination); !os.IsNotExist(err) {
+				t.Fatalf("expected index target to remain absent, got %v", err)
+			}
+		})
 	}
 }
 
