@@ -277,6 +277,38 @@ func TestGoAcquisitionProtectsGitInputs(t *testing.T) {
 	}
 }
 
+func TestGoAcquisitionAllowsDistinctCaseVariantOfIndex(t *testing.T) {
+	repo := testRepository(t)
+	testGit(t, "read-tree", "HEAD")
+	dir := t.TempDir()
+	alternate := filepath.Join(dir, "alternate.index")
+	out := filepath.Join(dir, "ALTERNATE.INDEX")
+	index := readAcquisitionFile(t, filepath.Join(repo, ".git", "index"))
+	writeFile(t, alternate, index)
+	if _, err := os.Stat(out); err == nil {
+		t.Skip("filesystem treats both names as the same file")
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	writeFile(t, out, []byte("existing"))
+	t.Setenv("GIT_INDEX_FILE", alternate)
+
+	now := time.Now()
+	for _, destination := range []string{out, filepath.Join(dir, "Alternate.Index")} {
+		var diagnostics bytes.Buffer
+		args := []string{"evidence", "go", "--staged", "--out", destination, "--allow-module", "example.org/lib"}
+		if status := Run(context.Background(), args, io.Discard, &diagnostics, now); status != 0 {
+			t.Fatalf("status for %q = %d, want 0: %s", destination, status, &diagnostics)
+		}
+		if _, err := evidence.ReadGoRequirements(destination, now); err != nil {
+			t.Fatalf("cannot read evidence: %v", err)
+		}
+	}
+	if !bytes.Equal(index, readAcquisitionFile(t, alternate)) {
+		t.Fatal("alternate index changed")
+	}
+}
+
 func TestGoAcquisitionDiscardsStaleSnapshot(t *testing.T) {
 	testRepository(t)
 	t.Setenv("GOPRIVATE", "")

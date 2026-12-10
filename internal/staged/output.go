@@ -61,10 +61,17 @@ func (changes Changes) EvidenceDestination(destination string) (string, error) {
 	}
 	indexInfo, indexErr := os.Stat(index)
 	outputInfo, outputErr := os.Stat(destination)
-	if indexErr == nil && outputErr == nil && os.SameFile(indexInfo, outputInfo) {
-		return "", fmt.Errorf("Go evidence destination must not be the Git index")
+	if indexErr == nil && outputErr == nil {
+		if os.SameFile(indexInfo, outputInfo) {
+			return "", fmt.Errorf("Go evidence destination must not be the Git index")
+		}
+		return destination, nil
 	}
-	// A configured index can also be absent in an empty snapshot.
+	if (indexErr == nil && errors.Is(outputErr, os.ErrNotExist)) ||
+		(outputErr == nil && errors.Is(indexErr, os.ErrNotExist)) {
+		return destination, nil
+	}
+	// A configured index and the destination can both be absent.
 	indexParent, indexName := filepath.Split(index)
 	if strings.EqualFold(indexName, filepath.Base(destination)) {
 		indexDir, err := os.Stat(indexParent)
