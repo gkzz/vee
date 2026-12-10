@@ -31,6 +31,21 @@ func TestManifestDiagnosticInText(t *testing.T) {
 	}
 }
 
+func TestReviewRejectsEmptyManifestModulePath(t *testing.T) {
+	repo := testRepository(t)
+	stageManifests(t, map[string]string{"old/go.mod": "module example.org/app\n"})
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline")
+	testGit(t, "rm", "old/go.mod")
+	stageManifests(t, map[string]string{"new/go.mod": "module \"\"\n"})
+
+	var stdout, stderr bytes.Buffer
+	args := []string{"review", "--staged", "--format", "json", "--evidence", filepath.Join(repo, "evidence.json")}
+	status := Run(context.Background(), args, &stdout, &stderr, time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
+	if status != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `empty module path in "new/go.mod"`) {
+		t.Fatalf("status %d, stdout %q, stderr %q", status, stdout.String(), stderr.String())
+	}
+}
+
 func stageManifests(t *testing.T, manifests map[string]string) {
 	t.Helper()
 	for name, content := range manifests {

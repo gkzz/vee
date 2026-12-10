@@ -198,5 +198,8 @@ func declarations(raw, name string) (*modfile.File, error) {
 	if manifest.Module == nil {
 		return nil, fmt.Errorf("module directive missing in %q", name)
 	}
+	if manifest.Module.Mod.Path == "" {
+		return nil, fmt.Errorf("empty module path in %q", name)
+	}
 	return manifest, nil
 }
