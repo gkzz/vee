@@ -1,16 +1,18 @@
-package main
+package review
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/gkzz/vee/internal/evidence"
 )
 
 func TestIntroducedWithSharedAndTransitiveAliases(t *testing.T) {
-	before := []finding{
+	before := []evidence.Finding{
 		{ID: "GO-2026-0001", Aliases: []string{"CVE-2026-1001"}},
 		{ID: "provider-duplicate", Aliases: []string{"CVE-2026-1001"}},
 	}
-	after := []finding{
+	after := []evidence.Finding{
 		{ID: "CVE-2026-1001", Aliases: []string{"GHSA-2222-3333-4444"}},
 		{ID: "provider-transitive", Aliases: []string{"GHSA-2222-3333-4444"}},
 		{ID: "unrelated"},

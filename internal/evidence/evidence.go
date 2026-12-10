@@ -1,15 +1,12 @@
-package main
+package evidence
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -18,20 +15,20 @@ import (
 	"golang.org/x/mod/module"
 )
 
-type finding struct {
+type Finding struct {
 	ID      string   `json:"id"`
 	Aliases []string `json:"aliases,omitempty"`
 	URL     string   `json:"url,omitempty"`
 }
 
-type observation struct {
+type Observation struct {
 	Module    string    `json:"module"`
 	Version   string    `json:"version"`
 	Published bool      `json:"published,omitempty"`
-	Findings  []finding `json:"findings"`
+	Findings  []Finding `json:"findings"`
 }
 
-type provenance struct {
+type Provenance struct {
 	Source           string     `json:"source"`
 	ProviderVersion  string     `json:"provider_version,omitempty"`
 	DatasetUpdatedAt *time.Time `json:"dataset_updated_at,omitempty"`
@@ -39,7 +36,52 @@ type provenance struct {
 	GeneratedAt      time.Time  `json:"generated_at"`
 }
 
-func (p provenance) freshnessIssue(now time.Time) string {
+type Snapshot struct {
+	Schema int `json:"schema"`
+	Provenance
+	Targets []Observation `json:"targets"`
+}
+
+type Coordinate struct{ Module, Version string }
+
+func Supported(path, version string) bool {
+	return module.Check(path, version) == nil && module.CanonicalVersion(version) == version
+}
+
+func Read(path string) ([]byte, Snapshot, error) {
+	var snapshot Snapshot
+	data, err := readLocalEvidence(path)
+	if err != nil {
+		return nil, snapshot, err
+	}
+	if err := decodeEvidence(data, &snapshot); err != nil {
+		return nil, snapshot, err
+	}
+	if snapshot.Schema != 1 || snapshot.Source == "" || snapshot.Dataset == "" || snapshot.GeneratedAt.IsZero() || snapshot.Targets == nil {
+		return nil, snapshot, fmt.Errorf("invalid evidence header")
+	}
+	seen := make(map[Coordinate]bool)
+	for _, target := range snapshot.Targets {
+		key := Coordinate{target.Module, target.Version}
+		if !Supported(key.Module, key.Version) || seen[key] || target.Findings == nil {
+			return nil, snapshot, fmt.Errorf("invalid or duplicate observation for %s@%s", key.Module, key.Version)
+		}
+		seen[key] = true
+		for _, advisory := range target.Findings {
+			if advisory.ID == "" {
+				return nil, snapshot, fmt.Errorf("missing advisory ID")
+			}
+			for _, alias := range advisory.Aliases {
+				if alias == "" {
+					return nil, snapshot, fmt.Errorf("empty advisory alias")
+				}
+			}
+		}
+	}
+	return data, snapshot, nil
+}
+
+func (p Provenance) FreshnessIssue(now time.Time) string {
 	const maxAge = 30 * 24 * time.Hour
 	switch {
 	case p.GeneratedAt.After(now):
@@ -57,18 +99,6 @@ func (p provenance) freshnessIssue(now time.Time) string {
 	default:
 		return ""
 	}
-}
-
-type evidence struct {
-	Schema int `json:"schema"`
-	provenance
-	Targets []observation `json:"targets"`
-}
-
-type coordinate struct{ module, version string }
-
-func supported(path, version string) bool {
-	return module.Check(path, version) == nil && module.CanonicalVersion(version) == version
 }
 
 func readLocalEvidence(path string) ([]byte, error) {
@@ -118,39 +148,6 @@ func decodeEvidence(data []byte, destination any) error {
 	return nil
 }
 
-func readEvidence(path string) ([]byte, evidence, error) {
-	var snapshot evidence
-	data, err := readLocalEvidence(path)
-	if err != nil {
-		return nil, snapshot, err
-	}
-	if err := decodeEvidence(data, &snapshot); err != nil {
-		return nil, snapshot, err
-	}
-	if snapshot.Schema != 1 || snapshot.Source == "" || snapshot.Dataset == "" || snapshot.GeneratedAt.IsZero() || snapshot.Targets == nil {
-		return nil, snapshot, fmt.Errorf("invalid evidence header")
-	}
-	seen := make(map[coordinate]bool)
-	for _, target := range snapshot.Targets {
-		key := coordinate{target.Module, target.Version}
-		if !supported(key.module, key.version) || seen[key] || target.Findings == nil {
-			return nil, snapshot, fmt.Errorf("invalid or duplicate observation for %s@%s", key.module, key.version)
-		}
-		seen[key] = true
-		for _, advisory := range target.Findings {
-			if advisory.ID == "" {
-				return nil, snapshot, fmt.Errorf("missing advisory ID")
-			}
-			for _, alias := range advisory.Aliases {
-				if alias == "" {
-					return nil, snapshot, fmt.Errorf("empty advisory alias")
-				}
-			}
-		}
-	}
-	return data, snapshot, nil
-}
-
 // checkEvidenceKeys walks one JSON value and tracks keys within each object.
 func checkEvidenceKeys(decoder *json.Decoder) error {
 	token, err := decoder.Token()
@@ -198,61 +195,4 @@ func checkEvidenceKeys(decoder *json.Decoder) error {
 	return err
 }
 
-func installEvidence(ctx context.Context, source, destination string, now time.Time) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	data, snapshot, err := readEvidence(source)
-	if err != nil {
-		return err
-	}
-	if issue := snapshot.freshnessIssue(now); issue != "" {
-		return fmt.Errorf("%s: %q", issue, source)
-	}
-	dir := filepath.Dir(destination)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	lockPath := destination + ".lock"
-	lock, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return fmt.Errorf("lock evidence destination: %w", err)
-	}
-	defer os.Remove(lockPath)
-	if err := lock.Close(); err != nil {
-		return err
-	}
-
-	_, installed, err := readEvidence(destination)
-	switch {
-	case err == nil && installed.Source == snapshot.Source:
-		olderDataset := installed.DatasetUpdatedAt != nil && snapshot.DatasetUpdatedAt.Before(*installed.DatasetUpdatedAt)
-		if snapshot.GeneratedAt.Before(installed.GeneratedAt) || olderDataset {
-			return fmt.Errorf("evidence_downgrade: %q is older than %q", source, destination)
-		}
-	case err != nil && !errors.Is(err, os.ErrNotExist):
-		return fmt.Errorf("read installed evidence: %w", err)
-	}
-
-	temp, err := os.CreateTemp(dir, ".vee-evidence-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	defer temp.Close()
-	if _, err := temp.Write(data); err != nil {
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), destination)
-}
-
-func evidenceID(data []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum256(data)) }
+func ID(data []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum256(data)) }

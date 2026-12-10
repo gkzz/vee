@@ -1,5 +1,7 @@
 # Network policy proposal
 
+The current [offline vulnerability slice](offline-vuln.md) uses [local Git reads](../../internal/staged/git.go) and [prepared evidence files](../../internal/evidence).
+
 Default to local Git objects and local evidence. Make authorization explicit at invocation and scoped to destination and data. A repository file cannot grant permission for egress or external execution. Offline operations have no online fallback.
 
 | Component | MVP pathway |

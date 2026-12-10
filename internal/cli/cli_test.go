@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -10,12 +10,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/review"
 )
 
 func TestReviewMissingEvidence(t *testing.T) {
 	repo := testRepository(t)
 	var out bytes.Buffer
-	if code := run(context.Background(), []string{"review", "--staged", "--evidence", repo + "/missing", "--format", "json"}, &out, &out, time.Now()); code != 3 {
+	if code := Run(context.Background(), []string{"review", "--staged", "--evidence", repo + "/missing", "--format", "json"}, &out, &out, time.Now()); code != 3 {
 		t.Fatalf("missing evidence status = %d, want 3: %s", code, &out)
 	}
 }
@@ -43,23 +46,23 @@ func testRepository(t *testing.T) string {
 func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	testRepository(t)
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
-	existing := []finding{{ID: "GO-EXISTING", Aliases: []string{"CVE-EXISTING"}}}
-	fixture := evidence{
+	existing := []evidence.Finding{{ID: "GO-EXISTING", Aliases: []string{"CVE-EXISTING"}}}
+	fixture := evidence.Snapshot{
 		Schema:     1,
-		provenance: provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "fixture-1", DatasetUpdatedAt: &now, GeneratedAt: now},
-		Targets: []observation{
+		Provenance: evidence.Provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "fixture-1", DatasetUpdatedAt: &now, GeneratedAt: now},
+		Targets: []evidence.Observation{
 			{Module: "example.org/lib", Version: "v1.0.0", Findings: existing},
-			{Module: "example.org/lib", Version: "v1.1.0", Findings: []finding{{ID: "CVE-EXISTING"}}},
-			{Module: "example.org/lib", Version: "v1.10.0", Published: true, Findings: []finding{}},
-			{Module: "example.org/lib", Version: "v1.2.0", Published: true, Findings: []finding{{ID: "OTHER"}}},
-			{Module: "example.org/lib", Version: "v1.3.0", Published: true, Findings: []finding{}},
-			{Module: "example.org/lib", Version: "v1.2.1", Findings: []finding{}},
+			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{{ID: "CVE-EXISTING"}}},
+			{Module: "example.org/lib", Version: "v1.10.0", Published: true, Findings: []evidence.Finding{}},
+			{Module: "example.org/lib", Version: "v1.2.0", Published: true, Findings: []evidence.Finding{{ID: "OTHER"}}},
+			{Module: "example.org/lib", Version: "v1.3.0", Published: true, Findings: []evidence.Finding{}},
+			{Module: "example.org/lib", Version: "v1.2.1", Findings: []evidence.Finding{}},
 		},
 	}
 	sync := func(want int) {
 		t.Helper()
 		var output bytes.Buffer
-		if code := run(context.Background(), []string{"sync", "--from", "incoming.json", "--evidence", "installed.json"}, &output, &output, now); code != want {
+		if code := Run(context.Background(), []string{"sync", "--from", "incoming.json", "--evidence", "installed.json"}, &output, &output, now); code != want {
 			t.Fatalf("sync status %d, want %d: %s", code, want, &output)
 		}
 	}
@@ -85,7 +88,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	}
 
 	fixture.Dataset = "fixture-2"
-	fixture.Targets[1].Findings = append(fixture.Targets[1].Findings, finding{ID: "NEW"})
+	fixture.Targets[1].Findings = append(fixture.Targets[1].Findings, evidence.Finding{ID: "NEW"})
 	install()
 	blocked := reviewOutput(t, now, 4)
 	item := blocked.Changes[0]
@@ -161,14 +164,14 @@ func TestReviewNestedInvocationAndIntentToAdd(t *testing.T) {
 	}
 }
 
-func reviewOutput(t *testing.T, now time.Time, want int) report {
+func reviewOutput(t *testing.T, now time.Time, want int) review.Report {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	args := []string{"review", "--staged", "--format", "json", "--evidence", "installed.json"}
-	if code := run(context.Background(), args, &stdout, &stderr, now); code != want {
+	if code := Run(context.Background(), args, &stdout, &stderr, now); code != want {
 		t.Fatalf("review status %d, want %d: %s %s", code, want, &stdout, &stderr)
 	}
-	var result report
+	var result review.Report
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +225,7 @@ func TestSyncRejectsUnusableEvidence(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			writeFile(t, "incoming.json", bytes.Replace(original, []byte(test.old), []byte(test.replacement), 1))
 			var output bytes.Buffer
-			code := run(context.Background(), []string{"sync", "--from", "incoming.json", "--evidence", "installed.json"}, &output, &output, now)
+			code := Run(context.Background(), []string{"sync", "--from", "incoming.json", "--evidence", "installed.json"}, &output, &output, now)
 			if code != 1 || !bytes.Contains(output.Bytes(), []byte(test.reason)) {
 				t.Errorf("sync status %d, want 1 with %s: %s", code, test.reason, &output)
 			}
@@ -253,7 +256,7 @@ func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
 	}`
 	writeFile(t, "incoming.json", []byte(input))
 	var out bytes.Buffer
-	if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 0 {
+	if code := Run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 0 {
 		t.Fatalf("default sync = %d: %s", code, &out)
 	}
 	config, err := os.UserConfigDir()
@@ -273,7 +276,7 @@ func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			writeFile(t, "incoming.json", []byte(test.data))
 			out.Reset()
-			if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 1 || !strings.Contains(out.String(), test.reason) {
+			if code := Run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 1 || !strings.Contains(out.String(), test.reason) {
 				t.Fatalf("sync = %d, want %s: %s", code, test.reason, &out)
 			}
 			installed, err := os.ReadFile(filepath.Join(config, "vee", "evidence.json"))
@@ -282,7 +285,7 @@ func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
 			}
 			if test.reason != "evidence_downgrade" {
 				out.Reset()
-				if code := run(context.Background(), []string{"review", "--staged", "--evidence", "incoming.json"}, &out, &out, now); code != 3 || !strings.Contains(out.String(), test.reason) {
+				if code := Run(context.Background(), []string{"review", "--staged", "--evidence", "incoming.json"}, &out, &out, now); code != 3 || !strings.Contains(out.String(), test.reason) {
 					t.Fatalf("review = %d, want %s: %s", code, test.reason, &out)
 				}
 			}
@@ -294,7 +297,7 @@ func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
 	writeFile(t, "incoming.json", []byte(input))
 	writeFile(t, destination+".lock", nil)
 	out.Reset()
-	if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 1 || !strings.Contains(out.String(), "lock evidence destination") {
+	if code := Run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 1 || !strings.Contains(out.String(), "lock evidence destination") {
 		t.Fatalf("sync while locked = %d: %s", code, &out)
 	}
 	installed, err := os.ReadFile(destination)
@@ -305,11 +308,11 @@ func TestDefaultEvidenceAndDatasetFreshness(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 0 {
+	if code := Run(context.Background(), []string{"sync", "--from", "incoming.json"}, &out, &out, now); code != 0 {
 		t.Fatalf("legacy refresh = %d: %s", code, &out)
 	}
 	out.Reset()
-	if code := run(context.Background(), []string{"review", "--staged"}, &out, &out, now); code != 0 {
+	if code := Run(context.Background(), []string{"review", "--staged"}, &out, &out, now); code != 0 {
 		t.Fatalf("default review = %d: %s", code, &out)
 	}
 }
@@ -366,7 +369,7 @@ func TestEvidenceSymlinks(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var out bytes.Buffer
-			if code := run(context.Background(), []string{"sync", "--from", test.from, "--evidence", test.to}, &out, &out, now); code != 1 {
+			if code := Run(context.Background(), []string{"sync", "--from", test.from, "--evidence", test.to}, &out, &out, now); code != 1 {
 				t.Errorf("sync status %d, want 1: %s", code, &out)
 			}
 		})
@@ -389,14 +392,14 @@ func TestEvidenceSymlinks(t *testing.T) {
 func TestReviewAdvisoryIdentityConflict(t *testing.T) {
 	testRepository(t)
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
-	fixture := evidence{
+	fixture := evidence.Snapshot{
 		Schema:     1,
-		provenance: provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "r1", DatasetUpdatedAt: &now, GeneratedAt: now},
-		Targets: []observation{
-			{Module: "example.org/lib", Version: "v1.0.0", Findings: []finding{
+		Provenance: evidence.Provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "r1", DatasetUpdatedAt: &now, GeneratedAt: now},
+		Targets: []evidence.Observation{
+			{Module: "example.org/lib", Version: "v1.0.0", Findings: []evidence.Finding{
 				{ID: "GO-2026-0001", Aliases: []string{"CVE-2026-1001", "provider-alias"}},
 			}},
-			{Module: "example.org/lib", Version: "v1.1.0", Findings: []finding{
+			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{
 				{ID: "provider-record", Aliases: []string{"CVE-2026-1002", "provider-alias"}},
 			}},
 		},
@@ -436,7 +439,7 @@ func TestSyncCancellationPreservesEvidence(t *testing.T) {
 				syncCtx = cancelWhenEvidenceTempExists{ctx, cancel}
 			}
 			var out bytes.Buffer
-			if code := run(syncCtx, []string{"sync", "--from", source, "--evidence", "installed.json"}, &out, &out, now); code != 130 {
+			if code := Run(syncCtx, []string{"sync", "--from", source, "--evidence", "installed.json"}, &out, &out, now); code != 130 {
 				t.Errorf("sync status %d, want 130: %s", code, &out)
 			}
 			if data, err := os.ReadFile("installed.json"); err != nil || string(data) != original {

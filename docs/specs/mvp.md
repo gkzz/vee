@@ -2,7 +2,7 @@
 
 After updating a Go dependency and staging the manifests, run `vee review --staged`. Group changes by owning manifest and module. Pre-commit is the primary workflow. For a version change, show both declared versions and changes in provider-reported findings. Include release notes across the interval and Go requirements. Apply the [default policy](cli.md#default-policy-and-exit-status) on every review. Show missing information next to the affected section and end with a checklist.
 
-The [offline vulnerability slice](offline-vuln.md) and [Go requirements check](go-requirements.md) describe the current implementation.
+Current behavior is described in the [offline vulnerability slice](offline-vuln.md) and [Go requirements check](go-requirements.md). Both link to the implementation and regression tests.
 
 ## Scope
 

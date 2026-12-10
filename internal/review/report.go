@@ -1,0 +1,114 @@
+package review
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/gkzz/vee/internal/evidence"
+)
+
+type Change struct {
+	GoRequirements    *GoRequirementReview `json:"go_requirements,omitempty"`
+	Path              string               `json:"path"`
+	Module            string               `json:"module"`
+	Before            string               `json:"before,omitempty"`
+	After             string               `json:"after,omitempty"`
+	Scanner           string               `json:"scanner"`
+	Result            string               `json:"result"`
+	Reason            string               `json:"reason"`
+	BeforeFindings    []evidence.Finding   `json:"before_findings,omitempty"`
+	AfterFindings     []evidence.Finding   `json:"after_findings,omitempty"`
+	Introduced        []evidence.Finding   `json:"introduced,omitempty"`
+	Resolved          []evidence.Finding   `json:"resolved,omitempty"`
+	Suggestion        string               `json:"suggestion,omitempty"`
+	AlternativeStatus string               `json:"alternative_status,omitempty"`
+}
+
+type Report struct {
+	GoEvidenceError string               `json:"go_evidence_error,omitempty"`
+	Schema          int                  `json:"schema"`
+	Head            string               `json:"head,omitempty"`
+	Index           string               `json:"index"`
+	EvaluatedAt     time.Time            `json:"evaluated_at"`
+	Evidence        *evidence.Provenance `json:"evidence,omitempty"`
+	EvidenceID      string               `json:"evidence_id,omitempty"`
+	Changes         []Change             `json:"changes"`
+	Reasons         []string             `json:"reasons"`
+	Decision        string               `json:"decision"`
+}
+
+func Print(writer io.Writer, format string, result Report) error {
+	if format == "json" {
+		encoder := json.NewEncoder(writer)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(result)
+	}
+
+	var text strings.Builder
+	if result.Evidence != nil {
+		fmt.Fprintf(&text, "Evidence %q (%q), generated %s, %s\n", result.Evidence.Source, result.Evidence.Dataset, result.Evidence.GeneratedAt.Format(time.RFC3339), result.EvidenceID)
+		if result.Evidence.DatasetUpdatedAt != nil {
+			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
+		}
+	}
+	hasAdvisory := false
+	for _, item := range result.Changes {
+		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
+		for _, advisory := range item.Introduced {
+			fmt.Fprintf(&text, "  Newly reported %q %q\n", advisory.ID, advisory.URL)
+		}
+		for _, advisory := range item.Resolved {
+			fmt.Fprintf(&text, "  No longer reported %q %q\n", advisory.ID, advisory.URL)
+		}
+		if len(item.AfterFindings) > len(item.Introduced) {
+			fmt.Fprint(&text, "  Advisories observed at target")
+			for _, advisory := range item.AfterFindings {
+				fmt.Fprintf(&text, " %q", advisory.ID)
+			}
+			fmt.Fprintln(&text)
+		}
+		if check := item.GoRequirements; check != nil {
+			hasAdvisory = true
+			fmt.Fprintf(&text, "  Upstream Go requirement %s → %s (%s)\n",
+				endpointGoVersion(check.Before, item.Before), endpointGoVersion(check.After, item.After), check.Change)
+			project := check.Project
+			if project == "" {
+				project = "Unknown"
+			}
+			fmt.Fprintf(&text, "  Project Go requirement %s\n", project)
+			fmt.Fprintf(&text, "  [%s] Go requirement (advisory) (%s)\n", check.Compatibility, check.Reason)
+			if check.Reason == "project_go_too_low" {
+				fmt.Fprintf(&text, "  The target module requires Go %s. Review the project's Go directive and build environment before upgrading.\n", check.After.GoVersion)
+			}
+		}
+		if item.AlternativeStatus != "" {
+			fmt.Fprintf(&text, "  Alternative %s %s\n", item.AlternativeStatus, item.Suggestion)
+		}
+	}
+	if result.GoEvidenceError != "" {
+		fmt.Fprintf(&text, "  Go evidence unavailable: %q\n", result.GoEvidenceError)
+	}
+	for _, reason := range result.Reasons {
+		fmt.Fprintf(&text, "  %q\n", reason)
+	}
+	if hasAdvisory {
+		fmt.Fprintln(&text, "Advisory checks do not affect the decision.")
+	}
+	fmt.Fprintln(&text, result.Decision)
+	_, err := io.WriteString(writer, text.String())
+	return err
+}
+
+func endpointGoVersion(requirement *evidence.GoRequirement, dependencyVersion string) string {
+	switch {
+	case dependencyVersion == "":
+		return "Not applicable"
+	case requirement == nil || requirement.GoVersion == "":
+		return "Unknown"
+	default:
+		return requirement.GoVersion
+	}
+}

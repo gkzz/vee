@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gkzz/vee/internal/review"
 )
 
 func TestReviewAlternateIndex(t *testing.T) {
@@ -42,7 +44,7 @@ func TestReviewAlternateIndex(t *testing.T) {
 	root := reviewOutput(t, now, 3)
 	t.Chdir(nested)
 	relative := reviewOutput(t, now, 3)
-	for _, result := range []report{root, relative} {
+	for _, result := range []review.Report{root, relative} {
 		if result.Index != want.Index || len(result.Changes) != 1 || result.Changes[0].After != "v1.2.0" {
 			t.Errorf("relative alternate index differs from absolute index: %+v", result)
 		}
