@@ -38,6 +38,15 @@ Complete for supported staged Go declarations. Reviews include version changes, 
 
 ### Phase 3 — Release notes
 
+#### Phase 3a — GitHub client foundation
+
+The internal client checks repository identifiers and looks up metadata for explicitly authorized public repositories.
+
+- Support direct HTTPS and optional authentication through a trusted GitHub CLI executable.
+- Verify the [internal client contract](specs/network-policy.md#github-repository-lookup) with local tests and an opt-in public API check.
+
+#### Phase 3b — Release notes acquisition and review
+
 - Collect release notes for the reviewed version range.
 - Support explicitly mapped upstream repositories.
 - Report partial or unavailable release information.

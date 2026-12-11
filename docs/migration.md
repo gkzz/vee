@@ -1,5 +1,9 @@
 # renodash から引き継ぐ設計
 
+vee は、renodash の開発で得た知見を、開発者が選んだ依存関係の変更をコミット前にレビューする用途へ発展させた CLI です。GitHub API と認証には renodash の実装を参考にし、staged Git の入力、Evidence の評価、レビューのポリシーは vee で扱います。
+
+GitHub クライアント基盤では renodash の PATH 探索と、テスト実行ファイルを `gh` として使う方式を採用しました。vee ではレビュー対象の worktree を実行ファイル探索から除外し、認証と取得許可を分けます。 [renodash のクライアント](https://github.com/gkzz/renodash/blob/7146b1fc3d2b698532980db8c8ec9275eee08769/internal/github/client.go) · [fake gh](https://github.com/gkzz/renodash/blob/7146b1fc3d2b698532980db8c8ec9275eee08769/internal/testutil/fakegh.go) · [vee の取得仕様](specs/network-policy.md#github-repository-lookup)
+
 調査日 2026-12-07。renodash の既存ローカルコピーの `origin/main` と公開 PR API の base はともに `3b4da486d23fdb7946662e2bd11ee66c0b593c83`。PR #149 は open、merged=false、head は `8915d4c66ebaa5cfd849c81ded2d657396cd0c36`。base のツリーには OSV アダプタが存在せず、ローカルのコミット差分でも追加が PR 側にあることを確認した。 [main のツリー](https://github.com/gkzz/renodash/tree/3b4da486d23fdb7946662e2bd11ee66c0b593c83) · [PR #149](https://github.com/gkzz/renodash/pull/149) · [差分](https://github.com/gkzz/renodash/pull/149.diff)
 
 ## 移行する責務

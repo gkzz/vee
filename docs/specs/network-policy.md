@@ -10,14 +10,34 @@ Default to local Git objects and local evidence. Make authorization explicit at 
 | Go Module Proxy | Use the explicit [Go requirements](go-requirements.md#acquisition-and-acceptance), [version metadata](version-metadata.md#acquisition), or [retraction evidence](retraction.md) command for authorized public module coordinates. Retraction acquisition reads a module's version list and selected source `.mod`. Review reads the resulting files locally. |
 | Go toolchain | Read opted-in local cache metadata for enrichment. A detector that invokes Go needs a separate validated execution profile before it can be supported. |
 | Vulnerability detector | Pinned local provider with immutable local data and a validated offline execution profile. No downloads during review. |
-| GitHub Releases | Optional HTTPS to the configured provider for explicitly mapped public upstream repositories. Send only owner/repo and pagination parameters. |
+| GitHub API | Direct HTTPS to `api.github.com` for explicitly authorized public repositories. The internal client supports repository metadata. Release acquisition is planned. |
 | Bomly and other tools | No invocation during the MVP. |
-
-`--allow-network` permits optional release lookups with an explicit user-owned mapping. The mapping binds the module path to the approved public GitHub owner and repository and the applicable tag prefix. The mapping affects release lookup only. This flag cannot change scanner isolation or permit DB or image downloads. Apply private Go path rules before preparing requests. Require an explicit public allowlist and skip unknown visibility. Do not send module paths, staged bytes, Git refs, or git credentials to the release service. Use a bounded HTTPS client with an explicit host and sanitized errors. Reject arbitrary redirects and implicit credential forwarding. Check pagination links before following. Record enabled providers and attempted destinations in local diagnostics. Keep cache and report publication separate.
 
 Version metadata acquisition is a separate, explicit request to the Go Module Proxy. Its `.info` timestamp represents version creation according to the Proxy protocol. The Proxy may change the observation. The checksum database does not authenticate `.info` content. Review remains local, read-only, and offline.
 
 Retraction acquisition is also explicit. It fetches the complete `@v/list`, then the selected source version's `.mod` file. Both requests use the same module allowlist, `GOPRIVATE` exclusion, HTTPS transport, response limits, request timeouts and network deadline as other Go Module Proxy acquisition. The shared limit counts each HTTP request, including both requests for a module. Review makes no network requests. The version list can change after observation, so a negative result describes only that observation time. The Proxy content is not authenticated by the checksum database. See the [retraction evidence contract](retraction.md).
+
+## GitHub repository lookup
+
+- The caller must grant network access to `api.github.com` for a specific repository it believes is public before calling the client. Repository settings cannot grant permission. Existing review and evidence commands have no GitHub client entry point.
+- The caller selects anonymous or authenticated mode separately from network authorization. Anonymous mode skips credential lookup. Authenticated mode lazily finds `gh` in the user's trusted `PATH` and runs `gh auth token --hostname github.com`. The caller supplies the reviewed worktree root when available. vee skips relative entries and the current directory. It rejects any candidate whose path passes through the worktree, including intermediate symlink targets and alternate spellings of the same directory. GitHub CLI checks `GH_TOKEN` before `GITHUB_TOKEN`, then checks its saved credentials. vee never starts a login flow. Missing `gh` or failed credential lookup ends the operation without an anonymous retry. vee retains the credential in client memory only. HTTP 401 clears the credential used for that request if it still occupies the cache. The current lookup returns the error. The next lookup that needs a credential calls `gh` again.
+- The client sends `GET /repos/{owner}/{repo}` over direct HTTPS with system TLS trust. It rejects redirects (including repository moves), ignores proxy variables and uses HTTP/1.1 to avoid HTTP/2 debug logging of authorization headers. It bounds the lookup to ten seconds including authentication, gives the credential subprocess up to three seconds, and limits credential stdout to 4 KiB and decoded HTTP bodies to 1 MiB. An earlier caller deadline takes precedence. Process cleanup has a bounded wait. On Unix, a canceled or expired credential lookup signals the dedicated `gh` process group. On other platforms, cancellation stops the direct process.
+- The client checks repository names before credential lookup or HTTP. A successful result requires a matching name (case-insensitive), `visibility: public` and an explicit `private: false`. The client discards private or unknown responses, including any private metadata an authorized credential can see if visibility changed. The public result describes the observation at lookup time.
+- Failures distinguish authentication, cancellation or timeout, transport, HTTP status, rate limiting, invalid or oversized responses, and unavailable public visibility. Diagnostics omit credentials, subprocess output, upstream error text and redirect destinations. The client leaves retries to the caller.
+
+See the upstream [repository endpoint](https://docs.github.com/en/rest/repos/repos#get-a-repository), [rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit) and [GitHub CLI environment](https://cli.github.com/manual/gh_help_environment).
+
+### Verify the GitHub client
+
+The default test suite uses fixture responses and runs a copy of the test executable as `gh`. Run this test from the repository root to permit an anonymous HTTPS lookup of the public `golang/go` repository.
+
+```sh
+VEE_TEST_GITHUB=1 go test ./internal/github -run '^TestGetRepositoryPublicAnonymousIntegration$' -count=1
+```
+
+### Planned release lookups
+
+The proposed `--allow-network` permits optional release lookups with an explicit user-owned mapping. The mapping binds the module path to the approved public GitHub owner and repository and the applicable tag prefix. The mapping affects release lookup only. This flag cannot change scanner isolation or permit DB or image downloads. Apply private Go path rules before preparing requests. Require an explicit public allowlist and skip unknown visibility. Send only owner/repo and pagination parameters as lookup data. Do not send module paths, staged bytes, Git refs, or Git credentials. Check pagination links before following. Record enabled providers and attempted destinations in local diagnostics. Keep cache and report publication separate.
 
 ## Manual scanner preparation
 
