@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -11,14 +12,24 @@ import (
 	"time"
 
 	"github.com/gkzz/vee/internal/githubrepo"
+	"github.com/gkzz/vee/internal/testutil"
 )
 
 func TestGetRepositoryRefreshesTokenAfterUnauthorizedResponse(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
 	tokenCalls := filepath.Join(t.TempDir(), "gh-calls")
-	quotedCalls := shellQuote(tokenCalls)
-	ghPath := writeGHScript(t, "if [ -f "+quotedCalls+" ]; then printf x >> "+quotedCalls+"; printf 'fresh-token\\n'; else printf x > "+quotedCalls+"; printf 'expired-token\\n'; fi")
+	payload, err := json.Marshal(struct {
+		Marker string `json:"marker"`
+		First  string `json:"first"`
+		Next   string `json:"next"`
+	}{tokenCalls, "expired-token", "fresh-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.InstallFakeGH(t, "sequence", string(payload))
 
-	client := NewClient(Authenticated, ghPath)
+	client := NewClient(Authenticated, "")
 	requestTokens := make([]string, 0, 2)
 	client.http.Transport = clientRoundTripFunc(func(request *http.Request) (*http.Response, error) {
 		requestTokens = append(requestTokens, request.Header.Get("Authorization"))
@@ -33,7 +44,7 @@ func TestGetRepositoryRefreshesTokenAfterUnauthorizedResponse(t *testing.T) {
 	})
 	repository := githubrepo.Repository{Owner: "golang", Name: "go"}
 
-	_, err := client.GetRepository(context.Background(), repository)
+	_, err = client.GetRepository(context.Background(), repository)
 	if !errors.Is(err, ErrAuthentication) {
 		t.Fatalf("first GetRepository() error = %v, want ErrAuthentication", err)
 	}
@@ -63,20 +74,25 @@ func TestGetRepositoryRefreshesTokenAfterUnauthorizedResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(callCount); got != 2 {
-		t.Fatalf("gh token lookup count = %d, want 2", got)
+	if got := strings.TrimSpace(string(callCount)); got != "2" {
+		t.Fatalf("gh token lookup count = %q, want 2", got)
 	}
 }
 
-func shellQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
-}
-
 func TestLateUnauthorizedResponseDoesNotDiscardNewerToken(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
 	tokenCalls := filepath.Join(t.TempDir(), "gh-calls")
-	quotedCalls := shellQuote(tokenCalls)
-	ghPath := writeGHScript(t, "if [ -f "+quotedCalls+" ]; then printf x >> "+quotedCalls+"; printf 'fresh-token\\n'; else printf x > "+quotedCalls+"; printf 'expired-token\\n'; fi")
-	client := NewClient(Authenticated, ghPath)
+	payload, err := json.Marshal(struct {
+		Marker string `json:"marker"`
+		First  string `json:"first"`
+		Next   string `json:"next"`
+	}{tokenCalls, "expired-token", "fresh-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.InstallFakeGH(t, "sequence", string(payload))
+	client := NewClient(Authenticated, "")
 	oldRequests := make(chan struct{}, 2)
 	oldResponses := make(chan *http.Response, 2)
 	freshRequests := 0
@@ -152,7 +168,7 @@ func TestLateUnauthorizedResponseDoesNotDiscardNewerToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(callCount) != 2 {
-		t.Fatalf("gh token lookup count = %d, want one initial and one refresh lookup", len(callCount))
+	if got := strings.TrimSpace(string(callCount)); got != "2" {
+		t.Fatalf("gh token lookup count = %q, want one initial and one refresh lookup", got)
 	}
 }

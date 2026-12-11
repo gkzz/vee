@@ -12,7 +12,7 @@ import (
 var (
 	ErrAuthMode         = errors.New("select anonymous or authenticated GitHub access")
 	ErrAuthentication   = errors.New("GitHub authentication failed")
-	ErrGHExecutable     = errors.New("GitHub authentication requires a trusted absolute path to gh")
+	ErrGHExecutable     = errors.New("no trusted gh executable found on PATH")
 	ErrTimeout          = errors.New("GitHub lookup timed out")
 	ErrRateLimit        = errors.New("GitHub API rate limited the lookup")
 	ErrTransport        = errors.New("GitHub API transport failed")

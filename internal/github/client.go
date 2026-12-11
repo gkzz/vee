@@ -26,18 +26,19 @@ const (
 
 // Client is safe for concurrent use and must not be copied.
 type Client struct {
-	http   *http.Client
-	mode   AuthMode
-	ghPath string
+	http     *http.Client
+	mode     AuthMode
+	worktree string
 
 	authLock   chan struct{}
 	credential atomic.Pointer[cachedCredential]
 }
 
 // NewClient prepares a client without network access or credential lookup.
-// In authenticated mode, ghPath must identify a caller-trusted executable by
-// absolute path. The caller separately authorizes each public repository lookup.
-func NewClient(mode AuthMode, ghPath string) *Client {
+// Authenticated mode uses the caller's trusted PATH. When reviewing a worktree,
+// pass its absolute root to exclude it from executable search. The caller
+// separately authorizes each public repository lookup.
+func NewClient(mode AuthMode, worktree string) *Client {
 	protocols := new(http.Protocols)
 	// HTTP/2 debug logging can include Authorization values.
 	protocols.SetHTTP1(true)
@@ -53,7 +54,7 @@ func NewClient(mode AuthMode, ghPath string) *Client {
 			},
 		},
 		mode:     mode,
-		ghPath:   ghPath,
+		worktree: worktree,
 		authLock: make(chan struct{}, 1),
 	}
 }

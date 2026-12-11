@@ -4,26 +4,36 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/gkzz/vee/internal/testutil"
 )
 
 func TestAuthenticatedClientCancellationStopsGHDescendants(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
 	tempDir := t.TempDir()
 	startedPath := filepath.Join(tempDir, "helper-started")
 	finishedPath := filepath.Join(tempDir, "helper-finished")
-	command := ": > " + shellQuote(startedPath) + "; /bin/sleep 0.5; : > " + shellQuote(finishedPath)
-	helper := "/bin/sh -c " + shellQuote(command) + " & wait"
-	ghPath := writeGHScript(t, helper)
+	payload, err := json.Marshal(struct {
+		Marker  string `json:"marker"`
+		Started string `json:"started"`
+	}{finishedPath, startedPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.InstallFakeGH(t, "descendant-wait", string(payload))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	result := make(chan error, 1)
 	go func() {
-		_, err := NewClient(Authenticated, ghPath).credentials(ctx)
+		_, err := NewClient(Authenticated, "").credentials(ctx)
 		result <- err
 	}()
 
