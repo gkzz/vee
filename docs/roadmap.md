@@ -4,7 +4,7 @@
 
 vee is a local CLI for reviewing staged Go dependency changes before committing them. It helps developers make decisions about the updates they have selected, whether they made the changes manually or started from an automated update.
 
-vee complements dependency update tools and vulnerability scanners. It reviews vulnerability changes and Go version requirements using local evidence. Release information is planned.
+vee complements dependency update tools and vulnerability scanners. It reviews vulnerability changes and Go version requirements using local evidence. Version metadata review is in Phase 2.
 
 ## Implementation milestones
 
@@ -31,9 +31,12 @@ Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-revie
 
 ### Phase 2 — Release metadata
 
-- Collect version timestamps and describe what each source timestamp represents.
-- Report version changes, pre-releases, and retractions.
-- Preserve provenance and show missing metadata.
+The version metadata increment reports version changes, pre-releases, pseudo-versions and Go Module Proxy version creation timestamps. It uses separate explicit acquisition and offline review commands. The check is advisory and preserves independent policy results. See the [version metadata contract](specs/version-metadata.md).
+
+Offline verification covers acquisition and review with a cached public module fixture. See the [verification record](specs/version-metadata.md#verification).
+
+- Add module retraction review with its own freshness model.
+- Preserve provenance and show missing metadata across release checks.
 
 ### Phase 3 — Release notes
 

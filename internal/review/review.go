@@ -20,7 +20,7 @@ const (
 	statusNewAdvisory = 4
 )
 
-func Run(ctx context.Context, evidenceFile, goEvidenceFile string, now time.Time) (Report, int, error) {
+func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile string, now time.Time) (Report, int, error) {
 	stagedChanges, err := staged.ReadChanges(ctx)
 	result := Report{
 		Schema: 1, EvaluatedAt: now, Decision: "BLOCK",
@@ -36,6 +36,10 @@ func Run(ctx context.Context, evidenceFile, goEvidenceFile string, now time.Time
 	result.ManifestConflicts = stagedChanges.ManifestConflicts
 	vulnerabilities := loadVulnerabilities(&result, evidenceFile, now)
 	requirements := loadGoRequirements(&result, goEvidenceFile, now)
+	versions := loadVersionMetadata(&result, versionEvidenceFile, now)
+	for i := range result.Changes {
+		evaluateVersionMetadata(&result.Changes[i], versions, now, result.VersionEvidenceError != "")
+	}
 	status := evaluateChanges(&result, vulnerabilities, requirements)
 
 	if issue := stagedChanges.RevalidationIssue(); issue != "" {
@@ -64,6 +68,7 @@ func prepareChanges(requirements []staged.RequirementChange) []Change {
 		}
 		if !requirement.SupportsGoCheck() || unsupportedCoordinate {
 			item.GoRequirements.Reason = "unsupported_target"
+			item.VersionMetadata.Change, item.VersionMetadata.Reason = "unknown", "unsupported_target"
 		}
 		changes = append(changes, item)
 	}
