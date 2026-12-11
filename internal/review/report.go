@@ -13,6 +13,7 @@ import (
 
 type Change struct {
 	observeAmbiguous  bool
+	VersionMetadata   VersionReview        `json:"version_metadata"`
 	GoRequirements    *GoRequirementReview `json:"go_requirements,omitempty"`
 	Path              string               `json:"path"`
 	Module            string               `json:"module"`
@@ -31,18 +32,19 @@ type Change struct {
 }
 
 type Report struct {
-	ManifestMoves     []staged.ManifestMove     `json:"manifest_moves,omitempty"`
-	ManifestConflicts []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
-	GoEvidenceError   string                    `json:"go_evidence_error,omitempty"`
-	Schema            int                       `json:"schema"`
-	Head              string                    `json:"head,omitempty"`
-	Index             string                    `json:"index"`
-	EvaluatedAt       time.Time                 `json:"evaluated_at"`
-	Evidence          *evidence.Provenance      `json:"evidence,omitempty"`
-	EvidenceID        string                    `json:"evidence_id,omitempty"`
-	Changes           []Change                  `json:"changes"`
-	Reasons           []string                  `json:"reasons"`
-	Decision          string                    `json:"decision"`
+	ManifestMoves        []staged.ManifestMove     `json:"manifest_moves,omitempty"`
+	ManifestConflicts    []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
+	VersionEvidenceError string                    `json:"version_evidence_error,omitempty"`
+	GoEvidenceError      string                    `json:"go_evidence_error,omitempty"`
+	Schema               int                       `json:"schema"`
+	Head                 string                    `json:"head,omitempty"`
+	Index                string                    `json:"index"`
+	EvaluatedAt          time.Time                 `json:"evaluated_at"`
+	Evidence             *evidence.Provenance      `json:"evidence,omitempty"`
+	EvidenceID           string                    `json:"evidence_id,omitempty"`
+	Changes              []Change                  `json:"changes"`
+	Reasons              []string                  `json:"reasons"`
+	Decision             string                    `json:"decision"`
 }
 
 func Print(writer io.Writer, format string, result Report) error {
@@ -95,6 +97,7 @@ func Print(writer io.Writer, format string, result Report) error {
 			}
 			fmt.Fprintln(&text)
 		}
+		printVersionMetadata(&text, item.VersionMetadata)
 		if check := item.GoRequirements; check != nil {
 			hasAdvisory = true
 			fmt.Fprintf(&text, "  Upstream Go requirement %s → %s (%s)\n",
@@ -115,6 +118,9 @@ func Print(writer io.Writer, format string, result Report) error {
 	}
 	if result.GoEvidenceError != "" {
 		fmt.Fprintf(&text, "  Go evidence unavailable: %q\n", result.GoEvidenceError)
+	}
+	if result.VersionEvidenceError != "" {
+		fmt.Fprintf(&text, "  Version evidence unavailable: %q\n", result.VersionEvidenceError)
 	}
 	for _, reason := range result.Reasons {
 		fmt.Fprintf(&text, "  %q\n", reason)

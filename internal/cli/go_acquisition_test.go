@@ -175,7 +175,7 @@ require (
 		case "/example.org/invalid/@v/v1.0.0.mod":
 			return goTestResponse(200, "module example.org/wrong\n"), nil
 		case "/example.org/huge/@v/v1.0.0.mod":
-			return goTestResponse(200, strings.Repeat("x", maxGoModBytes+1)), nil
+			return goTestResponse(200, strings.Repeat("x", maxProxyBodyBytes+1)), nil
 		default:
 			t.Fatalf("unexpected request: %s", request.URL)
 			return nil, nil
@@ -232,7 +232,7 @@ func TestGoAcquisitionRequestLimitAndTimeout(t *testing.T) {
 	})
 	client := &http.Client{Transport: transport, Timeout: 20 * time.Millisecond}
 	key := evidence.Coordinate{Module: "example.org/limited", Version: "v1.0.0"}
-	if _, err := fetchGoMod(context.Background(), client, key, now); err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
+	if _, _, err := fetchProxyMetadata(context.Background(), client, key, ".mod"); err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
 		t.Fatalf("expected a timeout error, got %v", err)
 	}
 }

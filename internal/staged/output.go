@@ -14,7 +14,7 @@ func (changes Changes) EvidenceDestination(destination string) (string, error) {
 	parent, name := filepath.Split(destination)
 	switch name {
 	case "", ".", "..":
-		return "", fmt.Errorf("Go evidence destination must name a file")
+		return "", fmt.Errorf("Evidence destination must name a file")
 	}
 	if parent == "" {
 		parent = "."
@@ -44,7 +44,7 @@ func (changes Changes) EvidenceDestination(destination string) (string, error) {
 				return "", err
 			}
 			if os.SameFile(info, protected) {
-				return "", fmt.Errorf("Go evidence destination must be outside the worktree and Git metadata")
+				return "", fmt.Errorf("Evidence destination must be outside the worktree and Git metadata")
 			}
 			if filepath.Dir(dir) == dir {
 				break
@@ -66,7 +66,7 @@ func (changes Changes) EvidenceDestination(destination string) (string, error) {
 	// Git can use the symlink target for both the index and its lock, even
 	// when the target is missing.
 	if indexInfo != nil && indexInfo.Mode()&os.ModeSymlink != 0 {
-		return "", fmt.Errorf("Git index must not be a symlink during Go evidence acquisition")
+		return "", fmt.Errorf("Git index must not be a symlink during evidence acquisition")
 	}
 	outputInfo, outputErr := os.Stat(destination)
 	if outputErr != nil && !errors.Is(outputErr, os.ErrNotExist) {
@@ -84,7 +84,7 @@ func (changes Changes) EvidenceDestination(destination string) (string, error) {
 			return "", err
 		}
 		if same {
-			return "", fmt.Errorf("Go evidence destination must not be the %s", protected.label)
+			return "", fmt.Errorf("Evidence destination must not be the %s", protected.label)
 		}
 	}
 	return destination, nil
