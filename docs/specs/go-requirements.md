@@ -15,7 +15,7 @@ Run `vee evidence go --staged --allow-module MODULE --out FILE` to collect obser
 
 ## Local input
 
-Schema 1 contains a `schema` number and a `modules` array. Each record contains `module`, `version`, `go_mod` (the original .mod content as a JSON string), `source` (its origin) and `acquired_at` (an RFC 3339 timestamp). The preparer supplies the source and exact version. Use a trusted source.
+Schema 1 contains a `schema` number and a `modules` array. Each record contains `module`, `version`, `go_mod` (the original .mod content as a JSON string), `source` (its origin) and `acquired_at` (an RFC 3339 timestamp). In acquisition output, `acquired_at` records the batch start time passed to the command, not the time the individual response completed. The preparer supplies the source and exact version. Use a trusted source.
 
 Valid files use canonical module coordinates without duplicates. Each manifest must declare the named module. Use dependency parsing rules for upstream metadata so directives that apply only to the main module do not affect the check. The observed go directive must be valid as written. A missing go directive provides no observed version. Acquisition times must be nonzero and no later than review time. Vulnerability database age limits do not apply to version-specific Go metadata.
 

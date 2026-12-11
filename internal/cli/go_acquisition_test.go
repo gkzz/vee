@@ -232,7 +232,8 @@ func TestGoAcquisitionRequestLimitAndTimeout(t *testing.T) {
 	})
 	client := &http.Client{Transport: transport, Timeout: 20 * time.Millisecond}
 	key := evidence.Coordinate{Module: "example.org/limited", Version: "v1.0.0"}
-	if _, _, err := fetchProxyMetadata(context.Background(), client, key, ".mod"); err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
+	proxy := proxyAcquisition{ctx: context.Background(), client: client}
+	if _, _, err := proxy.metadata(key, ".mod"); err == nil || !strings.Contains(err.Error(), "deadline exceeded") {
 		t.Fatalf("expected a timeout error, got %v", err)
 	}
 }

@@ -1,6 +1,6 @@
 # CLI proposal
 
-Current commands and output are documented in the [offline vulnerability slice](offline-vuln.md). See [CLI dispatch](../../internal/cli/cli.go) and [report rendering](../../internal/review/report.go) for the implementation.
+Current commands and output are documented in the [offline vulnerability slice](offline-vuln.md), [Go requirements contract](go-requirements.md), [version metadata contract](version-metadata.md), and [retraction evidence contract](retraction.md). See [CLI dispatch](../../internal/cli/cli.go) and [report rendering](../../internal/review/report.go) for the implementation.
 
 ```sh
 vee review --staged

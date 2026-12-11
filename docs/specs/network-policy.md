@@ -7,7 +7,7 @@ Default to local Git objects and local evidence. Make authorization explicit at 
 | Component | MVP pathway |
 | --- | --- |
 | Git | Read local objects with lazy fetch disabled. Missing objects are errors. |
-| Go Module Proxy | Use the explicit [Go requirements](go-requirements.md#acquisition-and-acceptance) or [version metadata](version-metadata.md#acquisition) command for authorized public module coordinates. The latter fetches exact-version `.info` metadata. Review reads the resulting files locally. |
+| Go Module Proxy | Use the explicit [Go requirements](go-requirements.md#acquisition-and-acceptance), [version metadata](version-metadata.md#acquisition), or [retraction evidence](retraction.md) command for authorized public module coordinates. Retraction acquisition reads a module's version list and selected source `.mod`. Review reads the resulting files locally. |
 | Go toolchain | Read opted-in local cache metadata for enrichment. A detector that invokes Go needs a separate validated execution profile before it can be supported. |
 | Vulnerability detector | Pinned local provider with immutable local data and a validated offline execution profile. No downloads during review. |
 | GitHub Releases | Optional HTTPS to the configured provider for explicitly mapped public upstream repositories. Send only owner/repo and pagination parameters. |
@@ -16,6 +16,8 @@ Default to local Git objects and local evidence. Make authorization explicit at 
 `--allow-network` permits optional release lookups with an explicit user-owned mapping. The mapping binds the module path to the approved public GitHub owner and repository and the applicable tag prefix. The mapping affects release lookup only. This flag cannot change scanner isolation or permit DB or image downloads. Apply private Go path rules before preparing requests. Require an explicit public allowlist and skip unknown visibility. Do not send module paths, staged bytes, Git refs, or git credentials to the release service. Use a bounded HTTPS client with an explicit host and sanitized errors. Reject arbitrary redirects and implicit credential forwarding. Check pagination links before following. Record enabled providers and attempted destinations in local diagnostics. Keep cache and report publication separate.
 
 Version metadata acquisition is a separate, explicit request to the Go Module Proxy. Its `.info` timestamp represents version creation according to the Proxy protocol. The Proxy may change the observation. The checksum database does not authenticate `.info` content. Review remains local, read-only, and offline.
+
+Retraction acquisition is also explicit. It fetches the complete `@v/list`, then the selected source version's `.mod` file. Both requests use the same module allowlist, `GOPRIVATE` exclusion, HTTPS transport, response limits, request timeouts and network deadline as other Go Module Proxy acquisition. The shared limit counts each HTTP request, including both requests for a module. Review makes no network requests. The version list can change after observation, so a negative result describes only that observation time. The Proxy content is not authenticated by the checksum database. See the [retraction evidence contract](retraction.md).
 
 ## Manual scanner preparation
 

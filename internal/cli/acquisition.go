@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -25,10 +26,11 @@ const (
 )
 
 type acquisition[T any] struct {
-	command, label, extension string
-	includeBefore             bool
-	decode                    func(evidence.Coordinate, string, []byte, time.Time) (T, string, error)
-	write                     func(context.Context, string, []T) error
+	command, label string
+	includeBefore  bool
+	byModule       bool
+	collect        func(*proxyAcquisition, evidence.Coordinate, time.Time) (T, string, error)
+	write          func(context.Context, string, []T) error
 }
 
 func (acq acquisition[T]) run(ctx context.Context, args []string, stderr io.Writer, now time.Time, transport http.RoundTripper) int {
@@ -78,9 +80,9 @@ func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, 
 	if err != nil {
 		return false, err
 	}
-	targets, complete := acquisitionTargets(changes, allowed, os.Getenv("GOPRIVATE"), stderr, acq.label, acq.includeBefore)
+	targets, complete := acquisitionTargets(changes, allowed, os.Getenv("GOPRIVATE"), stderr, acq.label, acq.includeBefore, acq.byModule)
 	if len(targets) > maxGoRequests {
-		return false, fmt.Errorf("%s acquisition requires %d requests, exceeding the limit of %d", acq.label, len(targets), maxGoRequests)
+		return false, fmt.Errorf("%s acquisition requires at least %d requests, exceeding the limit of %d", acq.label, len(targets), maxGoRequests)
 	}
 
 	if transport == nil {
@@ -102,25 +104,24 @@ func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, 
 	}
 	network, cancel := context.WithTimeout(ctx, goNetworkLimit)
 	defer cancel()
+	proxy := proxyAcquisition{ctx: network, client: client}
 	var records []T
 	for _, target := range targets {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		source, body, err := fetchProxyMetadata(network, client, target, acq.extension)
-		if err != nil {
-			fmt.Fprintf(stderr, "%s for %q@%q: %q\n", acq.label, target.Module, target.Version, err.Error())
-			complete = false
-			continue
+		record, issue, err := acq.collect(&proxy, target, now)
+		coordinate := fmt.Sprintf("%q", target.Module)
+		if target.Version != "" {
+			coordinate += fmt.Sprintf("@%q", target.Version)
 		}
-		record, issue, err := acq.decode(target, source, body, now)
 		if err != nil {
-			fmt.Fprintf(stderr, "%s for %q@%q: %q\n", acq.label, target.Module, target.Version, err.Error())
+			fmt.Fprintf(stderr, "%s for %s: %q\n", acq.label, coordinate, err.Error())
 			complete = false
 			continue
 		}
 		if issue != "" {
-			fmt.Fprintf(stderr, "%s for %q@%q: %s\n", acq.label, target.Module, target.Version, issue)
+			fmt.Fprintf(stderr, "%s for %s: %s\n", acq.label, coordinate, issue)
 			complete = false
 		}
 		records = append(records, record)
@@ -131,7 +132,7 @@ func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, 
 	return complete, acq.write(ctx, destination, records)
 }
 
-func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private string, stderr io.Writer, label string, includeBefore bool) ([]evidence.Coordinate, bool) {
+func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private string, stderr io.Writer, label string, includeBefore, byModule bool) ([]evidence.Coordinate, bool) {
 	complete := len(changes.Reasons) == 0
 	for _, reason := range changes.Reasons {
 		fmt.Fprintf(stderr, "%s staged scope: %q\n", label, reason)
@@ -153,7 +154,7 @@ func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private
 			key := evidence.Coordinate{Module: change.Module, Version: version}
 			var reason string
 			switch {
-			case !supported:
+			case !supported || (byModule && strings.HasSuffix(version, "+incompatible")):
 				reason = "unsupported declaration"
 			case !allowed[key.Module]:
 				reason = "module not authorized"
@@ -165,6 +166,9 @@ func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private
 				fmt.Fprintf(stderr, "Skipped %s for %q@%q in %q: %s\n", label, key.Module, key.Version, change.Path, reason)
 				continue
 			}
+			if byModule {
+				key.Version = ""
+			}
 			if !seen[key] {
 				targets = append(targets, key)
 				seen[key] = true
@@ -174,24 +178,49 @@ func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private
 	return targets, complete
 }
 
-func fetchProxyMetadata(ctx context.Context, client *http.Client, key evidence.Coordinate, extension string) (string, []byte, error) {
-	if err := ctx.Err(); err != nil {
-		return "", nil, err
+type proxyAcquisition struct {
+	ctx      context.Context
+	client   *http.Client
+	requests int
+}
+
+func collectMetadata[T any](extension string, decode func(evidence.Coordinate, string, []byte, time.Time) (T, string, error)) func(*proxyAcquisition, evidence.Coordinate, time.Time) (T, string, error) {
+	return func(proxy *proxyAcquisition, key evidence.Coordinate, now time.Time) (T, string, error) {
+		source, body, err := proxy.metadata(key, extension)
+		if err != nil {
+			var empty T
+			return empty, "", err
+		}
+		return decode(key, source, body, now)
 	}
-	name, err := module.EscapePath(key.Module)
-	if err != nil {
-		return "", nil, err
-	}
+}
+
+func (proxy *proxyAcquisition) metadata(key evidence.Coordinate, extension string) (string, []byte, error) {
 	version, err := module.EscapeVersion(key.Version)
 	if err != nil {
 		return "", nil, err
 	}
-	source := goModuleProxy + "/" + name + "/@v/" + version + extension
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
+	return proxy.get(key.Module, version+extension)
+}
+
+func (proxy *proxyAcquisition) get(name, endpoint string) (string, []byte, error) {
+	if err := proxy.ctx.Err(); err != nil {
+		return "", nil, err
+	}
+	if proxy.requests >= maxGoRequests {
+		return "", nil, fmt.Errorf("request limit of %d reached", maxGoRequests)
+	}
+	escaped, err := module.EscapePath(name)
 	if err != nil {
 		return "", nil, err
 	}
-	response, err := client.Do(request)
+	source := goModuleProxy + "/" + escaped + "/@v/" + endpoint
+	request, err := http.NewRequestWithContext(proxy.ctx, http.MethodGet, source, nil)
+	if err != nil {
+		return "", nil, err
+	}
+	proxy.requests++
+	response, err := proxy.client.Do(request)
 	if err != nil {
 		return "", nil, fmt.Errorf("request failed: %w", err)
 	}
@@ -210,6 +239,9 @@ func fetchProxyMetadata(ctx context.Context, client *http.Client, key evidence.C
 	}
 	if len(body) > maxProxyBodyBytes {
 		return "", nil, fmt.Errorf("response exceeds %d bytes", maxProxyBodyBytes)
+	}
+	if response.ContentLength > 0 && int64(len(body)) != response.ContentLength {
+		return "", nil, fmt.Errorf("incomplete response body")
 	}
 	if !utf8.Valid(body) {
 		return "", nil, fmt.Errorf("response is not valid UTF-8")

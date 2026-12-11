@@ -15,16 +15,17 @@ import (
 	"github.com/gkzz/vee/internal/review"
 )
 
-const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE] [--version-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence version --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE"
+const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence version --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence retraction --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE"
 
 type options struct {
-	command             string
-	evidenceFile        string
-	source              string
-	format              string
-	goEvidenceFile      string
-	versionEvidenceFile string
-	staged              bool
+	command                string
+	evidenceFile           string
+	source                 string
+	format                 string
+	goEvidenceFile         string
+	versionEvidenceFile    string
+	retractionEvidenceFile string
+	staged                 bool
 }
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.Time) int {
@@ -41,6 +42,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 			return runGoAcquisition(ctx, args[2:], stderr, now, nil)
 		case "version":
 			return runVersionAcquisition(ctx, args[2:], stderr, now, nil)
+		case "retraction":
+			return runRetractionAcquisition(ctx, args[2:], stderr, now, nil, time.Now)
 		}
 	}
 
@@ -83,6 +86,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	} else {
 		flags.StringVar(&opts.goEvidenceFile, "go-evidence", "", "trusted local Go requirement evidence file")
 		flags.StringVar(&opts.versionEvidenceFile, "version-evidence", "", "trusted local version metadata evidence file")
+		flags.StringVar(&opts.retractionEvidenceFile, "retraction-evidence", "", "trusted local module retraction evidence file")
 		flags.StringVar(&opts.format, "format", "text", "output format (text or json)")
 		flags.BoolVar(&opts.staged, "staged", false, "review staged changes")
 	}
@@ -121,7 +125,7 @@ func runSync(ctx context.Context, opts options, stderr io.Writer, now time.Time)
 }
 
 func runReview(ctx context.Context, opts options, stdout, stderr io.Writer, now time.Time) int {
-	result, status, err := review.Run(ctx, opts.evidenceFile, opts.goEvidenceFile, opts.versionEvidenceFile, now)
+	result, status, err := review.Run(ctx, opts.evidenceFile, opts.goEvidenceFile, opts.versionEvidenceFile, opts.retractionEvidenceFile, now)
 	if ctx.Err() != nil {
 		return 130
 	}
