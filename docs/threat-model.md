@@ -15,3 +15,10 @@ The caller authorizes local review. Git objects and repository paths and config 
 | Review → terminal / JSON | Escape control characters, bound text and treat upstream prose as quoted data. Never interpret instructions in releases as commands or prompts. Keep JSON structurally escaped and local by default. |
 
 The [execution profile](specs/network-policy.md#detector-isolation) is a trust boundary. Check input mapping, provider scope and the meaning of partial results. Offline flags constrain application behavior. Verify runtime isolation separately. For a Docker-based detector, check the daemon endpoint and host operations as well as the container. A pre-commit hook can be skipped and its result covers only the captured inventory. See [network policy](specs/network-policy.md).
+
+
+## Go Module Proxy acquisition
+
+`vee evidence go` sends exact module paths and versions to `proxy.golang.org` only when the caller supplies matching `--allow-module` flags. The caller must name public paths. The command skips matches from the process's `GOPRIVATE` environment variable. It ignores repository settings and uses direct HTTPS with the system trust store. It rejects redirects, sends no credentials, and bounds requests, duration and response size.
+
+vee validates the returned manifest under the local Go Evidence contract. It trusts the proxy for the contents attributed to a version. The SHA-256 identifier identifies the bytes used in the review. Acquisition does not consult the Go checksum database or verify against `go.sum`. Keep the output path and its parent directories trusted and outside the worktree and Git metadata. See the [acquisition contract](specs/go-requirements.md#acquisition-and-acceptance).

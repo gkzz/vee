@@ -7,6 +7,7 @@ Default to local Git objects and local evidence. Make authorization explicit at 
 | Component | MVP pathway |
 | --- | --- |
 | Git | Read local objects with lazy fetch disabled. Missing objects are errors. |
+| Go Module Proxy | Use the explicit [Go acquisition command](go-requirements.md#acquisition-and-acceptance) for authorized public module coordinates. Review reads the resulting file locally. |
 | Go toolchain | Read opted-in local cache metadata for enrichment. A detector that invokes Go needs a separate validated execution profile before it can be supported. |
 | Vulnerability detector | Pinned local provider with immutable local data and a validated offline execution profile. No downloads during review. |
 | GitHub Releases | Optional HTTPS to the configured provider for explicitly mapped public upstream repositories. Send only owner/repo and pagination parameters. |

@@ -62,7 +62,7 @@ func prepareChanges(requirements []staged.RequirementChange) []Change {
 		if !item.observeAmbiguous && (requirement.Unsupported || unsupportedCoordinate) {
 			item.Result, item.Reason = "UNKNOWN", "unsupported_target"
 		}
-		if requirement.GoCheckUnsupported || item.Reason == "unsupported_target" {
+		if !requirement.SupportsGoCheck() || unsupportedCoordinate {
 			item.GoRequirements.Reason = "unsupported_target"
 		}
 		changes = append(changes, item)

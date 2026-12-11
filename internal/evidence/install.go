@@ -45,7 +45,11 @@ func Install(ctx context.Context, source, destination string, now time.Time) err
 		return fmt.Errorf("read installed evidence: %w", err)
 	}
 
-	temp, err := os.CreateTemp(dir, ".vee-evidence-*")
+	return writeAtomic(ctx, destination, data)
+}
+
+func writeAtomic(ctx context.Context, destination string, data []byte) error {
+	temp, err := os.CreateTemp(filepath.Dir(destination), ".vee-evidence-*")
 	if err != nil {
 		return err
 	}

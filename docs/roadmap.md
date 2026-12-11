@@ -19,14 +19,15 @@ Implemented for supported Go declarations.
 
 ### Phase 1 — Go version requirements
 
-Implemented for supported changed declarations with prepared local metadata.
+Implemented for supported changed declarations with local metadata.
 
 - Compare the upstream Go requirements of the old and new dependency versions.
 - Compare the target Go version with the owning staged project's go directive.
 - Show unavailable metadata and preserve independent vulnerability and Go results.
-- Exercise the workflow with local fixtures from [published Go module versions](specs/go-requirements.md#verification).
+- Collect exact-version Go manifests for explicitly authorized public modules with a [separate acquisition command](specs/go-requirements.md#acquisition-and-acceptance).
+- Verify acquisition and offline review with [published Go module versions](specs/go-requirements.md#verify-acquisition).
 
-Remaining work includes automatic acquisition of upstream Go module metadata. Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-policy).
+Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-policy).
 
 ### Phase 2 — Release metadata
 

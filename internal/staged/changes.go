@@ -22,6 +22,10 @@ type RequirementChange struct {
 	ObserveAmbiguous   bool
 }
 
+func (change RequirementChange) SupportsGoCheck() bool {
+	return !change.GoCheckUnsupported && (!change.Unsupported || change.ObserveAmbiguous)
+}
+
 type Changes struct {
 	Head, Index       string
 	Requirements      []RequirementChange
