@@ -12,8 +12,8 @@ import (
 
 func runGoAcquisition(ctx context.Context, args []string, stderr io.Writer, now time.Time, transport http.RoundTripper) int {
 	acq := acquisition[evidence.GoModRecord]{
-		command: "go", label: "Go evidence", extension: ".mod", includeBefore: true,
-		decode: decodeGoMod, write: evidence.WriteGoRequirements,
+		command: "go", label: "Go evidence", includeBefore: true,
+		collect: collectMetadata(".mod", decodeGoMod), write: evidence.WriteGoRequirements,
 	}
 	return acq.run(ctx, args, stderr, now, transport)
 }

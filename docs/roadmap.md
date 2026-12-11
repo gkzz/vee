@@ -4,7 +4,7 @@
 
 vee is a local CLI for reviewing staged Go dependency changes before committing them. It helps developers make decisions about the updates they have selected, whether they made the changes manually or started from an automated update.
 
-vee complements dependency update tools and vulnerability scanners. It reviews vulnerability changes and Go version requirements using local evidence. Version metadata review is in Phase 2.
+vee complements dependency update tools and vulnerability scanners. It reviews vulnerability changes, Go version requirements, release metadata, and module retractions using local evidence.
 
 ## Implementation milestones
 
@@ -31,12 +31,10 @@ Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-revie
 
 ### Phase 2 — Release metadata
 
-The version metadata increment reports version changes, pre-releases, pseudo-versions and Go Module Proxy version creation timestamps. It uses separate explicit acquisition and offline review commands. The check is advisory and preserves independent policy results. See the [version metadata contract](specs/version-metadata.md).
+Complete for supported staged Go declarations. Reviews include version changes, pre-releases, pseudo-versions, Proxy version creation timestamps and module retractions. Each acquisition command records provenance and review reports missing evidence. The checks are advisory.
 
-Offline verification covers acquisition and review with a cached public module fixture. See the [verification record](specs/version-metadata.md#verification).
-
-- Add module retraction review with its own freshness model.
-- Preserve provenance and show missing metadata across release checks.
+- [Version metadata verification](specs/version-metadata.md#verification)
+- [Retraction verification](specs/retraction.md#verification), including a Go toolchain comparison and a staged vee dependency update
 
 ### Phase 3 — Release notes
 
@@ -62,6 +60,8 @@ Offline verification covers acquisition and review with a cached public module f
 
 - Bound Git output, manifest size, and command duration.
 - Improve supported declaration contexts and regression coverage.
+- Consider a combined evidence acquisition command after trying the separate commands with release notes.
+- Distinguish equal SemVer precedence from identical version strings.
 
 Address review correctness and safety issues across milestones.
 
