@@ -1,0 +1,11 @@
+{
+  "id": 12345678,
+  "name": "go",
+  "full_name": "golang/go",
+  "private": false,
+  "visibility": "public",
+  "archived": true,
+  "disabled": false,
+  "default_branch": "master",
+  "html_url": "https://github.com/golang/go"
+}
