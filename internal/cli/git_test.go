@@ -110,3 +110,57 @@ exec "$VEE_TEST_REAL_GIT" "$@"
 		t.Fatalf("Git operations did not use the fixed index: %s (%v)", data, err)
 	}
 }
+
+func TestReviewIgnoresUnrelatedNonRegularIndexChanges(t *testing.T) {
+	for _, entry := range []string{"symlink", "gitlink"} {
+		t.Run(entry, func(t *testing.T) {
+			repo := testRepository(t)
+			writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.27\n"))
+			testGit(t, "add", "go.mod")
+
+			realGit, err := exec.LookPath("git")
+			if err != nil {
+				t.Fatal(err)
+			}
+			head, err := exec.Command(realGit, "rev-parse", "HEAD").Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("VEE_TEST_REAL_GIT", realGit)
+			t.Setenv("VEE_TEST_HEAD", strings.TrimSpace(string(head)))
+			marker := filepath.Join(repo, "index-entry-added")
+			t.Setenv("VEE_TEST_INDEX_MARKER", marker)
+			t.Setenv("VEE_TEST_INDEX_ENTRY", entry)
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(bin, "git"), []byte(`#!/bin/sh
+for arg do
+    if [ "$arg" = "cat-file" ] && [ ! -f "$VEE_TEST_INDEX_MARKER" ]; then
+        touch "$VEE_TEST_INDEX_MARKER" || exit 1
+        if [ "$VEE_TEST_INDEX_ENTRY" = "symlink" ]; then
+            "$VEE_TEST_REAL_GIT" -c core.hooksPath=/dev/null add -- unrelated-link || exit 1
+        else
+            "$VEE_TEST_REAL_GIT" update-index --add --cacheinfo "160000,$VEE_TEST_HEAD,unrelated-link" || exit 1
+        fi
+    fi
+done
+exec "$VEE_TEST_REAL_GIT" "$@"
+`), 0700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			if entry == "symlink" {
+				if err := os.Symlink("missing-target", "unrelated-link"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := reviewOutput(t, time.Now(), 0)
+			if result.Decision != "ALLOW" || len(result.Reasons) != 0 {
+				t.Fatalf("unrelated %s changed the review: %+v", entry, result)
+			}
+			if _, err := os.Stat(marker); err != nil {
+				t.Fatalf("Git index mutation did not run: %v", err)
+			}
+		})
+	}
+}

@@ -12,6 +12,6 @@
 
 [Executable](../../cmd/vee/main.go) → [CLI dispatch](../../internal/cli/cli.go) → [Review](../../internal/review/review.go)
 
-The implemented contracts link to the source and tests for each step.
+The implemented contracts link to the source and tests for each step. For a source-first lookup, use the [package specifications](internal/README.md). Their paths follow the Go packages under `internal/`.
 
 See the [documentation index](../README.md) for architecture decisions and development guides.

@@ -18,3 +18,5 @@ In this example, run the review in default offline mode. A staged dependency upd
 ## Specification coverage review
 
 For each behavior in scope, record the contract section and implementation entry point. Record the test and assertion, [verification level](testing.md#verification-levels) and observed result. Identify remaining gaps. Distinguish unimplemented behavior, missing tests, intentional exclusions, and checks that could not run. Record which assumptions remain upstream or environment dependent.
+
+When starting from a Go package, use its matching [package specification](specs/internal/README.md) to find the product contract and its tests. Keep acceptance criteria with the authoritative contract. Update those criteria and their tests together when the behavior changes.

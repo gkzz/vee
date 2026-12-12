@@ -32,6 +32,8 @@ For unpaired paths, check whether the same module declaration occurs on the othe
 
 ### Staged review acceptance criteria
 
+See the [staged package specification](internal/staged/README.md) for the implementation and tests for these criteria.
+
 - Pair moves only between regular, changed paths whose absence on the opposite side is visible. Check uniqueness across all regular manifests in both snapshots, including unchanged paths. A module declaration change at the same path remains unsupported.
 - Review independent additions and removals separately. A unique move reports its old path, new path, and module declaration as the pairing basis. JSON lists these moves in `manifest_moves` with `before_path`, `after_path`, `module`, and `basis`. A pure move produces no dependency checks. The staged review blocks moves in a workspace because the move can change workspace applicability. A move with a version edit compares both versions and uses the destination's staged `go` directive.
 - Ambiguous correspondence blocks with status 3. Keep eligible vulnerability observations for affected paths without classifying advisory transitions. Checks at unrelated paths keep their own results. A symlink or gitlink at or above a manifest path cannot establish absence. A tracked regular file at a parent path in the opposite snapshot also blocks correspondence. For unchanged manifests, count module declarations independently of dependency directives. An identity that cannot be established blocks candidate moves without suppressing unrelated checks. Unreadable Git blobs and invalid changed manifests remain execution errors.

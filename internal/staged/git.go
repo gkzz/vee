@@ -85,7 +85,7 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 		value := entry{mode: fields[0], oid: fields[2]}
 		if staged {
 			value.oid, value.stage = fields[1], fields[2]
-			if value.stage != "0" && reviewEntry(name, value) {
+			if value.stage != "0" && isManifestPath(name) {
 				return nil, fmt.Errorf("unmerged path %q", name)
 			}
 		}
@@ -94,25 +94,25 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 	return entries, nil
 }
 
-func reviewEntry(name string, value entry) bool {
+func isManifestPath(name string) bool {
 	base := path.Base(name)
-	return base == "go.mod" || base == "go.work" || value.mode == "160000" || value.mode == "120000"
+	return base == "go.mod" || base == "go.work"
 }
 
-// Keep ordinary files only if they occupy a parent path of a manifest on
-// the opposite side. Unrelated file changes are outside snapshot revalidation.
+// Keep manifests and any entries that can obscure a manifest path on the
+// opposite side. Unrelated file changes are outside snapshot revalidation.
 func retainManifestAncestors(inventory, opposite map[string]entry) {
 	ancestors := make(map[string]bool)
 	for name := range opposite {
-		if path.Base(name) != "go.mod" {
+		if !isManifestPath(name) {
 			continue
 		}
 		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
 			ancestors[parent] = true
 		}
 	}
-	maps.DeleteFunc(inventory, func(name string, value entry) bool {
-		return !reviewEntry(name, value) && !ancestors[name]
+	maps.DeleteFunc(inventory, func(name string, _ entry) bool {
+		return !isManifestPath(name) && !ancestors[name]
 	})
 }
 

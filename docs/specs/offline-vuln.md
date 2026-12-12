@@ -15,6 +15,8 @@ This slice implements the staged declaration workflow with a trusted, local evid
 
 ## Implementation and tests
 
+See the package specifications for [command dispatch](internal/cli/README.md), [staged inputs](internal/staged/README.md), [evidence handling](internal/evidence/README.md), and [review evaluation](internal/review/README.md).
+
 | Area | Source | Regression tests |
 | --- | --- | --- |
 | Commands, status and output | [CLI dispatch](../../internal/cli/cli.go), [review workflow](../../internal/review/review.go), [report rendering](../../internal/review/report.go) | [CLI integration](../../internal/cli/cli_test.go) |
