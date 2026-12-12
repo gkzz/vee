@@ -20,6 +20,32 @@ An explicitly selected evidence file that cannot be read or validated remains a 
 
 The review report records the selected policy, blocking reasons, and warnings. Keep JSON schema version 1 because these fields are an additive extension and existing field meanings do not change. Terminal and JSON output use the same report.
 
+## Blocking decision flow
+
+Evidence evaluation records what vee learned about the staged changes. Blocking policy uses those results to decide whether the changes can proceed. The diagram shows exit status precedence for a review that reached evidence evaluation.
+
+```mermaid
+flowchart TD
+    evidence["Evidence evaluation<br/>PASS, FAIL, or UNKNOWN with findings and reasons"]
+    mode["Coverage policy<br/>required by default, advisory by explicit choice"]
+    classify["Collect blocking reasons and eligible warnings<br/>Preserve the evidence results"]
+    fatal{"Fatal execution or snapshot revalidation error?"}
+    incomplete{"Any incomplete blocker?"}
+    introduced{"Any newly reported advisory?"}
+
+    evidence --> classify
+    mode --> classify
+    classify --> fatal
+    fatal -->|Yes| error["Review failed · exit 1"]
+    fatal -->|No| incomplete
+    incomplete -->|Yes| blockIncomplete["BLOCK · exit 3"]
+    incomplete -->|No| introduced
+    introduced -->|Yes| blockFinding["BLOCK · exit 4"]
+    introduced -->|No| allow["ALLOW · exit 0"]
+```
+
+In `required` mode, an eligible coverage gap is an incomplete blocker. In `advisory` mode, the same result stays UNKNOWN and is reported as a warning. Warnings can appear alongside independent blockers. For example, an unsupported manifest still blocks even when a supported change has only a missing default evidence file.
+
 ## Trust boundary
 
 Selecting `advisory` is an explicit caller decision for that invocation. It means the caller accepts a review with unknown vulnerability coverage. It does not turn UNKNOWN into PASS or assert that an upgrade has no vulnerabilities. Preserve evidence and coverage facts so the caller can see what the review established.
