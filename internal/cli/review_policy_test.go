@@ -147,6 +147,18 @@ func TestVulnerabilityCoveragePolicyDecisions(t *testing.T) {
 			}); warned != tc.warn || len(required.Policy.Warnings) != 0 {
 				t.Fatalf("warnings = %+v, want %t, required warnings %+v", advisory.Policy.Warnings, tc.warn, required.Policy.Warnings)
 			}
+			if tc.variant == "contradictory" {
+				want := []review.PolicyReason{{Reason: "dataset_after_observation", Path: "go.mod", Module: "example.org/lib"}}
+				if !reflect.DeepEqual(required.Policy.BlockingReasons, want) || !reflect.DeepEqual(advisory.Policy.BlockingReasons, want) {
+					t.Errorf("blocking reasons: required %+v, advisory %+v, want %+v", required.Policy.BlockingReasons, advisory.Policy.BlockingReasons, want)
+				}
+				var stdout, stderr bytes.Buffer
+				status := Run(context.Background(), []string{"review", "--staged", "--evidence", "evidence.json", "--vulnerability-coverage", "advisory"}, &stdout, &stderr, now)
+				if status != 3 || !strings.Contains(stdout.String(), "[UNKNOWN]") ||
+					!strings.Contains(stdout.String(), `[BLOCKING] "go.mod" example.org/lib (dataset_after_observation)`) {
+					t.Errorf("text review = %d, stdout %q, stderr %q", status, &stdout, &stderr)
+				}
+			}
 			if tc.variant == "mixed" {
 				if len(required.Policy.BlockingReasons) != 2 || len(advisory.Policy.BlockingReasons) != 1 ||
 					advisory.Policy.BlockingReasons[0].Reason != "advisory_newly_reported" ||

@@ -33,7 +33,11 @@ func applyPolicy(result *Report, opts Options, scopeReasons []string, vulnerabil
 		reason := PolicyReason{Reason: item.Reason, Path: item.Path, Module: item.Module}
 		switch item.Result {
 		case "UNKNOWN":
-			if warnOnGap && canWarnOnCoverage(item.Reason, opts.ExplicitEvidence, vulnerabilities) {
+			// FreshnessIssue can report age before detecting a contradictory dataset timestamp.
+			if reason.Reason == "evidence_stale" && vulnerabilities.datasetAfterObservation {
+				reason.Reason = "dataset_after_observation"
+			}
+			if warnOnGap && canWarnOnCoverage(reason.Reason, opts.ExplicitEvidence, vulnerabilities.missingFile) {
 				result.Policy.Warnings = append(result.Policy.Warnings, reason)
 				continue
 			}
@@ -49,13 +53,13 @@ func applyPolicy(result *Report, opts Options, scopeReasons []string, vulnerabil
 	return status
 }
 
-func canWarnOnCoverage(reason string, explicitFile bool, vulnerabilities vulnerabilityEvidence) bool {
+func canWarnOnCoverage(reason string, explicitFile, missingFile bool) bool {
 	switch reason {
-	case "observation_missing":
+	case "observation_missing", "evidence_stale", "dataset_stale", "dataset_freshness_unknown", "provider_version_unknown":
 		return true
 	case "evidence_unavailable":
-		return vulnerabilities.missingFile && !explicitFile
+		return missingFile && !explicitFile
 	default:
-		return reason == vulnerabilities.unavailable && vulnerabilities.freshnessGap
+		return false
 	}
 }

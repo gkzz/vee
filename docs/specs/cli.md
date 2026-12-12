@@ -17,7 +17,7 @@ Text and JSON share one normalized report. JSON includes a schema version and de
 
 Evidence evaluation runs independently of policy. Revalidate the [snapshot](git-snapshot.md#snapshot-revalidation) before finalizing the decision. Review accepts `--vulnerability-coverage required|advisory`. The default and explicit `required` behave identically. A caller selects `advisory` at invocation. Configuration files and environment variables cannot select it.
 
-Advisory mode warns on a missing default evidence file, missing exact observations, stale observations or datasets, and missing dataset freshness or provider version. These checks remain UNKNOWN and keep their reasons and available observations. Explicitly selected files must be readable and valid when needed. File or validation errors, inconsistent timestamps, ambiguous advisory identity, and unsupported or ambiguous staged scope remain blocking. The mode cannot waive fatal failures or confirmed newly reported advisories.
+Advisory mode warns on a missing default evidence file, missing exact observations, stale observations or datasets, and missing dataset freshness or provider version. These checks remain UNKNOWN and keep their reasons and available observations. Explicitly selected files must be readable and valid when needed. File or validation errors, inconsistent timestamps, ambiguous advisory identity, and unsupported or ambiguous staged scope remain blocking. The mode cannot waive fatal failures or confirmed newly reported advisories. When stale evidence also has a dataset timestamp later than its observation, policy reports `dataset_after_observation` as the blocker and keeps `evidence_stale` as the observation reason.
 
 | Condition | Required | Advisory |
 | --- | --- | --- |

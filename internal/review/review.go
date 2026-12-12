@@ -96,11 +96,11 @@ func prepareChanges(requirements []staged.RequirementChange) []Change {
 }
 
 type vulnerabilityEvidence struct {
-	targets      map[evidence.Coordinate]evidence.Observation
-	candidates   map[string][]evidence.Observation
-	unavailable  string
-	missingFile  bool
-	freshnessGap bool
+	targets                 map[evidence.Coordinate]evidence.Observation
+	candidates              map[string][]evidence.Observation
+	unavailable             string
+	missingFile             bool
+	datasetAfterObservation bool
 }
 
 func loadVulnerabilities(result *Report, file string, now time.Time) vulnerabilityEvidence {
@@ -115,13 +115,10 @@ func loadVulnerabilities(result *Report, file string, now time.Time) vulnerabili
 	}
 	result.Evidence, result.EvidenceID = &snapshot.Provenance, evidence.ID(data)
 	if issue := snapshot.FreshnessIssue(now); issue != "" {
-		loaded := vulnerabilityEvidence{unavailable: issue}
-		switch issue {
-		case "evidence_stale", "dataset_stale", "dataset_freshness_unknown", "provider_version_unknown":
-			// A stale observation can mask a contradictory dataset timestamp in FreshnessIssue.
-			loaded.freshnessGap = snapshot.DatasetUpdatedAt == nil || !snapshot.DatasetUpdatedAt.After(snapshot.GeneratedAt)
+		return vulnerabilityEvidence{
+			unavailable:             issue,
+			datasetAfterObservation: snapshot.DatasetUpdatedAt != nil && snapshot.DatasetUpdatedAt.After(snapshot.GeneratedAt),
 		}
-		return loaded
 	}
 
 	loaded := vulnerabilityEvidence{
