@@ -15,21 +15,29 @@ Both slots reached a terminal page. Keep the P1 IDs. P2 agrees with the control,
 
 ## Live observation and reproduction
 
-On 2026-12-12 UTC, two anonymous HTTPS POST requests from the development workspace returned the same ordered results. Each request covered both targets in one page. The second request took 0.459 seconds end to end and returned HTTP 200. This single timing includes connection setup. The following command reproduces one batch.
+On 2026-12-12 UTC, two anonymous HTTPS POST requests from the development workspace returned the same ordered results. Each request covered both targets in one page. The second request took 0.459 seconds end to end and returned HTTP 200. This single timing includes connection setup. Only the summary survives from these first two requests.
+
+A fresh batch at 2026-12-12 14:27:43 UTC returned the same results in 0.446 seconds (HTTP 200). The [observation directory](../../experiments/osv-api/observations/2026-12-12/) contains the request, raw batch and advisory responses, and the matching Go index entry. The [metadata](../../experiments/osv-api/observations/2026-12-12/metadata.json) records local UTC start times and curl timings in request order. The local clock moved backwards during collection. Use the recorded durations for latency. The capture preserves the responses but supplies no database revision.
+
+Run these commands to repeat the checks against current data.
 
 ```sh
 curl -sS --max-time 15 -w ' %{http_code} %{time_total}' -H 'Content-Type: application/json' -d '{"queries":[{"package":{"ecosystem":"Go","name":"github.com/gogo/protobuf"},"version":"v1.3.1"},{"package":{"ecosystem":"Go","name":"github.com/gogo/protobuf"},"version":"v1.3.2"}]}' https://api.osv.dev/v1/querybatch
 curl -fsS https://vuln.go.dev/index/modules.json | python3 -c 'import sys,json;print([m for m in json.load(sys.stdin) if m["path"]=="github.com/gogo/protobuf"])'
 curl -fsS https://vuln.go.dev/ID/GO-2021-0053.json
+curl -fsS https://api.osv.dev/v1/vulns/GO-2021-0053
+curl -fsS https://api.osv.dev/v1/vulns/GHSA-c3h9-896r-86jm
 ```
 
-OSV received the ecosystem, public module path and versions. The two Go database GET requests used an index path and a public advisory ID. No local database setup or refresh was necessary.
+Check the `aliases` arrays in the two OSV detail responses. The [GO record](../../experiments/osv-api/observations/2026-12-12/osv-go.json) lists GHSA-c3h9-896r-86jm. The [GHSA record](../../experiments/osv-api/observations/2026-12-12/osv-ghsa.json) lists GO-2021-0053. Both list CVE-2021-3121. The batch returned only IDs and modification times for these findings.
+
+OSV received two public advisory IDs in the detail requests. The batch sent the ecosystem, public module path and versions. The two Go database GET requests used an index path and a public advisory ID. No local database setup or refresh was necessary.
 
 The [batch contract](https://google.github.io/osv.dev/post-v1-querybatch/) specifies positional ordering and per-query pagination. Send each continuation token with its original query and remap the smaller batch to its original slots. The response supplied record modification times for GHSA (2026-09-10) and GO (2026-02-04). Neither timestamp establishes the service version, ingestion lag or snapshot identity. No timestamp accompanied P2. A common request time cannot establish snapshot consistency. The live run did not exercise pagination, service failures or quota limits.
 
 ## Simulated controls
 
-Run `python3 experiments/osv-api/probe.py` from the repository root. Repeat with `python3 -O experiments/osv-api/probe.py` to check optimized mode. The [probe](../../experiments/osv-api/probe.py) intercepts every request in memory. Terminal means the response has no remaining page token. The probe models positional slots and continuation failures only. It assumes well-formed finding IDs and tokens and stops after three requests.
+Run `python3 experiments/osv-api/probe.py` from the repository root. Repeat with `python3 -O experiments/osv-api/probe.py` to check optimized mode. The [probe](../../experiments/osv-api/probe.py) intercepts every request in memory. Terminal means the response has no remaining page token. The probe models positional slots and continuation failures only. It stops after three requests. Null vulnerability lists, missing IDs, malformed tokens, timeouts and connection errors remain untested.
 
 | ID | Simulated input | Expected and observed result | Requests |
 | --- | --- | --- | --- |
