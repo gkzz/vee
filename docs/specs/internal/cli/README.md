@@ -1,0 +1,11 @@
+# CLI package
+
+`cli` receives the command arguments and output streams from the [executable](../../../../cmd/vee/main.go). It checks invocation, dispatches commands and returns the exit status. Review evaluation belongs to [`review`](../review/README.md). The explicit evidence commands collect authorized Proxy responses and hand records to [`evidence`](../evidence/README.md) for validation and storage.
+
+| Contract | Implementation | Tests |
+| --- | --- | --- |
+| [Staged review and sync commands](../../offline-vuln.md) | [Dispatch](../../../../internal/cli/cli.go) | [CLI integration](../../../../internal/cli/cli_test.go) |
+| [Review failure diagnostics and exit status](../../offline-vuln.md#review-failures) | [Review command](../../../../internal/cli/cli.go) | [Invalid staged manifest](../../../../internal/cli/manifest_diagnostics_test.go) |
+| [Shared acquisition rules and Go requirements](../../go-requirements.md#acquisition-and-acceptance) | [Shared acquisition](../../../../internal/cli/acquisition.go), [Go requirements acquisition](../../../../internal/cli/go_acquisition.go) | [Go acquisition](../../../../internal/cli/go_acquisition_test.go) |
+| [Version metadata acquisition](../../version-metadata.md#acquisition) | [Version acquisition](../../../../internal/cli/version_acquisition.go) | [Version acquisition and review](../../../../internal/cli/version_metadata_test.go) |
+| [Retraction acquisition](../../retraction.md) | [Retraction acquisition](../../../../internal/cli/retraction_acquisition.go) | [Retraction acquisition and review](../../../../internal/cli/retraction_test.go) |

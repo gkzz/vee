@@ -15,12 +15,18 @@ This slice implements the staged declaration workflow with a trusted, local evid
 
 ## Implementation and tests
 
+See the package specifications for [command dispatch](internal/cli/README.md), [staged inputs](internal/staged/README.md), [evidence handling](internal/evidence/README.md), and [review evaluation](internal/review/README.md).
+
 | Area | Source | Regression tests |
 | --- | --- | --- |
 | Commands, status and output | [CLI dispatch](../../internal/cli/cli.go), [review workflow](../../internal/review/review.go), [report rendering](../../internal/review/report.go) | [CLI integration](../../internal/cli/cli_test.go) |
 | Staged manifests and final snapshot check | [Change extraction and revalidation](../../internal/staged/changes.go), [Git commands and snapshot capture](../../internal/staged/git.go) | [Index selection and revalidation](../../internal/cli/git_test.go), [manifest scope](../../internal/cli/cli_test.go) |
 | Evidence validation, freshness and import | [Snapshot reader](../../internal/evidence/evidence.go), [atomic installation](../../internal/evidence/install.go) | [Invalid inputs, freshness, locking and cancellation](../../internal/cli/cli_test.go) |
 | Advisory comparison and alternatives | [Vulnerability evaluation](../../internal/review/vulnerabilities.go) | [Alias comparison](../../internal/review/vulnerabilities_test.go), [decisions and suggestions](../../internal/cli/cli_test.go) |
+
+## Review failures
+
+If the initial read of a staged manifest fails, review writes a diagnostic to standard error, leaves standard output empty, and exits with status 1. See the [invalid manifest regression](../../internal/cli/manifest_diagnostics_test.go).
 
 ## Git index selection
 

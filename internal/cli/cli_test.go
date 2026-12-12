@@ -417,6 +417,45 @@ func TestReviewAdvisoryIdentityConflict(t *testing.T) {
 	}
 }
 
+func TestReviewBareAdvisoryIdentifiersAreNotNamespaced(t *testing.T) {
+	for _, test := range []struct {
+		bare, full string
+	}{
+		{bare: "GO", full: "GO-2026-0001"},
+		{bare: "CVE", full: "CVE-2026-0001"},
+		{bare: "GHSA", full: "GHSA-aaaa-bbbb-cccc"},
+	} {
+		t.Run(test.bare, func(t *testing.T) {
+			testRepository(t)
+			now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+			fixture := evidence.Snapshot{
+				Schema:     1,
+				Provenance: evidence.Provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "r1", DatasetUpdatedAt: &now, GeneratedAt: now},
+				Targets: []evidence.Observation{
+					{Module: "example.org/lib", Version: "v1.0.0", Findings: []evidence.Finding{
+						{ID: test.bare, Aliases: []string{"shared-provider-id"}},
+					}},
+					{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{
+						{ID: test.full, Aliases: []string{"shared-provider-id"}},
+					}},
+				},
+			}
+			data, err := json.Marshal(fixture)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, "installed.json", data)
+
+			result := reviewOutput(t, now, 0)
+			item := result.Changes[0]
+			if result.Decision != "ALLOW" || item.Result != "PASS" || item.Reason != "no_new_advisory" ||
+				len(item.Introduced) != 0 || len(item.Resolved) != 0 {
+				t.Fatalf("bare %s identifier was treated as namespaced: %+v", test.bare, item)
+			}
+		})
+	}
+}
+
 func TestSyncCancellationPreservesEvidence(t *testing.T) {
 	t.Chdir(t.TempDir())
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)

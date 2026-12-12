@@ -1,4 +1,6 @@
 // Package staged reads Go requirement changes from HEAD and the Git index.
+//
+// See docs/specs/internal/staged/README.md for the package specification.
 package staged
 
 import (

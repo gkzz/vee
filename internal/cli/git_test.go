@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -109,4 +112,136 @@ exec "$VEE_TEST_REAL_GIT" "$@"
 	if data, err := os.ReadFile(unexpectedIndex); !os.IsNotExist(err) {
 		t.Fatalf("Git operations did not use the fixed index: %s (%v)", data, err)
 	}
+}
+
+func TestReviewRevalidationScope(t *testing.T) {
+	tests := []struct {
+		name       string
+		kind       string
+		wantStatus int
+	}{
+		{name: "unrelated regular file", kind: "regular", wantStatus: 0},
+		{name: "unrelated symlink", kind: "symlink", wantStatus: 0},
+		{name: "unrelated gitlink", kind: "gitlink", wantStatus: 0},
+		{name: "go.mod changes during review", kind: "go-mod", wantStatus: 1},
+		{name: "go.work is added during review", kind: "go-work", wantStatus: 1},
+		{name: "manifest ancestor becomes symlink", kind: "ancestor-symlink", wantStatus: 1},
+		{name: "manifest ancestor becomes gitlink", kind: "ancestor-gitlink", wantStatus: 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := testRepository(t)
+			if strings.HasPrefix(tc.kind, "ancestor-") {
+				writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.27\n"))
+				if err := os.Mkdir("nested", 0700); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, filepath.Join("nested", "go.mod"), []byte("module example.org/nested\n\nrequire example.org/lib v1.0.0\n"))
+				testGit(t, "add", "go.mod", "nested/go.mod")
+				testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "nested manifest baseline")
+				testGit(t, "rm", "-f", "--", "nested/go.mod")
+				if err := os.Remove("nested"); err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+			} else {
+				writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.27\n"))
+				testGit(t, "add", "go.mod")
+			}
+
+			before, beforeStatus := runReviewReport(t)
+			if beforeStatus != 0 || before.Decision != "ALLOW" {
+				t.Fatalf("baseline review = %+v, status %d", before, beforeStatus)
+			}
+
+			realGit, err := exec.LookPath("git")
+			if err != nil {
+				t.Fatal(err)
+			}
+			head, err := exec.Command(realGit, "rev-parse", "HEAD").Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("VEE_TEST_REAL_GIT", realGit)
+			t.Setenv("VEE_TEST_HEAD", strings.TrimSpace(string(head)))
+			t.Setenv("VEE_TEST_INDEX_MUTATION", tc.kind)
+			marker := filepath.Join(repo, "index-mutation-complete")
+			t.Setenv("VEE_TEST_INDEX_MARKER", marker)
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(bin, "git"), []byte(`#!/bin/sh
+for arg do
+    if [ "$arg" = "cat-file" ] && [ ! -f "$VEE_TEST_INDEX_MARKER" ]; then
+        case "$VEE_TEST_INDEX_MUTATION" in
+            regular)
+                printf 'unrelated\n' > unrelated-file
+                "$VEE_TEST_REAL_GIT" -c core.hooksPath=/dev/null add -- unrelated-file || exit 1
+                ;;
+            symlink)
+                ln -s missing-target unrelated-link || exit 1
+                "$VEE_TEST_REAL_GIT" -c core.hooksPath=/dev/null add -- unrelated-link || exit 1
+                ;;
+            gitlink)
+                "$VEE_TEST_REAL_GIT" update-index --add --cacheinfo "160000,$VEE_TEST_HEAD,unrelated-link" || exit 1
+                ;;
+            go-mod)
+                printf 'module example.org/project\n\ngo 1.28\n' > go.mod
+                "$VEE_TEST_REAL_GIT" -c core.hooksPath=/dev/null add -- go.mod || exit 1
+                ;;
+            go-work)
+                printf 'go 1.27\nuse .\n' > go.work
+                "$VEE_TEST_REAL_GIT" -c core.hooksPath=/dev/null add -- go.work || exit 1
+                ;;
+            ancestor-symlink)
+                ln -s missing-target nested || exit 1
+                "$VEE_TEST_REAL_GIT" -c core.hooksPath=/dev/null add -- nested || exit 1
+                ;;
+            ancestor-gitlink)
+                "$VEE_TEST_REAL_GIT" update-index --add --cacheinfo "160000,$VEE_TEST_HEAD,nested" || exit 1
+                ;;
+            *)
+                exit 1
+                ;;
+        esac
+        touch "$VEE_TEST_INDEX_MARKER" || exit 1
+    fi
+done
+exec "$VEE_TEST_REAL_GIT" "$@"
+`), 0700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+			after, afterStatus := runReviewReport(t)
+			if _, err := os.Stat(marker); err != nil {
+				t.Fatalf("Git index mutation did not run: %v", err)
+			}
+			if afterStatus != tc.wantStatus {
+				t.Fatalf("review status = %d, want %d: %+v", afterStatus, tc.wantStatus, after)
+			}
+			if tc.wantStatus == 0 {
+				if after.Decision != "ALLOW" || len(after.Reasons) != 0 || after.Index != before.Index ||
+					!reflect.DeepEqual(after.Changes, before.Changes) {
+					t.Fatalf("unrelated %s changed review: before %+v, after %+v", tc.kind, before, after)
+				}
+				return
+			}
+			if after.Decision != "BLOCK" || !slices.Contains(after.Reasons, "snapshot_changed_during_review") ||
+				!reflect.DeepEqual(after.Changes, before.Changes) {
+				t.Fatalf("relevant %s change was not detected against the original snapshot: %+v", tc.kind, after)
+			}
+		})
+	}
+}
+
+func runReviewReport(t *testing.T) (review.Report, int) {
+	t.Helper()
+	var stdout, stderr strings.Builder
+	status := Run(context.Background(), []string{"review", "--staged", "--format", "json"}, &stdout, &stderr, time.Now())
+	if stdout.Len() == 0 {
+		t.Fatalf("review emitted no report: %s", stderr.String())
+	}
+	var result review.Report
+	if err := json.Unmarshal([]byte(stdout.String()), &result); err != nil {
+		t.Fatalf("decode review report: %v, stderr %q", err, stderr.String())
+	}
+	return result, status
 }

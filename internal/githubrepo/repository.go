@@ -1,4 +1,6 @@
 // Package githubrepo validates GitHub repository identifiers.
+//
+// See docs/specs/internal/githubrepo/README.md for the package specification.
 package githubrepo
 
 import (

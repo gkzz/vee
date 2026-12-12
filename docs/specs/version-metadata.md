@@ -35,6 +35,8 @@ The `version_metadata` object has `change` and `reason` codes. It includes `dire
 
 ## Verification
 
+See the package specifications for [acquisition](internal/cli/README.md), [evidence handling](internal/evidence/README.md), and [review evaluation](internal/review/README.md).
+
 The initial CLI tests failed because acquisition returned usage status 2 and the review omitted classification. After implementation, both tests passed. The full suite and `go vet ./...` passed in a separate network namespace with Go 1.26.0 and 1.27.5. Dependency and toolchain downloads were disabled.
 
 | Behavior | Implementation | Coverage |

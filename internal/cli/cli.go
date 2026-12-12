@@ -1,4 +1,6 @@
 // Package cli handles vee's command-line arguments, output, and exit status.
+//
+// See docs/specs/internal/cli/README.md for the package specification.
 package cli
 
 import (

@@ -22,6 +22,8 @@ Terminal output and the JSON `changes[].retraction` object report `RETRACTED` or
 
 ## Verification
 
+See the package specifications for [acquisition](internal/cli/README.md), [evidence handling](internal/evidence/README.md), and [review evaluation](internal/review/README.md).
+
 The CLI contract test first returned exit 2 before the command existed. It now passes and verifies missing and invalid evidence in review. Controlled transport tests verify both requests and the 64-request budget, the allowlist and private paths, failed and incomplete responses, module deduplication, and protection against stale Git snapshots and unsafe output paths. Evidence and review tests cover source selection, manifest validation, interval boundaries, a pseudo-version match, self-retraction and safe rendering. The staged acceptance test checks the freshness boundary, both report formats, coexistence with the other evidence checks and unchanged Git inputs.
 
 The [fsnotify fixture](../../internal/cli/testdata/retraction/fsnotify) contains public Go Module Proxy responses retrieved on 2026-12-11. With Go 1.27.5, a local `file://` Proxy, an empty module cache, and `GOSUMDB=off`, these commands selected v1.10.1 and reported v1.5.3 as retracted with the same rationale as vee:

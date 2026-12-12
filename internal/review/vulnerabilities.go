@@ -102,7 +102,10 @@ func advisoryIdentityConflict(root func(string) string, observations ...[]eviden
 	for _, records := range observations {
 		for _, record := range records {
 			for _, id := range slices.Concat([]string{record.ID}, record.Aliases) {
-				namespace, _, _ := strings.Cut(id, "-")
+				namespace, _, hasPrefixSeparator := strings.Cut(id, "-")
+				if !hasPrefixSeparator {
+					continue
+				}
 				switch namespace {
 				case "CVE", "GHSA", "GO":
 					key := namespaceInGroup{root(id), namespace}

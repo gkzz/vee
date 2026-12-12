@@ -49,6 +49,8 @@ Valid files use canonical module coordinates without duplicates. Each manifest m
 
 ## Implementation and tests
 
+See the package specifications for [acquisition](internal/cli/README.md), [staged inputs](internal/staged/README.md), [evidence handling](internal/evidence/README.md), and [review evaluation](internal/review/README.md).
+
 | Step | Source | Tests |
 | --- | --- | --- |
 | Acquire eligible .mod files and write schema 1 | [Acquisition command](../../internal/cli/go_acquisition.go) | [Acquisition and review integration](../../internal/cli/go_acquisition_test.go) |
