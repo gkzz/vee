@@ -165,5 +165,12 @@ func observeReleaseListing(ctx context.Context, client releaseClient, repo githu
 	}
 	listing.Source = evidence.ReleaseSource(listing.Repository)
 	listing.AcquiredAt = clock().UTC()
+	if validationErr := listing.Validate(listing.AcquiredAt); validationErr != nil {
+		listing.PagesFetched = 0
+		listing.Complete = false
+		listing.PartialReason = github.ReleaseReasonInvalidResponse
+		listing.Releases = []github.Release{}
+		return listing, validationErr
+	}
 	return listing, err
 }

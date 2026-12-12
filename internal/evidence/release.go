@@ -166,7 +166,8 @@ func ReleaseSource(repository string) string {
 	return "https://api.github.com/repos/" + repository + "/releases"
 }
 
-func (listing ReleaseListing) validate(now time.Time) error {
+// Validate checks one repository observation before acquisition, storage, or review uses it.
+func (listing ReleaseListing) Validate(now time.Time) error {
 	repo, err := githubrepo.Parse(listing.Repository)
 	if err != nil {
 		return err
@@ -210,8 +211,11 @@ func (listing ReleaseListing) validate(now time.Time) error {
 	seen := make(map[int64]bool, len(listing.Releases))
 	var size int
 	for _, release := range listing.Releases {
-		if !release.Valid(repo) || release.PublishedAt.After(listing.AcquiredAt) || seen[release.ID] {
+		if !release.Valid(repo) || seen[release.ID] {
 			return fmt.Errorf("invalid or duplicate release")
+		}
+		if release.PublishedAt.After(listing.AcquiredAt) {
+			return fmt.Errorf("release published_at is after acquired_at")
 		}
 		seen[release.ID] = true
 		size += len(release.TagName) + len(release.Name) + len(release.Body) + len(release.HTMLURL)
@@ -230,7 +234,7 @@ func (input releaseFile) observations(now time.Time) (map[string]ReleaseObservat
 	repositories := make(map[string]*ReleaseListing, len(input.Repositories))
 	for i := range input.Repositories {
 		listing := &input.Repositories[i]
-		if err := listing.validate(now); err != nil {
+		if err := listing.Validate(now); err != nil {
 			return nil, fmt.Errorf("release evidence for %q: %w", listing.Repository, err)
 		}
 		key := strings.ToLower(listing.Repository)

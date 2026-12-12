@@ -1,6 +1,6 @@
 # Evidence package
 
-`evidence` validates local records and exposes observations for offline review. Lookups for vulnerabilities, upstream Go directives, and version metadata use exact module and version coordinates. Retraction observations use the module path and carry the recorded version list and selected source. Release observations keep module mappings separate from repository listings and page coverage. The package installs validated evidence with atomic file replacement. See the [release notes contract](../../release-notes.md) for schema and validation rules.
+`evidence` validates local records and exposes observations for offline review. Lookups for vulnerabilities, upstream Go directives, and version metadata use exact module and version coordinates. Retraction observations use the module path and carry the recorded version list and selected source. Release observations keep module mappings separate from repository listings and page coverage. Repository acquisition validates before persistence. Local release evidence is validated strictly when read. The package installs validated evidence with atomic file replacement. See the [release notes contract](../../release-notes.md) for schema and validation rules.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |

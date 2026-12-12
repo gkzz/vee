@@ -114,13 +114,14 @@ func TestReleaseAcquisitionOfflineReview(t *testing.T) {
 		for _, release := range notes.Releases {
 			versions = append(versions, release.Version)
 		}
-		if !slices.Equal(versions, wantVersions[change.Module]) || notes.Coverage != "complete" ||
+		if !slices.Equal(versions, wantVersions[change.Module]) || notes.Coverage != "listing_complete_target_found" || !notes.Complete ||
 			notes.AcquiredAt == nil || !notes.AcquiredAt.Equal(now) || change.Result != "UNKNOWN" {
 			t.Fatalf("unexpected release coverage for %q: %+v", change.Module, change)
 		}
 	}
 	stdout.Reset()
 	if status := Run(context.Background(), reviewArgs, &stdout, &diagnostics, now); status != 3 ||
+		!strings.Contains(stdout.String(), "Release notes (GitHub listing complete; target release found)") ||
 		!strings.Contains(stdout.String(), "stateless compression") ||
 		!strings.Contains(stdout.String(), "https://github.com/fsnotify/fsnotify/releases/tag/v1.7.0") {
 		t.Fatalf("text review = %d: %s", status, stdout.String())
@@ -325,5 +326,59 @@ func TestReleaseAcquisitionPreservesMappingFile(t *testing.T) {
 		!strings.Contains(diagnostics.String(), "must differ from the mapping file") ||
 		!bytes.Equal(readAcquisitionFile(t, mapping), data) {
 		t.Fatalf("mapping output collision = %d: %s", status, diagnostics.String())
+	}
+}
+
+func TestReleaseAcquisitionPreservesOtherRepositoriesOnInvalidPublicationTime(t *testing.T) {
+	testRepository(t)
+	t.Setenv("GOPRIVATE", "")
+	manifest := "module example.org/project\n\ngo 1.27\n\nrequire (\n example.org/good v1.0.0\n example.org/future v1.0.0\n)\n"
+	writeFile(t, "go.mod", []byte(manifest))
+	testGit(t, "add", "go.mod")
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "release validation baseline")
+	writeFile(t, "go.mod", []byte(strings.ReplaceAll(manifest, "v1.0.0", "v1.1.0")))
+	testGit(t, "add", "go.mod")
+
+	dir := t.TempDir()
+	mapping, output := filepath.Join(dir, "mapping.json"), filepath.Join(dir, "release-notes.json")
+	writeFile(t, mapping, []byte(`{"schema":1,"mappings":[
+		{"module":"example.org/good","repository":"owner/good","tag_prefix":""},
+		{"module":"example.org/future","repository":"owner/future","tag_prefix":""}
+	]}`))
+	now := time.Date(2026, 12, 12, 2, 0, 0, 0, time.UTC)
+	fullBody := "Release notes\n" + strings.Repeat("字", 501)
+	client := releaseFixtureClient{
+		get: func(repo githubrepo.Repository) (github.Repository, error) {
+			return github.Repository{FullName: repo.FullName(), ID: 1}, nil
+		},
+		list: func(repo githubrepo.Repository, id int64) (github.ReleaseList, error) {
+			release := github.Release{
+				ID: id, TagName: "v1.1.0", Body: fullBody, PublishedAt: now.Add(-time.Second),
+				HTMLURL: "https://github.com/" + repo.FullName() + "/releases/tag/v1.1.0",
+			}
+			if repo.Name == "future" {
+				release.PublishedAt = now.Add(time.Second)
+			}
+			return github.ReleaseList{Releases: []github.Release{release}, PagesFetched: 1, Complete: true}, nil
+		},
+	}
+	args := []string{"--staged", "--allow-module", "example.org/good", "--allow-module", "example.org/future", "--mapping", mapping, "--out", output}
+	var diagnostics strings.Builder
+	if status := runReleaseAcquisition(context.Background(), args, &diagnostics, client, func() time.Time { return now }); status != 1 {
+		t.Fatalf("acquisition status = %d, want 1: %s", status, diagnostics.String())
+	}
+	observations, err := evidence.ReadReleases(output, now)
+	if err != nil {
+		t.Fatalf("read partial evidence: %v; acquisition diagnostics: %s", err, diagnostics.String())
+	}
+	good := observations["example.org/good"].Listing
+	if good == nil || !good.Complete || good.PagesFetched != 1 || len(good.Releases) != 1 ||
+		good.Releases[0].TagName != "v1.1.0" || good.Releases[0].Body != fullBody {
+		t.Fatalf("expected valid listing to be retained, got %+v", good)
+	}
+	future := observations["example.org/future"].Listing
+	if future == nil || future.Complete || future.PagesFetched != 0 || len(future.Releases) != 0 ||
+		future.PartialReason != github.ReleaseReasonInvalidResponse || !strings.Contains(diagnostics.String(), "invalid_response") {
+		t.Fatalf("expected invalid listing to be marked as partial, got %+v; diagnostics: %s", future, diagnostics.String())
 	}
 }

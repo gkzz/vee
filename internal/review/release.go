@@ -26,13 +26,14 @@ type ReleaseNotesReview struct {
 }
 
 type ReleaseNote struct {
-	ID          int64     `json:"id"`
-	Version     string    `json:"version"`
-	Title       string    `json:"title,omitempty"`
-	Body        string    `json:"body,omitempty"`
-	BodyStatus  string    `json:"body_status"`
-	PublishedAt time.Time `json:"published_at"`
-	URL         string    `json:"html_url"`
+	ID            int64     `json:"id"`
+	Version       string    `json:"version"`
+	Title         string    `json:"title,omitempty"`
+	Body          string    `json:"body,omitempty"`
+	BodyStatus    string    `json:"body_status"`
+	BodyTruncated bool      `json:"body_truncated"`
+	PublishedAt   time.Time `json:"published_at"`
+	URL           string    `json:"html_url"`
 }
 
 func loadReleaseNotes(result *Report, file string, now time.Time) map[string]evidence.ReleaseObservation {
@@ -86,7 +87,7 @@ func evaluateReleaseNotes(item *Change, observations map[string]evidence.Release
 	}
 	for _, release := range check.Releases {
 		if release.Version == item.After {
-			check.Coverage = "complete"
+			check.Coverage = "listing_complete_target_found"
 			return
 		}
 	}
@@ -124,47 +125,58 @@ func releaseNotesInRange(name, before, after, prefix string, releases []github.R
 	result := make([]ReleaseNote, 0, len(versions))
 	for _, version := range versions {
 		release := byVersion[version]
-		body := safeReleaseText(release.Body)
+		body, bodyTruncated := safeReleaseTextWithStatus(release.Body)
 		bodyStatus := "available"
 		if body == "" {
 			bodyStatus = "release_body_missing"
 		}
 		result = append(result, ReleaseNote{
 			ID: release.ID, Version: version, Title: safeReleaseText(release.Name), Body: body,
-			BodyStatus: bodyStatus, PublishedAt: release.PublishedAt, URL: release.HTMLURL,
+			BodyStatus: bodyStatus, BodyTruncated: bodyTruncated, PublishedAt: release.PublishedAt, URL: release.HTMLURL,
 		})
 	}
 	return result
 }
 
 func safeReleaseText(raw string) string {
+	text, _ := safeReleaseTextWithStatus(raw)
+	return text
+}
+
+func safeReleaseTextWithStatus(raw string) (string, bool) {
 	const limit = 500
 	var output strings.Builder
 	count := 0
-	lastSpace := false
-	for _, r := range strings.TrimSpace(raw) {
+	pendingSpace := false
+	for _, r := range raw {
 		switch {
 		case unicode.IsSpace(r):
-			if count == 0 || lastSpace {
-				continue
-			}
-			r = ' '
+			pendingSpace = count > 0
+			continue
 		case !unicode.IsPrint(r):
 			continue
 		}
+		// Count whitespace only once another printable character follows it.
+		if pendingSpace && count < limit {
+			output.WriteByte(' ')
+			count++
+		}
 		if count == limit {
-			output.WriteRune('…')
-			break
+			return output.String() + "…", true
 		}
 		output.WriteRune(r)
 		count++
-		lastSpace = r == ' '
+		pendingSpace = false
 	}
-	return strings.TrimSpace(output.String())
+	return output.String(), false
 }
 
 func printReleaseNotes(writer io.Writer, check ReleaseNotesReview) {
-	fmt.Fprintf(writer, "  Release notes (%s)", check.Coverage)
+	if check.Coverage == "listing_complete_target_found" {
+		fmt.Fprint(writer, "  Release notes (GitHub listing complete; target release found)")
+	} else {
+		fmt.Fprintf(writer, "  Release notes (%s)", check.Coverage)
+	}
 	if check.Repository != "" {
 		fmt.Fprintf(writer, " from %s", check.Repository)
 	}
@@ -185,6 +197,9 @@ func printReleaseNotes(writer io.Writer, check ReleaseNotesReview) {
 			fmt.Fprintln(writer, "    Release body unavailable")
 		} else if body := safeReleaseText(release.Body); body != "" {
 			fmt.Fprintf(writer, "    %s\n", body)
+			if release.BodyTruncated {
+				fmt.Fprintln(writer, "    Release body truncated after 500 characters")
+			}
 		}
 		fmt.Fprintf(writer, "    Upstream release: %s\n", safeReleaseURL(release.URL))
 	}
