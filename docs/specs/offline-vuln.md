@@ -19,7 +19,7 @@ Evidence evaluation does not depend on the blocking policy. The default `require
 
 These gaps include an absent default evidence file or missing exact-coordinate observations. Missing or stale provider and dataset freshness data also qualify. Contradictory timestamps do not qualify.
 
-An explicitly selected evidence file that cannot be read or validated remains a blocking error. Contradictory provenance timestamps, ambiguous advisory identity, unsupported targets, ambiguous manifest correspondence, unresolved workspace scope, and fatal snapshot or output errors also remain blocking. Confirmed newly reported findings always block. Other checks keep their current behavior.
+An explicitly selected evidence file that cannot be read or validated remains a blocking error. Contradictory provenance timestamps, ambiguous advisory identity, unsupported targets, ambiguous manifest correspondence, unresolved workspace scope, and fatal snapshot or output errors also remain blocking. Report eligible coverage warnings for independently evaluated changes even when a scope reason blocks the review. Confirmed newly reported findings always block. Other checks keep their current behavior.
 
 Both modes use the same evidence evaluation. Preserve UNKNOWN results, available findings, and incomplete reasons. Review JSON retains schema 1 and adds a `policy` object with `vulnerability_coverage`, `blocking_reasons`, and `warnings`. Each policy reason identifies the reason and includes path and module when available. Existing observation fields, top-level `reasons`, and `decision` keep their meanings. Text reports show the selected policy and any non-blocking coverage warnings.
 

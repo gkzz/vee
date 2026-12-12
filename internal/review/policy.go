@@ -23,7 +23,6 @@ func applyPolicy(result *Report, opts Options, scopeReasons []string, vulnerabil
 		mode = CoverageAdvisory
 	}
 	result.Policy.VulnerabilityCoverage = mode
-	warnOnGap := mode == CoverageAdvisory && len(scopeReasons) == 0
 	status := statusAllowed
 	for _, reason := range scopeReasons {
 		result.Policy.BlockingReasons = append(result.Policy.BlockingReasons, PolicyReason{Reason: reason})
@@ -37,7 +36,7 @@ func applyPolicy(result *Report, opts Options, scopeReasons []string, vulnerabil
 			if reason.Reason == "evidence_stale" && vulnerabilities.datasetAfterObservation {
 				reason.Reason = "dataset_after_observation"
 			}
-			if warnOnGap && canWarnOnCoverage(reason.Reason, opts.ExplicitEvidence, vulnerabilities.missingFile) {
+			if mode == CoverageAdvisory && canWarnOnCoverage(reason.Reason, opts.ExplicitEvidence, vulnerabilities.missingFile) {
 				result.Policy.Warnings = append(result.Policy.Warnings, reason)
 				continue
 			}

@@ -262,6 +262,48 @@ func TestVulnerabilityCoveragePolicyDecisions(t *testing.T) {
 	}
 }
 
+func TestVulnerabilityCoverageReportsGapsAlongsideScopeBlockers(t *testing.T) {
+	testRepository(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	stageManifests(t, map[string]string{
+		"other/go.mod": "module example.org/other\nrequire example.org/replaced v1.0.0\nreplace example.org/replaced => ../replaced\n",
+	})
+
+	now := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	gap := review.PolicyReason{Reason: "evidence_unavailable", Path: "go.mod", Module: "example.org/lib"}
+	for _, mode := range []string{"required", "advisory"} {
+		t.Run(mode, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			args := []string{"review", "--staged", "--format", "json", "--vulnerability-coverage", mode}
+			if status := Run(context.Background(), args, &stdout, &stderr, now); status != 3 || stderr.Len() != 0 {
+				t.Fatalf("review = %d, stdout %q, stderr %q", status, &stdout, &stderr)
+			}
+			var report review.Report
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			if report.Decision != "BLOCK" || !slices.ContainsFunc(report.Changes, func(item review.Change) bool {
+				return item.Path == gap.Path && item.Module == gap.Module && item.Result == "UNKNOWN" && item.Reason == gap.Reason
+			}) {
+				t.Fatalf("expected a blocked review with an UNKNOWN coverage gap, got %+v", report)
+			}
+			blocking := []review.PolicyReason{{Reason: "unsupported_manifest_context: other/go.mod"}}
+			var warnings []review.PolicyReason
+			if mode == "required" {
+				blocking = append(blocking, gap)
+			} else {
+				warnings = []review.PolicyReason{gap}
+			}
+			blocking = append(blocking, review.PolicyReason{Reason: "unsupported_target", Path: "other/go.mod", Module: "example.org/replaced"})
+			if !slices.Equal(report.Policy.BlockingReasons, blocking) || !slices.Equal(report.Policy.Warnings, warnings) {
+				t.Errorf("policy = %+v, want blocking %+v and warnings %+v", report.Policy, blocking, warnings)
+			}
+		})
+	}
+}
+
 func TestVulnerabilityCoverageDoesNotWaiveReviewErrors(t *testing.T) {
 	now := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
