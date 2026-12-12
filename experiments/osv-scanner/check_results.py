@@ -5,9 +5,9 @@ from pathlib import Path
 import sys
 
 from inventory import read_inventory
+from probe import SCANNER_SHA256
 
 
-SCANNER_SHA256 = "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
 OFFICIAL_DB_SHA256 = "0eb4fdaa70505f5175d5ad945a04bf4e5fe827fb249e33ecf12acf15d477f924"
 OFFICIAL_DB_CASES = {
     "before", "after", "before-gomod", "before-cdx", "both", "fixed",
@@ -40,8 +40,9 @@ def check_run(case, run, outcome, status=None):
     require(run["outcome"] == outcome, f"{case}: expected {outcome}, got {run['outcome']}")
     if status is not None:
         require(run["status"] == status, f"{case}: expected status {status}, got {run['status']}")
-    require(run["scanner_sha256"] == SCANNER_SHA256,
-            f"{case}: scanner digest does not match the pinned binary")
+    for phase in ("before", "after"):
+        require(run[f"scanner_sha256_{phase}"] == SCANNER_SHA256,
+                f"{case}: scanner digest does not match the pinned binary {phase} execution")
     require(run["input_sha256"] == run["input_sha256_after"], f"{case}: input digest changed")
     before, after = run["db_sha256_before"], run["db_sha256_after"]
     require(before == after, f"{case}: DB digest changed during execution")
@@ -80,6 +81,27 @@ def check_synthetic(observations):
     require(observations == expected, f"synthetic: unexpected reported findings: {observations!r}")
 
 
+def check_public_findings(before, after):
+    for module, old, new, counts, go_id, ghsa, cve in (
+        ("github.com/gogo/protobuf", "v1.3.1", "v1.3.2", (2, 0), "GO-2021-0053",
+         "GHSA-c3h9-896r-86jm", "CVE-2021-3121"),
+        ("golang.org/x/crypto", "v0.30.0", "v0.31.0", (38, 36), "GO-2024-3321",
+         "GHSA-v778-237x-gjrc", "CVE-2024-45337"),
+    ):
+        findings = before[("Go", module, old)]
+        after_findings = after[("Go", module, new)]
+        require({ghsa, cve} <= findings.get(go_id, set()) and {go_id, cve} <= findings.get(ghsa, set()),
+                f"before: missing public findings or aliases for {module} {old}")
+        require({go_id, ghsa}.isdisjoint(after_findings),
+                f"after: a fixed advisory was reported for {module} {new}")
+        for phase, version, actual, expected in (
+            ("before", old, len(findings), counts[0]),
+            ("after", new, len(after_findings), counts[1]),
+        ):
+            require(actual == expected,
+                    f"{phase}: expected {expected} advisory records for {module} {version}, got {actual}")
+
+
 def check(results):
     def read(case, filename):
         return json.loads((results / case / filename).read_text())
@@ -105,17 +127,7 @@ def check(results):
             "before: reported findings differ across input formats")
     require(observations("both") == before | after,
             "both: reported findings differ from the combined Before and After results")
-    for module, old, new, go_id, ghsa, cve in (
-        ("github.com/gogo/protobuf", "v1.3.1", "v1.3.2", "GO-2021-0053",
-         "GHSA-c3h9-896r-86jm", "CVE-2021-3121"),
-        ("golang.org/x/crypto", "v0.30.0", "v0.31.0", "GO-2024-3321",
-         "GHSA-v778-237x-gjrc", "CVE-2024-45337"),
-    ):
-        findings = before[("Go", module, old)]
-        require({ghsa, cve} <= findings.get(go_id, set()) and {go_id, cve} <= findings.get(ghsa, set()),
-                f"before: missing public findings or aliases for {module} {old}")
-        require({go_id, ghsa}.isdisjoint(after[("Go", module, new)]),
-                f"after: a fixed advisory was reported for {module} {new}")
+    check_public_findings(before, after)
     require(list(observations("fixed").values()) == [{}], "fixed: expected one row without findings")
     check_synthetic(observations("synthetic"))
     require(list(observations("pseudo-ok").values()) == [{"VEE-FIXTURE-05": set()}],

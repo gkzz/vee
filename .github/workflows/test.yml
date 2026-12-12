@@ -42,3 +42,8 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go test -count=1 ./...
+      - name: Test OSV-Scanner experiment helpers
+        working-directory: experiments/osv-scanner
+        run: |
+          python3 -B -m unittest -v
+          python3 -B -O -m unittest -v

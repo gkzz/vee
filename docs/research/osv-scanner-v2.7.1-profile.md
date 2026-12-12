@@ -29,7 +29,7 @@ The scanner ran with a clean environment, a separate network and PID namespace, 
 
 The fixture creates a temporary Git repository with all three old versions in HEAD, all three new versions in the index, and a separate unstaged manifest with `golang.org/x/mod v0.99.0`. It checks the two Git blobs against the generated target manifests. The exact scan inventory comes from those fixture coordinates. The scanner receives only the generated lockfile.
 
-The fixed archive's advisory records independently supplied the expected version boundaries and alias links for the first two pairs. Counts below are raw advisory records, including distinct records with shared aliases.
+The fixed archive's advisory records independently supplied the expected version boundaries and alias links for the first two pairs. The replay checks their observed counts per Go coordinate with the pinned scanner and DB. Each distinct reported advisory ID counts once, including IDs with shared aliases. Duplicate IDs within a coordinate fail verification. An empty result describes the scanner output for that coordinate. Lookup completion requires independent evidence.
 
 | Module | Before and After | Expected control | Observed records |
 | --- | --- | --- | --- |

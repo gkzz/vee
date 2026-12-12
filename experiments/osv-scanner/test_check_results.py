@@ -2,8 +2,10 @@ import json
 import unittest
 
 from check_results import (
-    OFFICIAL_DB_SHA256, SCANNER_SHA256, check_run, check_synthetic, check_unscannable, findings_by_id,
+    OFFICIAL_DB_SHA256, check_public_findings, check_run, check_synthetic,
+    check_unscannable, findings_by_id,
 )
+from probe import SCANNER_SHA256
 
 
 class SyntheticFindingsTest(unittest.TestCase):
@@ -43,7 +45,8 @@ class CheckRunTest(unittest.TestCase):
         self.run_record = {
             "outcome": "exited",
             "status": 0,
-            "scanner_sha256": SCANNER_SHA256,
+            "scanner_sha256_before": SCANNER_SHA256,
+            "scanner_sha256_after": SCANNER_SHA256,
             "input_sha256": "same",
             "input_sha256_after": "same",
             "db_sha256_before": OFFICIAL_DB_SHA256,
@@ -56,9 +59,10 @@ class CheckRunTest(unittest.TestCase):
             check_run("fixed", self.run_record, "exited", 0)
 
     def test_rejects_wrong_scanner_digest(self):
-        self.run_record["scanner_sha256"] = "a" * 64
-        with self.assertRaisesRegex(ValueError, "pinned binary"):
-            check_run("fixed", self.run_record, "exited", 0)
+        for phase in ("before", "after"):
+            record = self.run_record | {f"scanner_sha256_{phase}": "a" * 64}
+            with self.subTest(phase=phase), self.assertRaisesRegex(ValueError, f"pinned binary {phase}"):
+                check_run("fixed", record, "exited", 0)
 
     def test_rejects_alternate_db_even_when_stable_during_run(self):
         self.run_record["db_sha256_before"] = self.run_record["db_sha256_after"] = "a" * 64
@@ -67,6 +71,35 @@ class CheckRunTest(unittest.TestCase):
             self.run_record["outcome"] = outcome
             with self.subTest(case=case), self.assertRaisesRegex(ValueError, "pinned archive"):
                 check_run(case, self.run_record, outcome)
+
+
+class PublicFindingsTest(unittest.TestCase):
+    def test_rejects_unexpected_record_counts(self):
+        protobuf_before = ("Go", "github.com/gogo/protobuf", "v1.3.1")
+        protobuf_after = ("Go", "github.com/gogo/protobuf", "v1.3.2")
+        crypto_before = ("Go", "golang.org/x/crypto", "v0.30.0")
+        crypto_after = ("Go", "golang.org/x/crypto", "v0.31.0")
+        other_records = {f"VEE-OTHER-{index}": {"VEE-SHARED-ALIAS"} for index in range(36)}
+        before = {
+            protobuf_before: {
+                "GO-2021-0053": {"GHSA-c3h9-896r-86jm", "CVE-2021-3121"},
+                "GHSA-c3h9-896r-86jm": {"GO-2021-0053", "CVE-2021-3121"},
+            },
+            crypto_before: other_records | {
+                "GO-2024-3321": {"GHSA-v778-237x-gjrc", "CVE-2024-45337"},
+                "GHSA-v778-237x-gjrc": {"GO-2024-3321", "CVE-2024-45337"},
+            },
+        }
+        after = {protobuf_after: {}, crypto_after: other_records}
+        check_public_findings(before, after)
+        for phase, coordinate in (("before", protobuf_before), ("before", crypto_before),
+                                  ("after", protobuf_after), ("after", crypto_after)):
+            with self.subTest(phase=phase, coordinate=coordinate):
+                snapshots = {"before": before.copy(), "after": after.copy()}
+                observations = snapshots[phase]
+                observations[coordinate] = observations[coordinate] | {"VEE-UNEXPECTED": set()}
+                with self.assertRaisesRegex(ValueError, f"{phase}: expected .* advisory records"):
+                    check_public_findings(snapshots["before"], snapshots["after"])
 
 
 class FilteredPackageTest(unittest.TestCase):

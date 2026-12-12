@@ -14,6 +14,9 @@ import time
 from inventory import read_inventory
 
 
+SCANNER_SHA256 = "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+
+
 def capture(command, timeout, stdout_limit, stderr_limit):
     streams = {"stdout": bytearray(), "stderr": bytearray()}
     limits = {"stdout": stdout_limit, "stderr": stderr_limit}
@@ -115,13 +118,18 @@ def main():
     ])
     expected_db = sha256(archive)
     input_digest = sha256(args.input)
+    scanner_before = sha256(args.scanner)
+    if scanner_before != SCANNER_SHA256:
+        parser.error("scanner digest does not match the pinned binary before execution")
     args.output.mkdir()
     streams, run = capture(command, args.timeout, args.stdout_limit, args.stderr_limit)
+    scanner_after = sha256(args.scanner)
     for name, data in streams.items():
         (args.output / name).write_bytes(data)
     run.update({
         "command": command,
-        "scanner_sha256": sha256(args.scanner),
+        "scanner_sha256_before": scanner_before,
+        "scanner_sha256_after": scanner_after,
         "input_sha256": input_digest,
         "db_sha256_before": expected_db,
         "db_sha256_after": sha256(archive),
@@ -131,6 +139,8 @@ def main():
         "stderr_limit": args.stderr_limit,
     })
     (args.output / "run.json").write_text(json.dumps(run, indent=2) + "\n")
+    if scanner_after != SCANNER_SHA256:
+        parser.exit(1, "scanner digest does not match the pinned binary after execution\n")
     if expected is not None and run["outcome"] == "exited":
         rows, issues = read_inventory(bytes(streams["stdout"]), expected)
         observations = {
