@@ -37,9 +37,13 @@ The default test suite uses fixture responses and runs a copy of the test execut
 VEE_TEST_GITHUB=1 go test ./internal/github -run '^TestGetRepositoryPublicAnonymousIntegration$' -count=1
 ```
 
-### Planned release lookups
+### Release notes acquisition
 
-The proposed `--allow-network` permits optional release lookups with an explicit user-owned mapping. The mapping binds the module path to the approved public GitHub owner and repository and the applicable tag prefix. The mapping affects release lookup only. This flag cannot change scanner isolation or permit DB or image downloads. Apply private Go path rules before preparing requests. Require an explicit public allowlist and skip unknown visibility. Send only owner/repo and pagination parameters as lookup data. Do not send module paths, staged bytes, Git refs, or Git credentials. Check pagination links before following. Record enabled providers and attempted destinations in local diagnostics. Keep cache and report publication separate.
+`vee evidence release` makes bounded, anonymous HTTPS requests to fixed host `api.github.com` for explicitly allowed public repositories. The caller maps exact modules to repositories and separately permits modules with `--allow-module`. Mapping selects a destination and tag prefix. It does not grant network access. `GOPRIVATE` exclusions apply. The command cannot read private repositories or use GitHub credentials.
+
+The client checks repository identity with `GetRepository`, then builds `/repos/{owner}/{repo}/releases` page requests. It follows neither pagination URLs nor redirects. Each run allows four repository lookups and five release-list pages per repository, with 10 releases per page. Each decoded response has a 1 MiB limit, for up to 24 requests and 24 MiB total response data. Network time is limited to 30 seconds. Repository lookup and each release listing have ten-second limits. Mapping input is limited to 1 MiB and 1,024 entries. Local release evidence is limited to 32 MiB. Review uses local files and staged Git data only.
+
+Do not send module paths, staged bytes, Git references, or credentials in API requests. Evidence records acquisition provenance and distinguishes completed listings from bounded or failed partial listings. Missing GitHub Releases do not establish that a version has no changes. Release bodies remain untrusted text. See the [release notes contract](release-notes.md).
 
 ## Manual scanner preparation
 

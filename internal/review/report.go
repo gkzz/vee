@@ -13,6 +13,7 @@ import (
 
 type Change struct {
 	observeAmbiguous  bool
+	ReleaseNotes      ReleaseNotesReview   `json:"release_notes"`
 	Retraction        RetractionReview     `json:"retraction"`
 	VersionMetadata   VersionReview        `json:"version_metadata"`
 	GoRequirements    *GoRequirementReview `json:"go_requirements,omitempty"`
@@ -36,6 +37,7 @@ type Report struct {
 	ManifestMoves           []staged.ManifestMove     `json:"manifest_moves,omitempty"`
 	ManifestConflicts       []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
 	RetractionEvidenceError string                    `json:"retraction_evidence_error,omitempty"`
+	ReleaseEvidenceError    string                    `json:"release_evidence_error,omitempty"`
 	VersionEvidenceError    string                    `json:"version_evidence_error,omitempty"`
 	GoEvidenceError         string                    `json:"go_evidence_error,omitempty"`
 	Schema                  int                       `json:"schema"`
@@ -101,6 +103,8 @@ func Print(writer io.Writer, format string, result Report) error {
 		}
 		printVersionMetadata(&text, item.VersionMetadata)
 		printRetraction(&text, item.Retraction)
+		hasAdvisory = true
+		printReleaseNotes(&text, item.ReleaseNotes)
 		if check := item.GoRequirements; check != nil {
 			hasAdvisory = true
 			fmt.Fprintf(&text, "  Upstream Go requirement %s → %s (%s)\n",
@@ -127,6 +131,9 @@ func Print(writer io.Writer, format string, result Report) error {
 	}
 	if result.RetractionEvidenceError != "" {
 		fmt.Fprintf(&text, "  Retraction evidence unavailable: %q\n", result.RetractionEvidenceError)
+	}
+	if result.ReleaseEvidenceError != "" {
+		fmt.Fprintf(&text, "  Release evidence unavailable: %q\n", result.ReleaseEvidenceError)
 	}
 	for _, reason := range result.Reasons {
 		fmt.Fprintf(&text, "  %q\n", reason)

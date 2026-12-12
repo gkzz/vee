@@ -47,9 +47,12 @@ The internal client checks repository identifiers and looks up metadata for expl
 
 #### Phase 3b — Release notes acquisition and review
 
-- Collect release notes for the reviewed version range.
-- Support explicitly mapped upstream repositories.
-- Report partial or unavailable release information.
+Implemented and verified for supported same-module stable upgrades.
+
+- Collect notes for `Before < version <= After` from explicitly mapped public repositories.
+- Save bounded anonymous GitHub observations and review them offline.
+- Report partial listings, absent matching Releases, missing bodies, unmapped repositories, and unsupported changes distinctly.
+- Check the [release notes contract](specs/release-notes.md) and package tests for verification details.
 
 ### Phase 4 — Vulnerability evidence integration
 

@@ -1,0 +1,22 @@
+[
+  {
+    "id": 182885477,
+    "tag_name": "v1.8.0",
+    "name": "v1.8.0",
+    "published_at": "2024-10-31T10:17:08Z",
+    "draft": false,
+    "prerelease": false,
+    "html_url": "https://github.com/fsnotify/fsnotify/releases/tag/v1.8.0",
+    "body": "Adds debug logging through FSNOTIFY_DEBUG and fixes concurrent watch removal on inotify."
+  },
+  {
+    "id": 126140220,
+    "tag_name": "v1.7.0",
+    "name": "v1.7.0",
+    "published_at": "2023-10-22T06:28:14Z",
+    "draft": false,
+    "prerelease": false,
+    "html_url": "https://github.com/fsnotify/fsnotify/releases/tag/v1.7.0",
+    "body": "Adds an illumos and Solaris backend and introduces buffered watchers."
+  }
+]

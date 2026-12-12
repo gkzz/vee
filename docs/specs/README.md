@@ -1,6 +1,6 @@
 # vee specifications
 
-- [Offline vulnerability slice](offline-vuln.md) defines the implemented staged review and evidence import. The [Go requirements contract](go-requirements.md) defines the implemented supporting check. The [version metadata contract](version-metadata.md) defines version classification and exact-version Proxy metadata acquisition and review. The [retraction evidence contract](retraction.md) defines module-level version discovery, evidence validation and offline evaluation.
+- [Offline vulnerability slice](offline-vuln.md) defines the implemented staged review and evidence import. The [Go requirements contract](go-requirements.md) defines the implemented supporting check. The [version metadata contract](version-metadata.md) defines version classification and exact-version Proxy metadata acquisition and review. The [retraction evidence contract](retraction.md) defines module-level version discovery, evidence validation and offline evaluation. The [GitHub release notes contract](release-notes.md) defines explicit repository mapping, bounded acquisition, evidence coverage, and offline range review.
 
 - [MVP](mvp.md) defines the scope, supported workspace semantics, and acceptance fixtures.
 - [CLI](cli.md) defines output, default policy and exit status. It also covers hook integration and recovery.

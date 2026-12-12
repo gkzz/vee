@@ -104,7 +104,13 @@ func (p Provenance) FreshnessIssue(now time.Time) string {
 	}
 }
 
+const maxLocalEvidenceBytes = 32 << 20
+
 func readLocalEvidence(path string) ([]byte, error) {
+	return readBoundedLocalEvidence(path, maxLocalEvidenceBytes)
+}
+
+func readBoundedLocalEvidence(path string, maxSize int64) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -122,7 +128,6 @@ func readLocalEvidence(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	const maxSize = 32 << 20
 	if !info.Mode().IsRegular() || info.Size() > maxSize {
 		return nil, fmt.Errorf("evidence must be a regular file of at most %d bytes", maxSize)
 	}
@@ -130,7 +135,7 @@ func readLocalEvidence(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > maxSize {
+	if int64(len(data)) > maxSize {
 		return nil, fmt.Errorf("evidence exceeds %d bytes", maxSize)
 	}
 	return data, nil
