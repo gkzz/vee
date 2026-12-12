@@ -74,7 +74,7 @@ class CheckRunTest(unittest.TestCase):
 
 
 class PublicFindingsTest(unittest.TestCase):
-    def test_rejects_unexpected_record_counts(self):
+    def test_rejects_fixed_advisories_and_count_mismatches(self):
         protobuf_before = ("Go", "github.com/gogo/protobuf", "v1.3.1")
         protobuf_after = ("Go", "github.com/gogo/protobuf", "v1.3.2")
         crypto_before = ("Go", "golang.org/x/crypto", "v0.30.0")
@@ -92,6 +92,16 @@ class PublicFindingsTest(unittest.TestCase):
         }
         after = {protobuf_after: {}, crypto_after: other_records}
         check_public_findings(before, after)
+        for identifier, aliases in (
+            ("CVE-2024-45337", set()),
+            ("VEE-DIFFERENT-ID", {"CVE-2024-45337"}),
+        ):
+            # Replace a record so the advisory count stays the same.
+            replaced = other_records.copy()
+            del replaced["VEE-OTHER-0"]
+            replaced[identifier] = aliases
+            with self.subTest(identifier=identifier), self.assertRaisesRegex(ValueError, "fixed advisory"):
+                check_public_findings(before, after | {crypto_after: replaced})
         for phase, coordinate in (("before", protobuf_before), ("before", crypto_before),
                                   ("after", protobuf_after), ("after", crypto_after)):
             with self.subTest(phase=phase, coordinate=coordinate):

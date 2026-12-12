@@ -92,7 +92,8 @@ def check_public_findings(before, after):
         after_findings = after[("Go", module, new)]
         require({ghsa, cve} <= findings.get(go_id, set()) and {go_id, cve} <= findings.get(ghsa, set()),
                 f"before: missing public findings or aliases for {module} {old}")
-        require({go_id, ghsa}.isdisjoint(after_findings),
+        after_identifiers = set(after_findings).union(*after_findings.values())
+        require({go_id, ghsa, cve}.isdisjoint(after_identifiers),
                 f"after: a fixed advisory was reported for {module} {new}")
         for phase, version, actual, expected in (
             ("before", old, len(findings), counts[0]),
