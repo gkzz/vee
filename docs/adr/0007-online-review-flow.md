@@ -12,7 +12,11 @@ This proposal limits support to one online review workflow that collects evidenc
 
 Within the online workflow, the vulnerability provider can query a live service or check exact targets against a prepared dataset. Select the provider approach after the [comparison below](#next-pr-compare-vulnerability-data-sources).
 
-Evidence evaluation records findings, coverage, and provenance. Blocking policy decides whether the staged changes can proceed. A failed or incomplete required vulnerability lookup, incomparable observations, or conflicting advisory identity produces UNKNOWN and blocks the review. A successful empty result counts as completed coverage for that exact target. Supporting checks, such as Go requirements, version metadata, retraction, and release notes, report gaps as advisory information.
+Evidence evaluation records findings, coverage, and provenance. Blocking policy decides whether the staged changes can proceed. A failed or incomplete required vulnerability lookup, incomparable observations, or conflicting advisory identity produces UNKNOWN and blocks the review.
+
+Accept an empty result only when the validated [provider contract](../specs/evidence.md#vulnerability-observations-and-comparisons) establishes that the provider completed the lookup for the exact module and version. An empty response or a successful exit alone cannot establish coverage.
+
+Supporting checks, such as Go requirements, version metadata, retraction, and release notes, report gaps as advisory information.
 
 ## Review flow
 
