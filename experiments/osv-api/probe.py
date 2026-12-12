@@ -112,6 +112,11 @@ class ProbeTests(unittest.TestCase):
     def test_partial(self):
         self.check_failure(200, "incomplete")
 
+    def test_initial_failure(self):
+        self.check_pages([
+            ([P1, P2], 503, []),
+        ], ["HTTP 503", "HTTP 503"], [[], []])
+
     def test_unavailable(self):
         self.check_failure(503, "HTTP 503")
 

@@ -1,6 +1,6 @@
 # OSV API lookup coverage
 
-Defer adoption for the [online review](../adr/0007-online-review-flow.md). The batch response lets us track pages per target. The observed response gives no shared dataset revision or proof of upstream ingestion completeness. Under the [evidence contract](../specs/evidence.md#vulnerability-observations-and-comparisons), the comparison remains Unknown.
+Defer adoption for the [online review](../adr/0007-online-review-flow.md). Both queries returned all pages under the OSV API contract. The observations leave internal lookup completion, upstream ingestion completeness and a shared dataset revision unverified. Under the [evidence contract](../specs/evidence.md#vulnerability-observations-and-comparisons), the comparison remains Unknown.
 
 ## Shared fixtures for #29, #30 and #31
 
@@ -33,7 +33,20 @@ Check the `aliases` arrays in the two OSV detail responses. The [GO record](../.
 
 OSV received two public advisory IDs in the detail requests. The batch sent the ecosystem, public module path and versions. The two Go database GET requests used an index path and a public advisory ID. No local database setup or refresh was necessary.
 
-The [batch contract](https://google.github.io/osv.dev/post-v1-querybatch/) specifies positional ordering and per-query pagination. Send each continuation token with its original query and remap the smaller batch to its original slots. The response supplied record modification times for GHSA (2026-09-10) and GO (2026-02-04). Neither timestamp establishes the service version, ingestion lag or snapshot identity. No timestamp accompanied P2. A common request time cannot establish snapshot consistency. The live run did not exercise pagination, service failures or quota limits.
+## API guarantees and evidence limits
+
+The [batch contract](https://google.github.io/osv.dev/post-v1-querybatch/) guarantees that response slots follow input order. A result without `next_page_token` ends that query. OSV has returned all results for it. Send each continuation token with its original query and map the smaller batch back to its original slots.
+
+| Question | Evidence for P1 and P2 |
+| --- | --- |
+| Did the client receive every page? | Yes. Neither slot included a continuation token. |
+| Did every internal lookup complete? | Unverified. The response exposes no independent status for internal matching. |
+| How current and complete was the dataset? | Unknown for this batch. P1 timestamps describe changes to individual records. P2 had no timestamp. |
+| Can vee compare the two sides? | Unknown. A single batch supplies no evidence that both queries used the same read-only revision. |
+
+The [OSV FAQ](https://google.github.io/osv.dev/faq/) sets a freshness target of at most 15 minutes of lag for data sources 99.5% of the time. It also describes how data quality problems can prevent imports. The target cannot establish the lag or missing records for an individual response. The GHSA and GO modification dates (2026-09-10 and 2026-02-04) identify neither ingestion times nor a dataset revision.
+
+OSV targets 99.9% API availability over seven days and querybatch latency of 500 ms at P50 and six seconds at P95. The live timings cannot establish these percentiles. The FAQ reports no current API rate limit. The 429 case below is synthetic. The live requests exercised no pagination or failure paths.
 
 ## Simulated controls
 
@@ -48,8 +61,9 @@ Run `python3 experiments/osv-api/probe.py` from the repository root. Repeat with
 | page_limit | P2 still has a token after three requests. | P2 stays incomplete with A and B. P1 stays terminal with B. | 3 |
 | omitted | One slot for two queries | Both incomplete because the missing position is unknown. | 1 |
 | partial | Empty result list on continuation | P1 incomplete with A retained. P2 stays terminal. | 2 |
+| initial_failure | The first batch returns 503. | Both public queries report HTTP 503 with no findings. | 1 |
 | 503 | Continuation fails | P1 incomplete with A retained. P2 stays terminal. | 2 |
 | 429 | Continuation hits a rate limit | Same outcome as 503. No retry. | 2 |
 | private | Include synthetic example.org/private/key v1.0.0 in every case | Excluded before dispatch. Zero private queries. | 0 extra |
 
-All nine tests passed in both modes on 2026-12-12. The private control uses a fixed prefix in the probe. Production GOPRIVATE matching and transport isolation remain unverified. A provider that silently substitutes an empty slot for a failed lookup would defeat positional checks. Resolving that gap requires upstream completion guarantees and evidence of a consistent data revision or a separately reviewed comparison rule.
+All ten tests passed in both modes on 2026-12-12. The private control uses a fixed prefix in the probe. Production GOPRIVATE matching and transport isolation remain unverified. A provider that silently substitutes an empty slot for a failed lookup would defeat positional checks. Resolving that gap requires upstream completion guarantees and evidence of a consistent data revision or a separately reviewed comparison rule.
