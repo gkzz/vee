@@ -55,6 +55,15 @@ func TestReviewAlternateIndex(t *testing.T) {
 }
 
 func TestReviewDetectsAlternateIndexChange(t *testing.T) {
+	for _, mode := range []string{"required", "advisory"} {
+		t.Run(mode, func(t *testing.T) {
+			testReviewDetectsAlternateIndexChange(t, mode)
+		})
+	}
+}
+
+func testReviewDetectsAlternateIndexChange(t *testing.T, mode string) {
+	t.Helper()
 	repo := testRepository(t)
 	defaultIndex, err := os.ReadFile(filepath.Join(repo, ".git", "index"))
 	if err != nil {
@@ -105,7 +114,7 @@ exec "$VEE_TEST_REAL_GIT" "$@"
 	}
 	t.Chdir(nested)
 
-	result := reviewOutput(t, time.Now(), 1)
+	result := reviewOutput(t, time.Now(), 1, "--vulnerability-coverage", mode)
 	if result.Decision != "BLOCK" || !slices.Contains(result.Reasons, "snapshot_changed_during_review") {
 		t.Fatalf("index change was not reported: %+v", result)
 	}

@@ -5,6 +5,7 @@ Current commands and output are documented in the [offline vulnerability slice](
 ```sh
 vee review --staged
 vee review --staged --format json
+vee review --staged --vulnerability-coverage advisory
 vee review --staged --allow-network
 ```
 
@@ -14,18 +15,22 @@ Text and JSON share one normalized report. JSON includes a schema version and de
 
 ## Default policy and exit status
 
-After comparison, apply the fixed policy over the [required checks](evidence.md#required-checks-and-provider-planning) and advisory transitions. The report includes the allow or block decision and its reasons with references to the underlying evidence. Revalidate the [snapshot](git-snapshot.md#snapshot-revalidation) before finalizing the decision and rendering the report. Map the final result to the CLI status after rendering.
+Evidence evaluation runs independently of policy. Revalidate the [snapshot](git-snapshot.md#snapshot-revalidation) before finalizing the decision. Review accepts `--vulnerability-coverage required|advisory`. The default and explicit `required` behave identically. A caller selects `advisory` at invocation. Configuration files and environment variables cannot select it.
 
-| Proposed status | Meaning |
-| --- | --- |
-| `0` | Policy allowed the review within its stated scope |
-| `1` | Fatal capture, manifest parse, scope determination, snapshot change or revalidation failure, or output failure |
-| `2` | Invalid arguments |
-| `3` | A required vulnerability observation or comparison is incomplete, failed, or Unknown |
-| `4` | At least one newly reported finding in a required comparison |
-| `130` | Handled user interrupt |
+Advisory mode warns on a missing default evidence file, missing exact observations, stale observations or datasets, and missing dataset freshness or provider version. These checks remain UNKNOWN and keep their reasons and available observations. Explicitly selected files must be readable and valid when needed. File or validation errors, inconsistent timestamps, ambiguous advisory identity, and unsupported or ambiguous staged scope remain blocking. The mode cannot waive fatal failures or confirmed newly reported advisories.
 
-When statuses `3` and `4` both apply, return `3` and keep both reasons and all confirmed findings. Return `1` if vee cannot capture or parse core inputs or determine a bounded review scope. An unresolved target within an identified scope returns `3`. Emit trustworthy partial results when possible.
+| Condition | Required | Advisory |
+| --- | --- | --- |
+| Complete review with no newly reported finding | `0` | `0` |
+| Only vulnerability coverage gaps eligible for advisory treatment | `3` | `0` with warnings |
+| Confirmed new finding with no other blocker | `4` | `4` |
+| Eligible coverage gaps and a confirmed new finding | `3` | `4` with warnings |
+| Other incomplete or unresolved checks | `3` | `3` |
+| Fatal capture, parse, scope determination, snapshot revalidation, or output error | `1` | `1` |
+| Invalid arguments | `2` | `2` |
+| Handled user interrupt | `130` | `130` |
+
+Status `3` takes precedence over `4` when an incomplete check remains blocking. Preserve all findings and reasons in both modes. The schema 1 review JSON adds a `policy` object giving `vulnerability_coverage`, `blocking_reasons`, and `warnings` when applicable. The existing `changes`, `reasons`, and `decision` fields keep their meanings. Text shows the selected mode and identifies warnings and blockers. Exit `0` means the selected policy allowed the review within its stated scope.
 
 With complete required checks, findings that are no longer reported or still reported allow the commit and remain visible. Report gaps in supporting evidence and documented scope limits. This includes missing release notes and unchecked API compatibility. A higher required Go version is also reported. These findings alone do not block a commit. Exit `0` provides no safety guarantee.
 

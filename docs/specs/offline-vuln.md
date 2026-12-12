@@ -7,11 +7,23 @@ This slice implements the staged declaration workflow with a trusted, local evid
 | Input | Compare regular staged `go.mod` declarations with HEAD. Ignore unstaged edits and intent-to-add entries, including symbolic links. Inherited Git pathspec settings do not change which manifests are reviewed. Report changed requirements within each path. Block on workspace changes, ambiguous manifest moves, or changed declarations affected by unsupported workspace, replacement or exclusion contexts. |
 | Evidence | Import an explicit file with `vee sync --from FILE [--evidence FILE]`. Both commands default to `vee/evidence.json` under the user configuration directory. Sync creates missing destination directories and installs the file atomically. See [validation](#evidence-format) and [sync recovery](#sync-recovery). |
 | Review | Use `vee review --staged [--format json] [--evidence FILE]`. Review reads local Git, vulnerability evidence, and optional [Go requirement](go-requirements.md), [version metadata](version-metadata.md), [retraction evidence](retraction.md), and [release notes evidence](release-notes.md). It never launches a detector or a Go toolchain. |
-| Policy | Preserve status 0 for allow, 1 for fatal errors, 2 for arguments, 3 for incomplete required evidence, 4 for newly reported findings, and 130 for interrupt. Status 3 takes precedence over 4. A continued finding alone allows the update. |
+| Policy | Preserve status 0 for allow, 1 for fatal errors, 2 for arguments, 3 for incomplete required evidence, 4 for newly reported findings, and 130 for interrupt. Status 3 takes precedence over 4. A continued finding alone allows the update. An explicit vulnerability coverage policy may treat only documented missing or stale coverage as non-blocking while preserving UNKNOWN. |
 | Freshness | Require both observation time and dataset update time to be at most 30 days old for sync and required lookups. The dataset must predate or coincide with observation, and observation must predate or coincide with review or import. Missing dataset update time or provider version makes the snapshot unusable for required lookups. Sync rejects unusable inputs and preserves the previous file. |
 | Alternatives | When a completed comparison reports findings at the target, consider newer stable published versions with the same module path and semantic major. Order by Go semantic version and suggest the first exact observation with no findings. Report suggestions for both continued and newly reported findings. Missing required observations keep the comparison incomplete. Keep the original policy decision. |
 | Replacement | For the same source, reject an older observation or an older dataset, even when the exact target set changes. A schema 1 snapshot without a dataset timestamp can be refreshed by a snapshot with an equal or newer observation time. |
 | Deferred | Automatic acquisition, project-policy overrides, resolved graphs, and Renovate integration. |
+
+## Vulnerability coverage policy
+
+Evidence evaluation does not depend on the blocking policy. The default `required` mode keeps the existing fail-closed behavior. Explicit `advisory` mode warns about selected vulnerability coverage gaps.
+
+These gaps include an absent default evidence file or missing exact-coordinate observations. Missing or stale provider and dataset freshness data also qualify. Contradictory timestamps do not qualify.
+
+An explicitly selected evidence file that cannot be read or validated remains a blocking error. Contradictory provenance timestamps, ambiguous advisory identity, unsupported targets, ambiguous manifest correspondence, unresolved workspace scope, and fatal snapshot or output errors also remain blocking. Confirmed newly reported findings always block. Other checks keep their current behavior.
+
+Both modes use the same evidence evaluation. Preserve UNKNOWN results, available findings, and incomplete reasons. Review JSON retains schema 1 and adds a `policy` object with `vulnerability_coverage`, `blocking_reasons`, and `warnings`. Each policy reason identifies the reason and includes path and module when available. Existing observation fields, top-level `reasons`, and `decision` keep their meanings. Text reports show the selected policy and any non-blocking coverage warnings.
+
+When an incomplete required comparison and a confirmed new finding coexist, `required` returns status 3 and preserves both. In `advisory`, if every incomplete comparison is eligible for warning treatment, a confirmed new finding returns status 4 and the coverage warnings remain visible. Any remaining incomplete blocker takes precedence and returns status 3. Capture, parse, scope determination, revalidation, output errors, invalid arguments, and cancellation keep their existing statuses.
 
 ## Implementation and tests
 

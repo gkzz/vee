@@ -164,11 +164,11 @@ func TestReviewNestedInvocationAndIntentToAdd(t *testing.T) {
 	}
 }
 
-func reviewOutput(t *testing.T, now time.Time, want int) review.Report {
+func reviewOutput(t *testing.T, now time.Time, want int, flags ...string) review.Report {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	args := []string{"review", "--staged", "--format", "json", "--evidence", "installed.json"}
-	if code := Run(context.Background(), args, &stdout, &stderr, now); code != want {
+	if code := Run(context.Background(), append(args, flags...), &stdout, &stderr, now); code != want {
 		t.Fatalf("review status %d, want %d: %s %s", code, want, &stdout, &stderr)
 	}
 	var result review.Report

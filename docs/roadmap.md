@@ -27,7 +27,7 @@ Implemented for supported changed declarations with local metadata.
 - Collect exact-version Go manifests for explicitly authorized public modules with a [separate acquisition command](specs/go-requirements.md#acquisition-and-acceptance).
 - Verify acquisition and offline review with [published Go module versions](specs/go-requirements.md#verify-acquisition).
 
-Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-policy).
+Configurable policy for Go versions is part of [Phase 5](#phase-5--upgrade-review-usability).
 
 ### Phase 2 — Release metadata
 
@@ -56,21 +56,35 @@ Implemented and verified for supported same-module stable upgrades.
 
 ### Phase 4 — Vulnerability evidence integration
 
-- Phase 4a verifies an established detector against the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate). The [OSV-Scanner v2.7.1 experiment](research/osv-scanner-v2.7.1-profile.md) reproduced gaps in proving completed lookups. The [Grype v0.122.1 experiment](research/grype-provider-profile.md) found that a Go lookup can exit successfully after a DB record error. Phase 4a remains open. Revisit the provider completion and error contract before starting Phase 4b.
-- Phase 4b builds a reproducible evidence producer after a provider passes the gate. Preserve exact-target coverage, provenance, and dataset freshness.
+- Phase 4a verified the [OSV-Scanner v2.7.1 profile](research/osv-scanner-v2.7.1-profile.md) and [Grype v0.122.1 profile](research/grype-provider-profile.md). Both were deferred because their tested profiles cannot reliably distinguish a completed no-finding lookup from an internal failure. Provider adoption remains open.
+- Phase 4b builds a reproducible evidence producer after a provider passes the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate). Preserve exact-target coverage, provenance, and dataset freshness.
 - Phase 4c verifies evidence import and staged review with a built vee binary under network isolation. Verify that fresh evidence can change a decision with the same binary and policy.
+- Keep 4b and 4c on hold until a provider profile establishes per-target completion and propagates relevant database errors.
 
-### Phase 5 — Upgrade review policy
+### Phase 5 — Upgrade review usability
 
-- Define configurable policies for independent review checks.
-- Improve recovery guidance and test pre-commit integration.
-- Test the workflow in real Go projects.
+#### Phase 5a — Vulnerability coverage policy
+
+Implemented. Separate evidence evaluation from the blocking decision. Keep the default required policy fail closed. An explicitly selected advisory policy reports eligible vulnerability coverage gaps as warnings while preserving UNKNOWN results. See [ADR 0006](adr/0006-separate-review-policy.md) and the [review policy contract](specs/cli.md#default-policy-and-exit-status).
+
+#### Phase 5b — Combined evidence acquisition
+
+Combine the existing Go requirements, version metadata, retraction, and release notes acquisition commands. Add vulnerability evidence only after Phase 4 provider adoption.
+
+#### Phase 5c — Pre-commit integration
+
+Document and verify a caller-managed hook that runs the staged review and propagates its status.
+
+#### Phase 5d — Dogfooding
+
+Use vee against real Go dependency updates and refine its review output from observed use.
+
+Policies for Go requirements, version metadata, retractions, and release notes remain future work. Those checks keep their current advisory behavior.
 
 ## Engineering backlog
 
 - Bound Git output, manifest size, and command duration.
 - Improve supported declaration contexts and regression coverage.
-- Consider a combined evidence acquisition command after trying the separate commands with release notes.
 - Distinguish equal SemVer precedence from identical version strings.
 - Simplify trusted `gh` PATH discovery. Review any change to the trust boundary separately.
 

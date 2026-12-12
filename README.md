@@ -14,6 +14,7 @@ Build with Go 1.26 or later. The current tests use Git 2.56.1.
 go build -o /tmp/vee ./cmd/vee
 /tmp/vee sync --from /path/to/prepared-evidence.json
 /tmp/vee review --staged
+/tmp/vee review --staged --vulnerability-coverage advisory
 /tmp/vee evidence go --staged --allow-module golang.org/x/mod --out /tmp/go-requirements.json
 /tmp/vee review --staged --go-evidence /tmp/go-requirements.json --format json
 /tmp/vee evidence version --staged --allow-module golang.org/x/mod --out /tmp/version-metadata.json
@@ -23,7 +24,7 @@ go build -o /tmp/vee ./cmd/vee
 /tmp/vee review --staged --release-evidence /tmp/releases.json
 ```
 
-Keep evidence files outside the changes being reviewed. For vulnerability evidence, both commands default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Sync and required review lookups require a known provider version and both timestamps within 30 days. A review with no required lookups can run without evidence. The [evidence format and current contract](docs/specs/offline-vuln.md) describe what a producer must supply.
+Keep evidence files outside the changes being reviewed. For vulnerability evidence, both commands default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Required review lookups require a known provider version and both timestamps within 30 days. The explicit `--vulnerability-coverage advisory` option lets a review continue when default vulnerability evidence is missing, an exact observation is absent, or evidence freshness cannot be established from missing or stale provenance. The report keeps those checks UNKNOWN and lists warnings. Invalid explicit evidence, contradictory timestamps, unsupported review scope, and confirmed newly reported vulnerabilities still block. A review with no required lookups can run without evidence. The [evidence format and current contract](docs/specs/offline-vuln.md) describe what a producer must supply.
 
 Use `vee evidence go` to fetch upstream Go requirements for supported staged changes. The three Go Module Proxy acquisition commands use the same authorization. Repeat `--allow-module` for each public module you permit. Acquisition sends those module paths and versions to the public Go Module Proxy. vee excludes private modules using `GOPRIVATE` from its process environment. If you saved the setting with `go env -w`, also set the variable in the environment when running vee.
 
@@ -41,7 +42,7 @@ Review reads local Git data and local evidence. It runs no detector and performs
 
 ## Scope and status
 
-The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and imported findings. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.
+The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and imported findings. The default vulnerability coverage policy remains required and fail closed. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.
 
 The [roadmap](docs/roadmap.md) tracks release notes and provider integration. The [provider decision](docs/adr/0005-delegate-vulnerability-detection.md) records why a tested provider profile still needs to establish exact-target coverage. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), and [threat model](docs/threat-model.md) describe the broader design.
 

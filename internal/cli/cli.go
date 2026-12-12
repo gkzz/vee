@@ -18,18 +18,14 @@ import (
 	"github.com/gkzz/vee/internal/review"
 )
 
-const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE] [--release-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence version --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence retraction --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence release --staged --allow-module MODULE [--allow-module MODULE ...] --mapping FILE --out FILE"
+const usage = "Usage: vee review --staged [--format json] [--vulnerability-coverage required|advisory] [--evidence FILE] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE] [--release-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence version --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence retraction --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence release --staged --allow-module MODULE [--allow-module MODULE ...] --mapping FILE --out FILE"
 
 type options struct {
-	command                string
-	evidenceFile           string
-	source                 string
-	format                 string
-	goEvidenceFile         string
-	versionEvidenceFile    string
-	retractionEvidenceFile string
-	releaseEvidenceFile    string
-	staged                 bool
+	review.Options
+	command string
+	source  string
+	format  string
+	staged  bool
 }
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.Time) int {
@@ -60,13 +56,13 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 	if err != nil {
 		return 2
 	}
-	if opts.evidenceFile == "" {
+	if opts.EvidenceFile == "" {
 		config, err := os.UserConfigDir()
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		opts.evidenceFile = filepath.Join(config, "vee", "evidence.json")
+		opts.EvidenceFile = filepath.Join(config, "vee", "evidence.json")
 	}
 
 	if opts.command == "sync" {
@@ -86,14 +82,15 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	flags := flag.NewFlagSet(opts.command, flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprintln(stderr, usage) }
-	flags.StringVar(&opts.evidenceFile, "evidence", "", "trusted local evidence file")
+	flags.StringVar(&opts.EvidenceFile, "evidence", "", "trusted local evidence file")
 	if opts.command == "sync" {
 		flags.StringVar(&opts.source, "from", "", "prepared evidence file to import")
 	} else {
-		flags.StringVar(&opts.goEvidenceFile, "go-evidence", "", "trusted local Go requirement evidence file")
-		flags.StringVar(&opts.versionEvidenceFile, "version-evidence", "", "trusted local version metadata evidence file")
-		flags.StringVar(&opts.retractionEvidenceFile, "retraction-evidence", "", "trusted local module retraction evidence file")
-		flags.StringVar(&opts.releaseEvidenceFile, "release-evidence", "", "trusted local release notes evidence file")
+		flags.StringVar(&opts.GoEvidenceFile, "go-evidence", "", "trusted local Go requirement evidence file")
+		flags.StringVar(&opts.VersionEvidenceFile, "version-evidence", "", "trusted local version metadata evidence file")
+		flags.StringVar(&opts.RetractionEvidenceFile, "retraction-evidence", "", "trusted local module retraction evidence file")
+		flags.StringVar(&opts.ReleaseEvidenceFile, "release-evidence", "", "trusted local release notes evidence file")
+		flags.StringVar(&opts.VulnerabilityCoverage, "vulnerability-coverage", review.CoverageRequired, "vulnerability coverage policy (required or advisory)")
 		flags.StringVar(&opts.format, "format", "text", "output format (text or json)")
 		flags.BoolVar(&opts.staged, "staged", false, "review staged changes")
 	}
@@ -104,13 +101,19 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 		flags.Usage()
 		return opts, invalid
 	}
+	flags.Visit(func(f *flag.Flag) {
+		if f.Name == "evidence" {
+			opts.ExplicitEvidence = true
+		}
+	})
 	switch opts.command {
 	case "sync":
 		if opts.source != "" {
 			return opts, nil
 		}
 	case "review":
-		if opts.staged && (opts.format == "text" || opts.format == "json") {
+		validCoverage := opts.VulnerabilityCoverage == review.CoverageRequired || opts.VulnerabilityCoverage == review.CoverageAdvisory
+		if opts.staged && validCoverage && (opts.format == "text" || opts.format == "json") {
 			return opts, nil
 		}
 	}
@@ -119,7 +122,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 }
 
 func runSync(ctx context.Context, opts options, stderr io.Writer, now time.Time) int {
-	err := evidence.Install(ctx, opts.source, opts.evidenceFile, now)
+	err := evidence.Install(ctx, opts.source, opts.EvidenceFile, now)
 	switch {
 	case err == nil:
 		return 0
@@ -132,7 +135,7 @@ func runSync(ctx context.Context, opts options, stderr io.Writer, now time.Time)
 }
 
 func runReview(ctx context.Context, opts options, stdout, stderr io.Writer, now time.Time) int {
-	result, status, err := review.Run(ctx, opts.evidenceFile, opts.goEvidenceFile, opts.versionEvidenceFile, opts.retractionEvidenceFile, opts.releaseEvidenceFile, now)
+	result, status, err := review.Run(ctx, opts.Options, now)
 	if ctx.Err() != nil {
 		return 130
 	}

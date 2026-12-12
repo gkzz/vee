@@ -34,6 +34,7 @@ type Change struct {
 }
 
 type Report struct {
+	Policy                  PolicyReport              `json:"policy"`
 	ManifestMoves           []staged.ManifestMove     `json:"manifest_moves,omitempty"`
 	ManifestConflicts       []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
 	RetractionEvidenceError string                    `json:"retraction_evidence_error,omitempty"`
@@ -59,6 +60,7 @@ func Print(writer io.Writer, format string, result Report) error {
 	}
 
 	var text strings.Builder
+	fmt.Fprintf(&text, "Vulnerability coverage policy: %s\n", result.Policy.VulnerabilityCoverage)
 	if result.Evidence != nil {
 		fmt.Fprintf(&text, "Evidence %q (%q), generated %s, %s\n", result.Evidence.Source, result.Evidence.Dataset, result.Evidence.GeneratedAt.Format(time.RFC3339), result.EvidenceID)
 		if result.Evidence.DatasetUpdatedAt != nil {
@@ -141,9 +143,23 @@ func Print(writer io.Writer, format string, result Report) error {
 	if hasAdvisory {
 		fmt.Fprintln(&text, "Advisory checks do not affect the decision.")
 	}
+	for _, reason := range result.Policy.BlockingReasons {
+		printPolicyReason(&text, "BLOCKING", reason)
+	}
+	for _, reason := range result.Policy.Warnings {
+		printPolicyReason(&text, "WARNING: non-blocking vulnerability coverage", reason)
+	}
 	fmt.Fprintln(&text, result.Decision)
 	_, err := io.WriteString(writer, text.String())
 	return err
+}
+
+func printPolicyReason(text *strings.Builder, label string, reason PolicyReason) {
+	if reason.Path == "" {
+		fmt.Fprintf(text, "[%s] %q\n", label, reason.Reason)
+		return
+	}
+	fmt.Fprintf(text, "[%s] %q %s (%s)\n", label, reason.Path, reason.Module, reason.Reason)
 }
 
 func endpointGoVersion(requirement *evidence.GoRequirement, dependencyVersion string) string {

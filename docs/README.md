@@ -25,6 +25,7 @@
 
 ## Architecture decisions
 
+- [0006 Separate evidence evaluation from review blocking policy](adr/0006-separate-review-policy.md)
 - [0001 Review staged dependency changes](adr/0001-product-direction.md)
 - [0002 Reuse targeted tool capabilities](adr/0002-existing-tool-integration.md)
 - [0003 Store observations independently of coverage](adr/0003-evidence-model.md)
