@@ -56,11 +56,9 @@ Implemented and verified for supported same-module stable upgrades.
 
 ### Phase 4 — Vulnerability evidence integration
 
-- Adopt an established detector under a [verified provider profile](specs/evidence.md#scanner-adoption-gate).
-- Build a reproducible evidence producer with real upstream inputs.
-- Preserve exact-target coverage, provenance, and dataset freshness.
-- Verify import and staged review with a built vee binary under network isolation.
-- Verify that fresh evidence can change a review decision with the same binary and policy.
+- Phase 4a verifies an established detector against the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate). The [OSV-Scanner v2.7.1 experiment](research/osv-scanner-v2.7.1-profile.md) reproduced gaps in proving completed lookups. Provider selection remains open.
+- Phase 4b builds a reproducible evidence producer after a provider passes the gate. Preserve exact-target coverage, provenance, and dataset freshness.
+- Phase 4c verifies evidence import and staged review with a built vee binary under network isolation. Verify that fresh evidence can change a decision with the same binary and policy.
 
 ### Phase 5 — Upgrade review policy
 
@@ -74,6 +72,7 @@ Implemented and verified for supported same-module stable upgrades.
 - Improve supported declaration contexts and regression coverage.
 - Consider a combined evidence acquisition command after trying the separate commands with release notes.
 - Distinguish equal SemVer precedence from identical version strings.
+- Simplify trusted `gh` PATH discovery. Review any change to the trust boundary separately.
 
 Address review correctness and safety issues across milestones.
 
