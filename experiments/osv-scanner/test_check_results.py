@@ -1,7 +1,41 @@
 import json
 import unittest
 
-from check_results import OFFICIAL_DB_SHA256, check_run, check_unscannable
+from check_results import (
+    OFFICIAL_DB_SHA256, SCANNER_SHA256, check_run, check_synthetic, check_unscannable, findings_by_id,
+)
+
+
+class SyntheticFindingsTest(unittest.TestCase):
+    def test_rejects_findings_on_negative_controls(self):
+        fixed = ("Go", "example.invalid/fixed", "v1.3.0")
+        unknown = ("Go", "example.invalid/unknown", "v1.0.0")
+        observations = {
+            ("Go", "example.invalid/affected", "v1.2.0"): {
+                "VEE-FIXTURE-01": {"VEE-ALIAS-01"}, "VEE-FIXTURE-02": set(),
+            },
+            fixed: {},
+            ("Go", "example.invalid/major/v2", "v2.1.0"): {"VEE-FIXTURE-04": set()},
+            ("Go", "example.invalid/pseudo", "v0.0.0-20260101000000-0123456789ab"): {
+                "VEE-FIXTURE-05": set(),
+            },
+            unknown: {},
+        }
+        check_synthetic(observations)
+        for coordinate, advisory in ((fixed, "VEE-FIXTURE-03"), (unknown, "VEE-FIXTURE-01")):
+            unexpected = observations | {coordinate: {advisory: set()}}
+            with self.subTest(coordinate=coordinate), self.assertRaisesRegex(ValueError, "synthetic:"):
+                check_synthetic(unexpected)
+
+
+class AdvisoryFindingsTest(unittest.TestCase):
+    def test_rejects_duplicate_advisory_ids(self):
+        findings = [
+            {"id": "VEE-FIXTURE-01", "aliases": ["VEE-ALIAS-01"]},
+            {"id": "VEE-FIXTURE-01", "aliases": []},
+        ]
+        with self.assertRaisesRegex(ValueError, "duplicate advisory ID: VEE-FIXTURE-01"):
+            findings_by_id(findings)
 
 
 class CheckRunTest(unittest.TestCase):
@@ -9,6 +43,7 @@ class CheckRunTest(unittest.TestCase):
         self.run_record = {
             "outcome": "exited",
             "status": 0,
+            "scanner_sha256": SCANNER_SHA256,
             "input_sha256": "same",
             "input_sha256_after": "same",
             "db_sha256_before": OFFICIAL_DB_SHA256,
@@ -18,6 +53,11 @@ class CheckRunTest(unittest.TestCase):
     def test_rejects_wrong_status(self):
         self.run_record["status"] = 127
         with self.assertRaisesRegex(ValueError, "fixed: expected status 0, got 127"):
+            check_run("fixed", self.run_record, "exited", 0)
+
+    def test_rejects_wrong_scanner_digest(self):
+        self.run_record["scanner_sha256"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "pinned binary"):
             check_run("fixed", self.run_record, "exited", 0)
 
     def test_rejects_alternate_db_even_when_stable_during_run(self):

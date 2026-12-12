@@ -7,6 +7,7 @@ import sys
 from inventory import read_inventory
 
 
+SCANNER_SHA256 = "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
 OFFICIAL_DB_SHA256 = "0eb4fdaa70505f5175d5ad945a04bf4e5fe827fb249e33ecf12acf15d477f924"
 OFFICIAL_DB_CASES = {
     "before", "after", "before-gomod", "before-cdx", "both", "fixed",
@@ -27,13 +28,20 @@ def require(condition, message):
 
 
 def findings_by_id(findings):
-    return {finding["id"]: set(finding["aliases"]) for finding in findings}
+    by_id = {}
+    for finding in findings:
+        identifier = finding["id"]
+        require(identifier not in by_id, f"duplicate advisory ID: {identifier}")
+        by_id[identifier] = set(finding["aliases"])
+    return by_id
 
 
 def check_run(case, run, outcome, status=None):
     require(run["outcome"] == outcome, f"{case}: expected {outcome}, got {run['outcome']}")
     if status is not None:
         require(run["status"] == status, f"{case}: expected status {status}, got {run['status']}")
+    require(run["scanner_sha256"] == SCANNER_SHA256,
+            f"{case}: scanner digest does not match the pinned binary")
     require(run["input_sha256"] == run["input_sha256_after"], f"{case}: input digest changed")
     before, after = run["db_sha256_before"], run["db_sha256_after"]
     require(before == after, f"{case}: DB digest changed during execution")
@@ -45,10 +53,10 @@ def check_unscannable(case, raw, stderr):
     diagnostic = "Filtered 1 local/unscannable package/s from the scan."
     require(diagnostic in stderr.splitlines(), f"{case}: missing filtered-package diagnostic")
     rows, issues = read_inventory(raw, {AFFECTED})
-    require(findings_by_id(rows.get(AFFECTED, [])) == AFFECTED_FINDINGS,
-            f"{case}: known Go findings were not retained")
     require(len(issues) == 1 and issues[0].endswith(" has an invalid package coordinate"),
             f"{case}: expected one invalid package coordinate, got {issues}")
+    require(findings_by_id(rows.get(AFFECTED, [])) == AFFECTED_FINDINGS,
+            f"{case}: known Go findings were not retained")
     packages = [
         entry.get("package")
         for result in json.loads(raw)["results"]
@@ -56,6 +64,20 @@ def check_unscannable(case, raw, stderr):
     ]
     require(FILTERED_PACKAGES[case] in packages,
             f"{case}: expected filtered package missing from scanner JSON")
+
+
+def check_synthetic(observations):
+    # Empty findings are expected scanner output only.
+    expected = {
+        AFFECTED: AFFECTED_FINDINGS,
+        ("Go", "example.invalid/fixed", "v1.3.0"): {},
+        ("Go", "example.invalid/major/v2", "v2.1.0"): {"VEE-FIXTURE-04": set()},
+        ("Go", "example.invalid/pseudo", "v0.0.0-20260101000000-0123456789ab"): {
+            "VEE-FIXTURE-05": set(),
+        },
+        ("Go", "example.invalid/unknown", "v1.0.0"): {},
+    }
+    require(observations == expected, f"synthetic: unexpected reported findings: {observations!r}")
 
 
 def check(results):
@@ -95,11 +117,7 @@ def check(results):
         require({go_id, ghsa}.isdisjoint(after[("Go", module, new)]),
                 f"after: a fixed advisory was reported for {module} {new}")
     require(list(observations("fixed").values()) == [{}], "fixed: expected one row without findings")
-    synthetic = observations("synthetic")
-    require("VEE-FIXTURE-04" in synthetic[("Go", "example.invalid/major/v2", "v2.1.0")],
-            "synthetic: missing the /v2 module finding")
-    require(synthetic[AFFECTED] == AFFECTED_FINDINGS,
-            "synthetic: unexpected findings for the affected Go module")
+    check_synthetic(observations("synthetic"))
     require(list(observations("pseudo-ok").values()) == [{"VEE-FIXTURE-05": set()}],
             "pseudo-ok: expected the pseudo-version finding")
     for case in ("pseudo-bad-member", "missing-db", "bad-zip"):
