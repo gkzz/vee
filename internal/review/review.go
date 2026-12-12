@@ -1,4 +1,6 @@
 // Package review evaluates staged Go changes against local evidence and prints the result.
+//
+// See docs/specs/internal/review/README.md for the package specification.
 package review
 
 import (

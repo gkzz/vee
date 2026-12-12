@@ -24,6 +24,10 @@ See the package specifications for [command dispatch](internal/cli/README.md), [
 | Evidence validation, freshness and import | [Snapshot reader](../../internal/evidence/evidence.go), [atomic installation](../../internal/evidence/install.go) | [Invalid inputs, freshness, locking and cancellation](../../internal/cli/cli_test.go) |
 | Advisory comparison and alternatives | [Vulnerability evaluation](../../internal/review/vulnerabilities.go) | [Alias comparison](../../internal/review/vulnerabilities_test.go), [decisions and suggestions](../../internal/cli/cli_test.go) |
 
+## Review failures
+
+If the initial read of a staged manifest fails, review writes a diagnostic to standard error, leaves standard output empty, and exits with status 1. See the [invalid manifest regression](../../internal/cli/manifest_diagnostics_test.go).
+
 ## Git index selection
 
 Resolve a relative `GIT_INDEX_FILE` from the worktree root, even when the command runs from a subdirectory. Use an absolute `GIT_INDEX_FILE` as supplied. Git selects its usual index when no alternate file is set. Review fixes the alternate index path at startup and uses it for both the initial snapshot and the final check.

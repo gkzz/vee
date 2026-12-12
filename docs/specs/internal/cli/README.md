@@ -5,6 +5,7 @@
 | Contract | Implementation | Tests |
 | --- | --- | --- |
 | [Staged review and sync commands](../../offline-vuln.md) | [Dispatch](../../../../internal/cli/cli.go) | [CLI integration](../../../../internal/cli/cli_test.go) |
+| [Review failure diagnostics and exit status](../../offline-vuln.md#review-failures) | [Review command](../../../../internal/cli/cli.go) | [Invalid staged manifest](../../../../internal/cli/manifest_diagnostics_test.go) |
 | [Shared acquisition rules and Go requirements](../../go-requirements.md#acquisition-and-acceptance) | [Shared acquisition](../../../../internal/cli/acquisition.go), [Go requirements acquisition](../../../../internal/cli/go_acquisition.go) | [Go acquisition](../../../../internal/cli/go_acquisition_test.go) |
 | [Version metadata acquisition](../../version-metadata.md#acquisition) | [Version acquisition](../../../../internal/cli/version_acquisition.go) | [Version acquisition and review](../../../../internal/cli/version_metadata_test.go) |
 | [Retraction acquisition](../../retraction.md) | [Retraction acquisition](../../../../internal/cli/retraction_acquisition.go) | [Retraction acquisition and review](../../../../internal/cli/retraction_test.go) |

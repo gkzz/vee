@@ -1,3 +1,6 @@
+// Package evidence reads, validates, and writes local evidence.
+//
+// See docs/specs/internal/evidence/README.md for the package specification.
 package evidence
 
 import (
