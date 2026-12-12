@@ -1,6 +1,73 @@
 # Reproduce the offline scanner contract experiments
 
-See the [research report](../../docs/research/osv-scanner-contract.md) for the investigated results and gate decisions. The provider commands below are a manual protocol for an authorized Linux Docker Engine host. Fixture preparation uses only Python's standard library.
+See the [v2.7.1 verification](../../docs/research/osv-scanner-v2.7.1-profile.md) for observed results from the Linux native experiment. The [v2.5.1 investigation](../../docs/research/osv-scanner-contract.md) describes the earlier source review and historical Docker procedure. Fixture preparation uses only Python's standard library.
+
+## Replay the v2.7.1 profile
+
+Use Linux x86_64 with Git, Python 3.11 or later, `/usr/bin/unshare`, and `/usr/bin/bwrap`. The host must permit unprivileged user, network, mount and PID namespaces. Use a new private scratch directory for each run. The preparation commands use network access to fetch public assets. Run them only in an authorized preparation session.
+
+```sh
+scratch=$(mktemp -d)
+release=https://github.com/google/osv-scanner/releases/download/v2.7.1
+db_url='https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip?generation=1797029316438620'
+mkdir -p "$scratch/official/osv-scalibr/Go"
+curl -fLSs --max-time 90 -o "$scratch/osv-scanner_linux_amd64" "$release/osv-scanner_linux_amd64"
+curl -fLSs --max-time 30 -o "$scratch/osv-scanner_SHA256SUMS" "$release/osv-scanner_SHA256SUMS"
+curl -fLSs --max-time 90 -D "$scratch/go-db.headers" \
+  -o "$scratch/official/osv-scalibr/Go/all.zip" "$db_url"
+date -u +%FT%TZ
+chmod u+x "$scratch/osv-scanner_linux_amd64"
+```
+
+Preserve these exact bytes. If the upstream generation becomes unavailable, use a saved copy with the same SHA-256. A new export is a different experiment. The replay checks the pinned SHA-256 of both artifacts before launching the scanner. Run the following from this directory.
+
+```sh
+bash run-v2.7.1.sh "$scratch"
+python3 -B -m unittest -v
+```
+
+Each case writes the exact command, UTC observation time, duration, status, and before and after digests of the scanner, input, and database to `results/<case>/run.json` under scratch. The script checks the expected observations, including both known failures. Check `stdout`, `stderr` and, when the process exited and expected tuples were supplied, the `inventory.json` reconciliation. Reported rows are scanner observations. Use the [gate table](../../docs/research/osv-scanner-v2.7.1-profile.md#adoption-gates) to interpret the results. The positive and corrupt-member probes use the same pseudo-version with two different archives. Compare those runs as a DB loader control.
+
+The probe checks the scanner digest against the pin before launch and after execution. A mismatch after execution retains the raw output and run record, then stops the replay before inventory reconciliation. The result checker requires both scanner digests and, for cases using the official DB, both database digests to match their pins. It also checks the reported advisory record counts for the two public matching controls. The two filtered-package controls require the expected row in scanner JSON, a diagnostic reporting one filtered package, and the known findings on the Go control in the same output. These checks also run when Python optimization is enabled.
+
+Check the network boundary used by the launcher with a separate control in a fresh namespace. Expect only loopback, no routes, and `ENETUNREACH`. A more restrictive outer sandbox may deny creation of the socket.
+
+```sh
+readlink /proc/self/ns/net
+/usr/bin/unshare -Urn -- python3 -c '
+import errno, os, socket
+print(os.readlink("/proc/self/ns/net"))
+print(open("/proc/net/dev").read())
+print(open("/proc/net/route").read())
+with socket.socket() as conn:
+    conn.settimeout(1)
+    status = conn.connect_ex(("192.0.2.1", 443))
+    print(errno.errorcode.get(status, status))
+    assert status == errno.ENETUNREACH
+'
+```
+
+To inspect the basic DB structure independently, run the following with the official archive, then with the good and corrupt-member fixture archives. Both fixtures pass the CRC check, and decoding the corrupt fixture's `VEE-FIXTURE-05.json` must fail.
+
+```sh
+python3 - "$scratch/official/osv-scalibr/Go/all.zip" <<'PY'
+import json, sys, zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    assert archive.testzip() is None
+    ids = set()
+    for member in archive.infolist():
+        if member.filename.endswith(".json"):
+            entry = json.loads(archive.read(member))
+            assert entry["id"] and entry["id"] not in ids
+            ids.add(entry["id"])
+    print(len(ids))
+PY
+```
+
+## Historical v2.5.1 procedure
+
+The sections below document the earlier proposal for a trusted local Docker Engine host.
 
 ## Prepare synthetic inputs
 

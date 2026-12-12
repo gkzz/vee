@@ -17,6 +17,7 @@
 
 ## Provider investigations
 
+- [OSV-Scanner v2.7.1 provider verification](research/osv-scanner-v2.7.1-profile.md)
 - [OSV-Scanner offline evidence contract](research/osv-scanner-contract.md)
 - [OSV-SCALIBR offline matching](research/osv-scalibr-matcher.md)
 - [govulncheck provider profile](research/govulncheck-provider-profile.md)
