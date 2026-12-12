@@ -30,3 +30,4 @@
 - [0003 Store observations independently of coverage](adr/0003-evidence-model.md)
 - [0004 Default to local inputs](adr/0004-network-policy.md)
 - [0005 Delegate vulnerability detection](adr/0005-delegate-vulnerability-detection.md)
+- [0007 Define the online review flow](adr/0007-online-review-flow.md)

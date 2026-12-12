@@ -62,6 +62,8 @@ Implemented and verified for supported same-module stable upgrades.
 
 ### Phase 5 — Upgrade review policy
 
+- Review the [proposed online review flow](adr/0007-online-review-flow.md).
+- Compare live vulnerability lookups with evaluation against a prepared dataset before choosing a provider path. Use the [comparison criteria](adr/0007-online-review-flow.md#next-pr-compare-vulnerability-data-sources).
 - Define configurable policies for independent review checks.
 - Improve recovery guidance and test pre-commit integration.
 - Test the workflow in real Go projects.
@@ -87,7 +89,7 @@ Address review correctness and safety issues across milestones.
 ## Design principles
 
 - Review actual staged changes.
-- Keep evidence acquisition separate from offline review.
+- Keep evidence evaluation separate from the blocking decision.
 - Preserve evidence provenance and coverage.
 - Distinguish unknown information from successful checks.
 - Keep individual review checks independent.
