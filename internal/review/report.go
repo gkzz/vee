@@ -89,7 +89,7 @@ func Print(writer io.Writer, format string, result Report) error {
 		for _, advisory := range item.Resolved {
 			fmt.Fprintf(&text, "  No longer reported %q %q\n", advisory.ID, advisory.URL)
 		}
-		if item.Reason == staged.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
+		if len(item.BeforeFindings) != 0 && (item.Reason == staged.AmbiguousCorrespondence || item.Reason == "advisory_identity_conflict") {
 			fmt.Fprint(&text, "  Advisories observed at baseline")
 			for _, advisory := range item.BeforeFindings {
 				fmt.Fprintf(&text, " %q", advisory.ID)

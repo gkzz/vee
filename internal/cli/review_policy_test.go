@@ -63,9 +63,14 @@ func TestVulnerabilityCoveragePolicyDecisions(t *testing.T) {
 		{"complete", "", "no_new_advisory", 0, 0, false},
 		{"new finding", "finding", "advisory_newly_reported", 4, 4, false},
 		{"known after, missing before", "missing-before", "observation_missing", 3, 0, true},
+		{"conflicting after, missing before", "conflicting-after", "advisory_identity_conflict", 3, 3, false},
+		{"conflicting before, missing after", "conflicting-before", "advisory_identity_conflict", 3, 3, false},
 		{"finding and another incomplete target", "mixed", "observation_missing", 3, 4, true},
 		{"old observation", "stale", "evidence_stale", 3, 0, true},
 		{"old dataset", "old-dataset", "dataset_stale", 3, 0, true},
+		{"unknown dataset freshness", "unknown-dataset", "dataset_freshness_unknown", 3, 0, true},
+		{"unknown provider version", "unknown-provider", "provider_version_unknown", 3, 0, true},
+		{"future observation", "future", "evidence_from_future", 3, 3, false},
 		{"stale and contradictory timestamps", "contradictory", "evidence_stale", 3, 3, false},
 		{"ambiguous advisory identity", "ambiguous", "advisory_identity_conflict", 3, 3, false},
 		{"invalid explicit evidence", "invalid", "evidence_unavailable", 3, 3, false},
@@ -91,6 +96,16 @@ func TestVulnerabilityCoveragePolicyDecisions(t *testing.T) {
 			case "missing-before":
 				snapshot.Targets[1].Findings = finding
 				snapshot.Targets = snapshot.Targets[1:]
+			case "conflicting-after", "conflicting-before":
+				if tc.variant == "conflicting-after" {
+					snapshot.Targets = snapshot.Targets[1:]
+				} else {
+					snapshot.Targets = snapshot.Targets[:1]
+				}
+				snapshot.Targets[0].Findings = []evidence.Finding{
+					{ID: "GO-TEST-1", Aliases: []string{"CVE-TEST-1"}},
+					{ID: "GO-TEST-2", Aliases: []string{"CVE-TEST-1"}},
+				}
 			case "mixed":
 				snapshot.Targets[1].Findings = finding
 				manifest := readPolicyFixture(t, "go.mod")
@@ -100,6 +115,12 @@ func TestVulnerabilityCoveragePolicyDecisions(t *testing.T) {
 				snapshot.GeneratedAt, snapshot.DatasetUpdatedAt = old, &old
 			case "old-dataset":
 				snapshot.DatasetUpdatedAt = &old
+			case "unknown-dataset":
+				snapshot.DatasetUpdatedAt = nil
+			case "unknown-provider":
+				snapshot.ProviderVersion = ""
+			case "future":
+				snapshot.GeneratedAt = now.AddDate(0, 0, 1)
 			case "contradictory":
 				snapshot.GeneratedAt = old
 			case "ambiguous":
@@ -166,19 +187,69 @@ func TestVulnerabilityCoveragePolicyDecisions(t *testing.T) {
 					t.Fatalf("mixed policies = %+v, %+v", required.Policy, advisory.Policy)
 				}
 			}
-			if tc.variant == "missing-before" {
+			if tc.variant == "missing-before" || tc.reason == "advisory_identity_conflict" {
 				item := advisory.Changes[0]
-				if len(item.AfterFindings) != 1 || len(item.Introduced) != 0 || len(item.Resolved) != 0 {
-					t.Fatalf("partial comparison changed observations: %+v", item)
+				evidenceReason := ""
+				if tc.reason == "advisory_identity_conflict" && len(snapshot.Targets) == 1 {
+					evidenceReason = "observation_missing"
+				}
+				if item.Result != "UNKNOWN" || item.EvidenceReason != evidenceReason ||
+					len(item.Introduced) != 0 || len(item.Resolved) != 0 {
+					t.Errorf("inconclusive comparison = %+v, want UNKNOWN with evidence reason %q and no comparison findings", item, evidenceReason)
+				}
+				findings := make(map[string][]evidence.Finding)
+				for _, target := range snapshot.Targets {
+					findings[target.Version] = target.Findings
+				}
+				if !reflect.DeepEqual(item.BeforeFindings, findings["v1.0.0"]) ||
+					!reflect.DeepEqual(item.AfterFindings, findings["v1.1.0"]) {
+					t.Errorf("raw findings changed: %+v", item)
+				}
+			}
+			if tc.variant == "conflicting-before" {
+				var stdout, stderr bytes.Buffer
+				args := []string{"review", "--staged", "--evidence", "evidence.json", "--vulnerability-coverage", "advisory"}
+				status := Run(context.Background(), args, &stdout, &stderr, now)
+				if status != 3 || stderr.Len() != 0 {
+					t.Fatalf("text review = %d, stdout %q, stderr %q", status, &stdout, &stderr)
+				}
+				for _, want := range []string{
+					`[BLOCKING] "go.mod" example.org/lib (advisory_identity_conflict)`,
+					"Evidence (observation_missing)",
+					`Advisories observed at baseline "GO-TEST-1" "GO-TEST-2"`,
+				} {
+					if !strings.Contains(stdout.String(), want) {
+						t.Errorf("missing %q in text review %q", want, &stdout)
+					}
 				}
 			}
 			for _, pair := range []struct {
 				report review.Report
 				status int
-			}{{required, tc.required}, {advisory, tc.advisory}} {
+				warn   bool
+			}{{required, tc.required, false}, {advisory, tc.advisory, tc.warn}} {
 				if (pair.report.Decision == "ALLOW") != (pair.status == 0) {
 					t.Fatalf("wrong decision for status %d: %+v", pair.status, pair.report)
 				}
+				if tc.variant == "mixed" || tc.variant == "contradictory" {
+					continue
+				}
+				reason := review.PolicyReason{Reason: tc.reason, Path: "go.mod", Module: "example.org/lib"}
+				var blocking, warnings []review.PolicyReason
+				if pair.status != 0 {
+					blocking = []review.PolicyReason{reason}
+				}
+				if pair.warn {
+					warnings = []review.PolicyReason{reason}
+				}
+				if !slices.Equal(pair.report.Policy.BlockingReasons, blocking) || !slices.Equal(pair.report.Policy.Warnings, warnings) {
+					t.Errorf("policy = %+v, want blocking %+v and warnings %+v", pair.report.Policy, blocking, warnings)
+				}
+			}
+			if tc.required == 3 && !slices.ContainsFunc(advisory.Changes, func(item review.Change) bool {
+				return item.Reason == tc.reason && item.Result == "UNKNOWN"
+			}) {
+				t.Errorf("review did not preserve UNKNOWN for %q: %+v", tc.reason, advisory.Changes)
 			}
 			advisory.Policy, advisory.Decision = required.Policy, required.Decision
 			if !reflect.DeepEqual(required, advisory) {

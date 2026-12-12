@@ -34,7 +34,7 @@ See the package specifications for [command dispatch](internal/cli/README.md), [
 | Commands, status and output | [CLI dispatch](../../internal/cli/cli.go), [review workflow](../../internal/review/review.go), [report rendering](../../internal/review/report.go) | [CLI integration](../../internal/cli/cli_test.go) |
 | Staged manifests and final snapshot check | [Change extraction and revalidation](../../internal/staged/changes.go), [Git commands and snapshot capture](../../internal/staged/git.go) | [Index selection and revalidation](../../internal/cli/git_test.go), [manifest scope](../../internal/cli/cli_test.go) |
 | Evidence validation, freshness and import | [Snapshot reader](../../internal/evidence/evidence.go), [atomic installation](../../internal/evidence/install.go) | [Invalid inputs, freshness, locking and cancellation](../../internal/cli/cli_test.go) |
-| Advisory comparison and alternatives | [Vulnerability evaluation](../../internal/review/vulnerabilities.go) | [Alias comparison](../../internal/review/vulnerabilities_test.go), [decisions and suggestions](../../internal/cli/cli_test.go) |
+| Advisory comparison and alternatives | [Vulnerability evaluation](../../internal/review/vulnerabilities.go) | [Alias comparison](../../internal/review/vulnerabilities_test.go), [coverage policy decisions](../../internal/cli/review_policy_test.go), [decisions and suggestions](../../internal/cli/cli_test.go) |
 
 ## Review failures
 
@@ -60,7 +60,7 @@ Select files from a trusted producer outside the reviewed change and use trusted
 
 Compare IDs and aliases through connected components across both observations. Repeated identifiers and shared or transitive aliases can represent the same advisory. A component is ambiguous if it contains distinct identifiers from the same recognized namespace. Recognized namespaces use the case-sensitive prefixes `CVE-`, `GHSA-` and `GO-`. Check both primary IDs and aliases. Provider-specific identifiers can link records and carry no namespace uniqueness check.
 
-An ambiguous component makes the comparison UNKNOWN with reason `advisory_identity_conflict` and exit status 3. Keep the raw findings visible. The producer must supply aliases that refer to the same advisory.
+Check findings in every available observation for the comparison, including when one required observation is missing. An ambiguous component makes the comparison UNKNOWN with reason `advisory_identity_conflict` and exit status 3 in both coverage modes. Keep the raw findings visible. If an observation is also missing, report `observation_missing` as the evidence reason. Compute introduced and resolved findings only when coverage is complete and identity is unambiguous. The producer must supply aliases that refer to the same advisory.
 
 ## Acceptance
 
@@ -68,7 +68,7 @@ Use temporary Git repositories and exact-target fixture snapshots. Exercise clea
 
 Verify that a `go.work` symbolic link added with `git add -N` leaves the review and index identity unchanged. Fully staging the link should block as a workspace change. Verify that review reports unavailable evidence for a symbolic link and that sync rejects linked sources and destinations without changing the links or their targets.
 
-Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 and include the raw findings. Cancel sync before reading the source and before the rename, and verify that the previous evidence is unchanged and no lock or temporary file remains.
+Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 in both coverage modes and include the raw findings, including when the before or after observation is missing. Cancel sync before reading the source and before the rename, and verify that the previous evidence is unchanged and no lock or temporary file remains.
 
 Compare the default index with a distinct alternate index. Run review from the root and a subdirectory with the same relative alternate path and compare the results with an absolute path. Change the selected index during review and verify that the final check reports the change and blocks.
 

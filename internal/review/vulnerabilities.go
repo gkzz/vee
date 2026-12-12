@@ -39,13 +39,17 @@ func evaluateVulnerabilities(item *Change, targets map[evidence.Coordinate]evide
 	before, hasBefore := targets[evidence.Coordinate{Module: item.Module, Version: item.Before}]
 	after, hasAfter := targets[evidence.Coordinate{Module: item.Module, Version: item.After}]
 	item.BeforeFindings, item.AfterFindings = before.Findings, after.Findings
-	if !hasAfter || (item.Before != "" && !hasBefore) {
-		item.Result, item.Reason = "UNKNOWN", "observation_missing"
-		return
-	}
+	missingObservation := !hasAfter || (item.Before != "" && !hasBefore)
 	root := advisoryRoots(before.Findings, after.Findings)
 	if advisoryIdentityConflict(root, before.Findings, after.Findings) {
 		item.Result, item.Reason = "UNKNOWN", "advisory_identity_conflict"
+		if missingObservation {
+			item.EvidenceReason = "observation_missing"
+		}
+		return
+	}
+	if missingObservation {
+		item.Result, item.Reason = "UNKNOWN", "observation_missing"
 		return
 	}
 	item.Introduced = introduced(root, before.Findings, after.Findings)
