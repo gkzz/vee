@@ -41,7 +41,9 @@ flowchart TD
     introduced -->|No| allow["ALLOW · exit 0"]
 ```
 
-With no targets to check, skip external requests. Planning still records unsupported scope as a blocker. Send requests only for approved destinations and coordinates. A required target with no permitted lookup remains incomplete. Keep data for private modules local. This includes modules matched by `GOPRIVATE`. Repository files can supply inputs such as mappings. The caller grants permission to send data under the [network policy](../specs/network-policy.md).
+With no targets to check, skip external requests. Planning still records unsupported scope as a blocker. A required target with no permitted lookup remains incomplete. Keep data for private modules local. This includes modules matched by `GOPRIVATE`.
+
+For release notes, use only trusted repository mappings that the caller supplies. The caller must separately approve each destination and module coordinate under the [network policy](../specs/network-policy.md). Mappings cannot grant network access. Repository files and staged changes cannot grant access or override the caller's choice of destination.
 
 Independent collectors may run concurrently within a shared deadline and concurrency limit. Wait for the required results before deciding.
 
