@@ -23,7 +23,7 @@ Run these commands to repeat the checks against current data.
 
 ```sh
 curl -sS --max-time 15 -w ' %{http_code} %{time_total}' -H 'Content-Type: application/json' -d '{"queries":[{"package":{"ecosystem":"Go","name":"github.com/gogo/protobuf"},"version":"v1.3.1"},{"package":{"ecosystem":"Go","name":"github.com/gogo/protobuf"},"version":"v1.3.2"}]}' https://api.osv.dev/v1/querybatch
-curl -fsS https://vuln.go.dev/index/modules.json | python3 -c 'import sys,json;print([m for m in json.load(sys.stdin) if m["path"]=="github.com/gogo/protobuf"])'
+curl -fsS https://vuln.go.dev/index/modules.json | jq '[.[] | select(.path == "github.com/gogo/protobuf")]'
 curl -fsS https://vuln.go.dev/ID/GO-2021-0053.json
 curl -fsS https://api.osv.dev/v1/vulns/GO-2021-0053
 curl -fsS https://api.osv.dev/v1/vulns/GHSA-c3h9-896r-86jm
@@ -50,7 +50,7 @@ OSV targets 99.9% API availability over seven days and querybatch latency of 500
 
 ## Simulated controls
 
-Run `python3 experiments/osv-api/probe.py` from the repository root. Repeat with `python3 -O experiments/osv-api/probe.py` to check optimized mode. The [probe](../../experiments/osv-api/probe.py) intercepts every request in memory. Terminal means the response has no remaining page token. The probe models positional slots and continuation failures only. It stops after three requests. Null vulnerability lists, missing IDs, malformed tokens, timeouts and connection errors remain untested.
+Run `go test -count=1 -v ./experiments/osv-api` from the repository root. The [Go test](../../experiments/osv-api/probe_test.go) intercepts each batch in memory. The existing CI command `go test -count=1 ./...` includes this package. Terminal means the response has no remaining page token. The probe models positional slots and continuation failures only. It stops after three requests. JSON decoding, timeouts and connection errors remain untested.
 
 | ID | Simulated input | Expected and observed result | Requests |
 | --- | --- | --- | --- |
@@ -66,4 +66,4 @@ Run `python3 experiments/osv-api/probe.py` from the repository root. Repeat with
 | 429 | Continuation hits a rate limit | Same outcome as 503. No retry. | 2 |
 | private | Include synthetic example.org/private/key v1.0.0 in every case | Excluded before dispatch. Zero private queries. | 0 extra |
 
-All ten tests passed in both modes on 2026-12-12. The private control uses a fixed prefix in the probe. Production GOPRIVATE matching and transport isolation remain unverified. A provider that silently substitutes an empty slot for a failed lookup would defeat positional checks. Resolving that gap requires upstream completion guarantees and evidence of a consistent data revision or a separately reviewed comparison rule.
+The private control uses `module.MatchPrefixPatterns` with a synthetic prefix. Production configuration and transport isolation remain unverified. A provider that silently substitutes an empty slot for a failed lookup would defeat positional checks. Resolving that gap requires upstream completion guarantees and evidence of a consistent data revision or a separately reviewed comparison rule.
