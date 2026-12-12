@@ -43,7 +43,7 @@ scan db after "$after"
 sha256sum -c "$scratch/initial.sha256"
 jq '.matches[] | {id: .vulnerability.id, artifact, matchDetails, relatedVulnerabilities}' \
   "$scratch/before/stdout.json"
-jq '{source, matches, ignoredMatches, db: .descriptor.db.status}' "$scratch/after/stdout.json"
+jq '{source, matches, db: .descriptor.db.status} + (if has("ignoredMatches") then {ignoredMatches} else {} end)' "$scratch/after/stdout.json"
 ```
 
 ## Replay a lookup failure
@@ -58,7 +58,7 @@ sha256sum "$scratch/fault-db/6/"{import.json,vulnerability.db} > "$scratch/fault
 scan fault-db fault "$before"
 scan fault-db fault-debug "$before" -vv
 sha256sum -c "$scratch/fault.sha256"
-jq '{source, matches, ignoredMatches, db: .descriptor.db.status}' "$scratch/fault/stdout.json"
+jq '{source, matches, db: .descriptor.db.status} + (if has("ignoredMatches") then {ignoredMatches} else {} end)' "$scratch/fault/stdout.json"
 cat "$scratch/fault/status.txt" "$scratch/fault/stderr.txt" "$scratch/fault-debug/stderr.txt"
 
 mkdir -p "$scratch/bad-hash/6" "$scratch/missing"
