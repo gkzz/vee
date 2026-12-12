@@ -56,7 +56,7 @@ Implemented and verified for supported same-module stable upgrades.
 
 ### Phase 4 — Vulnerability evidence integration
 
-- Phase 4a verifies an established detector against the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate). The [OSV-Scanner v2.7.1 experiment](research/osv-scanner-v2.7.1-profile.md) reproduced gaps in proving completed lookups. Provider selection remains open.
+- Phase 4a verifies an established detector against the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate). The [OSV-Scanner v2.7.1 experiment](research/osv-scanner-v2.7.1-profile.md) reproduced gaps in proving completed lookups. The [Grype v0.122.1 experiment](research/grype-provider-profile.md) found that a Go lookup can exit successfully after a DB record error. Phase 4a remains open. Revisit the provider completion and error contract before starting Phase 4b.
 - Phase 4b builds a reproducible evidence producer after a provider passes the gate. Preserve exact-target coverage, provenance, and dataset freshness.
 - Phase 4c verifies evidence import and staged review with a built vee binary under network isolation. Verify that fresh evidence can change a decision with the same binary and policy.
 
