@@ -33,6 +33,9 @@ func TestNewClientUsesBoundedDirectHTTP1Transport(t *testing.T) {
 	if !ok {
 		t.Fatalf("transport type = %T, want *http.Transport", client.http.Transport)
 	}
+	if !transport.DisableKeepAlives {
+		t.Fatal("anonymous transport can retry on reused connections")
+	}
 	if transport.Proxy != nil {
 		t.Fatal("transport proxy is configured, want nil")
 	}

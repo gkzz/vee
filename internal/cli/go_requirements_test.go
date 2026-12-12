@@ -216,7 +216,7 @@ func TestReviewGoRequirementsWithIndependentManifestChanges(t *testing.T) {
 	writeFile(t, goFile, []byte(`{"schema":1,"modules":[{"module":"example.org/lib","version":"v1.0.0","go_mod":"module example.org/lib\n\ngo 1.25.0\n","source":"fixture","acquired_at":"2026-12-08T00:00:00Z"}]}`))
 	vulnFile := filepath.Join(repo, "vuln-evidence.json")
 	writeFile(t, vulnFile, []byte(`{"schema":1,"source":"fixture","provider_version":"1","dataset":"fixture","dataset_updated_at":"2026-12-08T00:00:00Z","generated_at":"2026-12-08T00:00:00Z","targets":[{"module":"example.org/lib","version":"v1.0.0","findings":[]}]}`))
-	result, status, err := review.Run(context.Background(), vulnFile, goFile, "", "", now)
+	result, status, err := review.Run(context.Background(), vulnFile, goFile, "", "", "", now)
 	if err != nil || status != 0 || result.Decision != "ALLOW" || len(result.Reasons) != 0 || len(result.Changes) != 3 {
 		t.Fatalf("review = %+v, %d, %v", result, status, err)
 	}

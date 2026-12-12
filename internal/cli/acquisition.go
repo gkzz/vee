@@ -39,14 +39,7 @@ func (acq acquisition[T]) run(ctx context.Context, args []string, stderr io.Writ
 	flags.Usage = func() { fmt.Fprintln(stderr, usage) }
 	fromStaged := flags.Bool("staged", false, "collect for staged changes")
 	destination := flags.String("out", "", "output evidence file")
-	allowed := make(map[string]bool)
-	flags.Func("allow-module", "authorize a public module path (repeatable)", func(name string) error {
-		if err := module.CheckPath(name); err != nil {
-			return err
-		}
-		allowed[name] = true
-		return nil
-	})
+	allowed := allowModuleFlag(flags)
 	if err := flags.Parse(args); err == flag.ErrHelp {
 		return 0
 	} else if err != nil {
@@ -71,6 +64,18 @@ func (acq acquisition[T]) run(ctx context.Context, args []string, stderr io.Writ
 	}
 }
 
+func allowModuleFlag(flags *flag.FlagSet) map[string]bool {
+	allowed := make(map[string]bool)
+	flags.Func("allow-module", "authorize a public module path (repeatable)", func(name string) error {
+		if err := module.CheckPath(name); err != nil {
+			return err
+		}
+		allowed[name] = true
+		return nil
+	})
+	return allowed
+}
+
 func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, destination string, stderr io.Writer, now time.Time, transport http.RoundTripper) (bool, error) {
 	changes, err := staged.ReadChanges(ctx)
 	if err != nil {
@@ -80,7 +85,7 @@ func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, 
 	if err != nil {
 		return false, err
 	}
-	targets, complete := acquisitionTargets(changes, allowed, os.Getenv("GOPRIVATE"), stderr, acq.label, acq.includeBefore, acq.byModule)
+	targets, complete := acquisitionTargets(changes, allowed, os.Getenv("GOPRIVATE"), stderr, acq.label, acq.includeBefore, acq.byModule, nil)
 	if len(targets) > maxGoRequests {
 		return false, fmt.Errorf("%s acquisition requires at least %d requests, exceeding the limit of %d", acq.label, len(targets), maxGoRequests)
 	}
@@ -132,7 +137,7 @@ func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, 
 	return complete, acq.write(ctx, destination, records)
 }
 
-func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private string, stderr io.Writer, label string, includeBefore, byModule bool) ([]evidence.Coordinate, bool) {
+func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private string, stderr io.Writer, label string, includeBefore, byModule bool, eligible func(staged.RequirementChange) bool) ([]evidence.Coordinate, bool) {
 	complete := len(changes.Reasons) == 0
 	for _, reason := range changes.Reasons {
 		fmt.Fprintf(stderr, "%s staged scope: %q\n", label, reason)
@@ -140,6 +145,11 @@ func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private
 	var targets []evidence.Coordinate
 	seen := make(map[evidence.Coordinate]bool)
 	for _, change := range changes.Requirements {
+		if eligible != nil && !eligible(change) {
+			fmt.Fprintf(stderr, "Skipped %s for %q in %q: unsupported upgrade\n", label, change.Module, change.Path)
+			complete = false
+			continue
+		}
 		supported := change.SupportsGoCheck() &&
 			(change.Before == "" || evidence.Supported(change.Module, change.Before)) &&
 			(change.After == "" || evidence.Supported(change.Module, change.After))

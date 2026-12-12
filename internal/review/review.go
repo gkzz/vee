@@ -22,7 +22,7 @@ const (
 	statusNewAdvisory = 4
 )
 
-func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile string, now time.Time) (Report, int, error) {
+func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile string, now time.Time) (Report, int, error) {
 	stagedChanges, err := staged.ReadChanges(ctx)
 	result := Report{
 		Schema: 1, EvaluatedAt: now, Decision: "BLOCK",
@@ -40,9 +40,11 @@ func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile,
 	requirements := loadGoRequirements(&result, goEvidenceFile, now)
 	versions := loadVersionMetadata(&result, versionEvidenceFile, now)
 	retractions := loadRetractions(&result, retractionEvidenceFile, now)
+	releases := loadReleaseNotes(&result, releaseEvidenceFile, now)
 	for i := range result.Changes {
 		evaluateRetraction(&result.Changes[i], retractions, now, result.RetractionEvidenceError != "")
 		evaluateVersionMetadata(&result.Changes[i], versions, now, result.VersionEvidenceError != "")
+		evaluateReleaseNotes(&result.Changes[i], releases, result.ReleaseEvidenceError != "")
 	}
 	status := evaluateChanges(&result, vulnerabilities, requirements)
 
