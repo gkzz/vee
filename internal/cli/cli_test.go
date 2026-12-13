@@ -363,7 +363,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 		Provenance: evidence.Provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "fixture-1", DatasetUpdatedAt: &now, GeneratedAt: now},
 		Targets: []evidence.Observation{
 			{Module: "example.org/lib", Version: "v1.0.0", Findings: existing},
-			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{{ID: "CVE-EXISTING"}}},
+			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{{ID: "CVE-EXISTING"}, {ID: "CVE-EXISTING"}}},
 			{Module: "example.org/lib", Version: "v1.10.0", Published: true, Findings: []evidence.Finding{}},
 			{Module: "example.org/lib", Version: "v1.2.0", Published: true, Findings: []evidence.Finding{{ID: "OTHER"}}},
 			{Module: "example.org/lib", Version: "v1.3.0", Published: true, Findings: []evidence.Finding{}},
@@ -399,7 +399,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	}
 
 	persistent := allowed.Changes[0].StillReported
-	if allowed.Decision != "ALLOW" || len(persistent) != 1 || persistent[0].ID != "CVE-EXISTING" {
+	if allowed.Decision != "ALLOW" || len(allowed.Changes[0].AfterFindings) != 2 || len(persistent) != 1 || persistent[0].ID != "CVE-EXISTING" {
 		t.Fatalf("expected the shared advisory under its target ID: %+v", allowed)
 	}
 	if len(allowed.Checklist) == 0 || allowed.Checklist[0].Kind != "still_reported" ||
@@ -410,6 +410,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	args := []string{"review", "--staged", "--evidence", "installed.json"}
 	if code := Run(context.Background(), args, &text, &text, now); code != 0 ||
 		!strings.Contains(text.String(), `Still reported "CVE-EXISTING"`) || strings.Count(text.String(), "CVE-EXISTING") != 1 ||
+		strings.Contains(text.String(), "Advisories observed at target") ||
 		!strings.Contains(text.String(), allowed.Checklist[0].Message) || !strings.HasSuffix(text.String(), "ALLOW\n") {
 		t.Fatalf("unexpected offline checklist (exit %d): %s", code, &text)
 	}

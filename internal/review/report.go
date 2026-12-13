@@ -120,12 +120,8 @@ func Print(writer io.Writer, format string, result Report) error {
 			}
 			fmt.Fprintln(&text)
 		}
-		if item.AfterOSV == nil && len(item.AfterFindings) > len(item.Introduced)+len(item.StillReported) {
-			fmt.Fprint(&text, "  Advisories observed at target")
-			for _, advisory := range item.AfterFindings {
-				fmt.Fprintf(&text, " %q", advisory.ID)
-			}
-			fmt.Fprintln(&text)
+		if item.AfterOSV == nil && len(item.AfterFindings) > 0 {
+			printTargetSummary(&text, item)
 		}
 		if result.OnlineOSV != nil {
 			fmt.Fprintln(&text, "  Supporting checks (non-blocking)")
@@ -175,6 +171,28 @@ func Print(writer io.Writer, format string, result Report) error {
 	fmt.Fprintln(&text, result.Decision)
 	_, err := io.WriteString(writer, text.String())
 	return err
+}
+
+func printTargetSummary(text *strings.Builder, item Change) {
+	seen := findingIDs(item.Introduced)
+	for _, finding := range item.StillReported {
+		seen[finding.ID] = struct{}{}
+	}
+	started := false
+	for _, finding := range item.AfterFindings {
+		if _, ok := seen[finding.ID]; ok {
+			continue
+		}
+		seen[finding.ID] = struct{}{}
+		if !started {
+			fmt.Fprint(text, "  Advisories observed at target")
+			started = true
+		}
+		fmt.Fprintf(text, " %q", finding.ID)
+	}
+	if started {
+		fmt.Fprintln(text)
+	}
 }
 
 func printOSVCoverage(text *strings.Builder, side string, coverage *OSVCoverage, findings []evidence.Finding) {

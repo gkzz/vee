@@ -1,7 +1,9 @@
 package review
 
 import (
+	"bytes"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gkzz/vee/internal/evidence"
@@ -32,5 +34,20 @@ func TestIntroducedWithSharedAndTransitiveAliases(t *testing.T) {
 			slices.Reverse(after)
 		}
 		slices.Reverse(before)
+	}
+}
+
+func TestTargetSummaryOnlyListsUnreportedIDs(t *testing.T) {
+	change := Change{
+		AfterFindings: []evidence.Finding{{ID: "A"}, {ID: "B"}, {ID: "Z"}, {ID: "Z"}, {ID: "C"}},
+		Introduced:    []evidence.Finding{{ID: "A", Aliases: []string{"Z"}}},
+		StillReported: []evidence.Finding{{ID: "B", Aliases: []string{"C"}}},
+	}
+	var out bytes.Buffer
+	if err := Print(&out, "text", Report{Changes: []Change{change}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Advisories observed at target \"Z\" \"C\"\n") {
+		t.Fatal(out.String())
 	}
 }
