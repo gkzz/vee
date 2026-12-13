@@ -4,6 +4,7 @@
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
+| [Authorize an online OSV review](../../online-osv.md#plan-and-authorize) | [Review dispatch](../../../../internal/cli/cli.go) | [CLI online review](../../../../internal/cli/cli_test.go) |
 | [Staged review and sync commands](../../offline-vuln.md) | [Dispatch](../../../../internal/cli/cli.go) | [CLI integration](../../../../internal/cli/cli_test.go) |
 | [Review failure diagnostics and exit status](../../offline-vuln.md#review-failures) | [Review command](../../../../internal/cli/cli.go) | [Invalid staged manifest](../../../../internal/cli/manifest_diagnostics_test.go) |
 | [Shared acquisition rules and Go requirements](../../go-requirements.md#acquisition-and-acceptance) | [Shared acquisition](../../../../internal/cli/acquisition.go), [Go requirements acquisition](../../../../internal/cli/go_acquisition.go) | [Go acquisition](../../../../internal/cli/go_acquisition_test.go) |

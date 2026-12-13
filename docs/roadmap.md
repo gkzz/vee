@@ -64,8 +64,8 @@ These phases record the earlier offline plan. [ADR 0007](adr/0007-online-review-
 
 ### Phase 5 — Upgrade review policy
 
-- Integrate the [OSV client](specs/internal/osv/README.md) into the [accepted online review flow](adr/0007-online-review-flow.md). Add invocation authorization and private module filtering.
-- Add advisory identity checks, comparison, reporting and CLI verification under the [OSV decision](adr/0008-osv-query-results.md).
+- The [online review](specs/online-osv.md) uses the OSV client with invocation authorization, private module filtering, and advisory comparison.
+- Verify the online workflow against the live service with approved public fixtures.
 - Define configurable policies for independent review checks.
 - Improve recovery guidance and test pre-commit integration.
 - Test the workflow in real Go projects.

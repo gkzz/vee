@@ -49,8 +49,8 @@ func NewClient() *Client {
 
 // Target identifies an exact Go module version.
 type Target struct {
-	Module  string
-	Version string
+	Module  string `json:"module"`
+	Version string `json:"version"`
 }
 
 // Lookup holds the validated pages for one target in the initial batch.

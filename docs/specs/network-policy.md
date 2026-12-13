@@ -2,7 +2,7 @@
 
 The current [offline vulnerability slice](offline-vuln.md) uses [local Git reads](../../internal/staged/git.go) and [prepared evidence files](../../internal/evidence).
 
-Default to local Git objects and local evidence. The [online OSV design](online-osv.md) uses invocation-scoped authorization for vulnerability queries. Online CLI integration is pending. Make authorization explicit at invocation and scoped to destination and data. A repository file cannot grant permission for egress or external execution. Offline operations have no online fallback.
+Default to local Git objects and local evidence. The [online OSV design](online-osv.md) uses invocation-scoped authorization for vulnerability queries. Make authorization explicit at invocation and scoped to destination and data. A repository file cannot grant permission for egress or external execution. Offline operations have no online fallback.
 
 | Component | MVP pathway |
 | --- | --- |
@@ -13,9 +13,9 @@ Default to local Git objects and local evidence. The [online OSV design](online-
 | GitHub API | Direct HTTPS to `api.github.com` for explicitly authorized public repositories. The internal client supports repository metadata. Release acquisition is planned. |
 | Bomly and other tools | No invocation during the MVP. |
 
-Version metadata acquisition is a separate, explicit request to the Go Module Proxy. Its `.info` timestamp represents version creation according to the Proxy protocol. The Proxy may change the observation. The checksum database does not authenticate `.info` content. The current review command reads the acquired evidence locally.
+Version metadata acquisition is a separate, explicit request to the Go Module Proxy. Its `.info` timestamp represents version creation according to the Proxy protocol. The Proxy may change the observation. The checksum database does not authenticate `.info` content. Review reads the acquired version evidence locally.
 
-Retraction acquisition is also explicit. It fetches the complete `@v/list`, then the selected source version's `.mod` file. Both requests use the same module allowlist, `GOPRIVATE` exclusion, HTTPS transport, response limits, request timeouts and network deadline as other Go Module Proxy acquisition. The shared limit counts each HTTP request, including both requests for a module. The current review command makes no network requests. The version list can change after observation, so a negative result describes only that observation time. The Proxy content is not authenticated by the checksum database. See the [retraction evidence contract](retraction.md).
+Retraction acquisition is also explicit. It fetches the complete `@v/list`, then the selected source version's `.mod` file. Both requests use the same module allowlist, `GOPRIVATE` exclusion, HTTPS transport, response limits, request timeouts and network deadline as other Go Module Proxy acquisition. The shared limit counts each HTTP request, including both requests for a module. Review reads the acquired retraction evidence locally. The version list can change after observation, so a negative result describes only that observation time. The Proxy content is not authenticated by the checksum database. See the [retraction evidence contract](retraction.md).
 
 ## Online OSV requests
 

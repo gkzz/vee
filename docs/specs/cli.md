@@ -2,15 +2,15 @@
 
 Current commands and output are documented in the [offline vulnerability slice](offline-vuln.md), [Go requirements contract](go-requirements.md), [version metadata contract](version-metadata.md), [retraction evidence contract](retraction.md), and [release notes contract](release-notes.md). See [CLI dispatch](../../internal/cli/cli.go) and [report rendering](../../internal/review/report.go) for the implementation.
 
-The [accepted online review design](online-osv.md) is pending CLI integration. The invocation below describes the earlier proposal.
+The [online review contract](online-osv.md) defines the OSV invocation and authorization rules.
 
 ```sh
 vee review --staged
 vee review --staged --format json
-vee review --staged --allow-network
+vee review --staged --allow-osv --allow-osv-target golang.org/x/mod@v0.43.0
 ```
 
-Require `--staged` for this command. Default to text, no network, and a bounded review. Accept trusted local evidence and DB paths and release mappings via explicit invocation or user-owned settings. Derive review scope from the captured Git changes. Repository-owned settings cannot exclude dependencies or expand permissions in the MVP.
+Require `--staged` for this command. Default to text and a bounded local review. Network access requires explicit OSV approval and exact public module targets. Accept trusted local evidence and DB paths and release mappings via explicit invocation or user-owned settings. Derive review scope from the captured Git changes. Repository-owned settings cannot exclude dependencies or expand permissions in the MVP.
 
 Text and JSON share one normalized report. JSON includes a schema version and deterministic ordering. It records review scope, required checks and planned and completed work. Include exclusions or skips with their reasons. Record per-side observations with coverage and provenance. Report the policy result separately with every applicable stop reason. Diagnostics go to stderr. A provider deadline yields a partial report if core inputs remain valid.
 

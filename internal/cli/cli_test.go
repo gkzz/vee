@@ -4,14 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gkzz/vee/internal/evidence"
+	"github.com/gkzz/vee/internal/osv"
 	"github.com/gkzz/vee/internal/review"
 )
 
@@ -21,6 +25,232 @@ func TestReviewMissingEvidence(t *testing.T) {
 	if code := Run(context.Background(), []string{"review", "--staged", "--evidence", repo + "/missing", "--format", "json"}, &out, &out, time.Now()); code != 3 {
 		t.Fatalf("missing evidence status = %d, want 3: %s", code, &out)
 	}
+}
+
+func TestParseOnlineOSVOptions(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        []string
+		wantTargets int
+		wantError   bool
+	}{
+		{name: "opt in without targets", args: []string{"review", "--staged", "--allow-osv"}, wantTargets: 0},
+		{name: "repeatable exact targets", args: []string{
+			"review", "--staged", "--allow-osv",
+			"--allow-osv-target", "example.org/lib@v1.0.0",
+			"--allow-osv-target", "example.org/lib@v1.1.0",
+		}, wantTargets: 2},
+		{name: "target requires opt in", args: []string{"review", "--staged", "--allow-osv-target", "example.org/lib@v1.0.0"}, wantError: true},
+		{name: "evidence cannot be combined", args: []string{"review", "--staged", "--allow-osv", "--evidence", "evidence.json"}, wantError: true},
+		{name: "empty evidence flag cannot be combined", args: []string{"review", "--staged", "--allow-osv", "--evidence", ""}, wantError: true},
+		{name: "invalid version", args: []string{"review", "--staged", "--allow-osv", "--allow-osv-target", "example.org/lib@latest"}, wantError: true},
+		{name: "missing version", args: []string{"review", "--staged", "--allow-osv", "--allow-osv-target", "example.org/lib@"}, wantError: true},
+		{name: "missing module", args: []string{"review", "--staged", "--allow-osv", "--allow-osv-target", "@v1.0.0"}, wantError: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var diagnostics bytes.Buffer
+			got, err := parseOptions(test.args, &diagnostics)
+			if !test.wantError {
+				if err != nil || !got.allowOSV || len(got.allowOSVTargets) != test.wantTargets {
+					t.Fatalf("options = %+v, err = %v, diagnostics = %s", got, err, diagnostics.String())
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected argument error, got %+v", got)
+			}
+		})
+	}
+}
+
+type fakeOnlineOSVClient struct {
+	batches [][]osv.Target
+	ids     []string
+	onBatch func()
+}
+
+func (client *fakeOnlineOSVClient) QueryBatch(_ context.Context, targets []osv.Target) osv.Batch {
+	client.batches = append(client.batches, append([]osv.Target(nil), targets...))
+	if client.onBatch != nil {
+		client.onBatch()
+	}
+	result := osv.Batch{Lookups: make([]osv.Lookup, len(targets))}
+	for i, target := range targets {
+		result.Lookups[i] = osv.Lookup{Target: target, Complete: true, IDs: append([]string(nil), client.ids...), Pages: 1}
+	}
+	return result
+}
+
+func (client *fakeOnlineOSVClient) GetAdvisory(context.Context, string) (osv.Advisory, error) {
+	return osv.Advisory{}, errors.New("unexpected advisory lookup")
+}
+
+func TestOnlineOSVCLIUsesExplicitAuthorization(t *testing.T) {
+	testRepository(t)
+	t.Setenv("GOPRIVATE", "")
+
+	t.Run("no authorized targets sends no request and ignores offline evidence path", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", "relative")
+		client := &fakeOnlineOSVClient{}
+		var output bytes.Buffer
+		status := run(context.Background(), []string{"review", "--staged", "--allow-osv", "--format", "json"},
+			&output, &output, time.Now(), client)
+		if status != 3 || len(client.batches) != 0 {
+			t.Fatalf("status = %d, requests = %d, output = %s", status, len(client.batches), output.String())
+		}
+		var report review.Report
+		if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+			t.Fatalf("decode online report: %v, output = %s", err, output.String())
+		}
+		if len(report.Changes) != 1 || report.Changes[0].Result != "UNKNOWN" {
+			t.Fatalf("online report = %+v", report)
+		}
+	})
+
+	t.Run("authorized before and after are queried together", func(t *testing.T) {
+		client := &fakeOnlineOSVClient{}
+		var output bytes.Buffer
+		args := []string{
+			"review", "--staged", "--allow-osv", "--format", "json",
+			"--allow-osv-target", "example.org/lib@v1.0.0",
+			"--allow-osv-target", "example.org/lib@v1.1.0",
+		}
+		status := run(context.Background(), args, &output, &output, time.Now(), client)
+		if status != 0 || len(client.batches) != 1 || len(client.batches[0]) != 2 {
+			t.Fatalf("status = %d, batches = %+v, output = %s", status, client.batches, output.String())
+		}
+		want := []osv.Target{{Module: "example.org/lib", Version: "v1.0.0"}, {Module: "example.org/lib", Version: "v1.1.0"}}
+		if !reflect.DeepEqual(client.batches[0], want) {
+			t.Fatalf("batch = %+v, want %+v", client.batches[0], want)
+		}
+	})
+
+	t.Run("GOPRIVATE excludes an otherwise authorized target", func(t *testing.T) {
+		testRepository(t)
+		t.Setenv("GOPRIVATE", "example.org/*")
+		client := &fakeOnlineOSVClient{}
+		var output bytes.Buffer
+		args := []string{"review", "--staged", "--allow-osv", "--format", "json",
+			"--allow-osv-target", "example.org/lib@v1.0.0",
+			"--allow-osv-target", "example.org/lib@v1.1.0"}
+		status := run(context.Background(), args, &output, &output, time.Now(), client)
+		if status != 3 || len(client.batches) != 0 {
+			t.Fatalf("status = %d, batches = %+v, output = %s", status, client.batches, output.String())
+		}
+	})
+
+	t.Run("proven absent before side is not queried and new finding blocks", func(t *testing.T) {
+		testAddedRepository(t)
+		t.Setenv("GOPRIVATE", "")
+		client := &fakeOnlineOSVClient{ids: []string{"GO-2026-0001"}}
+		var output bytes.Buffer
+		args := []string{"review", "--staged", "--allow-osv", "--format", "json",
+			"--allow-osv-target", "example.org/lib@v1.0.0"}
+		status := run(context.Background(), args, &output, &output, time.Now(), client)
+		want := []osv.Target{{Module: "example.org/lib", Version: "v1.0.0"}}
+		if status != 4 || len(client.batches) != 1 || !reflect.DeepEqual(client.batches[0], want) {
+			t.Fatalf("status = %d, batches = %+v, output = %s", status, client.batches, output.String())
+		}
+		var report review.Report
+		if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+			t.Fatalf("decode online report: %v, output = %s", err, output.String())
+		}
+		if len(report.Changes) != 1 || report.Changes[0].Result != "FAIL" ||
+			len(report.Changes[0].Introduced) != 1 || report.Changes[0].Introduced[0].ID != "GO-2026-0001" {
+			t.Fatalf("new advisory is missing from review: %+v", report)
+		}
+	})
+
+	t.Run("snapshot is revalidated after collection", func(t *testing.T) {
+		repo := testRepository(t)
+		t.Setenv("GOPRIVATE", "")
+		client := &fakeOnlineOSVClient{}
+		client.onBatch = func() {
+			writeFile(t, filepath.Join(repo, "go.mod"), []byte("module example.org/project\n\ngo 1.27\n\nrequire example.org/lib v1.2.0\n"))
+			testGit(t, "add", "go.mod")
+		}
+		var output bytes.Buffer
+		args := []string{"review", "--staged", "--allow-osv", "--format", "json",
+			"--allow-osv-target", "example.org/lib@v1.0.0",
+			"--allow-osv-target", "example.org/lib@v1.1.0"}
+		status := run(context.Background(), args, &output, &output, time.Now(), client)
+		if status != 1 || len(client.batches) != 1 {
+			t.Fatalf("status = %d, batches = %+v, output = %s", status, client.batches, output.String())
+		}
+		var report review.Report
+		if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+			t.Fatalf("decode online report: %v, output = %s", err, output.String())
+		}
+		if !slices.Contains(report.Reasons, "snapshot_changed_during_review") {
+			t.Fatalf("review did not report snapshot mutation: %+v", report)
+		}
+	})
+}
+
+func TestOnlineOSVQueriesSupportedSideOfUnsupportedVersionChange(t *testing.T) {
+	for _, tc := range []struct {
+		name, before, after string
+		allowed             string
+	}{
+		{name: "unsupported After", before: "v1.0.0", after: "v1.2", allowed: "v1.0.0"},
+		{name: "unsupported Before", before: "v1.0", after: "v1.2.0", allowed: "v1.2.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testRepository(t)
+			t.Setenv("GOPRIVATE", "")
+			stageVersion := func(version string) {
+				t.Helper()
+				writeFile(t, "go.mod", []byte("module example.org/project\nrequire example.org/lib "+version+"\n"))
+				testGit(t, "add", "go.mod")
+			}
+			stageVersion(tc.before)
+			testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "before")
+			stageVersion(tc.after)
+
+			client := &fakeOnlineOSVClient{ids: []string{"OSV-A"}}
+			var output bytes.Buffer
+			args := []string{"review", "--staged", "--allow-osv", "--format", "json",
+				"--allow-osv-target", "example.org/lib@" + tc.allowed}
+			status := run(context.Background(), args, &output, &output, time.Now(), client)
+			want := [][]osv.Target{{{Module: "example.org/lib", Version: tc.allowed}}}
+			if status != 3 || !reflect.DeepEqual(client.batches, want) {
+				t.Fatalf("status = %d, batches = %+v, want status 3 and %+v", status, client.batches, want)
+			}
+			var report review.Report
+			if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+				t.Fatalf("decode OSV report: %v", err)
+			}
+			if len(report.Changes) != 1 {
+				t.Fatalf("changes = %+v, want one change", report.Changes)
+			}
+			got := report.Changes[0]
+			complete, excluded, findings := got.BeforeOSV, got.AfterOSV, got.BeforeFindings
+			if tc.allowed == tc.after {
+				complete, excluded, findings = got.AfterOSV, got.BeforeOSV, got.AfterFindings
+			}
+			if got.Result != "UNKNOWN" || complete.Status != "Complete" || excluded.Status != "NotChecked" ||
+				excluded.Reason != "unsupported_target" || len(findings) != 1 || findings[0].ID != "OSV-A" {
+				t.Fatalf("comparison = %s, supported = %+v, unsupported = %+v, findings = %+v",
+					got.Result, complete, excluded, findings)
+			}
+		})
+	}
+}
+
+func testAddedRepository(t *testing.T) string {
+	t.Helper()
+	repo := t.TempDir()
+	t.Chdir(repo)
+	testGit(t, "init", "-q")
+	testGit(t, "config", "user.email", "vee@example.invalid")
+	testGit(t, "config", "user.name", "vee")
+	writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.27\n"))
+	testGit(t, "add", "go.mod")
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline")
+	writeFile(t, "go.mod", []byte("module example.org/project\n\ngo 1.27\n\nrequire example.org/lib v1.0.0\n"))
+	testGit(t, "add", "go.mod")
+	return repo
 }
 
 func testRepository(t *testing.T) string {

@@ -1,6 +1,6 @@
 # Online OSV lookups for staged Go changes
 
-Status — Design accepted. The OSV API client is implemented. CLI integration and review comparison are pending.
+Status — Design accepted. The staged review CLI supports explicit OSV lookups and advisory comparison.
 
 [ADR 0007](../adr/0007-online-review-flow.md) limits the supported design to online review. The [offline implementation](offline-vuln.md) and its tests are retained.
 
@@ -12,7 +12,9 @@ Start with the required sides from one staged snapshot. Keep each declaration an
 
 Require the caller to approve HTTPS access to `api.osv.dev` and each public module and version for this invocation. This includes advisory IDs needed to compare authorized results. Repository files cannot grant access. Exclude private modules, including all `GOPRIVATE` matches, even with caller approval. Never redirect requests to another host.
 
-Record excluded required sides as NotChecked with a reason. Query eligible sides even when their counterpart is excluded. With no eligible targets, send no requests.
+Use `vee review --staged --allow-osv` to approve the OSV destination. Repeat `--allow-osv-target MODULE@VERSION` for the exact public coordinates approved for this run. Read `GOPRIVATE` from the process environment. The OSV mode rejects `--evidence` and accepts the existing supporting evidence flags. A review without `--allow-osv` uses the local review path.
+
+Record excluded required sides as NotChecked with a reason. Check each side's version and permission separately. Query eligible sides even when the other side has an unsupported version or lacks approval. With no eligible targets, send no requests.
 
 ## Collect observations
 
@@ -28,17 +30,23 @@ Follow each continuation token with its original query. Carry the target mapping
 
 Only a valid terminal page after all preceding pages establishes completion. If the completed lookup yielded no IDs, report “OSV reported no known vulnerabilities for this module version at lookup time.” This statement carries no guarantee of ingestion completeness or freshness.
 
+Share a 30-second collection deadline across batch and advisory detail requests. Reports preserve the order of queried coordinates and link each queried declaration side to its zero-based position in the initial batch. Unqueried sides show their absence or the reason they were skipped.
+
 ## Compare and decide
 
 Require established correspondence and complete results from the same review and initial batch for two present sides. Apply the [comparison rules](evidence.md#vulnerability-observations-and-comparisons) for a proven addition or deletion. Never fill a gap with cached observations from another batch.
 
-Match identical IDs first. When different IDs need reconciliation, request their records from `GET /v1/vulns/{id}` and check explicit aliases. Preserve the batch findings on both sides. Detail records supply identity evidence only. Apply these rules to unmatched IDs.
+Match identical IDs first. When different IDs need reconciliation, request their records from `GET /v1/vulns/{id}` and check explicit aliases. Request details for IDs already matched by equality only if a remaining difference could depend on their aliases. Preserve the batch findings on both sides. Detail records supply identity evidence only. Apply these rules to unmatched IDs.
 
 - An explicit alias match means the same advisory is still reported.
 - When both detail records are valid and consistent but show no alias match, compare the IDs as distinct advisories within OSV. The underlying vulnerabilities could still be related.
 - Missing, conflicting or inconclusive identity evidence leaves the required comparison Unknown.
 
 Compare sets of advisory identities. Count duplicates once and keep the original IDs for reporting. Any identity found only in After counts as newly reported, even if others persist or disappear.
+
+Permuting the IDs returned by OSV must preserve the comparison outcome. A conflict in an alias group that has no initially unmatched ID does not make another group's comparison unknown.
+
+The JSON report records the ID, explicit aliases and observation time of each successful advisory detail lookup in `online_osv.identity_evidence`. Each change references the records its comparison consulted in `osv_identity_ids`, including records reused from the same review. The Before and After finding lists preserve the original batch observations.
 
 Report coverage separately from comparison and policy. Under ADR 0007, fatal errors take precedence over incomplete evidence, which takes precedence over newly reported findings.
 
@@ -51,6 +59,7 @@ Use a recording fake transport. Assert request destinations, bodies, counts and 
 | No required targets | No requests. Allow, exit 0. |
 | All required targets private or unauthorized | No requests. Record exclusions and block, exit 3. |
 | Only After is authorized and public, Before is private | Send only After. Keep its findings. Comparison Unknown, exit 3. |
+| Before is authorized and After has an unsupported version | Send only Before. Keep its findings. Comparison Unknown, exit 3. |
 | Before ends empty, After returns an ID on its second page | Continue only After in slot zero. Newly reported, exit 4. |
 | More than 1,000 eligible queries | Send no requests. Record the batch limit as incomplete, exit 3. |
 | Both sides end empty | Two complete lookups. Allow, exit 0. |
@@ -61,6 +70,7 @@ Use a recording fake transport. Assert request destinations, bodies, counts and 
 | Before has A, After has A twice | Still reported once. Allow, exit 0. |
 | Before has A, After has B, valid details show no alias match | A is no longer reported and B is newly reported. Block, exit 4. |
 | Different IDs with confirmed aliases | Preserve both IDs. Still reported, exit 0. |
+| Before has A and B. After has A and C. B and C share an alias. | Skip details for A. Report both identities as still reported, exit 0. |
 | Required alias request fails | Keep both lookups complete. Comparison Unknown, exit 3. |
 | Proven addition with a finding and a separate required lookup failure | Query only the present side of the addition. Report the new finding and block, exit 3. |
 
