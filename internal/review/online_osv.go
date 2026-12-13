@@ -59,9 +59,13 @@ type osvDestination struct {
 // RunOnline evaluates a single staged snapshot using invocation-approved OSV
 // targets. Supporting evidence is still read locally.
 func RunOnline(ctx context.Context, options OnlineOptions, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile string, now time.Time) (Report, int, error) {
-	return run(ctx, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile, now, func(result *Report) {
+	result, status, err := run(ctx, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile, now, func(result *Report) {
 		evaluateOnlineOSV(ctx, result, options)
 	})
+	if err == nil && result.Decision == "BLOCK" {
+		result.Recovery = onlineRecovery(result)
+	}
+	return result, status, err
 }
 
 func evaluateOnlineOSV(ctx context.Context, result *Report, options OnlineOptions) {

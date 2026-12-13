@@ -40,6 +40,7 @@ type Change struct {
 }
 
 type Report struct {
+	Recovery                []RecoveryStep            `json:"recovery,omitempty"`
 	ManifestMoves           []staged.ManifestMove     `json:"manifest_moves,omitempty"`
 	ManifestConflicts       []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
 	RetractionEvidenceError string                    `json:"retraction_evidence_error,omitempty"`
@@ -97,6 +98,9 @@ func Print(writer io.Writer, format string, result Report) error {
 		if item.EvidenceReason != "" {
 			fmt.Fprintf(&text, "  Evidence (%s)\n", item.EvidenceReason)
 		}
+		if result.OnlineOSV != nil {
+			fmt.Fprintln(&text, "  Required check — OSV vulnerability comparison")
+		}
 		printOSVCoverage(&text, "Before", item.BeforeOSV, item.BeforeFindings)
 		printOSVCoverage(&text, "After", item.AfterOSV, item.AfterFindings)
 		for _, advisory := range item.Introduced {
@@ -121,6 +125,9 @@ func Print(writer io.Writer, format string, result Report) error {
 				fmt.Fprintf(&text, " %q", advisory.ID)
 			}
 			fmt.Fprintln(&text)
+		}
+		if result.OnlineOSV != nil {
+			fmt.Fprintln(&text, "  Supporting checks (non-blocking)")
 		}
 		printVersionMetadata(&text, item.VersionMetadata)
 		printRetraction(&text, item.Retraction)
@@ -159,9 +166,10 @@ func Print(writer io.Writer, format string, result Report) error {
 	for _, reason := range result.Reasons {
 		fmt.Fprintf(&text, "  %q\n", reason)
 	}
-	if hasAdvisory {
+	if hasAdvisory && result.OnlineOSV == nil {
 		fmt.Fprintln(&text, "Advisory checks do not affect the decision.")
 	}
+	printRecovery(&text, result)
 	fmt.Fprintln(&text, result.Decision)
 	_, err := io.WriteString(writer, text.String())
 	return err
