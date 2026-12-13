@@ -18,6 +18,12 @@ Accept an empty result only when the validated [provider contract](../specs/evid
 
 Supporting checks, such as Go requirements, version metadata, retraction, and release notes, report gaps as advisory information.
 
+## Implementation evidence
+
+The staged CLI implements the online review path and related reporting behavior. [PR #45](https://github.com/gkzz/vee/pull/45) added recovery guidance for blocked online reviews. [PR #46](https://github.com/gkzz/vee/pull/46) deduplicated eligible module and version coordinates within one initial OSV batch. [PR #47](https://github.com/gkzz/vee/pull/47) added evidence-linked suggested checks to online and retained offline reports. [PR #48](https://github.com/gkzz/vee/pull/48) reports the advisory ID and classified cause when an identity detail lookup fails. Their contracts and coverage are linked from the [CLI](../specs/cli.md), [online OSV](../specs/online-osv.md), and [offline review](../specs/offline-vuln.md) specifications.
+
+Without `--allow-osv`, the CLI keeps the local review path and reads locally supplied evidence files. With `--allow-osv`, it collects vulnerability observations from OSV. Supporting checks still read separately prepared evidence files. The retained local path and its tests do not establish a supported offline vulnerability-provider profile. See the [pre-commit integration](../specs/cli.md#pre-commit-integration) for how the hook invokes review.
+
 ## Review flow
 
 ```mermaid
