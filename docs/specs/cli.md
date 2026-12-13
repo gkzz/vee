@@ -37,6 +37,8 @@ An empty execution plan requires neither a provider nor a DB. An empty plan can 
 
 Call `vee review --staged` once as an independent step in the user-owned hook and propagate its exit status. A hook may stop on an earlier check's failure. A successful Secretlint skip must return only from the Secretlint step so vee still runs. The reference hook filters staged changes with `--diff-filter=ACMRT`, which excludes deletions. Do not reuse this filter for vee. vee determines its own scope, including deletion-only changes to `go.mod` or `go.work`. The CLI has no hook installation side effects. See the [reference hook](https://github.com/gkzz/dotfiles/blob/main/git/hooks/pre-commit).
 
+Verify the [developer-controlled hook](../testing.md#pre-commit-verification) with real commits in disposable repositories. Check the CLI status and Git outcome separately. Missing approval must block with CLI status 3 and a new advisory with status 4. A blocked attempt preserves HEAD, staged content and unrelated edits. Retry the same staged update with explicit approval. An allowed update and an unrelated commit must succeed. An unrelated commit needs no provider lookup.
+
 ## Review checklist
 
 For both offline and online reviews, derive suggestions from the completed checks in declaration order. Show **Suggested checks** before recovery and the final decision. Omit the section and JSON `checklist` when empty. Each item has a zero-based `change_index`, a stable `kind`, a suggested `message` and `fields` naming the evidence within that change. Text identifies the manifest, module, target version and fields alongside the same message.

@@ -29,6 +29,47 @@ Run provider checks explicitly with authorized local prerequisites. Record the e
 
 For cancellation and race fixtures, coordinate progress with explicit signals and bound waits. Assert that the expected operation stopped and that no unexpected side effect occurred. Record the scope of absence claims, such as the intercepted transport or verified runtime profile.
 
+## Pre-commit verification
+
+### Developer-controlled hook
+
+This illustrative POSIX hook runs the [staged review](specs/cli.md#pre-commit-integration) once and propagates its exit status. Keep the executable hook and vee binary in trusted locations outside the checkout. Substitute your own binary path and exact public coordinates. If you already run other checks, place this step after them. A skip in an earlier step must still reach vee.
+
+```sh
+#!/bin/sh
+set -- review --staged
+if [ "${VEE_APPROVE_LIB_UPDATE:-}" = yes ]; then
+  set -- "$@" --allow-osv \
+    --allow-osv-target example.org/lib@v1.1.0 \
+    --allow-osv-target example.org/lib@v1.2.0
+fi
+exec "$HOME/.local/bin/vee" "$@"
+```
+
+The example defaults to local evidence. The hook reads `VEE_APPROVE_LIB_UPDATE` from the developer's environment. Only set it for one commit after verifying both coordinates and consenting to disclosure to `api.osv.dev`. For example, use `VEE_APPROVE_LIB_UPDATE=yes git commit` with this hook configured. Never source the flag or allowed targets from repository files. Keep `GOPRIVATE` in the process environment.
+
+The hook cannot prompt for missing approvals. Review the reported coordinates before retrying. A GUI may hide hook output or omit shell environment variables. Check the report in a terminal if Git only reports failure. A local hook can be bypassed. vee installs no hooks.
+
+### Reproduce the commit checks
+
+```sh
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test -count=1 -v ./internal/cli -run '^TestPreCommitReview$'
+```
+
+The [integration test](../internal/cli/pre_commit_test.go) uses temporary repositories and sets `core.hooksPath` for each commit attempt. The hook runs the CLI through the Go test executable with a fake OSV client. The fixture models a Secretlint skip and makes no live provider requests. It exercises the CLI entry point inside the test binary. It does not run the installed binary or Secretlint.
+
+The following results used Git 2.56.1 and Go 1.27.4. The fixture explicitly enables online mode and varies approvals for `example.org/lib`. Git reports its own failure status when the hook rejects a commit.
+
+| Commit attempt | Observed report | vee exit | Git exit | Versions sent to the fake client |
+| --- | --- | --- | --- | --- |
+| Approve only the original version | BLOCK with the missing `--allow-osv-target example.org/lib@v1.2.0` argument | 3 | 1 | v1.1.0 |
+| Retry the same staged update with both versions approved | ALLOW | 0 | 0 | v1.1.0 and v1.2.0 |
+| Introduce OSV-NEW | BLOCK with the advisory ID | 4 | 1 | v1.1.0 and v1.2.0 |
+| Stage only a README | ALLOW | 0 | 0 | None |
+| Delete go.mod after the earlier check skips | ALLOW | 0 | 0 | v1.1.0 |
+
+Both blocked attempts preserved HEAD, the staged tree and unstaged edits to the manifest and an unrelated tracked file. Successful commits recorded exactly the staged tree. The test skips when inherited Git variables redirect repository storage or the index.
+
 ## Live OSV review
 
 Run the [CLI integration test](../internal/cli/online_osv_live_test.go) from the repository root with cached Go dependencies. This command authorizes HTTPS requests to `api.osv.dev` for the public fixtures below and their advisory details.

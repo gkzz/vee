@@ -48,6 +48,8 @@ Use `vee evidence release` to collect public GitHub release notes for explicitly
 
 Review reads local Git data. Vulnerability lookups use OSV only with explicit approval. Supporting checks read the evidence files you provide. Exit `0` allows the change, `3` reports incomplete required evidence or unsupported scope, and `4` reports a newly introduced advisory. Execution failures return `1` and invalid invocation returns `2`. The retained local evidence workflow can suggest an alternative when the target has a reported advisory. It suggests the lowest newer stable release in the same module and major version with a complete, clean observation. The suggestion leaves the policy decision unchanged.
 
+See the [pre-commit example and verification steps](docs/testing.md#pre-commit-verification) to run a staged review from a developer-controlled Git hook.
+
 ## Scope and status
 
 The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and observed findings. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.

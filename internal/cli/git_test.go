@@ -15,6 +15,33 @@ import (
 	"github.com/gkzz/vee/internal/review"
 )
 
+func TestRepositoryPreservesExternalGitConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(*testing.T) string
+	}{
+		{"update", testRepository},
+		{"addition", testAddedRepository},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := filepath.Join(t.TempDir(), "external.gitconfig")
+			const original = "[user]\n\tname = Original\n\temail = original@example.invalid\n"
+			writeFile(t, config, []byte(original))
+			// Supply a valid identity even if Git redirects config writes outside the fixture.
+			t.Setenv("GIT_CONFIG_GLOBAL", config)
+			t.Setenv("GIT_CONFIG", config)
+			tc.setup(t)
+			got, err := os.ReadFile(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != original {
+				t.Fatal("repository setup changed the external Git configuration")
+			}
+		})
+	}
+}
+
 func TestReviewAlternateIndex(t *testing.T) {
 	repo := testRepository(t)
 	now := time.Now()
