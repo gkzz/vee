@@ -16,11 +16,13 @@ Record excluded required sides as NotChecked with a reason. Query eligible sides
 
 ## Collect observations
 
+See the [OSV API client contract](internal/osv/README.md) for the request and response handling used by the adapter.
+
 Send both eligible sides of each pair together in the initial `POST /v1/querybatch`. Record the snapshot, endpoint, API version, observation times, ordered targets, page status and original advisory IDs. Report the server build and database revision as unknown.
 
 Require HTTP 200 and a valid result array with one slot per submitted query. Map slots by position within that request. Reject ambiguous mappings for the entire response. When the mapping is intact, isolate invalid slots and keep valid siblings.
 
-Each slot must be a JSON object. If present, `vulns` must be an array of objects with nonempty string IDs, and `next_page_token` must be a string. Check these types before applying defaults for omitted fields.
+Each slot must be a JSON object. If present, `vulns` must be an array of objects with nonempty string IDs, and `next_page_token` must be a nonempty string. A valid slot with no `next_page_token` ends the lookup.
 
 Follow each continuation token with its original query. Carry the target mapping forward as the pending set shrinks. Bound request time, page count and response size. A repeated token for the same query, exhausted limit, malformed page or request failure leaves affected lookups incomplete. Preserve validated IDs from earlier pages and record the failure reason.
 
@@ -73,6 +75,7 @@ Assume HTTP 200, a correctly sized result array and a complete empty Before look
 | `{"vulns":"invalid"}` | Incomplete, exit 3. |
 | `{"vulns":[{"id":""}]}` | Incomplete, exit 3. |
 | `{"next_page_token":123}` | Incomplete, exit 3. |
+| `{"next_page_token":""}` | Incomplete, exit 3. |
 
 ## Run the Go example
 
