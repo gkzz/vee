@@ -19,6 +19,7 @@
 
 - [OSV API lookup coverage](research/osv-api-coverage.md)
 - [Prepared Go advisory dataset](research/prepared-go-advisories.md)
+- [Compare Go vulnerability sources](research/go-vulnerability-sources.md)
 - [Grype v0.122.1 provider verification](research/grype-provider-profile.md)
 - [OSV-Scanner v2.7.1 provider verification](research/osv-scanner-v2.7.1-profile.md)
 - [OSV-Scanner offline evidence contract](research/osv-scanner-contract.md)
@@ -33,3 +34,4 @@
 - [0004 Default to local inputs](adr/0004-network-policy.md)
 - [0005 Delegate vulnerability detection](adr/0005-delegate-vulnerability-detection.md)
 - [0007 Define the online review flow](adr/0007-online-review-flow.md)
+- [0008 Trust OSV query results for online reviews](adr/0008-osv-query-results.md)
