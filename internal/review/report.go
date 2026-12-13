@@ -40,6 +40,7 @@ type Change struct {
 }
 
 type Report struct {
+	Checklist               []ChecklistItem           `json:"checklist,omitempty"`
 	Recovery                []RecoveryStep            `json:"recovery,omitempty"`
 	ManifestMoves           []staged.ManifestMove     `json:"manifest_moves,omitempty"`
 	ManifestConflicts       []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
@@ -166,6 +167,7 @@ func Print(writer io.Writer, format string, result Report) error {
 	for _, reason := range result.Reasons {
 		fmt.Fprintf(&text, "  %q\n", reason)
 	}
+	printChecklist(&text, result)
 	if hasAdvisory && result.OnlineOSV == nil {
 		fmt.Fprintln(&text, "Advisory checks do not affect the decision.")
 	}

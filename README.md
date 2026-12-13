@@ -28,6 +28,8 @@ go build -o /tmp/vee ./cmd/vee
 
 Use `--allow-osv` to permit HTTPS requests to OSV for the current review. Repeat `--allow-osv-target` with each exact public module version in the staged change. The command sends authorized Before and After targets in one batch. A required target outside the allowlist or matching `GOPRIVATE` leaves the review incomplete. See the [online review contract](docs/specs/online-osv.md#plan-and-authorize).
 
+Read **Suggested checks** for follow-up questions about advisory applicability, Go toolchains, retractions and gaps in supporting evidence. These suggestions can appear even on an allowed review. Each [JSON checklist item](docs/specs/cli.md#review-checklist) links to the declaration and the report fields behind it.
+
 If an online review blocks, read **Blocking reasons and next steps** at the end of the report. The [JSON recovery entries](docs/specs/cli.md#recovery-guidance) link each action to the relevant change or review reason. Missing supporting evidence alone does not block the review.
 
 Keep evidence files outside the changes being reviewed. In the retained local workflow, sync and review default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Sync and required review lookups require a known provider version and both timestamps within 30 days. A review with no required lookups can run without evidence. The [local evidence contract](docs/specs/offline-vuln.md) describes what a producer must supply.

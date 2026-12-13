@@ -210,6 +210,10 @@ func TestOnlineOSVSharedTargetHasIndependentResults(t *testing.T) {
 		{Module: "example.org/lib", Version: "v1.2.0"}: {"OSV-A"},
 	}}
 	report := reviewSharedOSVTarget(t, client, 4)
+	if len(report.Checklist) != 4 || report.Checklist[0].Kind != "still_reported" || report.Checklist[0].ChangeIndex != 0 ||
+		report.Checklist[2].Kind != "introduced" || report.Checklist[2].ChangeIndex != 1 {
+		t.Fatalf("expected separate review suggestions: %+v", report.Checklist)
+	}
 	root, service := report.Changes[0], report.Changes[1]
 	if root.Path != "go.mod" || root.Result != "PASS" || len(root.Introduced) != 0 ||
 		len(root.StillReported) != 1 || root.StillReported[0].ID != "OSV-A" {

@@ -37,6 +37,20 @@ An empty execution plan requires neither a provider nor a DB. An empty plan can 
 
 Call `vee review --staged` once as an independent step in the user-owned hook and propagate its exit status. A hook may stop on an earlier check's failure. A successful Secretlint skip must return only from the Secretlint step so vee still runs. The reference hook filters staged changes with `--diff-filter=ACMRT`, which excludes deletions. Do not reuse this filter for vee. vee determines its own scope, including deletion-only changes to `go.mod` or `go.work`. The CLI has no hook installation side effects. See the [reference hook](https://github.com/gkzz/dotfiles/blob/main/git/hooks/pre-commit).
 
+## Review checklist
+
+For both offline and online reviews, derive suggestions from the completed checks in declaration order. Show **Suggested checks** before recovery and the final decision. Omit the section and JSON `checklist` when empty. Each item has a zero-based `change_index`, a stable `kind`, a suggested `message` and `fields` naming the evidence within that change. Text identifies the manifest, module, target version and fields alongside the same message.
+
+Emit each kind at most once per declaration in this order.
+
+- `introduced` and `still_reported` each suggest checking applicability of the corresponding group of advisories. Raw findings alone do not establish either comparison.
+- `go_requirement` suggests checking toolchain compatibility when the target requires a newer Go version than the baseline or the project directive.
+- `retraction` suggests reviewing a current or past retraction. A stale observation requires confirmation.
+- `supporting_gaps` groups unknown Go compatibility, unknown retraction status without a prior positive result, missing version age and incomplete release coverage (including absent bodies). Skip unsupported and inapplicable checks and removed targets.
+  For a missing or invalid project Go directive, point to the staged `go.mod`. When other gaps remain, direct the reader to upstream sources for those gaps only.
+
+Suggestions never request evidence, infer reachability, alter policy or change exit status. Keep them separate from blocking instructions.
+
 ## Recovery guidance
 
 Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Keep every applicable reason and its evidence links. Link to local preparation documentation where applicable.

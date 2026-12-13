@@ -57,6 +57,7 @@ func run(ctx context.Context, goEvidenceFile, versionEvidenceFile, retractionEvi
 		evaluateReleaseNotes(&result.Changes[i], releases, result.ReleaseEvidenceError != "")
 	}
 	status := evaluateChanges(&result, requirements)
+	result.Checklist = reviewChecklist(result.Changes)
 
 	if issue := stagedChanges.RevalidationIssue(); issue != "" {
 		result.Reasons = append(result.Reasons, issue)
