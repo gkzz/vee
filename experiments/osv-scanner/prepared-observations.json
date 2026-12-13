@@ -1,0 +1,269 @@
+[
+  {
+    "case": "official",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "0eb4fdaa70505f5175d5ad945a04bf4e5fe827fb249e33ecf12acf15d477f924",
+    "ids": [
+      "GHSA-c3h9-896r-86jm",
+      "GO-2021-0053"
+    ],
+    "stdout_sha256": "7477123b598957e822a871e3bdc012e2314a17592c0700102c21f3c7713e5bb5",
+    "observed_at": "2026-12-13T01:25:36+00:00",
+    "status": 1,
+    "elapsed_seconds": 0.73
+  },
+  {
+    "case": "official",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "0eb4fdaa70505f5175d5ad945a04bf4e5fe827fb249e33ecf12acf15d477f924",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:36+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.668
+  },
+  {
+    "case": "stale",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "5228c6f0ab7bf88193ba88d52bd5d5f3e42ac6e4eaff04c651e207f63ac5c5c8",
+    "ids": [],
+    "stdout_sha256": "c9eaa1edf0291edf3115ca8fbc9f8fb8113a41b46b42d2087d5ea335b06521d0",
+    "observed_at": "2026-12-13T01:25:37+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.196
+  },
+  {
+    "case": "stale",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "5228c6f0ab7bf88193ba88d52bd5d5f3e42ac6e4eaff04c651e207f63ac5c5c8",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:37+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.207
+  },
+  {
+    "case": "missing",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": null,
+    "ids": [],
+    "stdout_sha256": "c9eaa1edf0291edf3115ca8fbc9f8fb8113a41b46b42d2087d5ea335b06521d0",
+    "observed_at": "2026-12-13T01:25:38+00:00",
+    "status": 127,
+    "elapsed_seconds": 0.066
+  },
+  {
+    "case": "missing",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": null,
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:38+00:00",
+    "status": 127,
+    "elapsed_seconds": 0.067
+  },
+  {
+    "case": "omit",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "599712efef182c73adb5ee79c5b1e47ef73ecae07f6e1d4b998703ae93954277",
+    "ids": [],
+    "stdout_sha256": "c9eaa1edf0291edf3115ca8fbc9f8fb8113a41b46b42d2087d5ea335b06521d0",
+    "observed_at": "2026-12-13T01:25:40+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.713
+  },
+  {
+    "case": "omit",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "599712efef182c73adb5ee79c5b1e47ef73ecae07f6e1d4b998703ae93954277",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:41+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.677
+  },
+  {
+    "case": "partial",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "664029fadeb08dc4bc40e7235000e69963add3f994fcfae2724c0edfea76787d",
+    "ids": [
+      "GHSA-c3h9-896r-86jm"
+    ],
+    "stdout_sha256": "abb1a0c80bf48703e49a9fbb2bbd6b59a05e23115f42edba95c24da80dded9f7",
+    "observed_at": "2026-12-13T01:25:43+00:00",
+    "status": 1,
+    "elapsed_seconds": 0.692
+  },
+  {
+    "case": "partial",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "664029fadeb08dc4bc40e7235000e69963add3f994fcfae2724c0edfea76787d",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:44+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.726
+  },
+  {
+    "case": "broken",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "4bd6e12fc5acb53506bf4ce08396d1ac523360194902bf3fe899e340b0e7a32b",
+    "ids": [],
+    "stdout_sha256": "c9eaa1edf0291edf3115ca8fbc9f8fb8113a41b46b42d2087d5ea335b06521d0",
+    "observed_at": "2026-12-13T01:25:46+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.694
+  },
+  {
+    "case": "broken",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "4bd6e12fc5acb53506bf4ce08396d1ac523360194902bf3fe899e340b0e7a32b",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:47+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.662
+  },
+  {
+    "case": "old",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "0eb4fdaa70505f5175d5ad945a04bf4e5fe827fb249e33ecf12acf15d477f924",
+    "ids": [
+      "GHSA-c3h9-896r-86jm",
+      "GO-2021-0053"
+    ],
+    "stdout_sha256": "7477123b598957e822a871e3bdc012e2314a17592c0700102c21f3c7713e5bb5",
+    "observed_at": "2026-12-13T01:25:48+00:00",
+    "status": 1,
+    "elapsed_seconds": 0.681
+  },
+  {
+    "case": "old",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "0eb4fdaa70505f5175d5ad945a04bf4e5fe827fb249e33ecf12acf15d477f924",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:50+00:00",
+    "status": 0,
+    "elapsed_seconds": 1.672
+  },
+  {
+    "case": "repacked",
+    "side": "P1",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.1",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.1"
+    },
+    "archive_sha256": "834d038df5d7f103a57f440b65ed6d9457f140a751404ebc5708b1865d6780b0",
+    "ids": [
+      "GHSA-c3h9-896r-86jm",
+      "GO-2021-0053"
+    ],
+    "stdout_sha256": "7477123b598957e822a871e3bdc012e2314a17592c0700102c21f3c7713e5bb5",
+    "observed_at": "2026-12-13T01:25:52+00:00",
+    "status": 1,
+    "elapsed_seconds": 0.676
+  },
+  {
+    "case": "repacked",
+    "side": "P2",
+    "package": {
+      "name": "github.com/gogo/protobuf",
+      "version": "v1.3.2",
+      "ecosystem": "Go",
+      "purl": "pkg:golang/github.com/gogo/protobuf@v1.3.2"
+    },
+    "archive_sha256": "834d038df5d7f103a57f440b65ed6d9457f140a751404ebc5708b1865d6780b0",
+    "ids": [],
+    "stdout_sha256": "8ae78477cdd811f400a2b86f8ee10e89d1b772f9aa837d91787cb4a33987e619",
+    "observed_at": "2026-12-13T01:25:53+00:00",
+    "status": 0,
+    "elapsed_seconds": 0.672
+  }
+]
