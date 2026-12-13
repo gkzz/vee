@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gkzz/vee/internal/review"
+	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestOnlineRecovery(t *testing.T) {
@@ -108,5 +110,69 @@ func TestOnlineRecoveryUnsupportedContext(t *testing.T) {
 				t.Fatalf("unexpected guidance: %+v", report.Recovery)
 			}
 		})
+	}
+}
+
+func TestOnlineRecoveryAmbiguousMoveWithoutTargetApproval(t *testing.T) {
+	testRepository(t)
+	t.Setenv("GOPRIVATE", "")
+	const app = "module example.org/app\n"
+	stageManifests(t, map[string]string{
+		"old/go.mod":       app + "require example.org/lib v1.0.0\n",
+		"duplicate/go.mod": app,
+	})
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline")
+	testGit(t, "rm", "old/go.mod")
+	stageManifests(t, map[string]string{"new/go.mod": app + "require example.org/lib v1.1.0\n"})
+
+	render := func(format string) string {
+		t.Helper()
+		client := &fakeOnlineOSVClient{}
+		var out bytes.Buffer
+		status := run(t.Context(), []string{"review", "--staged", "--allow-osv", "--format", format}, &out, &out, time.Now(), client)
+		if status != 3 || len(client.batches) != 0 {
+			t.Fatalf("%s: exit %d, requests %v: %s", format, status, client.batches, out.String())
+		}
+		return out.String()
+	}
+	var report review.Report
+	if err := json.Unmarshal([]byte(render("json")), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Decision != "BLOCK" || len(report.Changes) != 2 || !slices.Contains(report.Reasons, staged.AmbiguousCorrespondence) {
+		t.Fatalf("unexpected review: %+v", report)
+	}
+	_, guidance, _ := strings.Cut(render("text"), "Blocking reasons and next steps")
+	if !strings.Contains(guidance, "["+staged.AmbiguousCorrespondence+"]") || !strings.Contains(guidance, "[target_not_authorized]") {
+		t.Fatalf("missing blocking reason: %s", guidance)
+	}
+	for i, change := range report.Changes {
+		side, target := "before", "example.org/lib@v1.0.0"
+		if change.Path == "new/go.mod" {
+			side, target = "after", "example.org/lib@v1.1.0"
+		} else if change.Path != "old/go.mod" {
+			t.Fatalf("unexpected manifest: %s", change.Path)
+		}
+		if change.Result != "UNKNOWN" || change.Reason != staged.AmbiguousCorrespondence {
+			t.Fatalf("unexpected comparison: %+v", change)
+		}
+		var ambiguity, approval bool
+		for _, step := range report.Recovery {
+			if step.ChangeIndex == nil || *step.ChangeIndex != i {
+				continue
+			}
+			if step.Message == "" || !strings.Contains(guidance, step.Message) {
+				t.Fatalf("missing terminal guidance for %+v: %s", step, guidance)
+			}
+			switch step.Reason {
+			case staged.AmbiguousCorrespondence:
+				ambiguity = true
+			case "target_not_authorized":
+				approval = step.Side == side && strings.Contains(step.Message, "--allow-osv-target "+target)
+			}
+		}
+		if !ambiguity || !approval {
+			t.Errorf("%s: missing recovery for ambiguous move or unapproved target: %+v", change.Path, report.Recovery)
+		}
 	}
 }
