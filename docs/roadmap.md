@@ -65,7 +65,7 @@ These phases record the earlier offline plan. [ADR 0007](adr/0007-online-review-
 ### Phase 5 — Upgrade review policy
 
 - The [online review](specs/online-osv.md) uses the OSV client with invocation authorization, private module filtering, and advisory comparison.
-- The [live CLI test](testing.md#live-osv-review) passed with public protobuf and JWT fixtures on 2026-12-13.
+- All five [CLI integration cases](testing.md#live-osv-review) passed on 2026-12-13, both before (`f505a8d`) and after (`5037043`) adding the Git environment checks. Three cases queried OSV for public protobuf and JWT versions. Two checked authorization and private module exclusions locally.
 - Define configurable policies for independent review checks.
 - Improve recovery guidance and test pre-commit integration.
 - Test the workflow in real Go projects.
