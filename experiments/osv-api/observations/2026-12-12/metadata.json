@@ -1,0 +1,47 @@
+[
+  {
+    "file": "querybatch-response.json",
+    "method": "POST",
+    "url": "https://api.osv.dev/v1/querybatch",
+    "started_at": "2026-12-12T14:27:43.617916+00:00",
+    "http_status": 200,
+    "duration_seconds": 0.445878,
+    "content": "raw response body"
+  },
+  {
+    "file": "go-index-control.json",
+    "method": "GET",
+    "url": "https://vuln.go.dev/index/modules.json",
+    "started_at": "2026-12-12T14:27:44.090499+00:00",
+    "http_status": 200,
+    "duration_seconds": 0.13607,
+    "content": "filtered module entry"
+  },
+  {
+    "file": "go-advisory.json",
+    "method": "GET",
+    "url": "https://vuln.go.dev/ID/GO-2021-0053.json",
+    "started_at": "2026-12-12T14:27:44.246136+00:00",
+    "http_status": 200,
+    "duration_seconds": 0.053439,
+    "content": "raw response body"
+  },
+  {
+    "file": "osv-go.json",
+    "method": "GET",
+    "url": "https://api.osv.dev/v1/vulns/GO-2021-0053",
+    "started_at": "2026-12-12T14:27:43.115541+00:00",
+    "http_status": 200,
+    "duration_seconds": 0.308161,
+    "content": "raw response body"
+  },
+  {
+    "file": "osv-ghsa.json",
+    "method": "GET",
+    "url": "https://api.osv.dev/v1/vulns/GHSA-c3h9-896r-86jm",
+    "started_at": "2026-12-12T14:27:43.442539+00:00",
+    "http_status": 200,
+    "duration_seconds": 0.365761,
+    "content": "raw response body"
+  }
+]

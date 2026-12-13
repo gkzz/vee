@@ -1,0 +1,12 @@
+[
+  {
+    "path": "github.com/gogo/protobuf",
+    "vulns": [
+      {
+        "id": "GO-2021-0053",
+        "modified": "2024-05-20T16:03:47Z",
+        "fixed": "1.3.2"
+      }
+    ]
+  }
+]

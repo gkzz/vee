@@ -17,6 +17,7 @@
 
 ## Provider investigations
 
+- [OSV API lookup coverage](research/osv-api-coverage.md)
 - [Grype v0.122.1 provider verification](research/grype-provider-profile.md)
 - [OSV-Scanner v2.7.1 provider verification](research/osv-scanner-v2.7.1-profile.md)
 - [OSV-Scanner offline evidence contract](research/osv-scanner-contract.md)
