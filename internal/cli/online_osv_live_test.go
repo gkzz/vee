@@ -19,14 +19,17 @@ func TestLiveOSVReview(t *testing.T) {
 	if os.Getenv("VEE_LIVE_OSV") != "1" {
 		t.Skip("set VEE_LIVE_OSV=1 to send public fixture coordinates to api.osv.dev")
 	}
-	binary := filepath.Join(t.TempDir(), "vee")
-	if out, err := exec.Command("go", "build", "-o", binary, "../../cmd/vee").CombinedOutput(); err != nil {
-		t.Fatalf("build vee: %v: %s", err, out)
-	}
-	for _, key := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"} {
+	for _, key := range []string{
+		"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+		"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+	} {
 		if os.Getenv(key) != "" {
 			t.Fatalf("unset %s before running the temporary repository test", key)
 		}
+	}
+	binary := filepath.Join(t.TempDir(), "vee")
+	if out, err := exec.Command("go", "build", "-o", binary, "../../cmd/vee").CombinedOutput(); err != nil {
+		t.Fatalf("build vee: %v: %s", err, out)
 	}
 	const protobuf = "github.com/gogo/protobuf"
 	const jwt = "github.com/golang-jwt/jwt/v4"
