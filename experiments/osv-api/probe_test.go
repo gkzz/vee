@@ -65,6 +65,33 @@ func probe(targets []query, private string, send func([]query) (int, []result)) 
 	return out
 }
 
+type exchange struct {
+	want    []query
+	status  int
+	results []result
+}
+
+func replay(t *testing.T, targets []query, private string, pages []exchange) []observation {
+	t.Helper()
+	calls := 0
+	got := probe(targets, private, func(batch []query) (int, []result) {
+		if calls >= len(pages) {
+			t.Fatalf("unexpected batch %v", batch)
+		}
+		page := pages[calls]
+		calls++
+		if !reflect.DeepEqual(batch, page.want) {
+			t.Fatalf("batch %d: got %v, want %v", calls, batch, page.want)
+		}
+		return page.status, page.results
+	})
+
+	if calls != len(pages) {
+		t.Fatalf("got %d calls, want %d", calls, len(pages))
+	}
+	return got
+}
+
 func TestBatchCoverage(t *testing.T) {
 	const path = "github.com/gogo/protobuf"
 	p1 := query{path, "v1.3.1", ""}
@@ -75,11 +102,6 @@ func TestBatchCoverage(t *testing.T) {
 	both := []query{{path, p1.version, "one"}, {path, p2.version, "two"}}
 	first := result{[]string{"A"}, "next"}
 	last := result{ids: []string{"B"}}
-	type exchange struct {
-		want    []query
-		status  int
-		results []result
-	}
 	start := exchange{initial, 200, []result{first, {}}}
 	split := exchange{initial, 200, []result{{next: "one"}, {next: "two"}}}
 	second := exchange{both, 200, []result{last, first}}
@@ -107,21 +129,10 @@ func TestBatchCoverage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			targets := []query{p1, p2, {"example.org/private/key", "v1.0.0", ""}}
-			calls := 0
-			got := probe(targets, "example.org/private", func(batch []query) (int, []result) {
-				if calls >= len(tc.pages) {
-					t.Fatalf("unexpected batch %v", batch)
-				}
-				page := tc.pages[calls]
-				calls++
-				if !reflect.DeepEqual(batch, page.want) {
-					t.Fatalf("batch %d: got %v, want %v", calls, batch, page.want)
-				}
-				return page.status, page.results
-			})
+			got := replay(t, targets, "example.org/private", tc.pages)
 			want := []observation{tc.before, tc.after, {state: "excluded"}}
-			if calls != len(tc.pages) || !reflect.DeepEqual(got, want) {
-				t.Fatalf("got %d calls and %v, want %d calls and %v", calls, got, len(tc.pages), want)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v, want %v", got, want)
 			}
 		})
 	}

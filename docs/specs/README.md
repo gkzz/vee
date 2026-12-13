@@ -6,6 +6,7 @@
 - [CLI](cli.md) defines output, default policy and exit status. It also covers hook integration and recovery.
 - [Git snapshot](git-snapshot.md) defines the current staged capture, manifest correspondence, and revalidation contracts, and records deferred design.
 - [Evidence](evidence.md) defines required checks, coverage, advisory comparisons, and the scanner adoption gate.
+- [Online OSV lookups](online-osv.md) proposes authorization, lookup completion and comparison rules for staged Go changes.
 - [Network policy](network-policy.md) defines offline defaults, the Docker boundary, and optional release access.
 
 ## Implementation entry points
