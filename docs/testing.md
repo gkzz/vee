@@ -28,3 +28,21 @@ Run provider checks explicitly with authorized local prerequisites. Record the e
 | Pre-commit | Use real temporary Git commits with controlled dependency outcomes to check status propagation and deletion-only reviews after a Secretlint skip. Record any providers replaced by doubles. |
 
 For cancellation and race fixtures, coordinate progress with explicit signals and bound waits. Assert that the expected operation stopped and that no unexpected side effect occurred. Record the scope of absence claims, such as the intercepted transport or verified runtime profile.
+
+## Live OSV review
+
+Run the [CLI integration test](../internal/cli/online_osv_live_test.go) from the repository root with cached Go dependencies. This command authorizes HTTPS requests to `api.osv.dev` for the public fixtures below and their advisory details.
+
+```sh
+VEE_LIVE_OSV=1 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test -count=1 -v -run '^TestLiveOSVReview$' ./internal/cli
+```
+
+The test builds vee and stages changes in temporary Git repositories. It checks the [online review](specs/online-osv.md) JSON and process exit status. Ordinary runs skip this test. Keep the opt-in variable scoped to the command.
+
+- Updating `github.com/gogo/protobuf` from v1.3.1 to v1.3.2 resolves GO-2021-0053 (exit 0). Reversing the change introduces it (exit 4).
+- Updating `github.com/golang-jwt/jwt/v4` from v4.5.0 to v4.5.1 groups the IDs for CVE-2024-51744 as one resolved identity while other findings persist (exit 0).
+- Withholding target approval or marking the protobuf path private through `GOPRIVATE` leaves both sides unchecked (exit 3). The [fake client tests](../internal/cli/cli_test.go) check that the client receives no queries in these cases.
+
+The test skips cases that need a public module if the inherited `GOPRIVATE` matches its path. The private exclusion case still runs.
+
+These fixtures describe observations from a single run. OSV records can change. If a check fails, inspect coverage and current advisory records before changing expectations. The test makes no assumption about the total number of advisories.
