@@ -143,7 +143,7 @@ func TestOnlineRecoveryAmbiguousMoveWithoutTargetApproval(t *testing.T) {
 		t.Fatalf("unexpected review: %+v", report)
 	}
 	_, guidance, _ := strings.Cut(render("text"), "Blocking reasons and next steps")
-	if !strings.Contains(guidance, "["+staged.AmbiguousCorrespondence+"]") || !strings.Contains(guidance, "[target_not_authorized]") {
+	if !strings.Contains(guidance, "Manifest correspondence ["+staged.AmbiguousCorrespondence+"]") || !strings.Contains(guidance, "[target_not_authorized]") {
 		t.Fatalf("missing blocking reason: %s", guidance)
 	}
 	for i, change := range report.Changes {

@@ -106,8 +106,12 @@ func printRecovery(text *strings.Builder, report Report) {
 	for _, step := range report.Recovery {
 		if step.ReasonIndex != nil {
 			_, detail, ok := strings.Cut(report.Reasons[*step.ReasonIndex], ": ")
-			if ok {
+			if ok && detail != "" {
 				fmt.Fprintf(text, "  %q", detail)
+			} else if step.Reason == staged.AmbiguousCorrespondence {
+				fmt.Fprint(text, "  Manifest correspondence")
+			} else {
+				fmt.Fprint(text, "  Review")
 			}
 		} else if step.ChangeIndex != nil {
 			item := report.Changes[*step.ChangeIndex]
