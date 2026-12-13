@@ -19,6 +19,10 @@ The [network policy](../specs/network-policy.md#online-osv-requests) permits exp
 3. Keep validated findings even after a failure. Mark affected targets incomplete on missing or ambiguous slots, invalid data, transport errors, throttling or unfinished pagination. Never treat these gaps as empty results.
 4. Record the endpoint, API version, observation times, target mapping, page completion and returned IDs. Record unavailable server build and database revision as unknown. For a completed empty target, report “OSV reported no known vulnerabilities for this module version at lookup time.”
 
+After checking authorization independently for each declaration side, include each distinct eligible module and version coordinate once in the initial `/v1/querybatch` request, preserving first-seen order. This reduces repeated queries within one HTTP request. Link each eligible side to its query position while keeping its own coverage, findings, and comparison result. Do not combine observations from different reviews or batches. See the [online OSV contract](../specs/online-osv.md#collect-observations) and [PR #46](https://github.com/gkzz/vee/pull/46).
+
+Cache advisory detail results by ID for one review, including both successful responses and failures. Reuse those results across declarations that request the same ID. Keep successful identity evidence and report the requested ID and classified cause of a failed detail lookup. The comparison remains Unknown when required identity evidence is unavailable. A failed optional lookup does not discard a comparison already established by enough successful evidence. See [advisory detail failures](../specs/online-osv.md#advisory-detail-failures) and [PR #48](https://github.com/gkzz/vee/pull/48).
+
 ## Alternatives considered
 
 [ADR 0005](0005-delegate-vulnerability-detection.md) proposes delegating vulnerability detection. [ADR 0007](0007-online-review-flow.md) defines the online workflow. This ADR considers which interface vee should use to delegate detection.
