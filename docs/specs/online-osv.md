@@ -50,6 +50,12 @@ Permuting the IDs returned by OSV must preserve the comparison outcome. A confli
 
 The JSON report records the ID, explicit aliases and observation time of each successful advisory detail lookup in `online_osv.identity_evidence`. Each change references the records its comparison consulted in `osv_identity_ids`, including records reused from the same review. The Before and After finding lists preserve the original batch observations.
 
+### Advisory detail failures
+
+Each change lists failed detail lookups in consultation order in `osv_detail_failures`. Omit the array when empty. Each entry contains the requested advisory `id` and a classified `reason`. Show both under the declaration in terminal output. Reuse a failed lookup across declarations and report it on each comparison that consulted it.
+
+Use the same failure codes as batch lookups, including `osv_http_404`, `osv_http_429`, `osv_timeout`, `osv_canceled` and `osv_invalid_response`. Use `osv_invalid_id` when the client rejects an advisory ID before sending a request. Use `osv_request_failed` for unclassified errors. Exclude raw bodies and transport error text. A canceled detail lookup can appear in a completed report. Canceling the CLI invocation still exits with status 130.
+
 Report coverage separately from comparison and policy. Under ADR 0007, fatal errors take precedence over incomplete evidence, which takes precedence over newly reported findings.
 
 ## Acceptance cases
@@ -75,7 +81,8 @@ Use a recording fake transport. Assert request destinations, bodies, counts and 
 | Before has A, After has B, valid details show no alias match | A is no longer reported and B is newly reported. Block, exit 4. |
 | Different IDs with confirmed aliases | Preserve both IDs. Still reported, exit 0. |
 | Before has A and B. After has A and C. B and C share an alias. | Skip details for A. Report both identities as still reported, exit 0. |
-| Required alias request fails | Keep both lookups complete. Comparison Unknown, exit 3. |
+| Required alias request fails | Preserve batch findings, complete coverage and successful details. Report the ID and cause alongside `advisory_identity_unavailable`. Comparison Unknown, exit 3. |
+| A shared ID lookup fails but another alias resolves the difference | Report the failed lookup and keep the confirmed match. Allow, exit 0. |
 | Proven addition with a finding and a separate required lookup failure | Query only the present side of the addition. Report the new finding and block, exit 3. |
 
 ### JSON slot validation

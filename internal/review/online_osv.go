@@ -44,6 +44,12 @@ type OSVIdentityEvidence struct {
 	ObservedAt time.Time `json:"observed_at"`
 }
 
+// OSVDetailFailure identifies a failed lookup independently of the comparison outcome.
+type OSVDetailFailure struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+
 type OSVCoverage struct {
 	Status string `json:"status"`
 	Reason string `json:"reason,omitempty"`
@@ -139,7 +145,9 @@ func evaluateOnlineOSV(ctx context.Context, result *Report, options OnlineOption
 		item := &result.Changes[i]
 		evaluateOSVComparison(item, func(id string) (osv.Advisory, error) {
 			advisory, err := getAdvisory(id)
-			if err == nil && advisory.ID == id {
+			if err != nil {
+				item.OSVDetailFailures = append(item.OSVDetailFailures, OSVDetailFailure{ID: id, Reason: osvFailureReason(err)})
+			} else if advisory.ID == id {
 				item.OSVIdentityIDs = append(item.OSVIdentityIDs, id)
 			}
 			return advisory, err
@@ -235,6 +243,8 @@ func osvFailureReason(err error) string {
 		return "osv_response_too_large"
 	case errors.Is(err, osv.ErrInvalidResponse):
 		return "osv_invalid_response"
+	case errors.Is(err, osv.ErrInvalidID):
+		return "osv_invalid_id"
 	case errors.Is(err, osv.ErrInvalidTarget):
 		return "unsupported_target"
 	case errors.Is(err, context.DeadlineExceeded):
