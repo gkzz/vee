@@ -57,7 +57,7 @@ python3 -B experiments/osv-scanner/prepared.py "$scratch"
 cat "$scratch/replay/observations.json"
 ```
 
-The [replay script](../../experiments/osv-scanner/prepared.py) checks the export pin. The [probe](../../experiments/osv-scanner/probe.py) checks the scanner pin before launch and after exit. Inspect each run's `stdout`, `stderr` and `run.json` under `replay/`. Exit codes in the table belong to the scanner. The script captures them for review.
+The [replay script](../../experiments/osv-scanner/prepared.py) checks the export pin. The [probe](../../experiments/osv-scanner/probe.py) checks the scanner pin before launch and after exit. Inspect each run's `stdout`, `stderr` and `run.json` under `replay/`. Exit codes in the table belong to the scanner. Before writing `observations.json`, the script checks that each case and side appears once with the expected exit code and advisory IDs. A mismatch stops publication and leaves the individual runs available for inspection. The [unit tests](../../experiments/osv-scanner/test_prepared.py) also check the saved observations without running the scanner.
 
 For a refresh, fetch the unversioned export into a new directory. Record headers, acquisition time, size and digest. Verify the new generation and review the pin and fixture expectations before replay. Budget one full export download per refresh and keep the selected copy fixed throughout a review.
 
