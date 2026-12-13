@@ -74,6 +74,7 @@ func evaluateOnlineOSV(ctx context.Context, result *Report, options OnlineOption
 		ServerBuild: "unknown", DatabaseRevision: "unknown", Targets: []osv.Target{},
 	}
 	source := result.OnlineOSV
+	positions := make(map[osv.Target]int)
 	var destinations []osvDestination
 	for i := range result.Changes {
 		item := &result.Changes[i]
@@ -93,9 +94,13 @@ func evaluateOnlineOSV(ctx context.Context, result *Report, options OnlineOption
 			if status != "" {
 				continue
 			}
-			position := len(source.Targets)
+			position, found := positions[target]
+			if !found {
+				position = len(source.Targets)
+				positions[target] = position
+				source.Targets = append(source.Targets, target)
+			}
 			side.coverage.Query = &position
-			source.Targets = append(source.Targets, target)
 			destinations = append(destinations, side.osvDestination)
 		}
 	}
@@ -172,13 +177,13 @@ func recordOSVLookups(queries []osv.Target, destinations []osvDestination, looku
 			}
 		}
 	}
-	for i, dst := range destinations {
+	for _, dst := range destinations {
 		dst.coverage.Status = "Incomplete"
 		if lookups == nil {
 			dst.coverage.Reason = "osv_invalid_response"
 			continue
 		}
-		lookup := lookups[i]
+		lookup := lookups[*dst.coverage.Query]
 		dst.coverage.Pages = lookup.Pages
 		for _, id := range lookup.IDs {
 			*dst.findings = append(*dst.findings, evidence.Finding{ID: id})

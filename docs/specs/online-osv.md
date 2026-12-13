@@ -20,7 +20,9 @@ Record excluded required sides as NotChecked with a reason. Check each side's ve
 
 See the [OSV API client contract](internal/osv/README.md) for the request and response handling used by the adapter.
 
-Send both eligible sides of each pair together in the initial `POST /v1/querybatch`. Record the snapshot, endpoint, API version, observation times, ordered targets, page status and original advisory IDs. Reject an initial batch with more than 1,000 queries before network access. Send each initial batch as a single request. Report the server build and database revision as unknown.
+After checking each side independently, include each distinct eligible Go module path and version once in the initial batch. Keep the order in which eligible coordinates first appear. An excluded side cannot reuse an observation from another declaration.
+
+Send both eligible sides of each pair together in the initial `POST /v1/querybatch`. Record the snapshot, endpoint, API version, observation times, ordered targets, page status and original advisory IDs. Reject an initial batch with more than 1,000 distinct eligible coordinates before network access. Send each initial batch as a single request. Report the server build and database revision as unknown.
 
 Require HTTP 200 and a valid result array with one slot per submitted query. Map slots by position within that request. Reject ambiguous mappings for the entire response. When the mapping is intact, isolate invalid slots and keep valid siblings.
 
@@ -30,7 +32,7 @@ Follow each continuation token with its original query. Carry the target mapping
 
 Only a valid terminal page after all preceding pages establishes completion. If the completed lookup yielded no IDs, report “OSV reported no known vulnerabilities for this module version at lookup time.” This statement carries no guarantee of ingestion completeness or freshness.
 
-Share a 30-second collection deadline across batch and advisory detail requests. Reports preserve the order of queried coordinates and link each queried declaration side to its zero-based position in the initial batch. Unqueried sides show their absence or the reason they were skipped.
+Share a 30-second collection deadline across batch and advisory detail requests. Reports preserve the order of queried coordinates and link each queried declaration side to its zero-based position in the initial batch. Each side that shares a position keeps its own coverage and findings, including partial results and failure reasons. Compare each declaration independently. Unqueried sides show their absence or the reason they were skipped.
 
 ## Compare and decide
 
@@ -61,7 +63,9 @@ Use a recording fake transport. Assert request destinations, bodies, counts and 
 | Only After is authorized and public, Before is private | Send only After. Keep its findings. Comparison Unknown, exit 3. |
 | Before is authorized and After has an unsupported version | Send only Before. Keep its findings. Comparison Unknown, exit 3. |
 | Before ends empty, After returns an ID on its second page | Continue only After in slot zero. Newly reported, exit 4. |
-| More than 1,000 eligible queries | Send no requests. Record the batch limit as incomplete, exit 3. |
+| 501 manifests with the same upgrade | Send two queries and link every declaration to the same two positions. |
+| 1,000 distinct eligible coordinates plus repeated declarations | Send one initial request with 1,000 queries. |
+| More than 1,000 distinct eligible coordinates | Send no requests. Record the batch limit as incomplete, exit 3. |
 | Both sides end empty | Two complete lookups. Allow, exit 0. |
 | One slot for two inputs | Assign neither result. Both incomplete, exit 3. |
 | Before ends empty, After yields an ID then HTTP 429 or a repeated token | Keep Before complete and the After ID. After incomplete, exit 3. |

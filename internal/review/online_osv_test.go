@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -231,5 +232,147 @@ func TestOnlineOSVPlanUsesStagedScope(t *testing.T) {
 	if unsupportedChange.Result != "UNKNOWN" || unsupportedChange.BeforeOSV.Status != "NotChecked" ||
 		unsupportedChange.AfterOSV.Status != "NotChecked" {
 		t.Fatalf("unsupported = %+v", unsupportedChange)
+	}
+}
+
+func TestOnlineOSVRepeatedUpgrade(t *testing.T) {
+	before := osv.Target{Module: "example.org/lib", Version: "v1.0.0"}
+	after := osv.Target{Module: before.Module, Version: "v1.1.0"}
+	result := Report{Changes: make([]Change, 501)}
+	for i := range result.Changes {
+		result.Changes[i] = Change{Path: fmt.Sprintf("service%d/go.mod", i), Module: before.Module, Before: before.Version, After: after.Version}
+	}
+	calls := 0
+	evaluateOnlineOSV(t.Context(), &result, OnlineOptions{
+		Allowed: map[osv.Target]struct{}{before: {}, after: {}},
+		Client: osvBatchFunc(func(_ context.Context, targets []osv.Target) osv.Batch {
+			calls++
+			if !reflect.DeepEqual(targets, []osv.Target{before, after}) {
+				t.Fatalf("got %d queries, want Before and After once each", len(targets))
+			}
+			return osv.Batch{Lookups: []osv.Lookup{
+				{Target: before, Complete: true, Pages: 1},
+				{Target: after, Complete: true, Pages: 1, IDs: []string{"OSV-NEW"}},
+			}}
+		}),
+	})
+	if calls != 1 || len(result.OnlineOSV.Targets) != 2 || len(result.Changes) != 501 {
+		t.Fatalf("batches=%d targets=%d changes=%d", calls, len(result.OnlineOSV.Targets), len(result.Changes))
+	}
+	for _, c := range result.Changes {
+		if c.BeforeOSV.Query == nil || *c.BeforeOSV.Query != 0 || c.AfterOSV.Query == nil || *c.AfterOSV.Query != 1 ||
+			c.Result != "FAIL" || len(c.Introduced) != 1 || c.Introduced[0].ID != "OSV-NEW" {
+			t.Fatalf("lost declaration evidence: %+v", c)
+		}
+	}
+}
+
+func TestOnlineOSVSharedPartialLookup(t *testing.T) {
+	shared := osv.Target{Module: "example.org/z", Version: "v1.0.0"}
+	other := osv.Target{Module: "example.org/a", Version: shared.Version}
+	result := Report{Changes: prepareChanges([]staged.RequirementChange{
+		{Path: "one/go.mod", Module: shared.Module, After: shared.Version},
+		{Path: "two/go.mod", Module: shared.Module, Before: shared.Version},
+		{Path: "three/go.mod", Module: other.Module, After: other.Version},
+		{Path: "local/go.mod", Module: shared.Module, After: shared.Version, Unsupported: true},
+	})}
+	evaluateOnlineOSV(t.Context(), &result, OnlineOptions{
+		Allowed: map[osv.Target]struct{}{shared: {}, other: {}},
+		Client: osvBatchFunc(func(_ context.Context, targets []osv.Target) osv.Batch {
+			if !reflect.DeepEqual(targets, []osv.Target{shared, other}) {
+				t.Fatalf("unexpected query order: %v", targets)
+			}
+			return osv.Batch{Lookups: []osv.Lookup{
+				{Target: shared, Pages: 2, IDs: []string{"OSV-PARTIAL"}, Err: osv.HTTPStatusError(429)},
+				{Target: other, Complete: true, Pages: 1},
+			}}
+		}),
+	})
+	added, removed, sibling, excluded := result.Changes[0], result.Changes[1], result.Changes[2], result.Changes[3]
+	for _, side := range []*OSVCoverage{added.AfterOSV, removed.BeforeOSV} {
+		if side.Query == nil || *side.Query != 0 || side.Status != "Incomplete" || side.Pages != 2 || side.Reason != "osv_http_429" {
+			t.Fatalf("shared coverage: %+v", side)
+		}
+	}
+	if added.Result != "UNKNOWN" || removed.Result != "UNKNOWN" ||
+		len(added.AfterFindings) != 1 || added.AfterFindings[0].ID != "OSV-PARTIAL" ||
+		!reflect.DeepEqual(added.AfterFindings, removed.BeforeFindings) {
+		t.Fatalf("partial evidence lost: %+v %+v", added, removed)
+	}
+	if sibling.Result != "PASS" || sibling.AfterOSV.Query == nil || *sibling.AfterOSV.Query != 1 || len(sibling.AfterFindings) != 0 {
+		t.Fatalf("unaffected sibling: %+v", sibling)
+	}
+	if excluded.AfterOSV.Query != nil || excluded.AfterOSV.Reason != "unsupported_target" || len(excluded.AfterFindings) != 0 {
+		t.Fatalf("excluded side reused evidence: %+v", excluded)
+	}
+	// Both affected sides share query 0, but recovery links to each declaration.
+	steps := onlineRecovery(result)
+	if len(steps) != 3 {
+		t.Fatalf("want two lookup failures and one exclusion, got %+v", steps)
+	}
+	for i, side := range []string{"after", "before"} {
+		step := steps[i]
+		if step.ChangeIndex == nil || *step.ChangeIndex != i || step.Side != side || step.Reason != "osv_http_429" {
+			t.Fatalf("wrong recovery for change %d: %+v", i, step)
+		}
+	}
+	if step := steps[2]; step.ChangeIndex == nil || *step.ChangeIndex != 3 || step.Reason != "unsupported_target" || step.Side != "after" {
+		t.Fatalf("wrong recovery for excluded declaration: %+v", step)
+	}
+}
+
+func TestOnlineOSVDistinctTargetLimit(t *testing.T) {
+	for _, count := range []int{1000, 1001} {
+		t.Run(fmt.Sprintf("%d distinct targets", count), func(t *testing.T) {
+			allowed := make(map[osv.Target]struct{})
+			var requirements []staged.RequirementChange
+			for i := range count {
+				target := osv.Target{Module: "example.org/lib", Version: fmt.Sprintf("v1.0.%d", i)}
+				allowed[target] = struct{}{}
+				requirements = append(requirements, staged.RequirementChange{Path: fmt.Sprintf("service%d/go.mod", i), Module: target.Module, After: target.Version})
+			}
+			duplicate := requirements[0]
+			duplicate.Path = "duplicate/go.mod"
+			result := Report{Changes: prepareChanges(append(requirements, duplicate))}
+			calls := 0
+			client := osvBatchFunc(func(_ context.Context, targets []osv.Target) osv.Batch {
+				calls++
+				if len(targets) != count {
+					t.Fatalf("got %d queries, want %d", len(targets), count)
+				}
+				// The client rejects oversized batches before HTTP. Keep the
+				// context canceled as a safeguard against accidental live requests.
+				if len(targets) > osv.MaxBatchQueries {
+					ctx, cancel := context.WithCancel(t.Context())
+					cancel()
+					return osv.NewClient().QueryBatch(ctx, targets)
+				}
+				lookups := make([]osv.Lookup, count)
+				for i, target := range targets {
+					lookups[i] = osv.Lookup{Target: target, Complete: true, Pages: 1}
+				}
+				return osv.Batch{Lookups: lookups}
+			})
+			evaluateOnlineOSV(t.Context(), &result, OnlineOptions{Allowed: allowed, Client: client})
+			if calls != 1 {
+				t.Fatalf("batch calls = %d, want 1", calls)
+			}
+			wantStatus := statusAllowed
+			if count > 1000 {
+				wantStatus = statusIncomplete
+			}
+			if got := evaluateChanges(&result, nil); got != wantStatus {
+				t.Fatalf("status = %d, want %d", got, wantStatus)
+			}
+			for i, change := range result.Changes {
+				side := change.AfterOSV
+				if side.Query == nil || *side.Query != i%count {
+					t.Fatalf("change %d: wrong query %+v", i, side)
+				}
+				if count > 1000 && (side.Status != "Incomplete" || side.Reason != "osv_batch_limit") {
+					t.Fatalf("change %d: missing limit failure %+v", i, side)
+				}
+			}
+		})
 	}
 }

@@ -195,6 +195,45 @@ func TestOnlineOSVCLIUsesExplicitAuthorization(t *testing.T) {
 	})
 }
 
+func TestOnlineOSVSharedQueryAcrossManifests(t *testing.T) {
+	testRepository(t)
+	t.Setenv("GOPRIVATE", "")
+	const service = "module example.org/service\n\nrequire example.org/lib "
+	stageManifests(t, map[string]string{"service/go.mod": service + "v1.0.0\n"})
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline")
+	stageManifests(t, map[string]string{
+		"go.mod":         "module example.org/project\n\ngo 1.27\n\nrequire example.org/lib v1.2.0\n",
+		"service/go.mod": service + "v1.2.0\n",
+	})
+	client := &fakeOnlineOSVClient{}
+	args := []string{"review", "--staged", "--allow-osv", "--format", "json"}
+	for _, v := range []string{"v1.0.0", "v1.1.0", "v1.2.0"} {
+		args = append(args, "--allow-osv-target", "example.org/lib@"+v)
+	}
+	var output bytes.Buffer
+	status := run(t.Context(), args, &output, &output, time.Now(), client)
+	var report review.Report
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	want := []osv.Target{
+		{Module: "example.org/lib", Version: "v1.1.0"},
+		{Module: "example.org/lib", Version: "v1.2.0"},
+		{Module: "example.org/lib", Version: "v1.0.0"},
+	}
+	if status != 0 || len(client.batches) != 1 || !slices.Equal(client.batches[0], want) ||
+		report.OnlineOSV == nil || !slices.Equal(report.OnlineOSV.Targets, want) || len(report.Changes) != 2 {
+		t.Fatalf("exit %d, batches %v, report %s", status, client.batches, output.String())
+	}
+	for i, before := range []int{0, 2} {
+		change := report.Changes[i]
+		if change.BeforeOSV == nil || change.BeforeOSV.Query == nil || *change.BeforeOSV.Query != before ||
+			change.AfterOSV == nil || change.AfterOSV.Query == nil || *change.AfterOSV.Query != 1 {
+			t.Fatalf("wrong query positions for %s: %s", change.Path, output.String())
+		}
+	}
+}
+
 func TestOnlineOSVQueriesSupportedSideOfUnsupportedVersionChange(t *testing.T) {
 	for _, tc := range []struct {
 		name, before, after string
