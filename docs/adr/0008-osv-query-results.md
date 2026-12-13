@@ -51,4 +51,4 @@ Match identical source IDs first. When different IDs require an identity check, 
 
 The online OSV profile requires neither a pinned provider build nor an immutable database revision. A batch narrows the observation window. OSV may still update between queries or pages. Report which IDs OSV returned on each side. An ID seen only Before does not prove the upgrade fixed the vulnerability. Silent omissions and ingestion lag remain accepted risks. Revisit this choice if evidence shows that OSV serves incomplete queries as terminal results.
 
-The existing offline implementation and tests remain available as development artifacts. Online CLI integration and comparison are pending. A provider result alone cannot decide whether the entire staged review passes.
+The existing offline implementation and tests remain available as development artifacts. A provider result alone cannot decide whether the entire staged review passes.

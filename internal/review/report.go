@@ -12,7 +12,9 @@ import (
 )
 
 type Change struct {
-	observeAmbiguous  bool
+	observeAmbiguous   bool
+	unsupportedContext bool
+
 	ReleaseNotes      ReleaseNotesReview   `json:"release_notes"`
 	Retraction        RetractionReview     `json:"retraction"`
 	VersionMetadata   VersionReview        `json:"version_metadata"`
@@ -27,8 +29,11 @@ type Change struct {
 	EvidenceReason    string               `json:"evidence_reason,omitempty"`
 	BeforeFindings    []evidence.Finding   `json:"before_findings,omitempty"`
 	AfterFindings     []evidence.Finding   `json:"after_findings,omitempty"`
+	BeforeOSV         *OSVCoverage         `json:"before_osv,omitempty"`
+	AfterOSV          *OSVCoverage         `json:"after_osv,omitempty"`
 	Introduced        []evidence.Finding   `json:"introduced,omitempty"`
 	Resolved          []evidence.Finding   `json:"resolved,omitempty"`
+	StillReported     []evidence.Finding   `json:"still_reported,omitempty"`
 	Suggestion        string               `json:"suggestion,omitempty"`
 	AlternativeStatus string               `json:"alternative_status,omitempty"`
 }
@@ -45,6 +50,7 @@ type Report struct {
 	Index                   string                    `json:"index"`
 	EvaluatedAt             time.Time                 `json:"evaluated_at"`
 	Evidence                *evidence.Provenance      `json:"evidence,omitempty"`
+	OnlineOSV               *OSVReview                `json:"online_osv,omitempty"`
 	EvidenceID              string                    `json:"evidence_id,omitempty"`
 	Changes                 []Change                  `json:"changes"`
 	Reasons                 []string                  `json:"reasons"`
@@ -65,6 +71,15 @@ func Print(writer io.Writer, format string, result Report) error {
 			fmt.Fprintf(&text, "  Provider %q, dataset updated %s\n", result.Evidence.ProviderVersion, result.Evidence.DatasetUpdatedAt.Format(time.RFC3339))
 		}
 	}
+	if result.OnlineOSV != nil {
+		batch := result.OnlineOSV
+		fmt.Fprintf(&text, "OSV %s (%s), server build %s, database revision %s\n",
+			batch.Endpoint, batch.APIVersion, batch.ServerBuild, batch.DatabaseRevision)
+		if !batch.StartedAt.IsZero() {
+			fmt.Fprintf(&text, "  %d queries, %s to %s\n", len(batch.Targets),
+				batch.StartedAt.Format(time.RFC3339Nano), batch.FinishedAt.Format(time.RFC3339Nano))
+		}
+	}
 	for _, move := range result.ManifestMoves {
 		fmt.Fprintf(&text, "Manifest move %q → %q (module declaration %q)\n", move.BeforePath, move.AfterPath, move.Module)
 	}
@@ -81,20 +96,25 @@ func Print(writer io.Writer, format string, result Report) error {
 		if item.EvidenceReason != "" {
 			fmt.Fprintf(&text, "  Evidence (%s)\n", item.EvidenceReason)
 		}
+		printOSVCoverage(&text, "Before", item.BeforeOSV, item.BeforeFindings)
+		printOSVCoverage(&text, "After", item.AfterOSV, item.AfterFindings)
 		for _, advisory := range item.Introduced {
 			fmt.Fprintf(&text, "  Newly reported %q %q\n", advisory.ID, advisory.URL)
 		}
 		for _, advisory := range item.Resolved {
 			fmt.Fprintf(&text, "  No longer reported %q %q\n", advisory.ID, advisory.URL)
 		}
-		if item.Reason == staged.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
+		for _, advisory := range item.StillReported {
+			fmt.Fprintf(&text, "  Still reported %q\n", advisory.ID)
+		}
+		if item.BeforeOSV == nil && item.Reason == staged.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
 			fmt.Fprint(&text, "  Advisories observed at baseline")
 			for _, advisory := range item.BeforeFindings {
 				fmt.Fprintf(&text, " %q", advisory.ID)
 			}
 			fmt.Fprintln(&text)
 		}
-		if len(item.AfterFindings) > len(item.Introduced) {
+		if item.AfterOSV == nil && len(item.AfterFindings) > len(item.Introduced) {
 			fmt.Fprint(&text, "  Advisories observed at target")
 			for _, advisory := range item.AfterFindings {
 				fmt.Fprintf(&text, " %q", advisory.ID)
@@ -144,6 +164,30 @@ func Print(writer io.Writer, format string, result Report) error {
 	fmt.Fprintln(&text, result.Decision)
 	_, err := io.WriteString(writer, text.String())
 	return err
+}
+
+func printOSVCoverage(text *strings.Builder, side string, coverage *OSVCoverage, findings []evidence.Finding) {
+	if coverage == nil {
+		return
+	}
+	fmt.Fprintf(text, "  %s OSV: %s", side, coverage.Status)
+	if coverage.Reason != "" {
+		fmt.Fprintf(text, " (%s)", coverage.Reason)
+	}
+	if coverage.Query != nil {
+		fmt.Fprintf(text, " [query %d, pages %d]", *coverage.Query, coverage.Pages)
+	}
+	fmt.Fprintln(text)
+	if coverage.Status == "Complete" && len(findings) == 0 {
+		fmt.Fprintln(text, "    OSV reported no known vulnerabilities for this module version at lookup time.")
+	}
+	if len(findings) != 0 {
+		fmt.Fprint(text, "    Advisory IDs:")
+		for _, finding := range findings {
+			fmt.Fprintf(text, " %q", finding.ID)
+		}
+		fmt.Fprintln(text)
+	}
 }
 
 func endpointGoVersion(requirement *evidence.GoRequirement, dependencyVersion string) string {

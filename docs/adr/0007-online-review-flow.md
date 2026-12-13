@@ -8,7 +8,7 @@ vee reviews staged Go dependency changes to help a developer decide whether to p
 
 ## Decision
 
-Support one online review workflow that collects evidence during the invocation. Offline review is outside the supported scope because vee cannot yet establish the freshness and completeness of advisory data offline. Keep the existing offline implementation and tests. CLI integration of the online workflow is pending.
+Support one online review workflow that collects evidence during the invocation. Offline review is outside the supported scope because vee cannot yet establish the freshness and completeness of advisory data offline. Keep the existing offline implementation and tests.
 
 The [source comparison](../research/go-vulnerability-sources.md) found that neither candidate meets all current evidence requirements. [ADR 0008](0008-osv-query-results.md) adopts OSV for online vulnerability lookups and defines when targets from one initial batch can be compared. OSV exposes no shared database revision.
 

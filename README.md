@@ -4,7 +4,7 @@
 
 vee (Version Evidence Explorer) is a local CLI for reviewing staged Go dependency changes before committing them.
 
-It shows version changes, available version metadata, upstream Go requirements, GitHub release notes, and reported vulnerabilities. vee complements vulnerability scanners and dependency update tools by reviewing changes you selected, using local evidence and showing where information is unavailable.
+It shows version changes, available version metadata, upstream Go requirements, GitHub release notes, and reported vulnerabilities. vee complements vulnerability scanners and dependency update tools by reviewing changes you selected, showing the evidence it collected and where information is unavailable.
 
 ## Use
 
@@ -12,6 +12,9 @@ Build with Go 1.26 or later. The current tests use Git 2.56.1.
 
 ```sh
 go build -o /tmp/vee ./cmd/vee
+/tmp/vee review --staged --allow-osv \
+  --allow-osv-target golang.org/x/mod@v0.42.0 \
+  --allow-osv-target golang.org/x/mod@v0.43.0
 /tmp/vee sync --from /path/to/prepared-evidence.json
 /tmp/vee review --staged
 /tmp/vee evidence go --staged --allow-module golang.org/x/mod --out /tmp/go-requirements.json
@@ -23,7 +26,9 @@ go build -o /tmp/vee ./cmd/vee
 /tmp/vee review --staged --release-evidence /tmp/releases.json
 ```
 
-Keep evidence files outside the changes being reviewed. For vulnerability evidence, both commands default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Sync and required review lookups require a known provider version and both timestamps within 30 days. A review with no required lookups can run without evidence. The [evidence format and current contract](docs/specs/offline-vuln.md) describe what a producer must supply.
+Use `--allow-osv` to permit HTTPS requests to OSV for the current review. Repeat `--allow-osv-target` with each exact public module version in the staged change. The command sends authorized Before and After targets in one batch. A required target outside the allowlist or matching `GOPRIVATE` leaves the review incomplete. See the [online review contract](docs/specs/online-osv.md#plan-and-authorize).
+
+Keep evidence files outside the changes being reviewed. In the retained local workflow, sync and review default to `vee/evidence.json` in the user configuration directory and accept `--evidence FILE` to override it. Sync creates missing destination directories, validates the input and installs it atomically. For the same source, sync rejects an older observation or dataset. Sync and required review lookups require a known provider version and both timestamps within 30 days. A review with no required lookups can run without evidence. The [local evidence contract](docs/specs/offline-vuln.md) describes what a producer must supply.
 
 Use `vee evidence go` to fetch upstream Go requirements for supported staged changes. The three Go Module Proxy acquisition commands use the same authorization. Repeat `--allow-module` for each public module you permit. Acquisition sends those module paths and versions to the public Go Module Proxy. vee excludes private modules using `GOPRIVATE` from its process environment. If you saved the setting with `go env -w`, also set the variable in the environment when running vee.
 
@@ -37,13 +42,13 @@ Use `vee evidence retraction` to collect module version lists and the selected s
 
 Use `vee evidence release` to collect public GitHub release notes for explicitly mapped, authorized same-module upgrades. Supply a trusted mapping file and a separate `--allow-module` for each module you permit. The command uses anonymous GitHub API requests. Supply the output with `--release-evidence FILE` for offline review. Reports show matching published releases and state when a release or body is missing. See the [release notes contract](docs/specs/release-notes.md) for the version interval and coverage rules.
 
-Review reads local Git data and local evidence. It runs no detector and performs no implicit downloads. Exit `0` allows the change, `3` reports incomplete required evidence or unsupported scope, and `4` reports a newly introduced advisory. Execution failures return `1` and invalid invocation returns `2`. When the target has a reported advisory, vee can suggest the lowest newer stable release in the same module and major version with a complete, clean observation in the snapshot. The suggestion leaves the policy decision unchanged.
+Review reads local Git data. Vulnerability lookups use OSV only with explicit approval. Supporting checks read the evidence files you provide. Exit `0` allows the change, `3` reports incomplete required evidence or unsupported scope, and `4` reports a newly introduced advisory. Execution failures return `1` and invalid invocation returns `2`. The retained local evidence workflow can suggest an alternative when the target has a reported advisory. It suggests the lowest newer stable release in the same module and major version with a complete, clean observation. The suggestion leaves the policy decision unchanged.
 
 ## Scope and status
 
-The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and imported findings. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.
+The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and observed findings. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.
 
-The [online review decision](docs/adr/0007-online-review-flow.md) limits the supported design to online review. The existing offline CLI and tests are retained. The [OSV decision](docs/adr/0008-osv-query-results.md) defines the provider boundary. The OSV client is implemented and the [roadmap](docs/roadmap.md) tracks CLI integration. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), and [threat model](docs/threat-model.md) describe the broader design.
+The [online review decision](docs/adr/0007-online-review-flow.md) limits the supported design to online review. The existing offline CLI and tests are retained. The [OSV decision](docs/adr/0008-osv-query-results.md) defines the provider boundary. The [roadmap](docs/roadmap.md) tracks further verification and rollout. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), and [threat model](docs/threat-model.md) describe the broader design.
 
 See the [contribution guide](CONTRIBUTING.md) for commit messages and pull requests. The [documentation index](docs/README.md) lists development guides and design references.
 

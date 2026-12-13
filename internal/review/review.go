@@ -1,4 +1,4 @@
-// Package review evaluates staged Go changes against local evidence and prints the result.
+// Package review evaluates staged Go changes against vulnerability and supporting evidence.
 //
 // See docs/specs/internal/review/README.md for the package specification.
 package review
@@ -23,6 +23,16 @@ const (
 )
 
 func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile string, now time.Time) (Report, int, error) {
+	return run(ctx, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile, now, func(result *Report) {
+		vulns := loadVulnerabilities(result, evidenceFile, now)
+		for i := range result.Changes {
+			item := &result.Changes[i]
+			evaluateVulnerabilities(item, vulns.targets, vulns.candidates[item.Module], vulns.unavailable)
+		}
+	})
+}
+
+func run(ctx context.Context, goEvidenceFile, versionEvidenceFile, retractionEvidenceFile, releaseEvidenceFile string, now time.Time, evaluateVulns func(*Report)) (Report, int, error) {
 	stagedChanges, err := staged.ReadChanges(ctx)
 	result := Report{
 		Schema: 1, EvaluatedAt: now, Decision: "BLOCK",
@@ -36,7 +46,7 @@ func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile,
 	result.Reasons = stagedChanges.Reasons
 	result.ManifestMoves = stagedChanges.ManifestMoves
 	result.ManifestConflicts = stagedChanges.ManifestConflicts
-	vulnerabilities := loadVulnerabilities(&result, evidenceFile, now)
+	evaluateVulns(&result)
 	requirements := loadGoRequirements(&result, goEvidenceFile, now)
 	versions := loadVersionMetadata(&result, versionEvidenceFile, now)
 	retractions := loadRetractions(&result, retractionEvidenceFile, now)
@@ -46,7 +56,7 @@ func Run(ctx context.Context, evidenceFile, goEvidenceFile, versionEvidenceFile,
 		evaluateVersionMetadata(&result.Changes[i], versions, now, result.VersionEvidenceError != "")
 		evaluateReleaseNotes(&result.Changes[i], releases, result.ReleaseEvidenceError != "")
 	}
-	status := evaluateChanges(&result, vulnerabilities, requirements)
+	status := evaluateChanges(&result, requirements)
 
 	if issue := stagedChanges.RevalidationIssue(); issue != "" {
 		result.Reasons = append(result.Reasons, issue)
@@ -68,8 +78,9 @@ func prepareChanges(requirements []staged.RequirementChange) []Change {
 		}
 		unsupportedCoordinate := (item.Before != "" && !evidence.Supported(item.Module, item.Before)) ||
 			(item.After != "" && !evidence.Supported(item.Module, item.After))
-		item.observeAmbiguous = requirement.ObserveAmbiguous && !unsupportedCoordinate
-		if !item.observeAmbiguous && (requirement.Unsupported || unsupportedCoordinate) {
+		item.observeAmbiguous = requirement.ObserveAmbiguous
+		item.unsupportedContext = requirement.Unsupported && !item.observeAmbiguous
+		if item.unsupportedContext || unsupportedCoordinate {
 			item.Result, item.Reason = "UNKNOWN", "unsupported_target"
 		}
 		if !requirement.SupportsGoCheck() || unsupportedCoordinate {
@@ -143,7 +154,7 @@ func loadGoRequirements(result *Report, file string, now time.Time) map[evidence
 	return requirements
 }
 
-func evaluateChanges(result *Report, vulnerabilities vulnerabilityEvidence, requirements map[evidence.Coordinate]evidence.GoRequirement) int {
+func evaluateChanges(result *Report, requirements map[evidence.Coordinate]evidence.GoRequirement) int {
 	status := statusAllowed
 	if len(result.Reasons) != 0 {
 		status = statusIncomplete
@@ -151,7 +162,6 @@ func evaluateChanges(result *Report, vulnerabilities vulnerabilityEvidence, requ
 	for i := range result.Changes {
 		item := &result.Changes[i]
 		evaluateGoRequirements(item, requirements, result.GoEvidenceError != "")
-		evaluateVulnerabilities(item, vulnerabilities.targets, vulnerabilities.candidates[item.Module], vulnerabilities.unavailable)
 		switch item.Result {
 		case "UNKNOWN":
 			status = statusIncomplete
