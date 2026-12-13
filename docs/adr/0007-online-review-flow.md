@@ -10,7 +10,7 @@ vee reviews staged Go dependency changes to help a developer decide whether to p
 
 This proposal limits support to one online review workflow that collects evidence during the invocation. It excludes offline review for now because vee cannot yet guarantee the freshness and completeness of advisory data offline. The existing offline review implementation can remain in place.
 
-Within the online workflow, the vulnerability provider can query a live service or check exact targets against a prepared dataset. Select the provider approach after the [comparison below](#next-pr-compare-vulnerability-data-sources).
+The [source comparison](../research/go-vulnerability-sources.md) found that neither candidate meets all current evidence requirements. [ADR 0008](0008-osv-query-results.md) proposes trusting OSV query completion for online reviews and comparing targets from one initial batch. OSV exposes no shared database revision.
 
 Evidence evaluation records findings, coverage, and provenance. Blocking policy decides whether the staged changes can proceed. A failed or incomplete required vulnerability lookup, incomparable observations, or conflicting advisory identity produces UNKNOWN and blocks the review.
 
@@ -51,16 +51,10 @@ A timeout or provider error that leaves a required lookup incomplete returns exi
 
 The report keeps available findings and failure reasons, including when a blocker takes precedence over a confirmed new finding.
 
-## Next PR: Compare vulnerability data sources
+<a id="next-pr-compare-vulnerability-data-sources"></a>
 
-Run the same exact Go module and version fixtures against a live lookup and against a prepared dataset with an established matcher. Include a known finding, a successful empty result, a failing or partial lookup, and a Before/After pair. Record the provider, version or dataset identity, commands, and observed results for each path. Use the existing [provider investigation](0005-delegate-vulnerability-detection.md#adoption-status) to select practical candidates.
+## Vulnerability source comparison
 
-| Decision criterion | Evidence to collect |
-| --- | --- |
-| Coverage and failures | Show how the provider establishes completion for each target and distinguishes a successful empty result from an error or partial response. |
-| Advisory data freshness and completeness | Show how each provider establishes the freshness and completeness of its advisory data. Record how it handles stale data or data it cannot verify. |
-| Comparison and provenance | Record what each path can establish about Before and After using a common data revision or a documented substitute. Record any limits on reproducing the outcome. |
-| Operational cost | Record setup and maintenance steps, including data refresh or request limits. Measure review latency with comparable fixtures and state the conditions. |
-| Data exposure | Record which module and version data leaves the machine, who receives it, and how private coordinates are excluded. |
+The [live API study](../research/osv-api-coverage.md) and [prepared archive study](../research/prepared-go-advisories.md) used the same Go module versions. The API exposed page boundaries for each query. The scanner could silently miss findings when records were missing or unreadable, even when both lookups used the same archive.
 
-Recommend a candidate only after showing that it supports complete lookups, comparable results, and the required trust boundary. Include the evidence for advisory data freshness and completeness in the recommendation. Report remaining gaps if neither candidate meets those conditions.
+The comparison covers lookup failures, advisory freshness, reproducibility, operating costs and data exposure. Neither study established complete upstream ingestion. Adopting the online profile would require accepting this uncertainty and authorizing disclosure of public module coordinates.

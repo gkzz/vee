@@ -63,7 +63,7 @@ Implemented and verified for supported same-module stable upgrades.
 ### Phase 5 — Upgrade review policy
 
 - Review the [proposed online review flow](adr/0007-online-review-flow.md).
-- Compare live vulnerability lookups with evaluation against a prepared dataset before choosing a provider path. Use the [comparison criteria](adr/0007-online-review-flow.md#next-pr-compare-vulnerability-data-sources).
+- Review the [OSV API proposal](adr/0008-osv-query-results.md) against the [source comparison](research/go-vulnerability-sources.md). Decide whether to accept the limits on freshness and reproducibility for online reviews.
 - Define configurable policies for independent review checks.
 - Improve recovery guidance and test pre-commit integration.
 - Test the workflow in real Go projects.

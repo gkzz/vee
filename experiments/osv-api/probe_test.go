@@ -25,6 +25,7 @@ type observation struct {
 // probe models ordered batch slots and pagination in memory.
 func probe(targets []query, private string, send func([]query) (int, []result)) []observation {
 	out := make([]observation, len(targets))
+	seen := make([]map[string]bool, len(targets))
 	var pending []int
 	for i, target := range targets {
 		if module.MatchPrefixPatterns(private, target.path) {
@@ -57,12 +58,46 @@ func probe(targets []query, private string, send func([]query) (int, []result)) 
 				out[i].state = "terminal"
 				continue
 			}
+			if seen[i][r.next] {
+				continue // Keep this target incomplete and let other queries advance.
+			}
+			if seen[i] == nil {
+				seen[i] = make(map[string]bool)
+			}
+			seen[i][r.next] = true
 			targets[i].token = r.next
 			following = append(following, i)
 		}
 		pending = following
 	}
 	return out
+}
+
+type exchange struct {
+	want    []query
+	status  int
+	results []result
+}
+
+func replay(t *testing.T, targets []query, private string, pages []exchange) []observation {
+	t.Helper()
+	calls := 0
+	got := probe(targets, private, func(batch []query) (int, []result) {
+		if calls >= len(pages) {
+			t.Fatalf("unexpected batch %v", batch)
+		}
+		page := pages[calls]
+		calls++
+		if !reflect.DeepEqual(batch, page.want) {
+			t.Fatalf("batch %d: got %v, want %v", calls, batch, page.want)
+		}
+		return page.status, page.results
+	})
+
+	if calls != len(pages) {
+		t.Fatalf("got %d calls, want %d", calls, len(pages))
+	}
+	return got
 }
 
 func TestBatchCoverage(t *testing.T) {
@@ -75,11 +110,6 @@ func TestBatchCoverage(t *testing.T) {
 	both := []query{{path, p1.version, "one"}, {path, p2.version, "two"}}
 	first := result{[]string{"A"}, "next"}
 	last := result{ids: []string{"B"}}
-	type exchange struct {
-		want    []query
-		status  int
-		results []result
-	}
 	start := exchange{initial, 200, []result{first, {}}}
 	split := exchange{initial, 200, []result{{next: "one"}, {next: "two"}}}
 	second := exchange{both, 200, []result{last, first}}
@@ -96,6 +126,8 @@ func TestBatchCoverage(t *testing.T) {
 	}{
 		{"pages", []exchange{start, {next1, 200, []result{last}}}, ab, empty},
 		{"second_only", []exchange{{initial, 200, []result{{}, first}}, {next2, 200, []result{last}}}, empty, ab},
+		{"repeated_token", []exchange{start, {next1, 200, []result{{next: "next"}}}}, observation{"incomplete", first.ids}, empty},
+		{"shared_token", []exchange{{initial, 200, []result{first, first}}, {[]query{next1[0], next2[0]}, 200, []result{last, last}}}, ab, ab},
 		{"distinct_tokens", []exchange{split, {both, 200, []result{last, {}}}}, b, empty},
 		{"second_outlasts_first", []exchange{split, second, {next2, 200, []result{last}}}, b, ab},
 		{"page_limit", []exchange{split, second, {next2, 200, []result{{last.ids, "more"}}}}, b, observation{"incomplete", ab.ids}},
@@ -107,21 +139,10 @@ func TestBatchCoverage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			targets := []query{p1, p2, {"example.org/private/key", "v1.0.0", ""}}
-			calls := 0
-			got := probe(targets, "example.org/private", func(batch []query) (int, []result) {
-				if calls >= len(tc.pages) {
-					t.Fatalf("unexpected batch %v", batch)
-				}
-				page := tc.pages[calls]
-				calls++
-				if !reflect.DeepEqual(batch, page.want) {
-					t.Fatalf("batch %d: got %v, want %v", calls, batch, page.want)
-				}
-				return page.status, page.results
-			})
+			got := replay(t, targets, "example.org/private", tc.pages)
 			want := []observation{tc.before, tc.after, {state: "excluded"}}
-			if calls != len(tc.pages) || !reflect.DeepEqual(got, want) {
-				t.Fatalf("got %d calls and %v, want %d calls and %v", calls, got, len(tc.pages), want)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v, want %v", got, want)
 			}
 		})
 	}

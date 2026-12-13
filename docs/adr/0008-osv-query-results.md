@@ -8,6 +8,8 @@ In the [source comparison](../research/go-vulnerability-sources.md), OSV-Scanner
 
 ## Proposal
 
+The [online lookup specification](../specs/online-osv.md) gives the proposed acceptance cases for this decision.
+
 Prefer OSV v1 querybatch for the [online review](0007-online-review-flow.md). Trust OSV to ingest advisories and match exact versions. Accept the [batch contract](https://google.github.io/osv.dev/post-v1-querybatch/) as the boundary for lookup completion. vee checks evidence it can observe.
 
 The [network policy](../specs/network-policy.md) requires a local detector. For online vulnerability lookups only, allow explicitly authorized HTTPS requests to `api.osv.dev`. The caller must approve the destination and public module coordinates at invocation. This authorization covers batch queries and any necessary advisory IDs for identity checks. Repository files cannot grant permission.
