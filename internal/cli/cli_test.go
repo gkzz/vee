@@ -156,6 +156,9 @@ func TestOnlineOSVCLIUsesExplicitAuthorization(t *testing.T) {
 		if err := json.Unmarshal(output.Bytes(), &report); err != nil {
 			t.Fatalf("decode online report: %v, output = %s", err, output.String())
 		}
+		if len(report.Recovery) != 1 || report.Recovery[0].Side != "after" || report.Recovery[0].Reason != "advisory_newly_reported" {
+			t.Fatalf("missing target advisory recovery: %+v", report.Recovery)
+		}
 		if len(report.Changes) != 1 || report.Changes[0].Result != "FAIL" ||
 			len(report.Changes[0].Introduced) != 1 || report.Changes[0].Introduced[0].ID != "GO-2026-0001" {
 			t.Fatalf("new advisory is missing from review: %+v", report)
@@ -181,6 +184,10 @@ func TestOnlineOSVCLIUsesExplicitAuthorization(t *testing.T) {
 		var report review.Report
 		if err := json.Unmarshal(output.Bytes(), &report); err != nil {
 			t.Fatalf("decode online report: %v, output = %s", err, output.String())
+		}
+		if len(report.Recovery) != 1 || report.Recovery[0].ReasonIndex == nil || *report.Recovery[0].ReasonIndex != 0 ||
+			report.Recovery[0].Reason != "snapshot_changed_during_review" || !strings.Contains(report.Recovery[0].Message, "HEAD") {
+			t.Fatalf("missing snapshot recovery: %+v", report.Recovery)
 		}
 		if !slices.Contains(report.Reasons, "snapshot_changed_during_review") {
 			t.Fatalf("review did not report snapshot mutation: %+v", report)

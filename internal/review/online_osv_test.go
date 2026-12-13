@@ -159,11 +159,19 @@ func TestOnlineOSVReportsPartialResultsAndPolicy(t *testing.T) {
 	if status := evaluateChanges(&result, nil); status != statusIncomplete {
 		t.Fatalf("policy status = %d, want %d", status, statusIncomplete)
 	}
+	result.Recovery = onlineRecovery(result)
+	if len(result.Recovery) != 2 || result.Recovery[0].Reason != "advisory_newly_reported" ||
+		result.Recovery[0].ChangeIndex == nil || *result.Recovery[0].ChangeIndex != 0 ||
+		result.Recovery[1].Reason != "osv_http_429" || result.Recovery[1].Side != "after" ||
+		result.Recovery[1].ChangeIndex == nil || *result.Recovery[1].ChangeIndex != 1 {
+		t.Fatalf("missing mixed recovery steps: %+v", result.Recovery)
+	}
 	var text bytes.Buffer
 	if err := Print(&text, "text", result); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(text.String(), "OSV reported no known vulnerabilities for this module version at lookup time.") ||
+		!strings.Contains(text.String(), "OSV-NEW") || !strings.Contains(text.String(), "rate limit") ||
 		!strings.Contains(text.String(), "OSV-PARTIAL") || !strings.Contains(text.String(), "osv_http_429") {
 		t.Fatalf("report lost coverage or findings:\n%s", text.String())
 	}

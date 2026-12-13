@@ -41,6 +41,15 @@ Call `vee review --staged` once as an independent step in the user-owned hook an
 
 Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Keep every applicable reason and its evidence links. Link to local preparation documentation where applicable.
 
+Blocked online reviews end with **Blocking reasons and next steps** before the final decision. Each message identifies a snapshot or scope problem, a comparison, or a specific side of a declaration. Supporting checks remain advisory and never generate blocking instructions.
+
+The optional JSON `recovery` array carries the same messages and stable `reason` codes. A zero-based `reason_index` links to `reasons` for scope and snapshot problems. A zero-based `change_index` links to `changes` for declaration problems. When present, `side` identifies `before` or `after`. Report partial failures alongside confirmed new findings. Give coordinate guidance only for sides with a declared version. Preserve coverage and report ambiguous manifest correspondence even when a version is missing. Omit recovery on allowed and offline reviews.
+
+- Distinguish non-regular manifests, unsupported declaration contexts and ambiguous manifest moves. For unsupported contexts, suggest checking `replace`, `exclude` and workspace settings without assuming a specific cause.
+- For `target_not_authorized`, show the exact `--allow-osv-target` argument and destination. Ask the developer to confirm that the coordinate is public and approved for disclosure.
+- For `private_module`, explain the exclusion without suggesting disclosure or a change to `GOPRIVATE`.
+- For incomplete OSV lookups and identity comparisons, explain how to investigate or retry. Preserve partial findings and their coverage.
+
 | Stop reason | Guidance |
 | --- | --- |
 | `database_missing` | Prepare and select a verified offline DB revision using the [manual preparation guidance](network-policy.md#manual-scanner-preparation). |
