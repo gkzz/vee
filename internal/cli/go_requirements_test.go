@@ -92,12 +92,13 @@ func TestReviewGoRequirements(t *testing.T) {
 		AcquiredAt time.Time `json:"acquired_at"`
 		ModID      string    `json:"mod_id"`
 	}
-	assertJSON := func(vulnInput, goInput string, status int, decision, vulnReason, project, movement, compatibility, reason string) {
+	assertJSON := func(vulnInput, goInput string, status int, decision, vulnReason, project, movement, compatibility, reason string, wantGoCheck bool) {
 		t.Helper()
 		var got struct {
-			Schema          int    `json:"schema"`
-			Decision        string `json:"decision"`
-			GoEvidenceError string `json:"go_evidence_error"`
+			Checklist       []review.ChecklistItem `json:"checklist"`
+			Schema          int                    `json:"schema"`
+			Decision        string                 `json:"decision"`
+			GoEvidenceError string                 `json:"go_evidence_error"`
 			Changes         []struct {
 				Path       string             `json:"path"`
 				Module     string             `json:"module"`
@@ -121,8 +122,17 @@ func TestReviewGoRequirements(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got.Schema != 1 || got.Decision != decision || len(got.Changes) != 1 ||
-			(got.GoEvidenceError != "") != (goInput != goFile) {
+			(got.GoEvidenceError != "") != (reason == "go_evidence_unavailable") {
 			t.Fatalf("unexpected report: %s", output)
+		}
+		var goChecks int
+		for _, suggestion := range got.Checklist {
+			if suggestion.Kind == "go_requirement" {
+				goChecks++
+			}
+		}
+		if goChecks > 1 || (goChecks == 1) != wantGoCheck {
+			t.Fatalf("unexpected Go suggestions: %+v", got.Checklist)
 		}
 		item := got.Changes[0]
 		if item.Path != "go.mod" || item.Module != module || item.Before != "v0.17.0" ||
@@ -141,7 +151,7 @@ func TestReviewGoRequirements(t *testing.T) {
 			{check.Before, "v0.17.0", "1.18"},
 			{check.After, "v0.43.0", "1.26.0"},
 		} {
-			if goInput != goFile {
+			if reason == "go_evidence_unavailable" {
 				if side.observation != nil {
 					t.Fatalf("unexpected endpoint: %s", output)
 				}
@@ -165,15 +175,15 @@ func TestReviewGoRequirements(t *testing.T) {
 		}
 	}
 	assertJSON(missing, goFile, 3, "BLOCK", "evidence_unavailable", "1.25.0",
-		"go_requirement_increased", "REVIEW REQUIRED", "project_go_too_low")
+		"go_requirement_increased", "REVIEW REQUIRED", "project_go_too_low", true)
 	assertJSON(vulnFile, goFile, 0, "ALLOW", "no_new_advisory", "1.25.0",
-		"go_requirement_increased", "REVIEW REQUIRED", "project_go_too_low")
+		"go_requirement_increased", "REVIEW REQUIRED", "project_go_too_low", true)
 	invalid := filepath.Join(repo, "invalid-go-evidence.json")
 	writeFile(t, invalid, []byte(`{"schema":1,"modules":[{}]}`))
 	assertJSON(vulnFile, invalid, 0, "ALLOW", "no_new_advisory", "1.25.0",
-		"go_requirement_change_unknown", "UNKNOWN", "go_evidence_unavailable")
+		"go_requirement_change_unknown", "UNKNOWN", "go_evidence_unavailable", false)
 	assertJSON(vulnFile, missing, 0, "ALLOW", "no_new_advisory", "1.25.0",
-		"go_requirement_change_unknown", "UNKNOWN", "go_evidence_unavailable")
+		"go_requirement_change_unknown", "UNKNOWN", "go_evidence_unavailable", false)
 	assertReport(testReview(vulnFile, goFile, "text", 0),
 		"No longer reported \"EXAMPLE-1\"", "Upstream Go requirement 1.18 → 1.26.0", "Project Go requirement 1.25.0",
 		"[REVIEW REQUIRED] Go requirement (advisory) (project_go_too_low)", "Advisory checks do not affect the decision.\nALLOW\n")
@@ -192,7 +202,7 @@ func TestReviewGoRequirements(t *testing.T) {
 	vulnEvidence.Targets[1].Findings = []evidence.Finding{{ID: "EXAMPLE-2"}}
 	writeJSON(t, vulnFile, vulnEvidence)
 	assertJSON(vulnFile, goFile, 4, "BLOCK", "advisory_newly_reported", "1.26.0",
-		"go_requirement_increased", "PASS", "project_go_meets_requirement")
+		"go_requirement_increased", "PASS", "project_go_meets_requirement", true)
 }
 
 func TestReviewGoRequirementsWithIndependentManifestChanges(t *testing.T) {
@@ -350,4 +360,59 @@ func TestReviewGoRequirementOwners(t *testing.T) {
 		}
 	}
 
+}
+
+func TestChecklistUnchangedGoRequirement(t *testing.T) {
+	repo := testRepository(t)
+	now := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	goFile := filepath.Join(repo, "go-evidence.json")
+	var modules []evidence.GoModRecord
+	for _, v := range []string{"v1.0.0", "v1.1.0"} {
+		modules = append(modules, evidence.GoModRecord{Module: "example.org/lib", Version: v, GoMod: "module example.org/lib\n\ngo 1.25.0\n", Source: "fixture", AcquiredAt: now})
+	}
+	writeJSON(t, goFile, map[string]any{"schema": 1, "modules": modules})
+	vulnFile := filepath.Join(repo, "vuln.json")
+	writeJSON(t, vulnFile, evidence.Snapshot{
+		Schema: 1, Provenance: evidence.Provenance{Source: "fixture", Dataset: "fixture", GeneratedAt: now, DatasetUpdatedAt: &now, ProviderVersion: "1"},
+		Targets: []evidence.Observation{
+			{Module: "example.org/lib", Version: "v1.0.0", Findings: []evidence.Finding{}},
+			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{}},
+		},
+	})
+	for _, tc := range []struct {
+		directive, reason string
+		wantChecks        int
+	}{
+		{"go 1.25.0", "project_go_meets_requirement", 0},
+		{"go 1.24.0", "project_go_too_low", 1},
+		{"", "project_go_directive_missing", 0},
+	} {
+		writeFile(t, "go.mod", []byte("module example.org/project\n"+tc.directive+"\nrequire example.org/lib v1.1.0\n"))
+		testGit(t, "add", "go.mod")
+		var out bytes.Buffer
+		args := []string{"review", "--staged", "--evidence", vulnFile, "--go-evidence", goFile, "--format", "json"}
+		if code := Run(context.Background(), args, &out, &out, now); code != 0 {
+			t.Fatalf("exit %d: %s", code, out.String())
+		}
+		var report review.Report
+		if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+			t.Fatal(err)
+		}
+		if report.Decision != "ALLOW" || len(report.Changes) != 1 || report.Changes[0].GoRequirements == nil || report.Changes[0].GoRequirements.Change != "go_requirement_unchanged" || report.Changes[0].GoRequirements.Reason != tc.reason {
+			t.Fatal(out.String())
+		}
+		checks := 0
+		local := false
+		for _, item := range report.Checklist {
+			if item.Kind == "go_requirement" {
+				checks++
+			}
+			if item.Kind == "supporting_gaps" && strings.Contains(item.Message, "staged go.mod") {
+				local = true
+			}
+		}
+		if checks != tc.wantChecks || local != (tc.directive == "") {
+			t.Errorf("%+v: %+v", tc, report.Checklist)
+		}
+	}
 }

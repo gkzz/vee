@@ -210,6 +210,10 @@ func TestOnlineOSVSharedTargetHasIndependentResults(t *testing.T) {
 		{Module: "example.org/lib", Version: "v1.2.0"}: {"OSV-A"},
 	}}
 	report := reviewSharedOSVTarget(t, client, 4)
+	if len(report.Checklist) != 4 || report.Checklist[0].Kind != "still_reported" || report.Checklist[0].ChangeIndex != 0 ||
+		report.Checklist[2].Kind != "introduced" || report.Checklist[2].ChangeIndex != 1 {
+		t.Fatalf("expected separate review suggestions: %+v", report.Checklist)
+	}
 	root, service := report.Changes[0], report.Changes[1]
 	if root.Path != "go.mod" || root.Result != "PASS" || len(root.Introduced) != 0 ||
 		len(root.StillReported) != 1 || root.StillReported[0].ID != "OSV-A" {
@@ -359,7 +363,7 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 		Provenance: evidence.Provenance{Source: "fixture", ProviderVersion: "v1.0.0", Dataset: "fixture-1", DatasetUpdatedAt: &now, GeneratedAt: now},
 		Targets: []evidence.Observation{
 			{Module: "example.org/lib", Version: "v1.0.0", Findings: existing},
-			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{{ID: "CVE-EXISTING"}}},
+			{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{{ID: "CVE-EXISTING"}, {ID: "CVE-EXISTING"}}},
 			{Module: "example.org/lib", Version: "v1.10.0", Published: true, Findings: []evidence.Finding{}},
 			{Module: "example.org/lib", Version: "v1.2.0", Published: true, Findings: []evidence.Finding{{ID: "OTHER"}}},
 			{Module: "example.org/lib", Version: "v1.3.0", Published: true, Findings: []evidence.Finding{}},
@@ -392,6 +396,23 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 	allowed := reviewOutput(t, now, 0)
 	if allowed.Changes[0].After != "v1.1.0" || allowed.Changes[0].Result != "PASS" || allowed.Changes[0].Suggestion != "v1.3.0" {
 		t.Fatalf("unexpected review: %+v", allowed)
+	}
+
+	persistent := allowed.Changes[0].StillReported
+	if allowed.Decision != "ALLOW" || len(allowed.Changes[0].AfterFindings) != 2 || len(persistent) != 1 || persistent[0].ID != "CVE-EXISTING" {
+		t.Fatalf("expected the shared advisory under its target ID: %+v", allowed)
+	}
+	if len(allowed.Checklist) == 0 || allowed.Checklist[0].Kind != "still_reported" ||
+		allowed.Checklist[0].ChangeIndex != 0 || !slices.Equal(allowed.Checklist[0].Fields, []string{"still_reported"}) {
+		t.Fatalf("missing persistent advisory suggestion: %+v", allowed.Checklist)
+	}
+	var text bytes.Buffer
+	args := []string{"review", "--staged", "--evidence", "installed.json"}
+	if code := Run(context.Background(), args, &text, &text, now); code != 0 ||
+		!strings.Contains(text.String(), `Still reported "CVE-EXISTING"`) || strings.Count(text.String(), "CVE-EXISTING") != 1 ||
+		strings.Contains(text.String(), "Advisories observed at target") ||
+		!strings.Contains(text.String(), allowed.Checklist[0].Message) || !strings.HasSuffix(text.String(), "ALLOW\n") {
+		t.Fatalf("unexpected offline checklist (exit %d): %s", code, &text)
 	}
 
 	fixture.Dataset = "fixture-2"
@@ -719,7 +740,7 @@ func TestReviewAdvisoryIdentityConflict(t *testing.T) {
 	result := reviewOutput(t, now, 3)
 	item := result.Changes[0]
 	if result.Decision != "BLOCK" || item.Result != "UNKNOWN" || item.Reason != "advisory_identity_conflict" ||
-		len(item.Introduced) != 0 || len(item.Resolved) != 0 || len(item.BeforeFindings) != 1 || len(item.AfterFindings) != 1 {
+		len(item.Introduced) != 0 || len(item.Resolved) != 0 || len(item.StillReported) != 0 || len(item.BeforeFindings) != 1 || len(item.AfterFindings) != 1 {
 		t.Fatalf("unexpected identity conflict report: %+v", result)
 	}
 }
