@@ -1,5 +1,7 @@
 # Architecture proposal
 
+See the [online review flow](adr/0007-online-review-flow.md) and [OSV decision](adr/0008-osv-query-results.md) for the accepted design. The local detector details below describe the earlier proposal.
+
 ```mermaid
 flowchart LR
   G[HEAD and Git index] --> S[gitsnapshot]

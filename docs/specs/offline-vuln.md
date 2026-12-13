@@ -1,6 +1,6 @@
 # Offline vulnerability review slice
 
-This slice implements the staged declaration workflow with a trusted, local evidence import. The [specification index](README.md) lists the implemented contracts and MVP proposals.
+This slice implements the staged declaration workflow with a trusted, local evidence import. The implementation and tests are retained. [ADR 0007](../adr/0007-online-review-flow.md) places offline review outside the supported scope. The [specification index](README.md) lists the implemented contracts and MVP proposals.
 
 | Area | Decision for this slice |
 | --- | --- |

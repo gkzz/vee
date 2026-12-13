@@ -1,16 +1,16 @@
 # ADR 0007. Define the online review flow
 
-Status — Proposed, 2026-12-12.
+Status — Accepted, 2026-12-13.
 
 ## Context
 
-vee reviews staged Go dependency changes to help a developer decide whether to proceed with an upgrade. The current [offline review](../specs/offline-vuln.md) reads prepared evidence files. The proposed workflow moves evidence collection into the review invocation. Developers grant permission for external requests for the dependencies under review.
+vee reviews staged Go dependency changes to help a developer decide whether to proceed with an upgrade. The current [offline review](../specs/offline-vuln.md) reads prepared evidence files. The design moves evidence collection into the review invocation. Developers grant permission for external requests for the dependencies under review.
 
-## Proposal
+## Decision
 
-This proposal limits support to one online review workflow that collects evidence during the invocation. It excludes offline review for now because vee cannot yet guarantee the freshness and completeness of advisory data offline. The existing offline review implementation can remain in place.
+Support one online review workflow that collects evidence during the invocation. Offline review is outside the supported scope because vee cannot yet establish the freshness and completeness of advisory data offline. Keep the existing offline implementation and tests. CLI integration of the online workflow is pending.
 
-The [source comparison](../research/go-vulnerability-sources.md) found that neither candidate meets all current evidence requirements. [ADR 0008](0008-osv-query-results.md) proposes trusting OSV query completion for online reviews and comparing targets from one initial batch. OSV exposes no shared database revision.
+The [source comparison](../research/go-vulnerability-sources.md) found that neither candidate meets all current evidence requirements. [ADR 0008](0008-osv-query-results.md) adopts OSV for online vulnerability lookups and defines when targets from one initial batch can be compared. OSV exposes no shared database revision.
 
 Evidence evaluation records findings, coverage, and provenance. Blocking policy decides whether the staged changes can proceed. A failed or incomplete required vulnerability lookup, incomparable observations, or conflicting advisory identity produces UNKNOWN and blocks the review.
 
@@ -57,4 +57,4 @@ The report keeps available findings and failure reasons, including when a blocke
 
 The [live API study](../research/osv-api-coverage.md) and [prepared archive study](../research/prepared-go-advisories.md) used the same Go module versions. The API exposed page boundaries for each query. The scanner could silently miss findings when records were missing or unreadable, even when both lookups used the same archive.
 
-The comparison covers lookup failures, advisory freshness, reproducibility, operating costs and data exposure. Neither study established complete upstream ingestion. Adopting the online profile would require accepting this uncertainty and authorizing disclosure of public module coordinates.
+The comparison covers lookup failures, advisory freshness, reproducibility, operating costs and data exposure. Neither study established complete upstream ingestion. The online profile accepts this uncertainty and requires the caller to approve disclosure of public module coordinates.

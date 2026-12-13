@@ -1,10 +1,10 @@
 # Online OSV lookups for staged Go changes
 
-Status — Proposed.
+Status — Design accepted. The OSV API client is implemented. CLI integration and review comparison are pending.
 
-[ADR 0007](../adr/0007-online-review-flow.md) excludes offline review from the proposed supported scope. The [existing offline implementation](offline-vuln.md) remains unchanged.
+[ADR 0007](../adr/0007-online-review-flow.md) limits the supported design to online review. The [offline implementation](offline-vuln.md) and its tests are retained.
 
-[ADR 0007](../adr/0007-online-review-flow.md) defines the proposed review flow. [ADR 0008](../adr/0008-osv-query-results.md) explains why this profile would trust OSV for ingestion and matching. Only this profile would permit remote vulnerability queries and substitute a single initial batch for the pinned build and shared revision required by the [evidence contract](evidence.md#vulnerability-observations-and-comparisons).
+[ADR 0007](../adr/0007-online-review-flow.md) defines the review flow. [ADR 0008](../adr/0008-osv-query-results.md) delegates ingestion, matching and database maintenance to OSV. The [online evidence contract](evidence.md#online-osv-profile) uses one initial batch as the comparison boundary in place of a pinned build and shared database revision.
 
 ## Plan and authorize
 
@@ -16,11 +16,13 @@ Record excluded required sides as NotChecked with a reason. Query eligible sides
 
 ## Collect observations
 
-Send both eligible sides of each pair together in the initial `POST /v1/querybatch`. Record the snapshot, endpoint, API version, observation times, ordered targets, page status and original advisory IDs. Report the server build and database revision as unknown.
+See the [OSV API client contract](internal/osv/README.md) for the request and response handling used by the adapter.
+
+Send both eligible sides of each pair together in the initial `POST /v1/querybatch`. Record the snapshot, endpoint, API version, observation times, ordered targets, page status and original advisory IDs. Reject an initial batch with more than 1,000 queries before network access. Send each initial batch as a single request. Report the server build and database revision as unknown.
 
 Require HTTP 200 and a valid result array with one slot per submitted query. Map slots by position within that request. Reject ambiguous mappings for the entire response. When the mapping is intact, isolate invalid slots and keep valid siblings.
 
-Each slot must be a JSON object. If present, `vulns` must be an array of objects with nonempty string IDs, and `next_page_token` must be a string. Check these types before applying defaults for omitted fields.
+Each slot must be a JSON object. If present, `vulns` must be an array of objects with nonempty string IDs, and `next_page_token` must be a nonempty string. A valid slot with no `next_page_token` ends the lookup.
 
 Follow each continuation token with its original query. Carry the target mapping forward as the pending set shrinks. Bound request time, page count and response size. A repeated token for the same query, exhausted limit, malformed page or request failure leaves affected lookups incomplete. Preserve validated IDs from earlier pages and record the failure reason.
 
@@ -50,6 +52,7 @@ Use a recording fake transport. Assert request destinations, bodies, counts and 
 | All required targets private or unauthorized | No requests. Record exclusions and block, exit 3. |
 | Only After is authorized and public, Before is private | Send only After. Keep its findings. Comparison Unknown, exit 3. |
 | Before ends empty, After returns an ID on its second page | Continue only After in slot zero. Newly reported, exit 4. |
+| More than 1,000 eligible queries | Send no requests. Record the batch limit as incomplete, exit 3. |
 | Both sides end empty | Two complete lookups. Allow, exit 0. |
 | One slot for two inputs | Assign neither result. Both incomplete, exit 3. |
 | Before ends empty, After yields an ID then HTTP 429 or a repeated token | Keep Before complete and the After ID. After incomplete, exit 3. |
@@ -73,6 +76,7 @@ Assume HTTP 200, a correctly sized result array and a complete empty Before look
 | `{"vulns":"invalid"}` | Incomplete, exit 3. |
 | `{"vulns":[{"id":""}]}` | Incomplete, exit 3. |
 | `{"next_page_token":123}` | Incomplete, exit 3. |
+| `{"next_page_token":""}` | Incomplete, exit 3. |
 
 ## Run the Go example
 

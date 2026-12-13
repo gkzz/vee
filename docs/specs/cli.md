@@ -2,6 +2,8 @@
 
 Current commands and output are documented in the [offline vulnerability slice](offline-vuln.md), [Go requirements contract](go-requirements.md), [version metadata contract](version-metadata.md), [retraction evidence contract](retraction.md), and [release notes contract](release-notes.md). See [CLI dispatch](../../internal/cli/cli.go) and [report rendering](../../internal/review/report.go) for the implementation.
 
+The [accepted online review design](online-osv.md) is pending CLI integration. The invocation below describes the earlier proposal.
+
 ```sh
 vee review --staged
 vee review --staged --format json

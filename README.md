@@ -43,7 +43,7 @@ Review reads local Git data and local evidence. It runs no detector and performs
 
 The current CLI covers changed `require` versions in regular staged `go.mod` files, including additions and removals. Workspace changes and unsupported declaration contexts can block with an explicit reason. A decision applies to the reviewed declarations and imported findings. Resolved versions, transitive dependencies, vulnerable code reachability, and build results are outside this scope.
 
-The [roadmap](docs/roadmap.md) tracks release notes and provider integration. The [provider decision](docs/adr/0005-delegate-vulnerability-detection.md) records why a tested provider profile still needs to establish exact-target coverage. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), and [threat model](docs/threat-model.md) describe the broader design.
+The [online review decision](docs/adr/0007-online-review-flow.md) limits the supported design to online review. The existing offline CLI and tests are retained. The [OSV decision](docs/adr/0008-osv-query-results.md) defines the provider boundary. The OSV client is implemented and the [roadmap](docs/roadmap.md) tracks CLI integration. The [MVP proposal](docs/specs/mvp.md), [architecture](docs/architecture.md), and [threat model](docs/threat-model.md) describe the broader design.
 
 See the [contribution guide](CONTRIBUTING.md) for commit messages and pull requests. The [documentation index](docs/README.md) lists development guides and design references.
 

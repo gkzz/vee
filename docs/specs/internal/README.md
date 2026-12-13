@@ -10,5 +10,6 @@ For code in `internal/<package>/`, start at `docs/specs/internal/<package>/READM
 | [`staged`](../../../internal/staged) | [Git snapshots and staged declarations](staged/README.md) |
 | [`github`](../../../internal/github) | [GitHub repository metadata client](github/README.md) |
 | [`githubrepo`](../../../internal/githubrepo) | [GitHub repository identifiers](githubrepo/README.md) |
+| [`osv`](../../../internal/osv) | [OSV API client](osv/README.md) |
 
 [`internal/testutil`](../../../internal/testutil/fakegh.go) supplies the fake `gh` process for the [GitHub client tests](github/README.md). See the [testing strategy](../../testing.md#verification-levels) for the scope of adapter checks.

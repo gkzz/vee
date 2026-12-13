@@ -2,20 +2,24 @@
 
 The current [offline vulnerability slice](offline-vuln.md) uses [local Git reads](../../internal/staged/git.go) and [prepared evidence files](../../internal/evidence).
 
-Default to local Git objects and local evidence. Make authorization explicit at invocation and scoped to destination and data. A repository file cannot grant permission for egress or external execution. Offline operations have no online fallback.
+Default to local Git objects and local evidence. The [online OSV design](online-osv.md) uses invocation-scoped authorization for vulnerability queries. Online CLI integration is pending. Make authorization explicit at invocation and scoped to destination and data. A repository file cannot grant permission for egress or external execution. Offline operations have no online fallback.
 
 | Component | MVP pathway |
 | --- | --- |
 | Git | Read local objects with lazy fetch disabled. Missing objects are errors. |
 | Go Module Proxy | Use the explicit [Go requirements](go-requirements.md#acquisition-and-acceptance), [version metadata](version-metadata.md#acquisition), or [retraction evidence](retraction.md) command for authorized public module coordinates. Retraction acquisition reads a module's version list and selected source `.mod`. Review reads the resulting files locally. |
 | Go toolchain | Read opted-in local cache metadata for enrichment. A detector that invokes Go needs a separate validated execution profile before it can be supported. |
-| Vulnerability detector | Pinned local provider with immutable local data and a validated offline execution profile. No downloads during review. |
+| Vulnerability lookup | Use the [online OSV profile](#online-osv-requests) for authorized exact targets. The retained offline review reads prepared local evidence. |
 | GitHub API | Direct HTTPS to `api.github.com` for explicitly authorized public repositories. The internal client supports repository metadata. Release acquisition is planned. |
 | Bomly and other tools | No invocation during the MVP. |
 
-Version metadata acquisition is a separate, explicit request to the Go Module Proxy. Its `.info` timestamp represents version creation according to the Proxy protocol. The Proxy may change the observation. The checksum database does not authenticate `.info` content. Review remains local, read-only, and offline.
+Version metadata acquisition is a separate, explicit request to the Go Module Proxy. Its `.info` timestamp represents version creation according to the Proxy protocol. The Proxy may change the observation. The checksum database does not authenticate `.info` content. The current review command reads the acquired evidence locally.
 
-Retraction acquisition is also explicit. It fetches the complete `@v/list`, then the selected source version's `.mod` file. Both requests use the same module allowlist, `GOPRIVATE` exclusion, HTTPS transport, response limits, request timeouts and network deadline as other Go Module Proxy acquisition. The shared limit counts each HTTP request, including both requests for a module. Review makes no network requests. The version list can change after observation, so a negative result describes only that observation time. The Proxy content is not authenticated by the checksum database. See the [retraction evidence contract](retraction.md).
+Retraction acquisition is also explicit. It fetches the complete `@v/list`, then the selected source version's `.mod` file. Both requests use the same module allowlist, `GOPRIVATE` exclusion, HTTPS transport, response limits, request timeouts and network deadline as other Go Module Proxy acquisition. The shared limit counts each HTTP request, including both requests for a module. The current review command makes no network requests. The version list can change after observation, so a negative result describes only that observation time. The Proxy content is not authenticated by the checksum database. See the [retraction evidence contract](retraction.md).
+
+## Online OSV requests
+
+For online vulnerability lookups, require explicit approval at invocation for HTTPS to `api.osv.dev` and for each public module and version. That approval also covers advisory IDs needed for comparison. Exclude private modules, including `GOPRIVATE` matches. Keep staged files, private coordinates and credentials local. Repository files cannot grant access. The [OSV client contract](internal/osv/README.md) defines request limits and redirect handling. See [ADR 0008](../adr/0008-osv-query-results.md) for the trust boundary.
 
 ## GitHub repository lookup
 
@@ -46,6 +50,8 @@ The client checks repository identity with `GetRepository`, then builds `/repos/
 Do not send module paths, staged bytes, Git references, or credentials in API requests. Evidence records acquisition provenance and distinguishes completed listings from bounded or failed partial listings. Missing GitHub Releases do not establish that a version has no changes. Release bodies remain untrusted text. See the [release notes contract](release-notes.md).
 
 ## Manual scanner preparation
+
+The scanner preparation and isolation sections below describe the earlier local detector proposal.
 
 Document how to get and verify the pinned detector and prepare its DB and any other required inputs outside review. Record DB origin, revision, digest, acquisition time and provider compatibility. Verify the expected layout and integrity before use. These checks establish local input integrity. Upstream advisory accuracy and completeness remain separate. Promote immutable DB revisions atomically and let each invocation pin one revision. vee does not provide a preparation or update command in the MVP. Allow prepositioned release and Go metadata bundles keyed by exact version and mapping identity. Enforce size and age limits, restrictive permissions and atomic updates. Missing or expired entries surface as coverage/freshness issues.
 
