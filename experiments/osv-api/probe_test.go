@@ -25,6 +25,7 @@ type observation struct {
 // probe models ordered batch slots and pagination in memory.
 func probe(targets []query, private string, send func([]query) (int, []result)) []observation {
 	out := make([]observation, len(targets))
+	seen := make([]map[string]bool, len(targets))
 	var pending []int
 	for i, target := range targets {
 		if module.MatchPrefixPatterns(private, target.path) {
@@ -57,6 +58,13 @@ func probe(targets []query, private string, send func([]query) (int, []result)) 
 				out[i].state = "terminal"
 				continue
 			}
+			if seen[i][r.next] {
+				continue // Keep this target incomplete and let other queries advance.
+			}
+			if seen[i] == nil {
+				seen[i] = make(map[string]bool)
+			}
+			seen[i][r.next] = true
 			targets[i].token = r.next
 			following = append(following, i)
 		}
@@ -118,6 +126,8 @@ func TestBatchCoverage(t *testing.T) {
 	}{
 		{"pages", []exchange{start, {next1, 200, []result{last}}}, ab, empty},
 		{"second_only", []exchange{{initial, 200, []result{{}, first}}, {next2, 200, []result{last}}}, empty, ab},
+		{"repeated_token", []exchange{start, {next1, 200, []result{{next: "next"}}}}, observation{"incomplete", first.ids}, empty},
+		{"shared_token", []exchange{{initial, 200, []result{first, first}}, {[]query{next1[0], next2[0]}, 200, []result{last, last}}}, ab, ab},
 		{"distinct_tokens", []exchange{split, {both, 200, []result{last, {}}}}, b, empty},
 		{"second_outlasts_first", []exchange{split, second, {next2, 200, []result{last}}}, b, ab},
 		{"page_limit", []exchange{split, second, {next2, 200, []result{{last.ids, "more"}}}}, b, observation{"incomplete", ab.ids}},

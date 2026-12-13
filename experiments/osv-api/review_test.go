@@ -2,10 +2,11 @@ package osvapi
 
 import "testing"
 
-// One staged upgrade, one synthetic advisory, and two preauthorized public targets.
+// One staged upgrade, synthetic advisory IDs, and two preauthorized public targets.
 func TestReviewDemo(t *testing.T) {
 	const path = "example.org/demo"
-	finding := result{ids: []string{"DEMO-1"}}
+	ids := func(values ...string) result { return result{ids: values} }
+	finding := ids("A")
 	before := query{path, "v1.0.0", ""}
 	after := query{path, "v1.1.0", ""}
 	initial := []query{before, after}
@@ -20,6 +21,15 @@ func TestReviewDemo(t *testing.T) {
 	}{
 		{"empty", []exchange{{initial, 200, []result{{}, {}}}}, "ALLOW: no findings", 0},
 		{"still_reported", []exchange{{initial, 200, []result{finding, finding}}}, "ALLOW: still reported", 0},
+		{"added", []exchange{{initial, 200, []result{finding, ids("A", "B")}}}, "BLOCK: newly reported", 4},
+		{"replaced", []exchange{{initial, 200, []result{finding, ids("B")}}}, "BLOCK: newly reported", 4},
+		{"subset", []exchange{{initial, 200, []result{ids("A", "B"), finding}}}, "ALLOW: still reported", 0},
+		{"overlap", []exchange{{initial, 200, []result{ids("A", "B"), ids("B", "C")}}}, "BLOCK: newly reported", 4},
+		{"duplicate", []exchange{{initial, 200, []result{finding, ids("A", "A")}}}, "ALLOW: still reported", 0},
+		{"repeated_token", []exchange{
+			{initial, 200, []result{{}, {ids: finding.ids, next: "after2"}}},
+			{[]query{after2}, 200, []result{{next: "after2"}}},
+		}, "BLOCK: unknown", 3},
 		{"no_longer_reported", []exchange{{initial, 200, []result{finding, {}}}}, "ALLOW: no longer reported", 0},
 		{"new_on_page_two", []exchange{
 			{initial, 200, []result{{}, {next: "after2"}}},
@@ -51,11 +61,19 @@ func TestReviewDemo(t *testing.T) {
 }
 
 func decide(before, after observation) (string, int) {
-	switch {
-	case before.state != "terminal" || after.state != "terminal":
+	if before.state != "terminal" || after.state != "terminal" {
 		return "BLOCK: unknown", 3
-	case len(before.ids) == 0 && len(after.ids) > 0:
-		return "BLOCK: newly reported", 4
+	}
+	known := make(map[string]bool, len(before.ids))
+	for _, id := range before.ids {
+		known[id] = true
+	}
+	for _, id := range after.ids {
+		if !known[id] {
+			return "BLOCK: newly reported", 4
+		}
+	}
+	switch {
 	case len(after.ids) > 0:
 		return "ALLOW: still reported", 0
 	case len(before.ids) > 0:
