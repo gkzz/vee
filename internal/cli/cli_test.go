@@ -65,9 +65,10 @@ func TestParseOnlineOSVOptions(t *testing.T) {
 }
 
 type fakeOnlineOSVClient struct {
-	batches [][]osv.Target
-	ids     []string
-	onBatch func()
+	batches     [][]osv.Target
+	idsByTarget map[osv.Target][]string
+	ids         []string
+	onBatch     func()
 }
 
 func (client *fakeOnlineOSVClient) QueryBatch(_ context.Context, targets []osv.Target) osv.Batch {
@@ -77,7 +78,11 @@ func (client *fakeOnlineOSVClient) QueryBatch(_ context.Context, targets []osv.T
 	}
 	result := osv.Batch{Lookups: make([]osv.Lookup, len(targets))}
 	for i, target := range targets {
-		result.Lookups[i] = osv.Lookup{Target: target, Complete: true, IDs: append([]string(nil), client.ids...), Pages: 1}
+		ids := client.ids
+		if client.idsByTarget != nil {
+			ids = client.idsByTarget[target]
+		}
+		result.Lookups[i] = osv.Lookup{Target: target, Complete: true, IDs: slices.Clone(ids), Pages: 1}
 	}
 	return result
 }
@@ -196,6 +201,32 @@ func TestOnlineOSVCLIUsesExplicitAuthorization(t *testing.T) {
 }
 
 func TestOnlineOSVSharedQueryAcrossManifests(t *testing.T) {
+	reviewSharedOSVTarget(t, &fakeOnlineOSVClient{}, 0)
+}
+
+func TestOnlineOSVSharedTargetHasIndependentResults(t *testing.T) {
+	client := &fakeOnlineOSVClient{idsByTarget: map[osv.Target][]string{
+		{Module: "example.org/lib", Version: "v1.1.0"}: {"OSV-A"},
+		{Module: "example.org/lib", Version: "v1.2.0"}: {"OSV-A"},
+	}}
+	report := reviewSharedOSVTarget(t, client, 4)
+	root, service := report.Changes[0], report.Changes[1]
+	if root.Path != "go.mod" || root.Result != "PASS" || len(root.Introduced) != 0 ||
+		len(root.StillReported) != 1 || root.StillReported[0].ID != "OSV-A" {
+		t.Fatalf("expected a persistent advisory in the root module: %+v", root)
+	}
+	if service.Path != "service/go.mod" || service.Result != "FAIL" || len(service.StillReported) != 0 ||
+		len(service.Introduced) != 1 || service.Introduced[0].ID != "OSV-A" {
+		t.Fatalf("expected a new advisory in the service module: %+v", service)
+	}
+	if report.Decision != "BLOCK" || len(report.Recovery) != 1 || report.Recovery[0].ChangeIndex == nil ||
+		*report.Recovery[0].ChangeIndex != 1 || report.Recovery[0].Side != "after" || report.Recovery[0].Reason != "advisory_newly_reported" {
+		t.Fatalf("expected only the service module to block: %s, %+v", report.Decision, report.Recovery)
+	}
+}
+
+func reviewSharedOSVTarget(t *testing.T, client *fakeOnlineOSVClient, wantStatus int) review.Report {
+	t.Helper()
 	testRepository(t)
 	t.Setenv("GOPRIVATE", "")
 	const service = "module example.org/service\n\nrequire example.org/lib "
@@ -205,7 +236,6 @@ func TestOnlineOSVSharedQueryAcrossManifests(t *testing.T) {
 		"go.mod":         "module example.org/project\n\ngo 1.27\n\nrequire example.org/lib v1.2.0\n",
 		"service/go.mod": service + "v1.2.0\n",
 	})
-	client := &fakeOnlineOSVClient{}
 	args := []string{"review", "--staged", "--allow-osv", "--format", "json"}
 	for _, v := range []string{"v1.0.0", "v1.1.0", "v1.2.0"} {
 		args = append(args, "--allow-osv-target", "example.org/lib@"+v)
@@ -221,7 +251,7 @@ func TestOnlineOSVSharedQueryAcrossManifests(t *testing.T) {
 		{Module: "example.org/lib", Version: "v1.2.0"},
 		{Module: "example.org/lib", Version: "v1.0.0"},
 	}
-	if status != 0 || len(client.batches) != 1 || !slices.Equal(client.batches[0], want) ||
+	if status != wantStatus || len(client.batches) != 1 || !slices.Equal(client.batches[0], want) ||
 		report.OnlineOSV == nil || !slices.Equal(report.OnlineOSV.Targets, want) || len(report.Changes) != 2 {
 		t.Fatalf("exit %d, batches %v, report %s", status, client.batches, output.String())
 	}
@@ -232,6 +262,7 @@ func TestOnlineOSVSharedQueryAcrossManifests(t *testing.T) {
 			t.Fatalf("wrong query positions for %s: %s", change.Path, output.String())
 		}
 	}
+	return report
 }
 
 func TestOnlineOSVQueriesSupportedSideOfUnsupportedVersionChange(t *testing.T) {
