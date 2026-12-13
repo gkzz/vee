@@ -75,10 +75,12 @@ exit "$status"
 	}
 	for _, name := range []string{"retry", "advisory", "unrelated", "deletion"} {
 		t.Run(name, func(t *testing.T) {
-			testRepository(t)
+			initTestRepository(t)
+			const manifest = "module example.org/project\n\ngo 1.27\n\nrequire example.org/lib "
+			stageManifests(t, map[string]string{"go.mod": manifest + "v1.1.0\n"})
 			writeFile(t, "notes", []byte("baseline\n"))
 			testGit(t, "add", "notes")
-			testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "tracked notes")
+			testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline at v1.1.0")
 			writeFile(t, "notes", []byte("unstaged edit\n"))
 			t.Setenv("VEE_TEST_ADVISORY", "0")
 			switch name {
@@ -88,7 +90,7 @@ exit "$status"
 			case "deletion":
 				testGit(t, "rm", "go.mod")
 			default:
-				stageManifests(t, map[string]string{"go.mod": "module example.org/project\n\ngo 1.27\n\nrequire example.org/lib v1.2.0\n"})
+				stageManifests(t, map[string]string{"go.mod": manifest + "v1.2.0\n"})
 				writeFile(t, "go.mod", []byte("unstaged manifest\n"))
 			}
 			const before, after = "example.org/lib@v1.1.0", "example.org/lib@v1.2.0"
@@ -148,8 +150,8 @@ func attemptCommit(t *testing.T, hooks, approval string, status int, want string
 			t.Fatalf("expected staged commit: %v %s", err, output)
 		}
 	} else {
-		if cmd.ProcessState.ExitCode() <= 0 || git("rev-parse", "HEAD") != head || git("write-tree") != tree || !strings.Contains(output, "BLOCK") {
-			t.Fatalf("expected blocked commit with unchanged HEAD and index: %v %s", err, output)
+		if cmd.ProcessState.ExitCode() != 1 || git("rev-parse", "HEAD") != head || git("write-tree") != tree || !strings.Contains(output, "BLOCK") {
+			t.Fatalf("expected Git exit 1 with unchanged HEAD and index: %v %s", err, output)
 		}
 	}
 	if git("diff", "--no-ext-diff", "--no-textconv", "--binary") != edits {
