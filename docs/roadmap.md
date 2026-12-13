@@ -66,9 +66,21 @@ These phases record the earlier offline plan. [ADR 0007](adr/0007-online-review-
 
 - The [online review](specs/online-osv.md) uses the OSV client with invocation authorization, private module filtering, and advisory comparison.
 - All five [CLI integration cases](testing.md#live-osv-review) passed on 2026-12-13, both before (`f505a8d`) and after (`5037043`) adding the Git environment checks. Three cases queried OSV for public protobuf and JWT versions. Two checked authorization and private module exclusions locally.
+
+#### Staged review results
+
+The [staged review milestone](https://github.com/gkzz/vee/issues/38) covers the steps a developer can take before committing.
+
+- [Recovery guidance](https://github.com/gkzz/vee/pull/45) explains how to clear a block. The [review checklist](https://github.com/gkzz/vee/pull/47) links suggested checks to each declaration’s evidence, even when the review allows the change. [Failed OSV detail lookups](https://github.com/gkzz/vee/pull/48) identify the advisory and the cause.
+- In the [real-project trials](https://github.com/gkzz/vee/issues/40#issuecomment-7668482275), approving the target resolved the GitHub CLI block. All 22 changed OpenTelemetry Go manifests contained local `replace` directives, so vee blocked the review before sending any HTTP requests. Only a modified control showed a reduction from 44 queries to two.
+- In the [pre-commit test](testing.md#pre-commit-verification), Git rejected commits with missing approval or a new advisory. Both attempts preserved HEAD, staged content and unstaged edits. Approving both versions let the same staged update commit. The test used a fake OSV client.
+
+#### Limits and next steps
+
+- A [noninteractive hook](testing.md#developer-controlled-hook) cannot prompt for approval. A GUI may hide the report or omit environment variables. Review the coordinates in a terminal before retrying.
+- Find a multi-module update that qualifies without fixture changes. The [query counts](https://github.com/gkzz/vee/pull/46) do not establish a speedup. Defer cross-review caching and automatic batch splitting until measurements justify them.
+- Defer grouping repeated recovery messages until each declaration’s evidence and outcome remain visible.
 - Define configurable policies for independent review checks.
-- Improve recovery guidance and test pre-commit integration.
-- Test the workflow in real Go projects.
 
 ## Engineering backlog
 
