@@ -25,6 +25,7 @@ var (
 	ErrResponseTooLarge = errors.New("OSV response exceeds size limit")
 	ErrTransport        = errors.New("OSV request failed")
 	ErrRepeatedToken    = errors.New("OSV continuation token repeated")
+	ErrBatchLimit       = errors.New("OSV batch exceeds query limit")
 	ErrPageLimit        = errors.New("OSV batch reached page limit")
 )
 

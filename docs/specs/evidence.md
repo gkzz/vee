@@ -2,21 +2,23 @@
 
 The [evidence package](../../internal/evidence) reads [local vulnerability observations](offline-vuln.md#evidence-format) and [Go requirement evidence](go-requirements.md#local-input).
 
+The accepted [online OSV profile](online-osv.md) defines the supported review design. The pinned scanner and shared database rules below apply to the earlier offline design.
+
 ## Coverage and provenance
 
-Coverage is independent of findings. Complete means every expected item within the stated scope was covered. Partial retains usable results alongside omissions. Failed means collection was attempted but produced no usable result for that scope. NotChecked records an explicit skip or missing prerequisite. Record the subject and snapshot identity. Record the provider and its version. Include the source or dataset identity and retrieval time. Record coverage and its reason. Track freshness separately and show the observation date. Preserve concrete causes such as `database_missing`, `version_unmapped`, `scan_timeout`, and `package_not_reported`.
+Coverage is independent of findings. Complete means every expected item within the stated scope was covered. Partial retains usable results alongside omissions. Failed means collection was attempted but produced no usable result for that scope. NotChecked records an explicit skip or missing prerequisite. Record the subject and snapshot identity. Record the provider and retrieval time. Record the provider version and source or dataset identity when the profile exposes them. Record coverage and its reason. Track freshness separately and show the observation date. Preserve concrete causes such as `database_missing`, `version_unmapped`, `scan_timeout`, and `package_not_reported`.
 
 ## Required checks and provider planning
 
 The review derives requirements from the [captured declaration changes](mvp.md#scope) before selecting or initializing a provider. Require comparable vulnerability evidence on both sides when a declaration or its effective target changes. Require the same evidence for potentially affected targets when their resolution changes. Record a side as absent if the evidence proves absence within the correlated declaration scope. That side satisfies the comparison prerequisite without a scan. Checksum-only, annotation-only and toolchain-only changes with unchanged vulnerability targets require no scan. vee derives requirements from declarations. Transitive findings and reachability are outside the MVP review scope.
 
-An eligible target is a present, exact module/version that the validated provider contract can represent. Plan all eligible required sides, even if the other side cannot be checked. A completed scan establishes coverage only for the scope supported by the pinned contract. Preserve coverage and findings independently. Keep reasons for local replacements and workspace-local modules. Also keep reasons for unresolved workspace or manifest correspondence. Record unsupported coordinates and explicit exclusions. Any of these states leaves a required side uncovered and blocks the default policy. This applies even with an empty execution plan. Repository configuration cannot waive coverage. The MVP has no user exclusion or policy override. A side proved absent and an input outside the stated review scope need no scan. An unchanged target needs no scan by itself.
+An eligible target is a present, exact module/version that the validated provider contract can represent. Plan all eligible required sides, even if the other side cannot be checked. A completed scan establishes coverage only for the scope supported by the provider contract. Preserve coverage and findings independently. Keep reasons for local replacements and workspace-local modules. Also keep reasons for unresolved workspace or manifest correspondence. Record unsupported coordinates and explicit exclusions. Any of these states leaves a required side uncovered and blocks the default policy. This applies even with an empty execution plan. Repository configuration cannot waive coverage. The MVP has no user exclusion or policy override. A side proved absent and an input outside the stated review scope need no scan. An unchanged target needs no scan by itself.
 
 A required comparison needs established correspondence and compatible scan context. Advisory identity must also be unambiguous where relevant. If any of these prerequisites fails, record Unknown and block even if the underlying scans completed. A complete comparable pair with no advisory candidates satisfies the comparison. An Unknown outside a required comparison carries no policy implication. See [exit rules](cli.md#default-policy-and-exit-status).
 
 ## Vulnerability observations and comparisons
 
-Use one established detector to determine advisory applicability. vee validates the supported input and execution profile, then records what the detector reported. Record provider and version, detection mode, immutable database identity, snapshot identity, scope, target identity when available, coverage, limitations and execution status.
+Use one established provider to determine advisory applicability. For the pinned local scanner design, use the following collection and comparison rules. vee validates the supported input and execution profile, then records what the detector reported. Record provider and version, detection mode, immutable database identity, snapshot identity, scope, target identity when available, coverage, limitations and execution status.
 
 | Situation | Observation |
 | --- | --- |
@@ -45,6 +47,12 @@ A comparison says what the provider reported. It makes no claim about when a vul
 Use one read-only DB revision per review. Record its digest and acquisition time, and record the source update time separately when available. Older and undated revisions remain usable if the identity and other required checks hold. Show that newer advisories may be missing. See [manual preparation](network-policy.md#manual-scanner-preparation).
 
 Bound time, input and output sizes. Accept complete validated records only where the protocol preserves their identity and provenance. A malformed or truncated result cannot establish completion. Keep trustworthy observations from completed records or the other side, including on cancellation when a report can still be emitted.
+
+### Online OSV profile
+
+[ADR 0008](../adr/0008-osv-query-results.md) defines the exception to the pinned provider and immutable database requirements. Record the endpoint, API version, observation times, scope, targets, coverage and returned advisory IDs. Record the server build and database revision as unknown.
+
+Two present sides must have complete observations from the same review and initial batch. A side proven absent needs no lookup. Keep the existing correspondence and identity requirements. Incomplete lookups preserve validated findings and cannot establish that an advisory was absent. The [online OSV specification](online-osv.md) defines completion, identity checks and the wording of a complete empty result.
 
 ## Scanner adoption gate
 

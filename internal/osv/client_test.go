@@ -40,6 +40,59 @@ func response(status int, body string) (*http.Response, error) {
 	}, nil
 }
 
+func TestQueryBatchRequestLimit(t *testing.T) {
+	const limit = 1000
+	targets := make([]Target, limit+1)
+	for i := range targets {
+		targets[i] = Target{"example.org/mod", fmt.Sprintf("v1.0.%d", i)}
+	}
+	t.Run("at limit", func(t *testing.T) {
+		requests := 0
+		c := testClient(t, func(r *http.Request) (*http.Response, error) {
+			requests++
+			var body struct {
+				Queries []batchQuery
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if len(body.Queries) != limit {
+				t.Fatalf("got %d queries, want %d", len(body.Queries), limit)
+			}
+			for i, q := range body.Queries {
+				if q.Package.Name != targets[i].Module || q.Version != targets[i].Version {
+					t.Fatalf("query %d = %+v, target = %+v", i, q, targets[i])
+				}
+			}
+			return response(200, `{"results":[`+strings.Repeat("{},", limit-1)+`{}]}`)
+		})
+		got := c.QueryBatch(context.Background(), targets[:limit])
+		if requests != 1 || len(got.Lookups) != limit {
+			t.Fatalf("requests = %d, lookups = %d", requests, len(got.Lookups))
+		}
+		for i, lookup := range got.Lookups {
+			if lookup.Target != targets[i] || !lookup.Complete || lookup.Err != nil || lookup.Pages != 1 {
+				t.Fatalf("lookup %d = %+v", i, lookup)
+			}
+		}
+	})
+	t.Run("over limit", func(t *testing.T) {
+		c := testClient(t, func(*http.Request) (*http.Response, error) {
+			t.Fatal("oversized batch sent an HTTP request")
+			return nil, nil
+		})
+		got := c.QueryBatch(context.Background(), targets)
+		if len(got.Lookups) != len(targets) || !got.StartedAt.IsZero() || !got.FinishedAt.IsZero() {
+			t.Fatalf("lookups = %d, started = %v, finished = %v", len(got.Lookups), got.StartedAt, got.FinishedAt)
+		}
+		for i, lookup := range got.Lookups {
+			if lookup.Target != targets[i] || lookup.Complete || lookup.Pages != 0 || !errors.Is(lookup.Err, ErrBatchLimit) {
+				t.Fatalf("lookup %d = %+v", i, lookup)
+			}
+		}
+	})
+}
+
 func TestQueryBatchContinuesInInputOrder(t *testing.T) {
 	targets := []Target{{"example.org/mod", "v1.0.0"}, {"example.org/mod", "v1.0.1"}, {"example.org/lib", "v1.0.1"}}
 	pages := []struct{ request, response string }{
@@ -140,6 +193,80 @@ func TestQueryBatchRetainsIDsOnFailure(t *testing.T) {
 			if count != 2 || !got[0].Complete || got[1].Complete || got[1].Pages != 1 ||
 				!slices.Equal(got[1].IDs, []string{"OSV-A"}) || !errors.Is(got[1].Err, tc.want) {
 				t.Fatalf("sent %d requests, lookups = %+v", count, got)
+			}
+		})
+	}
+}
+
+type readFunc func([]byte) (int, error)
+
+func (f readFunc) Read(p []byte) (int, error) { return f(p) }
+
+type closeFuncBody struct {
+	io.Reader
+	close func()
+}
+
+func (b closeFuncBody) Close() error {
+	b.close()
+	return nil
+}
+
+func TestQueryBatchCancellationRetainsObservations(t *testing.T) {
+	targets := []Target{{"example.org/mod", "v1.0.0"}, {"example.org/mod", "v1.0.1"}}
+	for _, tc := range []struct {
+		name             string
+		cancelAfterFirst bool
+		readBody         bool
+		wantRequests     int
+	}{
+		{name: "after the first page", cancelAfterFirst: true, wantRequests: 1},
+		{name: "during continuation request", wantRequests: 2},
+		{name: "while reading continuation body", readBody: true, wantRequests: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			requests := 0
+			bodyClosed := false
+			c := testClient(t, func(r *http.Request) (*http.Response, error) {
+				requests++
+				if requests > tc.wantRequests {
+					t.Fatal("unexpected request after cancellation")
+				}
+				if requests == 1 {
+					res, _ := response(200, `{"results":[{"vulns":[{"id":"OSV-before"}]},{"vulns":[{"id":"OSV-after"}],"next_page_token":"next"}]}`)
+					if tc.cancelAfterFirst {
+						res.Body = closeFuncBody{Reader: res.Body, close: cancel}
+					}
+					return res, nil
+				}
+				if tc.readBody {
+					res, _ := response(200, "")
+					res.Body = closeFuncBody{
+						Reader: io.MultiReader(
+							strings.NewReader(`{"results":[{"vulns":[{"id":"OSV-unread"}]}`),
+							readFunc(func([]byte) (int, error) {
+								cancel()
+								return 0, r.Context().Err()
+							}),
+						),
+						close: func() { bodyClosed = true },
+					}
+					return res, nil
+				}
+				cancel()
+				return nil, r.Context().Err()
+			})
+			got := c.QueryBatch(ctx, targets).Lookups
+			if requests != tc.wantRequests || (tc.readBody && !bodyClosed) {
+				t.Fatalf("requests = %d, continuation body closed = %v", requests, bodyClosed)
+			}
+			if !got[0].Complete || got[0].Err != nil || got[0].Pages != 1 || !slices.Equal(got[0].IDs, []string{"OSV-before"}) {
+				t.Fatalf("completed lookup = %+v", got[0])
+			}
+			if got[1].Complete || !errors.Is(got[1].Err, context.Canceled) || got[1].Pages != 1 || !slices.Equal(got[1].IDs, []string{"OSV-after"}) {
+				t.Fatalf("incomplete lookup = %+v", got[1])
 			}
 		})
 	}

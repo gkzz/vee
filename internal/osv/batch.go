@@ -10,8 +10,10 @@ import (
 )
 
 const (
-	maxBatchPages = 10
-	batchTimeout  = 30 * time.Second
+	// MaxBatchQueries is the upstream query limit for a single OSV request.
+	MaxBatchQueries = 1000
+	maxBatchPages   = 10
+	batchTimeout    = 30 * time.Second
 )
 
 type goPackage struct {
@@ -35,6 +37,12 @@ type pendingQuery struct {
 // The caller approves the destination and every target, and excludes private modules.
 func (c *Client) QueryBatch(ctx context.Context, targets []Target) Batch {
 	batch := Batch{Lookups: make([]Lookup, len(targets))}
+	if len(targets) > MaxBatchQueries {
+		for i, target := range targets {
+			batch.Lookups[i] = Lookup{Target: target, Err: ErrBatchLimit}
+		}
+		return batch
+	}
 	pending := make([]pendingQuery, len(targets))
 	valid := true
 	for i, target := range targets {

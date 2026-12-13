@@ -54,7 +54,9 @@ Implemented and verified for supported same-module stable upgrades.
 - Report partial listings, absent matching Releases, missing bodies, unmapped repositories, and unsupported changes distinctly.
 - Check the [release notes contract](specs/release-notes.md) and package tests for verification details.
 
-### Phase 4 — Vulnerability evidence integration
+### Phase 4 — Local vulnerability evidence experiments
+
+These phases record the earlier offline plan. [ADR 0007](adr/0007-online-review-flow.md) limits the supported design to online review.
 
 - Phase 4a verifies an established detector against the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate). The [OSV-Scanner v2.7.1 experiment](research/osv-scanner-v2.7.1-profile.md) reproduced gaps in proving completed lookups. The [Grype v0.122.1 experiment](research/grype-provider-profile.md) found that a Go lookup can exit successfully after a DB record error. Phase 4a remains open. Revisit the provider completion and error contract before starting Phase 4b.
 - Phase 4b builds a reproducible evidence producer after a provider passes the gate. Preserve exact-target coverage, provenance, and dataset freshness.
@@ -62,8 +64,8 @@ Implemented and verified for supported same-module stable upgrades.
 
 ### Phase 5 — Upgrade review policy
 
-- Review the [proposed online review flow](adr/0007-online-review-flow.md).
-- Review the [OSV API proposal](adr/0008-osv-query-results.md) against the [source comparison](research/go-vulnerability-sources.md). Decide whether to accept the limits on freshness and reproducibility for online reviews.
+- Integrate the [OSV client](specs/internal/osv/README.md) into the [accepted online review flow](adr/0007-online-review-flow.md). Add invocation authorization and private module filtering.
+- Add advisory identity checks, comparison, reporting and CLI verification under the [OSV decision](adr/0008-osv-query-results.md).
 - Define configurable policies for independent review checks.
 - Improve recovery guidance and test pre-commit integration.
 - Test the workflow in real Go projects.
