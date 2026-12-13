@@ -174,7 +174,7 @@ func TestCompareOSVUsesDifferentialAliasesBeforeSharedDetails(t *testing.T) {
 	if reason != "" || len(introduced) != 0 || len(resolved) != 0 || !reflect.DeepEqual(idsOf(still), []string{"GO-A", "GHSA-C"}) {
 		t.Fatalf("introduced=%v resolved=%v still=%v reason=%q", idsOf(introduced), idsOf(resolved), idsOf(still), reason)
 	}
-	if !reflect.DeepEqual(calls, []string{"GO-B", "GHSA-C"}) {
+	if !reflect.DeepEqual(calls, []string{"GHSA-C", "GO-B"}) {
 		t.Fatalf("detail lookup order = %v", calls)
 	}
 }
@@ -202,8 +202,54 @@ func TestCompareOSVCanResolveRemainingDifferenceAfterSharedDetailFailure(t *test
 	if reason != "" || len(introduced) != 0 || len(resolved) != 0 || !reflect.DeepEqual(idsOf(still), []string{"GO-A", "OSV-X"}) {
 		t.Fatalf("introduced=%v resolved=%v still=%v reason=%q", idsOf(introduced), idsOf(resolved), idsOf(still), reason)
 	}
-	if !reflect.DeepEqual(calls, []string{"GO-B", "GHSA-C", "GO-A", "OSV-X"}) {
+	if !reflect.DeepEqual(calls, []string{"GHSA-C", "GO-B", "GO-A", "OSV-X"}) {
 		t.Fatalf("detail lookup order = %v", calls)
+	}
+}
+
+func TestCompareOSVIgnoresUnrelatedSharedIdentityConflictRegardlessOfOrder(t *testing.T) {
+	tests := []struct {
+		name          string
+		before, after []evidence.Finding
+		wantStill     []string
+	}{
+		{
+			name:      "A before X",
+			before:    []evidence.Finding{{ID: "GO-A"}, {ID: "OSV-X"}, {ID: "OSV-B"}},
+			after:     []evidence.Finding{{ID: "GO-A"}, {ID: "OSV-X"}, {ID: "OSV-C"}},
+			wantStill: []string{"GO-A", "OSV-X"},
+		},
+		{
+			name:      "X before A",
+			before:    []evidence.Finding{{ID: "OSV-B"}, {ID: "OSV-X"}, {ID: "GO-A"}},
+			after:     []evidence.Finding{{ID: "OSV-C"}, {ID: "OSV-X"}, {ID: "GO-A"}},
+			wantStill: []string{"OSV-C", "GO-A"},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			introduced, resolved, still, reason := compareOSV(tc.before, tc.after, func(id string) (osv.Advisory, error) {
+				calls = append(calls, id)
+				switch id {
+				case "GO-A":
+					return osv.Advisory{ID: id, Aliases: []string{"GO-Z"}}, nil
+				case "OSV-X":
+					return osv.Advisory{ID: id, Aliases: []string{"OSV-B", "OSV-C"}}, nil
+				case "OSV-B", "OSV-C":
+					return osv.Advisory{ID: id}, nil
+				default:
+					t.Fatalf("unexpected detail ID %q", id)
+					return osv.Advisory{}, nil
+				}
+			})
+			if reason != "" || len(introduced) != 0 || len(resolved) != 0 || !reflect.DeepEqual(idsOf(still), tc.wantStill) {
+				t.Fatalf("introduced=%v resolved=%v still=%v reason=%q", idsOf(introduced), idsOf(resolved), idsOf(still), reason)
+			}
+			if !reflect.DeepEqual(calls, []string{"OSV-B", "OSV-C", "GO-A", "OSV-X"}) {
+				t.Fatalf("detail lookup order = %v", calls)
+			}
+		})
 	}
 }
 

@@ -44,6 +44,10 @@ Match identical IDs first. When different IDs need reconciliation, request their
 
 Compare sets of advisory identities. Count duplicates once and keep the original IDs for reporting. Any identity found only in After counts as newly reported, even if others persist or disappear.
 
+Permuting the IDs returned by OSV must preserve the comparison outcome. A conflict in an alias group that has no initially unmatched ID does not make another group's comparison unknown.
+
+The JSON report records the ID, explicit aliases and observation time of each successful advisory detail lookup in `online_osv.identity_evidence`. Each change references the records its comparison consulted in `osv_identity_ids`, including records reused from the same review. The Before and After finding lists preserve the original batch observations.
+
 Report coverage separately from comparison and policy. Under ADR 0007, fatal errors take precedence over incomplete evidence, which takes precedence over newly reported findings.
 
 ## Acceptance cases

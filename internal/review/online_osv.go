@@ -25,16 +25,23 @@ type OnlineOptions struct {
 	PrivatePatterns string
 }
 
-// OSVReview describes the initial batch. Report.Head and Report.Index identify
-// the snapshot from which these targets were selected.
+// OSVReview describes the initial batch and the identity records collected
+// during comparison. Report.Head and Report.Index identify the staged snapshot.
 type OSVReview struct {
-	Endpoint         string       `json:"endpoint"`
-	APIVersion       string       `json:"api_version"`
-	ServerBuild      string       `json:"server_build"`
-	DatabaseRevision string       `json:"database_revision"`
-	StartedAt        time.Time    `json:"started_at,omitzero"`
-	FinishedAt       time.Time    `json:"finished_at,omitzero"`
-	Targets          []osv.Target `json:"targets"`
+	Endpoint         string                `json:"endpoint"`
+	APIVersion       string                `json:"api_version"`
+	ServerBuild      string                `json:"server_build"`
+	DatabaseRevision string                `json:"database_revision"`
+	StartedAt        time.Time             `json:"started_at,omitzero"`
+	FinishedAt       time.Time             `json:"finished_at,omitzero"`
+	Targets          []osv.Target          `json:"targets"`
+	IdentityEvidence []OSVIdentityEvidence `json:"identity_evidence,omitempty"`
+}
+
+type OSVIdentityEvidence struct {
+	ID         string    `json:"id"`
+	Aliases    []string  `json:"aliases"`
+	ObservedAt time.Time `json:"observed_at"`
 }
 
 type OSVCoverage struct {
@@ -112,10 +119,22 @@ func evaluateOnlineOSV(ctx context.Context, result *Report, options OnlineOption
 		}
 		advisory, err := options.Client.GetAdvisory(ctx, id)
 		details[id] = detailResult{advisory, err}
+		if err == nil && advisory.ID == id {
+			source.IdentityEvidence = append(source.IdentityEvidence, OSVIdentityEvidence{
+				ID: id, Aliases: append([]string{}, advisory.Aliases...), ObservedAt: time.Now().UTC(),
+			})
+		}
 		return advisory, err
 	}
 	for i := range result.Changes {
-		evaluateOSVComparison(&result.Changes[i], getAdvisory)
+		item := &result.Changes[i]
+		evaluateOSVComparison(item, func(id string) (osv.Advisory, error) {
+			advisory, err := getAdvisory(id)
+			if err == nil && advisory.ID == id {
+				item.OSVIdentityIDs = append(item.OSVIdentityIDs, id)
+			}
+			return advisory, err
+		})
 	}
 }
 

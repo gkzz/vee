@@ -1,6 +1,7 @@
 package review
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/gkzz/vee/internal/evidence"
@@ -28,11 +29,12 @@ func compareOSV(before, after []evidence.Finding, details func(string) (osv.Advi
 	}
 
 	records := make(map[string]osv.Advisory, len(beforeIDs)+len(afterIDs))
-	differentialIDs := orderedIDs(before, after, differenceIDs(beforeIDs, afterIDs))
+	differentialSet := differenceIDs(beforeIDs, afterIDs)
+	differentialIDs := sortedIDs(differentialSet)
 	if reason := loadDetails(differentialIDs, details, records); reason != "" {
 		return nil, nil, nil, reason
 	}
-	introducedFindings, resolvedFindings, stillFindings, reason = compareWithDetails(before, after, records)
+	introducedFindings, resolvedFindings, stillFindings, reason = compareWithDetails(before, after, records, differentialSet)
 	if reason != "" {
 		return nil, nil, nil, reason
 	}
@@ -40,17 +42,16 @@ func compareOSV(before, after []evidence.Finding, details func(string) (osv.Advi
 		return introducedFindings, resolvedFindings, stillFindings, ""
 	}
 
-	shared := orderedIDs(before, after, commonIDs(beforeIDs, afterIDs))
-	lookupFailed := false
+	shared := sortedIDs(commonIDs(beforeIDs, afterIDs))
+	sharedIssue := ""
 	for _, id := range shared {
 		if reason := loadDetails([]string{id}, details, records); reason != "" {
-			if reason == "advisory_identity_conflict" {
-				return nil, nil, nil, reason
+			if sharedIssue == "" || reason == "advisory_identity_conflict" {
+				sharedIssue = reason
 			}
-			lookupFailed = true
 			continue
 		}
-		introducedFindings, resolvedFindings, stillFindings, reason = compareWithDetails(before, after, records)
+		introducedFindings, resolvedFindings, stillFindings, reason = compareWithDetails(before, after, records, differentialSet)
 		if reason != "" {
 			return nil, nil, nil, reason
 		}
@@ -58,8 +59,8 @@ func compareOSV(before, after []evidence.Finding, details func(string) (osv.Advi
 			return introducedFindings, resolvedFindings, stillFindings, ""
 		}
 	}
-	if lookupFailed {
-		return nil, nil, nil, "advisory_identity_unavailable"
+	if sharedIssue != "" {
+		return nil, nil, nil, sharedIssue
 	}
 	return introducedFindings, resolvedFindings, stillFindings, ""
 }
@@ -83,13 +84,28 @@ func loadDetails(ids []string, details func(string) (osv.Advisory, error), recor
 	return ""
 }
 
-func compareWithDetails(before, after []evidence.Finding, records map[string]osv.Advisory) (
+func compareWithDetails(before, after []evidence.Finding, records map[string]osv.Advisory, differentialSet map[string]struct{}) (
 	introducedFindings, resolvedFindings, stillFindings []evidence.Finding, reason string,
 ) {
 	beforeRecords := findingsWithDetails(before, records)
 	afterRecords := findingsWithDetails(after, records)
 	root := advisoryRoots(beforeRecords, afterRecords)
-	if advisoryIdentityConflict(root, beforeRecords, afterRecords) {
+	relevantRoots := make(map[string]struct{}, len(differentialSet))
+	for id := range differentialSet {
+		relevantRoots[root(id)] = struct{}{}
+	}
+	var relevantBefore, relevantAfter []evidence.Finding
+	for _, finding := range beforeRecords {
+		if _, relevant := relevantRoots[root(finding.ID)]; relevant {
+			relevantBefore = append(relevantBefore, finding)
+		}
+	}
+	for _, finding := range afterRecords {
+		if _, relevant := relevantRoots[root(finding.ID)]; relevant {
+			relevantAfter = append(relevantAfter, finding)
+		}
+	}
+	if advisoryIdentityConflict(root, relevantBefore, relevantAfter) {
 		return nil, nil, nil, "advisory_identity_conflict"
 	}
 	return introduced(root, beforeRecords, afterRecords),
@@ -122,20 +138,13 @@ func commonIDs(before, after map[string]struct{}) map[string]struct{} {
 	return result
 }
 
-func orderedIDs(before, after []evidence.Finding, selected map[string]struct{}) []string {
-	ordered := make([]string, 0, len(selected))
-	add := func(findings []evidence.Finding) {
-		for _, finding := range findings {
-			if _, found := selected[finding.ID]; !found {
-				continue
-			}
-			ordered = append(ordered, finding.ID)
-			delete(selected, finding.ID)
-		}
+func sortedIDs(selected map[string]struct{}) []string {
+	ids := make([]string, 0, len(selected))
+	for id := range selected {
+		ids = append(ids, id)
 	}
-	add(before)
-	add(after)
-	return ordered
+	sort.Strings(ids)
+	return ids
 }
 
 func findingIDs(findings []evidence.Finding) map[string]struct{} {

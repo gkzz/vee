@@ -3,6 +3,7 @@ package review
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -21,6 +22,95 @@ func (f osvBatchFunc) QueryBatch(ctx context.Context, targets []osv.Target) osv.
 
 func (f osvBatchFunc) GetAdvisory(context.Context, string) (osv.Advisory, error) {
 	return osv.Advisory{}, errors.New("unexpected advisory detail request")
+}
+
+type osvIdentityFixture struct {
+	osvBatchFunc
+	detailCalls []string
+}
+
+func (f *osvIdentityFixture) GetAdvisory(_ context.Context, id string) (osv.Advisory, error) {
+	f.detailCalls = append(f.detailCalls, id)
+	switch id {
+	case "GO-2026-0001":
+		return osv.Advisory{ID: id, Aliases: []string{"GHSA-1111-2222-3333"}}, nil
+	case "GHSA-1111-2222-3333":
+		return osv.Advisory{ID: id}, nil
+	default:
+		return osv.Advisory{}, errors.New("unexpected advisory ID")
+	}
+}
+
+func TestOnlineOSVJSONPreservesOneWayAliasEvidence(t *testing.T) {
+	before := osv.Target{Module: "example.org/mod", Version: "v1.0.0"}
+	after := osv.Target{Module: before.Module, Version: "v1.0.1"}
+	client := &osvIdentityFixture{osvBatchFunc: func(_ context.Context, targets []osv.Target) osv.Batch {
+		lookups := make([]osv.Lookup, len(targets))
+		for i, target := range targets {
+			id := "GO-2026-0001"
+			if target == after {
+				id = "GHSA-1111-2222-3333"
+			}
+			lookups[i] = osv.Lookup{Target: target, IDs: []string{id}, Complete: true, Pages: 1}
+		}
+		return osv.Batch{Lookups: lookups}
+	}}
+	result := Report{Changes: []Change{
+		{Path: "go.mod", Module: before.Module, Before: before.Version, After: after.Version},
+		{Path: "sub/go.mod", Module: before.Module, Before: before.Version, After: after.Version},
+	}}
+	evaluateOnlineOSV(context.Background(), &result, OnlineOptions{
+		Client: client, Allowed: map[osv.Target]struct{}{before: {}, after: {}},
+	})
+	var output bytes.Buffer
+	if err := Print(&output, "json", result); err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		OnlineOSV struct {
+			IdentityEvidence []struct {
+				ID         string    `json:"id"`
+				Aliases    []string  `json:"aliases"`
+				ObservedAt time.Time `json:"observed_at"`
+			} `json:"identity_evidence"`
+		} `json:"online_osv"`
+		Changes []struct {
+			Result      string   `json:"result"`
+			IdentityIDs []string `json:"osv_identity_ids"`
+		} `json:"changes"`
+	}
+	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	evidence := report.OnlineOSV.IdentityEvidence
+	if len(evidence) != 2 || len(client.detailCalls) != 2 {
+		t.Fatalf("detail calls = %v, recorded evidence = %+v, want two records", client.detailCalls, evidence)
+	}
+	for _, record := range evidence {
+		if record.ObservedAt.IsZero() || record.ObservedAt.Location() != time.UTC {
+			t.Fatalf("observation time = %v, want nonzero UTC time", record.ObservedAt)
+		}
+		switch record.ID {
+		case "GO-2026-0001":
+			if !reflect.DeepEqual(record.Aliases, []string{"GHSA-1111-2222-3333"}) {
+				t.Fatalf("one-way alias lost: %+v", record)
+			}
+		case "GHSA-1111-2222-3333":
+			if record.Aliases == nil || len(record.Aliases) != 0 {
+				t.Fatalf("aliases = %#v, want empty array", record.Aliases)
+			}
+		default:
+			t.Fatalf("unexpected identity record %+v", record)
+		}
+	}
+	if len(report.Changes) != len(result.Changes) {
+		t.Fatalf("reported changes = %d, want %d", len(report.Changes), len(result.Changes))
+	}
+	for _, change := range report.Changes {
+		if change.Result != "PASS" || !reflect.DeepEqual(change.IdentityIDs, client.detailCalls) {
+			t.Fatalf("comparison or references missing: %+v", change)
+		}
+	}
 }
 
 func TestOnlineOSVReportsPartialResultsAndPolicy(t *testing.T) {

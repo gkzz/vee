@@ -31,6 +31,7 @@ type Change struct {
 	AfterFindings     []evidence.Finding   `json:"after_findings,omitempty"`
 	BeforeOSV         *OSVCoverage         `json:"before_osv,omitempty"`
 	AfterOSV          *OSVCoverage         `json:"after_osv,omitempty"`
+	OSVIdentityIDs    []string             `json:"osv_identity_ids,omitempty"`
 	Introduced        []evidence.Finding   `json:"introduced,omitempty"`
 	Resolved          []evidence.Finding   `json:"resolved,omitempty"`
 	StillReported     []evidence.Finding   `json:"still_reported,omitempty"`
