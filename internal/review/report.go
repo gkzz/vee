@@ -31,6 +31,7 @@ type Change struct {
 	AfterFindings     []evidence.Finding   `json:"after_findings,omitempty"`
 	BeforeOSV         *OSVCoverage         `json:"before_osv,omitempty"`
 	AfterOSV          *OSVCoverage         `json:"after_osv,omitempty"`
+	OSVDetailFailures []OSVDetailFailure   `json:"osv_detail_failures,omitempty"`
 	OSVIdentityIDs    []string             `json:"osv_identity_ids,omitempty"`
 	Introduced        []evidence.Finding   `json:"introduced,omitempty"`
 	Resolved          []evidence.Finding   `json:"resolved,omitempty"`
@@ -104,6 +105,9 @@ func Print(writer io.Writer, format string, result Report) error {
 		}
 		printOSVCoverage(&text, "Before", item.BeforeOSV, item.BeforeFindings)
 		printOSVCoverage(&text, "After", item.AfterOSV, item.AfterFindings)
+		for _, failure := range item.OSVDetailFailures {
+			fmt.Fprintf(&text, "  OSV advisory detail %q (%s)\n", failure.ID, failure.Reason)
+		}
 		for _, advisory := range item.Introduced {
 			fmt.Fprintf(&text, "  Newly reported %q %q\n", advisory.ID, advisory.URL)
 		}
