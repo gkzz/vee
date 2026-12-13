@@ -50,6 +50,7 @@ func evaluateVulnerabilities(item *Change, targets map[evidence.Coordinate]evide
 	}
 	item.Introduced = introduced(root, before.Findings, after.Findings)
 	item.Resolved = introduced(root, after.Findings, before.Findings)
+	item.StillReported = sharedFindings(root, before.Findings, after.Findings)
 	if len(item.Introduced) == 0 {
 		item.Result, item.Reason = "PASS", "no_new_advisory"
 	} else {

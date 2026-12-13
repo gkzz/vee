@@ -398,6 +398,22 @@ func TestReviewEvidenceAndAlternatives(t *testing.T) {
 		t.Fatalf("unexpected review: %+v", allowed)
 	}
 
+	persistent := allowed.Changes[0].StillReported
+	if allowed.Decision != "ALLOW" || len(persistent) != 1 || persistent[0].ID != "CVE-EXISTING" {
+		t.Fatalf("expected the shared advisory under its target ID: %+v", allowed)
+	}
+	if len(allowed.Checklist) == 0 || allowed.Checklist[0].Kind != "still_reported" ||
+		allowed.Checklist[0].ChangeIndex != 0 || !slices.Equal(allowed.Checklist[0].Fields, []string{"still_reported"}) {
+		t.Fatalf("missing persistent advisory suggestion: %+v", allowed.Checklist)
+	}
+	var text bytes.Buffer
+	args := []string{"review", "--staged", "--evidence", "installed.json"}
+	if code := Run(context.Background(), args, &text, &text, now); code != 0 ||
+		!strings.Contains(text.String(), `Still reported "CVE-EXISTING"`) || strings.Count(text.String(), "CVE-EXISTING") != 1 ||
+		!strings.Contains(text.String(), allowed.Checklist[0].Message) || !strings.HasSuffix(text.String(), "ALLOW\n") {
+		t.Fatalf("unexpected offline checklist (exit %d): %s", code, &text)
+	}
+
 	fixture.Dataset = "fixture-2"
 	fixture.Targets[1].Findings = append(fixture.Targets[1].Findings, evidence.Finding{ID: "NEW"})
 	install()
@@ -723,7 +739,7 @@ func TestReviewAdvisoryIdentityConflict(t *testing.T) {
 	result := reviewOutput(t, now, 3)
 	item := result.Changes[0]
 	if result.Decision != "BLOCK" || item.Result != "UNKNOWN" || item.Reason != "advisory_identity_conflict" ||
-		len(item.Introduced) != 0 || len(item.Resolved) != 0 || len(item.BeforeFindings) != 1 || len(item.AfterFindings) != 1 {
+		len(item.Introduced) != 0 || len(item.Resolved) != 0 || len(item.StillReported) != 0 || len(item.BeforeFindings) != 1 || len(item.AfterFindings) != 1 {
 		t.Fatalf("unexpected identity conflict report: %+v", result)
 	}
 }

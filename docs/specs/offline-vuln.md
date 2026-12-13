@@ -48,6 +48,8 @@ Select files from a trusted producer outside the reviewed change and use trusted
 
 Compare IDs and aliases through connected components across both observations. Repeated identifiers and shared or transitive aliases can represent the same advisory. A component is ambiguous if it contains distinct identifiers from the same recognized namespace. Recognized namespaces use the case-sensitive prefixes `CVE-`, `GHSA-` and `GO-`. Check both primary IDs and aliases. Provider-specific identifiers can link records and carry no namespace uniqueness check.
 
+When the comparison succeeds, report the first target finding for each identity present on both sides in `still_reported`. These identities prompt one [checklist item](cli.md#review-checklist) per declaration and do not block the review.
+
 An ambiguous component makes the comparison UNKNOWN with reason `advisory_identity_conflict` and exit status 3. Keep the raw findings visible. The producer must supply aliases that refer to the same advisory.
 
 ## Acceptance

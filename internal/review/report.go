@@ -120,7 +120,7 @@ func Print(writer io.Writer, format string, result Report) error {
 			}
 			fmt.Fprintln(&text)
 		}
-		if item.AfterOSV == nil && len(item.AfterFindings) > len(item.Introduced) {
+		if item.AfterOSV == nil && len(item.AfterFindings) > len(item.Introduced)+len(item.StillReported) {
 			fmt.Fprint(&text, "  Advisories observed at target")
 			for _, advisory := range item.AfterFindings {
 				fmt.Fprintf(&text, " %q", advisory.ID)
