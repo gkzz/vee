@@ -88,30 +88,45 @@ The test skips cases that need a public module if the inherited `GOPRIVATE` matc
 
 These fixtures describe observations from a single run. OSV records can change. If a check fails, inspect coverage and current advisory records before changing expectations. The test makes no assumption about the total number of advisories.
 
-## Measuring approval time for vee dependency updates
+## Measuring approval time for dependency updates
 
-Use one record for each of the next two real Go dependency updates in vee. [Build the CLI](../README.md#use) and stage the proposed update in a disposable clone. Keep raw reports local.
+Use one record for each of the [next two reviews](roadmap.md#phase-6--developer-experience-proposed). Choose a real Go dependency update in vee or another Go project. [Build vee](../README.md#use), then stage the update in a disposable clone of the project.
 
-1. Export `GOPRIVATE` in the shell if you use private modules. Run `vee review --staged --allow-osv --format json` without target approvals. Save the report and process exit status.
-2. Start the approval timer when you see the recovery guidance. Check that each proposed coordinate is public and that you agree to send it to `api.osv.dev`. Follow the [authorization rules](specs/online-osv.md#plan-and-authorize).
-3. Repeat the command with one `--allow-osv-target MODULE@VERSION` per approved coordinate. Stop the timer when you launch this first approved attempt. If you withhold approval, record why and mark approval time as unmeasured.
-4. Record each attempt separately, including the initial review. Measure CLI wall time from launch to exit. Compare each report’s `head` and `index` with the initial values. If either changes, start a new record. Flag missing reports and snapshot errors.
+### Run the review
+
+1. Export `GOPRIVATE` in your shell if you use private modules. Run `/tmp/vee review --staged --allow-osv --format json` without target approvals.
+2. Start the approval timer when you see the recovery guidance. Check that each coordinate is public and that you consent to sending it to `api.osv.dev`. Follow the [authorization rules](specs/online-osv.md#plan-and-authorize).
+3. Repeat the command with one `--allow-osv-target MODULE@VERSION` per approved coordinate. Stop the timer when you launch this first approved attempt. If you withhold approval or see no guidance, record why and mark approval time as `not measured`.
+4. Measure CLI wall time separately from launch to exit for every attempt. Compare each JSON report's `head` and `index` with the initial values. If either changes, start a new record. Flag missing reports and snapshot errors before comparing results.
 5. Count each edit that fixes a missing or incorrect flag or coordinate after drafting the approved command as one correction. Count each run after the first approved attempt as one retry. Record the cause of each.
 
-Estimate [OSV requests](specs/online-osv.md) per attempt. Count one initial batch for any eligible targets, then add continuation and advisory detail requests where the report supports that inference. Use `not measured` for unknown values and explain gaps. Omit private identifiers from shared notes.
+### Record the evidence
+
+Keep the full command, exit status and a separate JSON report for each attempt in a private directory outside the clone. Save sanitized JSON copies with the trial notes. Remove credentials, private identifiers and sensitive paths from reports and commands before sharing. Use consistent placeholders and check that the JSON still parses.
+
+Record measured [OSV requests](specs/online-osv.md) only when you have a request trace. Label counts inferred from reports as estimates. For example, two completed queries in one initial batch with one page each and no advisory IDs imply one request. Mark unknown counts as `not measured`.
+
+Record the outcome of each suggested check. Record project builds and tests against the proposed update separately from the CLI decision. Mark skipped checks as `not run` and explain any gaps. Only record success for checks that ran and passed.
 
 ```text
-Update and CLI revision
+Project, dependency update and vee revision
 Approved public coordinates
 Approval time (seconds)
 Corrections and causes
 Retries and causes
 
 Per attempt (initial, first approved, each retry)
+  Full review command and sanitized JSON location
   Snapshot match (head and index)
   CLI wall time (ms)
   Decision, exit status and blocking reasons
   Suggested checks
+  Measured OSV requests and measurement method
   Estimated OSV requests (initial batch / continuations / details)
-  Missing measurements and limitations
+
+Follow-up
+  Each suggested check, source or command and outcome
+  Project build command and result
+  Project test command and result
+  Missing measurements, skipped checks and reasons
 ```
