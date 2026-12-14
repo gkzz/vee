@@ -1,18 +1,47 @@
 # vee specifications
 
-- [Offline vulnerability slice](offline-vuln.md) defines the implemented staged review and evidence import. The [Go requirements contract](go-requirements.md) defines the implemented supporting check. The [version metadata contract](version-metadata.md) defines version classification and exact-version Proxy metadata acquisition and review. The [retraction evidence contract](retraction.md) defines module-level version discovery, evidence validation and offline evaluation. The [GitHub release notes contract](release-notes.md) defines explicit repository mapping, bounded acquisition, evidence coverage, and offline range review.
+These specifications describe the behavior and limits of vee. Start with the [architecture](../architecture.md) for the review flow and the [project README](../../README.md) for usage.
 
-- [MVP](mvp.md) defines the scope, supported workspace semantics, and acceptance fixtures.
-- [CLI](cli.md) defines output, default policy and exit status. It also covers hook integration and recovery.
-- [Git snapshot](git-snapshot.md) defines the current staged capture, manifest correspondence, and revalidation contracts, and records deferred design.
-- [Evidence](evidence.md) defines required checks, coverage, advisory comparisons, and the scanner adoption gate.
-- [Online OSV lookups](online-osv.md) defines authorization, lookup completion and comparison rules for staged Go changes.
-- [Network policy](network-policy.md) defines invocation authorization, including the online OSV boundary and optional release access.
+[Online OSV review](online-osv.md) is the supported vulnerability workflow. The CLI retains the [local review implementation](offline-vuln.md) and its tests outside the supported scope. [ADR 0007](../adr/0007-online-review-flow.md) explains this distinction. [ADR 0008](../adr/0008-osv-query-results.md) explains the choice of OSV.
+
+## Review behavior
+
+| Question | Specification |
+| --- | --- |
+| Which changes are reviewed? | [Git snapshot](git-snapshot.md#implemented-contract) |
+| What can block a review? | [CLI](cli.md#default-policy-and-exit-status) |
+| How are advisory observations collected and compared? | [Online OSV lookups](online-osv.md) |
+| What establishes coverage and comparability? | [Online OSV evidence](evidence.md#online-osv-profile) |
+| What data may leave the local machine? | [OSV requests](network-policy.md#online-osv-requests) and [network policy](network-policy.md) |
+| What should I investigate after a review? | [Suggested checks](cli.md#review-checklist) |
+| Why did the review block and how do I retry? | [Blocking reasons and recovery](cli.md#recovery-guidance) |
+| How do I run vee during a commit? | [Pre-commit integration](cli.md#pre-commit-integration) |
+
+The Git snapshot, CLI, evidence and network policy documents also contain earlier or deferred design. Read their scope notes and the implemented contracts for the current behavior.
+
+## Supporting checks
+
+The CLI implements these checks using separately prepared evidence files. Their findings and coverage gaps cannot block a review on their own.
+
+| Check | Specification |
+| --- | --- |
+| Upstream Go version requirements | [Go requirements](go-requirements.md) |
+| Version movement, classification and publication metadata | [Version metadata](version-metadata.md) |
+| Retraction observations | [Retraction evidence](retraction.md) |
+| Published release notes and their coverage | [GitHub release notes](release-notes.md) |
+
+## Retained and proposed design
+
+| Document | Scope |
+| --- | --- |
+| [Offline vulnerability review](offline-vuln.md) | The CLI retains local evidence import and evaluation outside the supported workflow. |
+| [MVP](mvp.md) | The original plan includes [workspace semantics](mvp.md#supported-workspace-semantics) beyond the implemented scope. |
+| [Configurable review policy](../research/upgrade-review-policy.md) | This proposal explores future policy settings. |
 
 ## Implementation entry points
 
 [Executable](../../cmd/vee/main.go) → [CLI dispatch](../../internal/cli/cli.go) → [Review](../../internal/review/review.go)
 
-The implemented contracts link to the source and tests for each step. For a source-first lookup, use the [package specifications](internal/README.md). Their paths follow the Go packages under `internal/`.
+Follow the [package specifications](internal/README.md) from each contract to the source and regression tests. For example, the [review package](internal/review/README.md) links the OSV comparison rules to the implementation and tests.
 
-See the [documentation index](../README.md) for architecture decisions and development guides.
+See the [documentation index](../README.md) for development guides and the [ADR index](../adr/README.md) for decision history.
