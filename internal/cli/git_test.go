@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/evidence"
 	"github.com/gkzz/vee/internal/review"
 )
 
@@ -132,7 +133,17 @@ exec "$VEE_TEST_REAL_GIT" "$@"
 	}
 	t.Chdir(nested)
 
-	result := reviewOutput(t, time.Now(), 1)
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	writeOfflineObservations(t, now,
+		evidence.Observation{Module: "example.org/lib", Version: "v1.0.0", Findings: []evidence.Finding{}},
+		evidence.Observation{Module: "example.org/lib", Version: "v1.1.0", Findings: []evidence.Finding{{ID: "NEW"}}},
+	)
+	result := reviewOutput(t, now, 1)
+	zero := 0
+	want := []review.BlockingReason{{Code: "advisory_newly_reported", ChangeIndex: &zero}}
+	if !reflect.DeepEqual(result.BlockingReasons, want) {
+		t.Fatalf("expected only the original advisory in blocking_reasons: %+v", result)
+	}
 	if result.Decision != "BLOCK" || !slices.Contains(result.Reasons, "snapshot_changed_during_review") {
 		t.Fatalf("index change was not reported: %+v", result)
 	}
