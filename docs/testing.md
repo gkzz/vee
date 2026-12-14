@@ -87,3 +87,31 @@ The test builds vee and stages changes in temporary Git repositories. It checks 
 The test skips cases that need a public module if the inherited `GOPRIVATE` matches its path. The private exclusion case still runs.
 
 These fixtures describe observations from a single run. OSV records can change. If a check fails, inspect coverage and current advisory records before changing expectations. The test makes no assumption about the total number of advisories.
+
+## Measuring approval time for vee dependency updates
+
+Use one record for each of the next two real Go dependency updates in vee. [Build the CLI](../README.md#use) and stage the proposed update in a disposable clone. Keep raw reports local.
+
+1. Export `GOPRIVATE` in the shell if you use private modules. Run `vee review --staged --allow-osv --format json` without target approvals. Save the report and process exit status.
+2. Start the approval timer when you see the recovery guidance. Check that each proposed coordinate is public and that you agree to send it to `api.osv.dev`. Follow the [authorization rules](specs/online-osv.md#plan-and-authorize).
+3. Repeat the command with one `--allow-osv-target MODULE@VERSION` per approved coordinate. Stop the timer when you launch this first approved attempt. If you withhold approval, record why and mark approval time as unmeasured.
+4. Record each attempt separately, including the initial review. Measure CLI wall time from launch to exit. Compare each report’s `head` and `index` with the initial values. If either changes, start a new record. Flag missing reports and snapshot errors.
+5. Count each edit that fixes a missing or incorrect flag or coordinate after drafting the approved command as one correction. Count each run after the first approved attempt as one retry. Record the cause of each.
+
+Estimate [OSV requests](specs/online-osv.md) per attempt. Count one initial batch for any eligible targets, then add continuation and advisory detail requests where the report supports that inference. Use `not measured` for unknown values and explain gaps. Omit private identifiers from shared notes.
+
+```text
+Update and CLI revision
+Approved public coordinates
+Approval time (seconds)
+Corrections and causes
+Retries and causes
+
+Per attempt (initial, first approved, each retry)
+  Snapshot match (head and index)
+  CLI wall time (ms)
+  Decision, exit status and blocking reasons
+  Suggested checks
+  Estimated OSV requests (initial batch / continuations / details)
+  Missing measurements and limitations
+```
