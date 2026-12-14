@@ -41,7 +41,21 @@ Report every blocking reason in text and JSON. For completed reviews, select the
 
 This broadens [CLI status 4](../specs/cli.md) while preserving the [precedence of 3 over 4](../specs/offline-vuln.md). Hooks can propagate one status for observed violations. Consumers that identify vulnerabilities by status alone must migrate before the first new check can block. Keep execution failures, invocation errors and interrupts separate.
 
-For completed reviews, collect blocking reasons once. Derive the decision, exit status, terminal explanation and JSON from that collection. For blocked online reviews, derive [recovery guidance](../specs/cli.md#recovery-guidance) from the same reasons. Preserve side-specific OSV instructions and add next steps for supporting checks that block. If only the Go check blocks, identify the staged Go directive to review. Recovery explains a decision and cannot change it. Keep `recovery` absent on offline and allowed reviews.
+For completed reviews, collect blocking reasons once. Derive the decision, exit status, terminal explanation and JSON from that collection. For blocked online reviews, derive [recovery guidance](../specs/cli.md#recovery-guidance) from the same reasons. Preserve side-specific OSV instructions and add next steps for supporting checks that block. Recovery explains a decision and cannot change it. Keep `recovery` absent on offline and allowed reviews.
+
+Use `blocking_reasons[].code` to classify the decision and `recovery[].reason` to identify the action. Link each change-specific action to the same `change_index`. Show the same guidance in terminal output. The following stable recovery codes apply only when the corresponding check blocks.
+
+| Recovery reason | Next step |
+| --- | --- |
+| `go_requirement_exceeded` | Compare the staged project directive with the target’s Go requirement. Update the project toolchain or choose a compatible target. |
+| `target_retracted` | Review the retraction rationale and choose another version. |
+| `retraction_evidence_missing` | Supply retraction evidence for the named module. |
+| `retraction_evidence_unavailable` | Check or replace the unreadable or invalid retraction file. |
+| `retraction_evidence_stale` | Refresh the module’s observation before relying on the earlier result. |
+| `release_too_recent` | Wait until the selected timestamp meets the threshold or choose an older version. |
+| `release_timestamp_missing` | Supply a usable proxy or eligible GitHub timestamp for the exact target. Check the reported coverage gaps before retrying. |
+
+[Issue #57](https://github.com/gkzz/vee/issues/57) defines the remaining Go recovery work for step 1. Specify separate codes and actions for missing or unusable target evidence and missing or invalid directives before enabling Go blocking. A missing upstream observation alone gives no reason to edit the staged directive.
 
 Add a top-level JSON `blocking_reasons` array. Each entry has a stable `code` and, for a change-specific reason, a zero-based `change_index` into `changes`. Return an empty array on approval. Keep the existing `reasons` strings for display. Consumers should check for `advisory_newly_reported` in the array even when status `3` takes precedence.
 
@@ -179,11 +193,11 @@ Parent proposal — Let developers configure independent checks for staged Go de
 
 Suggested sub-issues, in delivery order. Each slice should update its contract, tests and implementation together. Use local fixtures and controlled clocks.
 
-1. Ship CLI policy for Go requirements with the status `4` migration guide and JSON contract. Update the CLI and hook specifications together before broadening status `4`. Test a Go-only block with online recovery and the same reasons offline without recovery. Test hook status propagation and JSON codes for missing, stale and incomplete evidence and unsupported scope. Show consumers how to detect `advisory_newly_reported` separately from `go_requirement_exceeded`. Test each alone, both together and both alongside status `3`. Keep every reason when status `3` wins. Cover all four levels, skipped reads, verbose output and provenance.
+1. Ship CLI policy for Go requirements with the status `4` migration guide and JSON contract. Update the CLI and hook specifications together before broadening status `4`. Test online recovery for `go_requirement_exceeded` and the same block offline without recovery. Complete the Go evidence cases in #57 before shipping this step. Test hook status propagation and JSON codes for missing, stale and incomplete evidence and unsupported scope. Show consumers how to detect `advisory_newly_reported` separately from `go_requirement_exceeded`. Test each alone, both together and both alongside status `3`. Keep every reason when status `3` wins. Cover all four levels, skipped reads, verbose output and provenance.
 2. Load user TOML. Test paths, invalid settings and repeated flags.
 3. Load committed policy and check staged changes. Test regular blob reads and reject non-regular policy paths and obstructed ancestors in HEAD and the index without reading external files. Test both merges, invalid staged settings hidden by CLI flags, repository precedence, unborn HEAD, staged relaxation and deletion, unstaged edits, mid-review changes and policy-only reviews without network access.
-4. Apply policy to retractions and separate release notes display. Test stale evidence and hidden notes.
-5. Check proxy age. Test a repository block without a threshold when the user sets zero. Cover explicit CLI opt-outs, JSON enforcement state, duration parsing, both missing timestamp modes, the exact cutoff and security fixes with and without explicit overrides.
+4. Apply policy to retractions and separate release notes display. Test recovery for retracted targets and missing, unusable or stale evidence. Test hidden notes separately.
+5. Check proxy age. Test recovery for a young target and a missing required timestamp. Verify that an optional timestamp gap adds no recovery step. Test a repository block without a threshold when the user sets zero. Cover explicit CLI opt-outs, JSON enforcement state, duration parsing, both missing timestamp modes, the exact cutoff and security fixes with and without explicit overrides.
 6. Add GitHub evidence. Use a controlled transport to verify outbound fields, request limits, timeouts and prohibited requests. Test additions, downgrades, prereleases, offline review, mapping priority, submodules, vanity paths, pseudo-versions, denied requests, competing timestamps, older observations and proxy-only approval followed by a blocking tag observation.
 7. Merge prefix overrides. Test a policy-only change with an unmatched blocking override that lacks a threshold. Cover shared thresholds, nested modules, overlapping rules and source priority.
 8. Show effective module policy before review. Check consistency with review reports.
