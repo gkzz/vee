@@ -44,6 +44,9 @@ func run(ctx context.Context, goEvidenceFile, versionEvidenceFile, retractionEvi
 
 	result.Changes = prepareChanges(stagedChanges.Requirements)
 	result.Reasons = stagedChanges.Reasons
+	if len(stagedChanges.Reasons) > 0 {
+		result.BlockingReasons = append(result.BlockingReasons, BlockingReason{Code: "unsupported_scope"})
+	}
 	result.ManifestMoves = stagedChanges.ManifestMoves
 	result.ManifestConflicts = stagedChanges.ManifestConflicts
 	evaluateVulns(&result)
@@ -156,21 +159,44 @@ func loadGoRequirements(result *Report, file string, now time.Time) map[evidence
 }
 
 func evaluateChanges(result *Report, requirements map[evidence.Coordinate]evidence.GoRequirement) int {
-	status := statusAllowed
-	if len(result.Reasons) != 0 {
-		status = statusIncomplete
-	}
 	for i := range result.Changes {
 		item := &result.Changes[i]
 		evaluateGoRequirements(item, requirements, result.GoEvidenceError != "")
+		block := BlockingReason{ChangeIndex: &i}
 		switch item.Result {
-		case "UNKNOWN":
-			status = statusIncomplete
 		case "FAIL":
-			if status == statusAllowed {
-				status = statusNewAdvisory
+			block.Code = "advisory_newly_reported"
+		case "UNKNOWN":
+			switch item.Reason {
+			case "unsupported_target", staged.AmbiguousCorrespondence:
+				block.Code = "unsupported_scope"
+			default:
+				block.Check = "vulnerability"
+				block.Code = coverageCode(item.Reason)
 			}
+		default:
+			continue
+		}
+		result.BlockingReasons = append(result.BlockingReasons, block)
+	}
+	if len(result.BlockingReasons) == 0 {
+		return statusAllowed
+	}
+	for _, block := range result.BlockingReasons {
+		if block.Code != "advisory_newly_reported" {
+			return statusIncomplete
 		}
 	}
-	return status
+	return statusNewAdvisory
+}
+
+func coverageCode(reason string) string {
+	switch reason {
+	case "observation_missing":
+		return "evidence_missing"
+	case "evidence_stale", "dataset_stale":
+		return "evidence_stale"
+	default:
+		return "evidence_incomplete"
+	}
 }

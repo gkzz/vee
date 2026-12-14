@@ -57,7 +57,15 @@ Suggestions never request evidence, infer reachability, alter policy or change e
 
 Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Keep every applicable reason and its evidence links. Link to local preparation documentation where applicable.
 
-Approved reviews include an empty JSON array in `blocking_reasons`. Blocked reviews include this array only when it contains at least one structured reason. Treat nil and empty lists alike. The **Supporting checks** heading groups individual results without assigning a policy level to the whole group.
+Approved reviews include an empty JSON array in `blocking_reasons`. Blocked reviews include this array only when it contains at least one structured reason. Treat nil and empty lists alike.
+
+Check the process exit status first. `blocking_reasons` describes policy results. It does not list fatal errors. If snapshot revalidation fails after evaluation, the CLI exits with status 1 and reports `BLOCK`. The report keeps any policy reasons for the original snapshot. The `reasons` array records `snapshot_changed_during_review` or `snapshot_revalidation_failed` with error details. Rerun the review before relying on those results.
+
+The vulnerability policy lists review-wide unsupported scope once when applicable, then one primary reason per blocking change in report order. Only change-specific reasons carry a zero-based `change_index`. Use `unsupported_scope` for unsupported or ambiguous changes and `advisory_newly_reported` for a new advisory. For the same change, `unsupported_scope` takes precedence over a vulnerability coverage gap. For example, an ambiguous manifest match can still report a missing observation in `changes[].evidence_reason`. Online reviews record coverage details in `before_osv` and `after_osv`.
+
+Vulnerability coverage gaps carry `check: "vulnerability"`. Use `evidence_missing` for missing observations, `evidence_stale` for expired observations or datasets and `evidence_incomplete` for other gaps, including unreadable files and incomplete OSV queries. Keep new advisory reasons even when incomplete coverage or unsupported scope takes precedence with status 3.
+
+The **Supporting checks** heading groups individual results without assigning a policy level to the whole group.
 
 Blocked online reviews end with **Blocking reasons and next steps** before the final decision. Each message identifies a snapshot or scope problem, a comparison, or a specific side of a declaration. Supporting checks remain advisory and never generate blocking instructions.
 
