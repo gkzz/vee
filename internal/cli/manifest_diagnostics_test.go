@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,15 @@ func TestAmbiguousManifestEvidenceDiagnostics(t *testing.T) {
 			}
 			if status != 3 || got.Decision != "BLOCK" || len(got.Changes) != 2 {
 				t.Fatalf("status %d, report %s", status, out)
+			}
+			zero, one := 0, 1
+			wantBlocks := []review.BlockingReason{
+				{Code: "unsupported_scope"},
+				{Code: "unsupported_scope", ChangeIndex: &zero},
+				{Code: "unsupported_scope", ChangeIndex: &one},
+			}
+			if !reflect.DeepEqual(got.BlockingReasons, wantBlocks) {
+				t.Fatalf("unexpected scope reasons: %s", out)
 			}
 			wantReason := map[string]string{"old/go.mod": tc.beforeReason, "new/go.mod": tc.afterReason}
 			for _, item := range got.Changes {

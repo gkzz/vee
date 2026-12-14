@@ -57,7 +57,11 @@ Suggestions never request evidence, infer reachability, alter policy or change e
 
 Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Keep every applicable reason and its evidence links. Link to local preparation documentation where applicable.
 
-Approved reviews include an empty JSON array in `blocking_reasons`. Blocked reviews include this array only when it contains at least one structured reason. Treat nil and empty lists alike. The **Supporting checks** heading groups individual results without assigning a policy level to the whole group.
+Approved reviews include an empty JSON array in `blocking_reasons`. Blocked reviews include this array only when it contains at least one structured reason. Treat nil and empty lists alike.
+
+Completed reviews list review-wide unsupported scope once, followed by one reason per blocking change in report order. Only change-specific reasons carry a zero-based `change_index`. Use `unsupported_scope` for unsupported or ambiguous changes and `advisory_newly_reported` for a new advisory. Vulnerability coverage gaps carry `check: "vulnerability"`. Use `evidence_missing` for missing observations, `evidence_stale` for expired observations or datasets and `evidence_incomplete` for other gaps, including unreadable files and incomplete OSV queries. Keep new advisory reasons even when incomplete coverage or unsupported scope takes precedence with status 3.
+
+The **Supporting checks** heading groups individual results without assigning a policy level to the whole group.
 
 Blocked online reviews end with **Blocking reasons and next steps** before the final decision. Each message identifies a snapshot or scope problem, a comparison, or a specific side of a declaration. Supporting checks remain advisory and never generate blocking instructions.
 

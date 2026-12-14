@@ -1,6 +1,6 @@
 # Review package
 
-`review` evaluates [staged declarations](../staged/README.md) against [local evidence](../evidence/README.md) or [authorized OSV observations](../../online-osv.md). After evaluation it revalidates the snapshot and returns a report and policy status. An initial read error returns a fatal status and an error to [`cli`](../cli/README.md). Supporting checks, including release notes, are advisory. Release coverage distinguishes a completed listing with a target release from full version coverage. Review JSON marks whether its sanitized 500-rune body excerpt was truncated. The [release notes contract](../../release-notes.md) defines range evaluation and coverage reporting.
+`review` evaluates [staged declarations](../staged/README.md) against [local evidence](../evidence/README.md) or [authorized OSV observations](../../online-osv.md). After evaluation it revalidates the snapshot and returns a report and policy status. An initial read error returns a fatal status and an error to [`cli`](../cli/README.md). Derive the completed review status from the [structured blocking reasons](../../cli.md) and keep all reasons when status 3 takes precedence. Supporting checks, including release notes, are advisory. Release coverage distinguishes a completed listing with a target release from full version coverage. Review JSON marks whether its sanitized 500-rune body excerpt was truncated. The [release notes contract](../../release-notes.md) defines range evaluation and coverage reporting.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
