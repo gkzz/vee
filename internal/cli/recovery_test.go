@@ -45,13 +45,20 @@ func TestOnlineRecovery(t *testing.T) {
 			}
 			raw, text := render("json"), render("text")
 			var report struct {
-				Recovery []struct {
+				BlockingReasons json.RawMessage `json:"blocking_reasons"`
+				Recovery        []struct {
 					ChangeIndex           *int `json:"change_index"`
 					Side, Reason, Message string
 				}
 			}
 			if err := json.Unmarshal([]byte(raw), &report); err != nil {
 				t.Fatal(err)
+			}
+			if tc.status == 0 && string(report.BlockingReasons) != "[]" {
+				t.Fatalf("expected empty blocking_reasons array, got %q", report.BlockingReasons)
+			}
+			if tc.status != 0 && report.BlockingReasons != nil {
+				t.Fatalf("unexpected blocking_reasons without structured reasons: %s", report.BlockingReasons)
 			}
 			if len(report.Recovery) != len(tc.sides) || strings.Contains(text, "Blocking reasons") != (tc.status == 3) {
 				t.Fatalf("unexpected guidance: %s", text)

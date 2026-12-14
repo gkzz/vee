@@ -14,3 +14,9 @@
 | [Version classification and age](../../version-metadata.md) | [Version metadata check](../../../../internal/review/version_metadata.go) | [Version classification](../../../../internal/review/version_metadata_test.go), [Version metadata reports](../../../../internal/cli/version_metadata_test.go) |
 | [Retraction matching and freshness](../../retraction.md#offline-review) | [Retraction check](../../../../internal/review/retraction.go) | [Matching and rationale](../../../../internal/review/retraction_test.go), [Retraction reports](../../../../internal/cli/retraction_test.go) |
 | [Release range evaluation and coverage](../../release-notes.md#offline-evaluation) | [Release evaluation](../../../../internal/review/release.go), [report rendering](../../../../internal/review/report.go) | [Range boundaries, coverage, and safe output](../../../../internal/review/release_test.go) |
+
+## Go recovery for policy reports
+
+The CLI still treats Go requirements as advisory. For a report with an explicit Go block under the [proposed policy](../../../research/upgrade-review-policy.md#go-recovery), use the linked change’s Go comparison reason to select the action. Preserve OSV actions, blocking reasons and the decision. A Go warning alongside an OSV block must produce no Go recovery. Verify text and JSON with [local report fixtures](../../../../internal/review/recovery_test.go).
+
+For a missing target observation, identify the module and version and suggest a local `--go-evidence` file. Show the separate [Go evidence command](../../go-requirements.md) only as an option for public modules approved for disclosure to `proxy.golang.org`. Omit the command for modules marked private. Review never fetches Go evidence.

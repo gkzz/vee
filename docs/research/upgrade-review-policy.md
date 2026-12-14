@@ -55,7 +55,20 @@ Use `blocking_reasons[].code` to classify the decision and `recovery[].reason` t
 | `release_too_recent` | Wait until the selected timestamp meets the threshold or choose an older version. |
 | `release_timestamp_missing` | Supply a usable proxy or eligible GitHub timestamp for the exact target. Check the reported coverage gaps before retrying. |
 
-[Issue #57](https://github.com/gkzz/vee/issues/57) defines the remaining Go recovery work for step 1. Specify separate codes and actions for missing or unusable target evidence and missing or invalid directives before enabling Go blocking. A missing upstream observation alone gives no reason to edit the staged directive.
+### Go recovery
+
+For [issue #57](https://github.com/gkzz/vee/issues/57), use the [Go comparison reason](../../internal/review/go_requirements.go) on the linked change. Only `project_go_too_low` establishes a violation. For that case use `go_requirement_exceeded` for both the block and recovery. For the other cases use the comparison reason as the recovery code and set `check` to `go_requirement` on the block.
+
+| Comparison reason | Blocking code | Action |
+| --- | --- | --- |
+| `project_go_too_low` | `go_requirement_exceeded` | Identify the owning staged manifest and compare its directive with the target requirement. |
+| `project_go_directive_missing` | `evidence_incomplete` | Add a valid Go directive to the owning staged manifest. |
+| `project_go_directive_invalid` | `evidence_incomplete` | Correct the directive in that staged manifest. |
+| `target_go_evidence_missing` | `evidence_missing` | Supply an observation for the exact After module and version. |
+| `go_evidence_unavailable` | `evidence_incomplete` | Check the supplied file’s path and contents or replace it. |
+| `target_go_directive_missing` | `evidence_incomplete` | Inspect the observed upstream manifest for that version. It lacks a Go directive. |
+
+### Blocking reasons
 
 Add a top-level JSON `blocking_reasons` array. Each entry has a stable `code` and, for a change-specific reason, a zero-based `change_index` into `changes`. Return an empty array on approval. Keep the existing `reasons` strings for display. Consumers should check for `advisory_newly_reported` in the array even when status `3` takes precedence.
 

@@ -40,7 +40,14 @@ type Change struct {
 	AlternativeStatus string               `json:"alternative_status,omitempty"`
 }
 
+type BlockingReason struct {
+	Code        string `json:"code"`
+	Check       string `json:"check,omitempty"`
+	ChangeIndex *int   `json:"change_index,omitempty"`
+}
+
 type Report struct {
+	BlockingReasons         []BlockingReason          `json:"blocking_reasons,omitzero"`
 	Checklist               []ChecklistItem           `json:"checklist,omitempty"`
 	Recovery                []RecoveryStep            `json:"recovery,omitempty"`
 	ManifestMoves           []staged.ManifestMove     `json:"manifest_moves,omitempty"`
@@ -63,6 +70,13 @@ type Report struct {
 
 func Print(writer io.Writer, format string, result Report) error {
 	if format == "json" {
+		if len(result.BlockingReasons) == 0 {
+			if result.Decision == "ALLOW" {
+				result.BlockingReasons = []BlockingReason{}
+			} else {
+				result.BlockingReasons = nil
+			}
+		}
 		encoder := json.NewEncoder(writer)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(result)
@@ -95,7 +109,8 @@ func Print(writer io.Writer, format string, result Report) error {
 		}
 	}
 	hasAdvisory := false
-	for _, item := range result.Changes {
+	goBlocks := result.goBlocks()
+	for i, item := range result.Changes {
 		fmt.Fprintf(&text, "[%s] %s %q %s %s → %s (%s)\n", item.Result, item.Scanner, item.Path, item.Module, item.Before, item.After, item.Reason)
 		if item.EvidenceReason != "" {
 			fmt.Fprintf(&text, "  Evidence (%s)\n", item.EvidenceReason)
@@ -128,7 +143,7 @@ func Print(writer io.Writer, format string, result Report) error {
 			printTargetSummary(&text, item)
 		}
 		if result.OnlineOSV != nil {
-			fmt.Fprintln(&text, "  Supporting checks (non-blocking)")
+			fmt.Fprintln(&text, "  Supporting checks")
 		}
 		printVersionMetadata(&text, item.VersionMetadata)
 		printRetraction(&text, item.Retraction)
@@ -143,7 +158,11 @@ func Print(writer io.Writer, format string, result Report) error {
 				project = "Unknown"
 			}
 			fmt.Fprintf(&text, "  Project Go requirement %s\n", project)
-			fmt.Fprintf(&text, "  [%s] Go requirement (advisory) (%s)\n", check.Compatibility, check.Reason)
+			level := "advisory"
+			if _, blocked := goBlocks[i]; blocked {
+				level = "blocking"
+			}
+			fmt.Fprintf(&text, "  [%s] Go requirement (%s) (%s)\n", check.Compatibility, level, check.Reason)
 			if check.Reason == "project_go_too_low" {
 				fmt.Fprintf(&text, "  The target module requires Go %s. Review the project's Go directive and build environment before upgrading.\n", check.After.GoVersion)
 			}
