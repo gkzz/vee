@@ -12,6 +12,8 @@ Skip GitHub lookups for pseudo-versions. For other versions require explicit mod
 
 Add a separate acquisition step for release age. Share the mapping reader, authorization checks and GitHub client with release notes. Collect evidence for the exact target of each addition, upgrade or downgrade, including prereleases. Keep release notes interval selection independent. Age review reads prepared evidence offline and never contacts GitHub or the proxy. Separate opt-in OSV requests remain unchanged.
 
+Before adding tag requests, extend the [network policy](../specs/network-policy.md#release-notes-acquisition) for age acquisition. The release notes contract prohibits sending Git references. Specify the allowed endpoints and outbound fields, including whether any tag name may leave the machine. Define request, response size and time limits for the whole acquisition. Keep requests outside that contract disabled. Distinguish skipped lookups, failed or partial lookups and a completed search with no matching tag.
+
 ## Policy ownership (Q27)
 
 Developers control the review. Repository settings express project preferences. A block applies to the current review under its effective policy. Organization-wide enforcement and shared presets are outside Phase 5.
@@ -39,7 +41,31 @@ Report every blocking reason in text and JSON. For completed reviews, select the
 
 This broadens [CLI status 4](../specs/cli.md) while preserving the [precedence of 3 over 4](../specs/offline-vuln.md). Hooks can propagate one status for observed violations. Consumers that identify vulnerabilities by status alone must migrate before the first new check can block. Keep execution failures, invocation errors and interrupts separate.
 
+For completed reviews, collect blocking reasons once. Derive the decision, exit status, terminal explanation and JSON from that collection. For blocked online reviews, derive [recovery guidance](../specs/cli.md#recovery-guidance) from the same reasons. Preserve side-specific OSV instructions and add next steps for supporting checks that block. If only the Go check blocks, identify the staged Go directive to review. Recovery explains a decision and cannot change it. Keep `recovery` absent on offline and allowed reviews.
+
 Add a top-level JSON `blocking_reasons` array. Each entry has a stable `code` and, for a change-specific reason, a zero-based `change_index` into `changes`. Return an empty array on approval. Keep the existing `reasons` strings for display. Consumers should check for `advisory_newly_reported` in the array even when status `3` takes precedence.
+
+For status `3`, use the following stable codes. Each evidence entry must include a `check` field with one of `go_requirement`, `retraction`, `release_age` or `vulnerability`. Omit `change_index` for review-wide reasons. Include only gaps that prevent approval.
+
+| Incomplete review | Stable code |
+| --- | --- |
+| Required observation is missing | `evidence_missing` |
+| Required observation fails the check’s freshness rule | `evidence_stale` |
+| Other gaps in required coverage, including partial results | `evidence_incomplete` |
+| Unsupported review scope | `unsupported_scope` |
+
+For example, the first change has no usable timestamp under `block` with a positive threshold and `timestamp-required`. The second has stale retraction evidence at `block`. The illustrative JSON fragment shows both reasons for status `3`.
+
+```json
+{
+  "blocking_reasons": [
+    {"code": "evidence_missing", "check": "release_age", "change_index": 0},
+    {"code": "evidence_stale", "check": "retraction", "change_index": 1}
+  ]
+}
+```
+
+Use these codes for observed violations even when status `3` wins.
 
 | Observed violation | Stable code |
 | --- | --- |
@@ -65,7 +91,13 @@ Use the project-over-user order from [mise configuration](https://mise.jdx.dev/c
 
 [Secretlint’s CLI](https://github.com/secretlint/secretlint#usage) reads per-directory `.secretlintignore` files. The choice of Git snapshot for policy is specific to vee.
 
+Read repository policy only by the blob object ID captured from HEAD or the selected index. Accept regular file modes `100644` and `100755`. Never read the working tree, follow links or enter submodules for policy. Return status `1` if the policy path in either snapshot is a symlink, gitlink, directory or other non-regular entry. Also return `1` if any ancestor blocks traversal, including a regular file, symlink or gitlink. An unobstructed missing path remains absent. As in the [Git snapshot contract](../specs/git-snapshot.md#implemented-contract), intent-to-add supplies no staged content.
+
 Read user settings once and ignore unstaged repository edits. Check each source independently before merging, including values a higher priority source replaces. Check the resulting combinations separately for each module.
+
+Check each TOML file against built-in defaults before combining sources. Check its shared settings first, then each override separately on top of those shared settings, even on a policy-only commit. A file that sets `release_age = "block"` must supply a threshold in the same shared settings or, for a blocking override, in that override or the file’s shared settings. A rule cannot rely on a sibling override matching. This keeps a user threshold of zero from silently disabling a repository block that omitted its threshold. Reject that repository file with status `1` regardless of user settings or CLI flags.
+
+For concrete module paths, also check the final combination after applying all matching overrides in order. A policy-only review checks the individual rules without claiming to cover every possible overlap.
 
 - **Effective policy** determines the current review. Merge defaults, user settings, the committed file and CLI flags in that order. Omit the repository layer for unborn HEAD or a missing file.
 - **Prospective policy** checks a pending repository change. Merge defaults, the same user settings and the index file in place of the committed file. Omit the repository layer on deletion. Exclude invocation flags so a temporary override cannot mask an invalid future combination. Check shared settings even on a policy-only change and check matching overrides for each staged dependency target.
@@ -112,7 +144,7 @@ Allow time for regressions and supply chain attacks to surface after publication
 
 Default to `info` with no threshold (`null` in JSON, omit the TOML key). Report the selected timestamp, source, elapsed time and gaps in coverage. A staged version is already pinned. The [mise age setting](https://mise.jdx.dev/configuration/settings.html#minimum_release_age) targets version selection. Follow [Renovate’s default](https://docs.renovatebot.com/configuration-options/#minimumreleaseage) and let projects opt into a delay.
 
-Use mise duration syntax, including `s`, `m`, `h`, `d`, `w` and `y`. A zero duration (`"0"` in TOML) disables an inherited threshold. After merging, reject `block` with an omitted threshold as a configuration error. Explicit zero disables enforcement even at `block`. With zero, or an omitted threshold at `info` or `warn`, show age or missing coverage without a violation. The level still controls visibility. A positive threshold cannot enable an `off` check. Compare elapsed time at full precision. Equality passes.
+Use mise duration syntax, including `s`, `m`, `h`, `d`, `w` and `y`. A zero duration (`"0"` in TOML) disables an inherited threshold. Reject `block` without a threshold during file checks and after merging. The CLI can reuse a positive threshold. Zero disables enforcement only when its source has equal or higher priority than the blocking level. Return `2` if a CLI request for `block` inherits zero from a file. With zero, or an omitted threshold at `info` or `warn`, show age or missing coverage without a violation. The level still controls visibility. A positive threshold cannot enable an `off` check. Compare elapsed time at full precision. Equality passes.
 
 In JSON, report the configured level, threshold and enforcement state. Set `enforced` to `true` only for `block` with a positive threshold. This describes whether the rule can block, independently of the outcome. For example, an explicit opt-out produces this illustrative fragment.
 
@@ -147,19 +179,21 @@ Parent proposal — Let developers configure independent checks for staged Go de
 
 Suggested sub-issues, in delivery order. Each slice should update its contract, tests and implementation together. Use local fixtures and controlled clocks.
 
-1. Ship CLI policy for Go requirements with the status `4` migration guide and JSON contract. Update the CLI and hook specifications together before broadening status `4`. Test hook status propagation and JSON reason codes. Show consumers how to detect `advisory_newly_reported` separately from `go_requirement_exceeded`. Test each alone, both together and both alongside status `3`. Keep every reason when status `3` wins. Cover all four levels, skipped reads, verbose output and provenance.
+1. Ship CLI policy for Go requirements with the status `4` migration guide and JSON contract. Update the CLI and hook specifications together before broadening status `4`. Test a Go-only block with online recovery and the same reasons offline without recovery. Test hook status propagation and JSON codes for missing, stale and incomplete evidence and unsupported scope. Show consumers how to detect `advisory_newly_reported` separately from `go_requirement_exceeded`. Test each alone, both together and both alongside status `3`. Keep every reason when status `3` wins. Cover all four levels, skipped reads, verbose output and provenance.
 2. Load user TOML. Test paths, invalid settings and repeated flags.
-3. Load committed policy and check staged changes. Test both merges, invalid staged settings hidden by CLI flags, repository precedence, unborn HEAD, staged relaxation and deletion, unstaged edits, mid-review changes and policy-only reviews without network access.
+3. Load committed policy and check staged changes. Test regular blob reads and reject non-regular policy paths and obstructed ancestors in HEAD and the index without reading external files. Test both merges, invalid staged settings hidden by CLI flags, repository precedence, unborn HEAD, staged relaxation and deletion, unstaged edits, mid-review changes and policy-only reviews without network access.
 4. Apply policy to retractions and separate release notes display. Test stale evidence and hidden notes.
-5. Check proxy age. Test missing thresholds at `block`, explicit zero, JSON enforcement state, duration parsing, both missing timestamp modes, the exact cutoff and security fixes with and without explicit overrides.
-6. Add GitHub evidence. Test additions, downgrades, prereleases, offline review, mapping priority, submodules, vanity paths, pseudo-versions, denied requests, competing timestamps, older observations and proxy-only approval followed by a blocking tag observation.
-7. Merge prefix overrides. Test nested modules, overlapping rules and source priority.
+5. Check proxy age. Test a repository block without a threshold when the user sets zero. Cover explicit CLI opt-outs, JSON enforcement state, duration parsing, both missing timestamp modes, the exact cutoff and security fixes with and without explicit overrides.
+6. Add GitHub evidence. Use a controlled transport to verify outbound fields, request limits, timeouts and prohibited requests. Test additions, downgrades, prereleases, offline review, mapping priority, submodules, vanity paths, pseudo-versions, denied requests, competing timestamps, older observations and proxy-only approval followed by a blocking tag observation.
+7. Merge prefix overrides. Test a policy-only change with an unmatched blocking override that lacks a threshold. Cover shared thresholds, nested modules, overlapping rules and source priority.
 8. Show effective module policy before review. Check consistency with review reports.
 
 ## Outside this design review
 
 - [Issue #53](https://github.com/gkzz/vee/issues/53) covers how to repair or delete invalid policy in HEAD through a pre-commit hook.
 - [Issue #54](https://github.com/gkzz/vee/issues/54) covers mise duration compatibility and the Renovate release age buffer. The duration examples and exact cutoff above remain provisional.
+- [Issue #55](https://github.com/gkzz/vee/issues/55) covers empty and malformed module patterns.
+- [Issue #56](https://github.com/gkzz/vee/issues/56) covers how to display proxy version age alongside the age used for policy.
 
 ## Other open questions
 
