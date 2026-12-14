@@ -1,26 +1,29 @@
-# Domain model proposal
+# Domain model
 
-| Type | Fields and semantics |
-| --- | --- |
-| Snapshot | Side, HEAD commit/tree or empty baseline, index manifest inventory digest, capture scope and limitations |
-| Dependency identity | Ecosystem, exact case-sensitive Go module path, owning manifest path for declaration scope |
-| Dependency version | Original version, declared/effective identity when established, indirect annotation and replacement metadata |
-| Dependency change | Before and after presence, kind, directive and indirect changes, references to snapshots |
-| Evidence source | Provider and version, source URL or local artifact identity, dataset digest, acquisition time, source update time when available, freshness |
-| Evidence scope | Snapshot, owning manifest, exact package/version or version interval, detection mode, reported scope and filters |
-| Collection result | Observations, coverage, execution status, limitations, stable reason codes, sanitized errors |
-| Advisory observation | Source ID, aliases, modification time, provider-reported status, record references |
-| Manifest correspondence | Before and after paths, pairing basis or proven one-sided presence, ambiguity reason |
-| Review scope | Changed declarations and potentially affected targets within captured manifest scopes |
-| Required vulnerability check | Scoped dependency, required sides and comparison, proven absence or reason a side is excluded, unsupported or unresolved |
-| Planned vulnerability check | Eligible snapshot side, provider input scope, target identities when available, execution completion and coverage reasons |
-| Advisory comparison | Scoped advisory group, before and after status, transition, comparison limitations |
-| Release observation | Module version mapping, upstream/tag, published time, notes and source |
-| Go requirement | Project or upstream module Go directive, optional toolchain suggestion, source metadata |
-| Review item | Stable rule ID, target, supporting evidence IDs, action text |
-| Policy result | Allow or block, stable stop reasons, references to required checks and confirmed transitions |
-| Report | Schema version, both snapshots, network mode, scope, changes, evidence, coverage, requirements, execution status, policy result, checklist |
+<a id="domain-model-proposal"></a>
 
-Dependency presence is separate from vulnerability status. Distinguish known absence from missing or unreadable input. Scope identical dependencies in separate manifests independently. Share collection results only for identical provider inputs. A remapped replacement has an effective identity only within the supported declaration scope.
+A review asks what changed, what the evidence establishes and whether policy allows the commit.
 
-Evidence is an observation. A comparison or checklist item is a derivation with references to observations. Preserve provenance across deduplication. See [evidence rules](specs/evidence.md).
+## What changed?
+
+A [snapshot](specs/git-snapshot.md) supplies the baseline from HEAD and the staged state from the Git index. A **declaration change** belongs to a manifest and a module path. The same module upgrade in two manifests produces two changes, even when both use the same observations.
+
+An added dependency has no previous declaration. If vee cannot read or parse a required manifest, it stops the review.
+
+## What does the evidence establish?
+
+| Concept | Question | Example |
+| --- | --- | --- |
+| Evidence | What did a source report? | OSV returned an advisory for the staged version. |
+| Coverage | Which required lookups completed? | The staged lookup succeeded but the baseline lookup failed. |
+| Comparison | What can we infer from both sides? | The advisory appears in the staged result. Whether it is new remains unknown. |
+
+A completed lookup with no matches differs from a missing observation. See the [evidence rules](specs/evidence.md#vulnerability-observations-and-comparisons) and [OSV comparison rules](specs/online-osv.md#compare-and-decide).
+
+## What blocks a review?
+
+**Policy** turns scope, coverage and comparison results into a decision. A **blocking reason** explains why policy prevented approval. In the example above, incomplete coverage blocks the review. A [suggested check](specs/cli.md#review-checklist) gives the developer a question to investigate and can appear even after approval.
+
+For example, one change may introduce an advisory while another lacks required evidence. The CLI returns `3` and records both reasons in [`blocking_reasons`](specs/cli.md#recovery-guidance). Each change-specific reason points to its declaration through `change_index`. A review-wide reason applies to the whole review.
+
+Check the [process exit status](specs/cli.md#default-policy-and-exit-status) first. A snapshot failure can override the policy status. The [configurable policy proposal](research/upgrade-review-policy.md) describes possible future controls.

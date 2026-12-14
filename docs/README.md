@@ -1,5 +1,14 @@
 # vee documentation
 
+| Reader question | Start here |
+| --- | --- |
+| How do I review an update? | [First review](../README.md#use) and [pre-commit example](testing.md#pre-commit-verification) |
+| How does review work? | [Architecture](architecture.md) and [domain model](domain-model.md) |
+| What behavior can I rely on? | [Product specifications](specs/README.md) and [CLI status](specs/cli.md#default-policy-and-exit-status) |
+| Where is it implemented and tested? | [Package specifications](specs/internal/README.md) |
+| What has been verified? | [Roadmap](roadmap.md) and [testing strategy](testing.md#verification-levels) |
+| Why did we choose this design? | [Architecture decisions](#architecture-decisions) |
+
 ## Development
 
 - [Development workflow](development.md)
@@ -9,10 +18,8 @@
 
 ## Product and design
 
-- [Specification index](specs/README.md)
 - [Product vision](vision.md) and [MVP non-goals](non-goals.md)
-- [Architecture](architecture.md), [domain model](domain-model.md), and [threat model](threat-model.md)
-- [Implementation plan](roadmap.md)
+- [Threat model](threat-model.md)
 - [Configurable upgrade review policy (proposal)](research/upgrade-review-policy.md)
 - [Tool research](existing-tools.md) and [renodash design history](migration.md)
 
@@ -29,10 +36,4 @@
 
 ## Architecture decisions
 
-- [0001 Review staged dependency changes](adr/0001-product-direction.md)
-- [0002 Reuse targeted tool capabilities](adr/0002-existing-tool-integration.md)
-- [0003 Store observations independently of coverage](adr/0003-evidence-model.md)
-- [0004 Default to local inputs](adr/0004-network-policy.md)
-- [0005 Delegate vulnerability detection](adr/0005-delegate-vulnerability-detection.md)
-- [0007 Define the online review flow](adr/0007-online-review-flow.md)
-- [0008 Trust OSV query results for online reviews](adr/0008-osv-query-results.md)
+The [ADR index](adr/README.md) distinguishes accepted decisions from earlier proposals. Start with [the online review workflow](adr/0007-online-review-flow.md) and [the choice of OSV](adr/0008-osv-query-results.md).
