@@ -18,6 +18,7 @@ type RecoveryStep struct {
 
 func onlineRecovery(report Report) []RecoveryStep {
 	var steps []RecoveryStep
+	goBlocks := report.goBlocks()
 	for i, detail := range report.Reasons {
 		reason, _, _ := strings.Cut(detail, ": ")
 		steps = append(steps, RecoveryStep{ReasonIndex: &i, Reason: reason, Message: recoveryMessage(reason)})
@@ -53,8 +54,58 @@ func onlineRecovery(report Report) []RecoveryStep {
 			}
 			steps = append(steps, step)
 		}
+		if block, ok := goBlocks[i]; ok && report.OnlineOSV != nil {
+			if step, ok := goRecovery(block, item); ok {
+				steps = append(steps, step)
+			}
+		}
 	}
 	return steps
+}
+
+func (report Report) goBlocks() map[int]BlockingReason {
+	if report.Decision != "BLOCK" || len(report.BlockingReasons) == 0 {
+		return nil
+	}
+	blocks := make(map[int]BlockingReason)
+	for _, block := range report.BlockingReasons {
+		if block.ChangeIndex != nil && (block.Check == "go_requirement" || block.Code == "go_requirement_exceeded") {
+			blocks[*block.ChangeIndex] = block
+		}
+	}
+	return blocks
+}
+
+func goRecovery(block BlockingReason, item Change) (RecoveryStep, bool) {
+	if item.GoRequirements == nil {
+		return RecoveryStep{}, false
+	}
+	step := RecoveryStep{ChangeIndex: block.ChangeIndex, Reason: item.GoRequirements.Reason}
+	if block.Code == "go_requirement_exceeded" && step.Reason == "project_go_too_low" {
+		step.Reason = block.Code
+		step.Message = fmt.Sprintf("Compare the go directive in staged %q with the target requirement. Update the directive and toolchain or choose a compatible target.", item.Path)
+		return step, true
+	}
+	if block.Check != "go_requirement" {
+		return RecoveryStep{}, false
+	}
+	code := "evidence_incomplete"
+	switch step.Reason {
+	case "project_go_directive_missing":
+		step.Message = fmt.Sprintf("Add a valid go directive to staged %q.", item.Path)
+	case "project_go_directive_invalid":
+		step.Message = fmt.Sprintf("Correct the go directive in staged %q.", item.Path)
+	case "target_go_evidence_missing":
+		code = "evidence_missing"
+		step.Message = fmt.Sprintf("Supply --go-evidence with an observation for %s@%s.", item.Module, item.After)
+	case "go_evidence_unavailable":
+		step.Message = "Check the --go-evidence file path, readability and contents or replace it with a valid file."
+	case "target_go_directive_missing":
+		step.Message = fmt.Sprintf("The upstream manifest for %s@%s has no go directive. Check upstream requirements or choose a version with a declared requirement.", item.Module, item.After)
+	default:
+		return RecoveryStep{}, false
+	}
+	return step, block.Code == code
 }
 
 func recoveryMessage(reason string) string {

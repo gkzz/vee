@@ -57,6 +57,8 @@ Suggestions never request evidence, infer reachability, alter policy or change e
 
 Include stable stop reasons and an actionable message in terminal and JSON output when a report can be emitted. Keep every applicable reason and its evidence links. Link to local preparation documentation where applicable.
 
+Approved reviews include an empty JSON array in `blocking_reasons`. Blocked reviews omit this field until structured reasons are available. The **Supporting checks** heading groups individual results without assigning a policy level to the whole group.
+
 Blocked online reviews end with **Blocking reasons and next steps** before the final decision. Each message identifies a snapshot or scope problem, a comparison, or a specific side of a declaration. Supporting checks remain advisory and never generate blocking instructions.
 
 The optional JSON `recovery` array carries the same messages and stable `reason` codes. A zero-based `reason_index` links to `reasons` for scope and snapshot problems. A zero-based `change_index` links to `changes` for declaration problems. When present, `side` identifies `before` or `after`. Report partial failures alongside confirmed new findings. Give coordinate guidance only for sides with a declared version. Preserve coverage and report ambiguous manifest correspondence even when a version is missing. Omit recovery on allowed and offline reviews.
