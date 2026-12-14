@@ -12,6 +12,8 @@ Build with Go 1.26 or later from the vee repository.
 go build -o /tmp/vee ./cmd/vee
 ```
 
+**Before you query OSV**, export `GOPRIVATE` in your shell if you use private modules. vee reads it from the process environment and ignores settings saved only with `go env -w`. Only approve [public module versions](docs/specs/online-osv.md#plan-and-authorize) you agree to send to OSV.
+
 Run the review from the Git repository with your staged `go.mod` change. For example, if you staged an upgrade of `golang.org/x/mod` from `v0.42.0` to `v0.43.0`, approve both versions for this invocation.
 
 ```sh
@@ -20,7 +22,7 @@ Run the review from the Git repository with your staged `go.mod` change. For exa
   --allow-osv-target golang.org/x/mod@v0.43.0
 ```
 
-Replace the targets with the exact public module versions you agree to send to OSV. Check the [authorization rules](docs/specs/online-osv.md#plan-and-authorize) before reviewing private modules. The [supported workflow](docs/adr/0007-online-review-flow.md) uses online OSV lookups. Without `--allow-osv`, the CLI uses the [local evidence workflow](docs/specs/offline-vuln.md), which remains available outside the supported scope.
+The [supported workflow](docs/adr/0007-online-review-flow.md) uses online OSV lookups. Without `--allow-osv`, the CLI uses the [local evidence workflow](docs/specs/offline-vuln.md), which remains available outside the supported scope.
 
 - If an online review blocks, read **Blocking reasons and next steps** for [recovery guidance](docs/specs/cli.md#recovery-guidance).
 - Even after approval, look for [**Suggested checks**](docs/specs/cli.md#review-checklist). This section appears only when vee has follow-up questions.

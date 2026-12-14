@@ -18,17 +18,20 @@ flowchart TD
     G[Git HEAD and index] --> S[Identify changed Go declarations]
     S --> A[Check scope and lookup permissions]
     A -->|Approved public targets| O[Query OSV]
-    A -->|Required checks and gaps| C[Check coverage and compare advisories]
+    A -->|No eligible targets| C[Check coverage and compare advisories]
     O --> C
     C --> P[Apply default policy]
-    S --> E[Evaluate supporting checks]
-    F[Local files with Go metadata and release notes] --> E
+    S -.-> E[Evaluate supporting checks]
+    F[Local files with Go metadata and release notes] -.-> E
     P --> D[Prepare report]
-    E -->|Advisory only| D
-    C -->|Findings and gaps| D
+    E -.->|Advisory only| D
+    C -.->|Findings and gaps| D
     D --> V[Revalidate Git snapshot]
     V --> R[Text or JSON report and exit status]
 ```
+
+Solid arrows show the review sequence. Dotted arrows show data flow.
+Every completed review applies policy before revalidating the snapshot.
 
 For example, suppose you approve an OSV lookup for the current version
 but omit the staged version. vee can query the approved target. It still
@@ -107,8 +110,9 @@ even when the report lists no new advisories.
 
 If one change introduces an advisory and another lacks required evidence,
 vee returns `3`. The JSON report keeps both reasons in `blocking_reasons`.
-Check the process status first. If the Git snapshot changes during review,
-vee returns `1` and the policy reasons describe the original snapshot.
+Check the process status first. If [snapshot revalidation](specs/git-snapshot.md#snapshot-revalidation)
+detects a change, vee returns `1`. Policy reasons describe the original snapshot.
+vee can miss changes you undo before the second capture or make afterward.
 
 When scope is supported and no checks are required, vee can allow the
 review without external requests. ALLOW applies only to the reviewed
