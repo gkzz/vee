@@ -70,9 +70,12 @@ type Report struct {
 
 func Print(writer io.Writer, format string, result Report) error {
 	if format == "json" {
-		// A nil slice on a blocked review means structured reasons are unavailable.
-		if result.Decision == "ALLOW" && result.BlockingReasons == nil {
-			result.BlockingReasons = []BlockingReason{}
+		if len(result.BlockingReasons) == 0 {
+			if result.Decision == "ALLOW" {
+				result.BlockingReasons = []BlockingReason{}
+			} else {
+				result.BlockingReasons = nil
+			}
 		}
 		encoder := json.NewEncoder(writer)
 		encoder.SetIndent("", "  ")

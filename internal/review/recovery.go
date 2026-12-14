@@ -97,7 +97,10 @@ func goRecovery(block BlockingReason, item Change) (RecoveryStep, bool) {
 		step.Message = fmt.Sprintf("Correct the go directive in staged %q.", item.Path)
 	case "target_go_evidence_missing":
 		code = "evidence_missing"
-		step.Message = fmt.Sprintf("Supply --go-evidence with an observation for %s@%s.", item.Module, item.After)
+		step.Message = fmt.Sprintf("Use --go-evidence FILE with a local observation for %s@%s.", item.Module, item.After)
+		if item.AfterOSV == nil || item.AfterOSV.Reason != "private_module" {
+			step.Message += fmt.Sprintf(" If this module is public and you are approved to share its path and versions from HEAD and the index with proxy.golang.org, run vee evidence go --staged --allow-module %s --out FILE separately. Choose a trusted path outside the repository for FILE.", item.Module)
+		}
 	case "go_evidence_unavailable":
 		step.Message = "Check the --go-evidence file path, readability and contents or replace it with a valid file."
 	case "target_go_directive_missing":

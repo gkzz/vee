@@ -122,6 +122,13 @@ func TestGoRecovery(t *testing.T) {
 			if step.ChangeIndex == nil || *step.ChangeIndex != 1 || step.Reason != tc.reason || !strings.Contains(step.Message, tc.action) || strings.Contains(step.Message, item.Path) != strings.HasPrefix(tc.cause, "project_") {
 				t.Fatalf("step = %+v", step)
 			}
+			if tc.cause == "target_go_evidence_missing" {
+				for _, part := range []string{"--go-evidence FILE", "public", "approved", "proxy.golang.org", "vee evidence go --staged --allow-module example.org/lib --out FILE"} {
+					if !strings.Contains(step.Message, part) {
+						t.Fatalf("missing %q in %q", part, step.Message)
+					}
+				}
+			}
 			if err := Print(&terminal, "text", report); err != nil {
 				t.Fatal(err)
 			}
@@ -155,5 +162,13 @@ func TestGoRecoveryRequiresOnlineGoBlock(t *testing.T) {
 	r.BlockingReasons = nil
 	if steps := onlineRecovery(r); len(steps) != 1 || steps[0].Reason != "advisory_newly_reported" {
 		t.Fatal(steps)
+	}
+}
+
+func TestPrivateGoRecoveryUsesLocalEvidenceOnly(t *testing.T) {
+	item := Change{Module: "example.org/private", After: "v1.2.3", AfterOSV: &OSVCoverage{Reason: "private_module"}, GoRequirements: &GoRequirementReview{Reason: "target_go_evidence_missing"}}
+	step, ok := goRecovery(BlockingReason{Code: "evidence_missing", Check: "go_requirement"}, item)
+	if !ok || !strings.Contains(step.Message, "--go-evidence") || strings.Contains(step.Message, "--allow-module") || strings.Contains(step.Message, "proxy.golang.org") {
+		t.Fatalf("private recovery: %+v", step)
 	}
 }
