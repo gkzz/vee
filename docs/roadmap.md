@@ -113,7 +113,11 @@ The [two saml-learning trials](research/saml-dogfooding.md) replayed real update
 
 Trial 3 required six target flags. Its report also included three advisory detail lookups. One run per case cannot isolate the cost of more targets. The two test failures show why an allowed review still needs project checks.
 
-**Recommendation.** Keep explicit approval per coordinate. Before approving both lists, the developer asked whether OSV would receive the project name. Explain what leaves the machine alongside the approval instructions. The initial query includes the Go ecosystem and approved dependency names and versions. The project’s own module declaration does not supply a query target.
+**Recommendation.** Keep explicit approval per coordinate. Before approving both lists, the developer asked whether OSV would receive the project name. Explain [what vee sends to OSV](specs/online-osv.md#collect-observations) alongside the approval instructions.
+
+The initial query sends the Go ecosystem and approved dependency names and versions to `api.osv.dev`. To fetch more pages, vee repeats the relevant queries with pagination tokens. To check whether different IDs refer to the same advisory, vee may send advisory IDs in detail requests.
+
+Vee does not send source code or use the project’s own `module` declaration as a query target. The combination of dependencies and other request information could still help identify the project.
 
 In trials 2 and 3, an agent assembled the commands without corrections or retries. Human approval time remains unknown. Observe a developer entering and checking the flags before choosing a copyable command or an interactive prompt. These trials do not establish a need for either feature or a performance change.
 

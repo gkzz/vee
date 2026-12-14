@@ -42,9 +42,20 @@ The following records include the commands, timings, exit codes and JSON reports
 
 ## Supporting checks
 
-Each changed declaration had one suggestion covering Go requirements, version metadata, retractions and release notes. We inspected the downloaded target manifests and version metadata separately. These files did not contribute to the CLI decision.
+Each report included one `supporting_gaps` suggestion per changed declaration covering Go requirements, version metadata, retractions and release notes. Trial 2 had one such suggestion and trial 3 had three. After approval, trial 3 also had two `still_reported` suggestions, one for etree and one for goxmldsig, bringing the total to five.
 
-The target versions of etree and goxmldsig declare Go 1.23.0. Clockwork v0.5.0 declares Go 1.21. Both staged Go directives meet those declared minimums. We did not compare all prior requirements or verify upstream retractions and release notes.
+We checked the target versions separately using the temporary Go module cache populated by `go mod download` from `proxy.golang.org`. These checks did not contribute to the CLI decision.
+
+For each target below, we read the `go` directive in `$GOMODCACHE/<module>@<version>/go.mod` and the `Version` and `Time` fields in `$GOMODCACHE/cache/download/<module>/@v/<version>.info`.
+
+| Trial | Module | Version | Go directive | Version date (UTC) |
+| --- | --- | --- | --- | --- |
+| 2 | `github.com/beevik/etree` | v1.8.1 | 1.23.0 | 2026-09-23 |
+| 3 | `github.com/beevik/etree` | v1.6.0 | 1.23.0 | 2025-08-22 |
+| 3 | `github.com/jonboulle/clockwork` | v0.5.0 | 1.21 | 2024-11-29 |
+| 3 | `github.com/russellhaering/goxmldsig` | v1.6.0 | 1.23.0 | 2026-03-18 |
+
+The staged Go directives (1.25.0 in trial 2 and 1.23.0 in trial 3) meet those declared minimums. We did not compare all prior requirements or verify upstream retractions and release notes.
 
 In trial 2, vee classified GO-2026-6817 as resolved for the updated etree declaration. In trial 3, vee still reported four advisory identities for etree and one for goxmldsig. The two extra suggestions asked us to verify mitigations for those dependencies. We did not assess mitigations or runtime reachability.
 
