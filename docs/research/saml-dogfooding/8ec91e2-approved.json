@@ -1,0 +1,331 @@
+{
+  "start_utc": "2026-12-14T15:25:33.317730+00:00",
+  "command": "vee review --staged --allow-osv --format json --allow-osv-target github.com/beevik/etree@v1.5.0 --allow-osv-target github.com/beevik/etree@v1.6.0 --allow-osv-target github.com/jonboulle/clockwork@v0.2.2 --allow-osv-target github.com/jonboulle/clockwork@v0.5.0 --allow-osv-target github.com/russellhaering/goxmldsig@v1.4.0 --allow-osv-target github.com/russellhaering/goxmldsig@v1.6.0",
+  "exit_status": 0,
+  "wall_ms": 1270.108,
+  "report": {
+    "blocking_reasons": [],
+    "checklist": [
+      {
+        "change_index": 0,
+        "kind": "still_reported",
+        "message": "Verify that mitigations cover the advisories still reported for this version.",
+        "fields": [
+          "still_reported"
+        ]
+      },
+      {
+        "change_index": 0,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      },
+      {
+        "change_index": 1,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      },
+      {
+        "change_index": 2,
+        "kind": "still_reported",
+        "message": "Verify that mitigations cover the advisories still reported for this version.",
+        "fields": [
+          "still_reported"
+        ]
+      },
+      {
+        "change_index": 2,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      }
+    ],
+    "schema": 1,
+    "head": "e05a6f148c4eda7b5f6b3b2737085cf72b680456",
+    "index": "sha256:37b93ed019d9a47d5da012dcd38e168ab28a24118b035d96b3b316a0d2c4face",
+    "evaluated_at": "2026-12-14T15:25:33.320608797Z",
+    "online_osv": {
+      "endpoint": "https://api.osv.dev/v1/querybatch",
+      "api_version": "v1",
+      "server_build": "unknown",
+      "database_revision": "unknown",
+      "started_at": "2026-12-14T15:25:33.335241405Z",
+      "finished_at": "2026-12-14T15:25:33.80789402Z",
+      "targets": [
+        {
+          "module": "github.com/beevik/etree",
+          "version": "v1.5.0"
+        },
+        {
+          "module": "github.com/beevik/etree",
+          "version": "v1.6.0"
+        },
+        {
+          "module": "github.com/jonboulle/clockwork",
+          "version": "v0.2.2"
+        },
+        {
+          "module": "github.com/jonboulle/clockwork",
+          "version": "v0.5.0"
+        },
+        {
+          "module": "github.com/russellhaering/goxmldsig",
+          "version": "v1.4.0"
+        },
+        {
+          "module": "github.com/russellhaering/goxmldsig",
+          "version": "v1.6.0"
+        }
+      ],
+      "identity_evidence": [
+        {
+          "id": "GHSA-479m-364c-43vc",
+          "aliases": [
+            "CVE-2026-33487",
+            "GO-2026-4753"
+          ],
+          "observed_at": "2026-12-14T15:25:34.064836965Z"
+        },
+        {
+          "id": "GO-2026-4753",
+          "aliases": [
+            "CVE-2026-33487",
+            "GHSA-479m-364c-43vc"
+          ],
+          "observed_at": "2026-12-14T15:25:34.314603602Z"
+        },
+        {
+          "id": "GO-2026-6821",
+          "aliases": [
+            "GHSA-qhrp-hfff-vphr"
+          ],
+          "observed_at": "2026-12-14T15:25:34.573395936Z"
+        }
+      ]
+    },
+    "changes": [
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.23.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/beevik/etree",
+        "before": "v1.5.0",
+        "after": "v1.6.0",
+        "scanner": "osv",
+        "result": "PASS",
+        "reason": "no_new_advisory",
+        "before_findings": [
+          {
+            "id": "GO-2026-6814"
+          },
+          {
+            "id": "GO-2026-6815"
+          },
+          {
+            "id": "GO-2026-6816"
+          },
+          {
+            "id": "GO-2026-6817"
+          }
+        ],
+        "after_findings": [
+          {
+            "id": "GO-2026-6814"
+          },
+          {
+            "id": "GO-2026-6815"
+          },
+          {
+            "id": "GO-2026-6816"
+          },
+          {
+            "id": "GO-2026-6817"
+          }
+        ],
+        "before_osv": {
+          "status": "Complete",
+          "query": 0,
+          "pages": 1
+        },
+        "after_osv": {
+          "status": "Complete",
+          "query": 1,
+          "pages": 1
+        },
+        "still_reported": [
+          {
+            "id": "GO-2026-6814"
+          },
+          {
+            "id": "GO-2026-6815"
+          },
+          {
+            "id": "GO-2026-6816"
+          },
+          {
+            "id": "GO-2026-6817"
+          }
+        ]
+      },
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "target_v0": true,
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.23.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/jonboulle/clockwork",
+        "before": "v0.2.2",
+        "after": "v0.5.0",
+        "scanner": "osv",
+        "result": "PASS",
+        "reason": "no_new_advisory",
+        "before_osv": {
+          "status": "Complete",
+          "query": 2,
+          "pages": 1
+        },
+        "after_osv": {
+          "status": "Complete",
+          "query": 3,
+          "pages": 1
+        }
+      },
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.23.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/russellhaering/goxmldsig",
+        "before": "v1.4.0",
+        "after": "v1.6.0",
+        "scanner": "osv",
+        "result": "PASS",
+        "reason": "no_new_advisory",
+        "before_findings": [
+          {
+            "id": "GHSA-479m-364c-43vc"
+          },
+          {
+            "id": "GO-2026-4753"
+          },
+          {
+            "id": "GO-2026-6821"
+          }
+        ],
+        "after_findings": [
+          {
+            "id": "GO-2026-6821"
+          }
+        ],
+        "before_osv": {
+          "status": "Complete",
+          "query": 4,
+          "pages": 1
+        },
+        "after_osv": {
+          "status": "Complete",
+          "query": 5,
+          "pages": 1
+        },
+        "osv_identity_ids": [
+          "GHSA-479m-364c-43vc",
+          "GO-2026-4753",
+          "GO-2026-6821"
+        ],
+        "resolved": [
+          {
+            "id": "GHSA-479m-364c-43vc",
+            "aliases": [
+              "CVE-2026-33487",
+              "GO-2026-4753"
+            ]
+          }
+        ],
+        "still_reported": [
+          {
+            "id": "GO-2026-6821",
+            "aliases": [
+              "GHSA-qhrp-hfff-vphr"
+            ]
+          }
+        ]
+      }
+    ],
+    "reasons": [],
+    "decision": "ALLOW"
+  }
+}

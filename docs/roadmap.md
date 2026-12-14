@@ -99,7 +99,27 @@ Request counts follow from the reported targets and pages under the [OSV protoco
 
 Both reports suggested one check covering missing Go requirements, retraction evidence, version metadata and release notes. We did not build or test vee against the proposed version.
 
-The recovery guidance provided both exact flags. We added both flags to the retry command. For the next two updates, record the time spent approving targets and any corrections or retries. Use those observations to decide whether to offer a single copyable command or an interactive prompt. Keep explicit approval for each public coordinate.
+The recovery guidance provided both exact flags. We added both flags to the retry command.
+
+#### Comparing three reviews
+
+The [two saml-learning trials](research/saml-dogfooding.md) replayed real updates using the [measurement procedure](testing.md#measuring-approval-time-for-dependency-updates). All three reviews blocked without target approval and allowed the change after approval.
+
+| Trial | Targets | CLI time before / after approval | Estimated OSV requests after approval | Suggested checks after approval | Project build / tests |
+| --- | --- | --- | --- | --- | --- |
+| 1. vee | 2 | 42 / 490 ms | 1 | 1 | Neither run |
+| 2. saml-learning, one update | 2 | 27 / 592 ms | 1 | 1 | Passed / passed |
+| 3. saml-learning, three updates | 6 | 28 / 1270 ms | 4 | 5 | Passed / two failures |
+
+Trial 3 required six target flags. Its report also included three advisory detail lookups. One run per case cannot isolate the cost of more targets. The two test failures show why an allowed review still needs project checks.
+
+**Recommendation.** Keep explicit approval per coordinate. Before approving both lists, the developer asked whether OSV would receive the project name. Explain [what vee sends to OSV](specs/online-osv.md#collect-observations) alongside the approval instructions.
+
+The initial query sends the Go ecosystem and approved dependency names and versions to `api.osv.dev`. To fetch more pages, vee repeats the relevant queries with pagination tokens. To check whether different IDs refer to the same advisory, vee may send advisory IDs in detail requests.
+
+Vee does not send source code or use the project’s own `module` declaration as a query target. The combination of dependencies and other request information could still help identify the project.
+
+In trials 2 and 3, an agent assembled the commands without corrections or retries. Human approval time remains unknown. Observe a developer entering and checking the flags before choosing a copyable command or an interactive prompt. These trials do not establish a need for either feature or a performance change.
 
 ## Engineering backlog
 

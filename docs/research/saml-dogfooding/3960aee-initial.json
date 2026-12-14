@@ -1,0 +1,99 @@
+{
+  "start_utc": "2026-12-14T15:16:22.894319+00:00",
+  "command": "vee review --staged --allow-osv --format json",
+  "exit_status": 3,
+  "wall_ms": 27.412,
+  "report": {
+    "blocking_reasons": [
+      {
+        "code": "evidence_incomplete",
+        "check": "vulnerability",
+        "change_index": 0
+      }
+    ],
+    "checklist": [
+      {
+        "change_index": 0,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      }
+    ],
+    "recovery": [
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/beevik/etree@v1.7.0 to the review command.",
+        "change_index": 0,
+        "side": "before"
+      },
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/beevik/etree@v1.8.1 to the review command.",
+        "change_index": 0,
+        "side": "after"
+      }
+    ],
+    "schema": 1,
+    "head": "f0e6bd58e9058538fbe0a2165abaa87607d0ab25",
+    "index": "sha256:c35013b7c354af971e7fec3b6f933b2b9d5f6019ef0f3a0faaa6b4505beda005",
+    "evaluated_at": "2026-12-14T15:16:22.89800979Z",
+    "online_osv": {
+      "endpoint": "https://api.osv.dev/v1/querybatch",
+      "api_version": "v1",
+      "server_build": "unknown",
+      "database_revision": "unknown",
+      "targets": []
+    },
+    "changes": [
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.25.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/beevik/etree",
+        "before": "v1.7.0",
+        "after": "v1.8.1",
+        "scanner": "osv",
+        "result": "UNKNOWN",
+        "reason": "osv_observation_incomplete",
+        "evidence_reason": "target_not_authorized",
+        "before_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        },
+        "after_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        }
+      }
+    ],
+    "reasons": [],
+    "decision": "BLOCK"
+  }
+}
