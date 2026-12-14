@@ -82,6 +82,25 @@ The [staged review milestone](https://github.com/gkzz/vee/issues/38) covers the 
 - Defer grouping repeated recovery messages until each declaration’s evidence and outcome remain visible.
 - Define configurable policies for independent review checks.
 
+### Phase 6 — Developer experience (proposed)
+
+#### First review of vee's own dependencies
+
+On 2026-12-14 we built vee at `3ce9674` and staged the [Dependency Dashboard proposal](https://github.com/gkzz/vee/issues/8) in a temporary clone. Only the root `go.mod` changed. The proposed update moved `golang.org/x/mod` from `v0.43.0` to `v0.44.0`.
+
+We ran `vee review --staged --allow-osv --format json` twice against the same index. On retry we added the two [target approvals](specs/online-osv.md#plan-and-authorize) from the recovery guidance.
+
+| Approved targets | Decision | Exit | Wall time | OSV requests |
+| --- | --- | --- | --- | --- |
+| None | BLOCK (`target_not_authorized` for both versions) | 3 | 42 ms | 0 |
+| Both versions | ALLOW (`no_new_advisory`) | 0 | 490 ms | 1 batch |
+
+Request counts follow from the reported targets and pages under the [OSV protocol](specs/online-osv.md). Both queries completed in one page each, with no advisory IDs to look up. We measured one invocation per case. Times exclude the developer's time to review the targets.
+
+Both reports suggested one check covering missing Go requirements, retraction evidence, version metadata and release notes. We did not build or test vee against the proposed version.
+
+The recovery guidance provided both exact flags. We added both flags to the retry command. For the next two updates, record the time spent approving targets and any corrections or retries. Use those observations to decide whether to offer a single copyable command or an interactive prompt. Keep explicit approval for each public coordinate.
+
 ## Engineering backlog
 
 - Bound Git output, manifest size, and command duration.
