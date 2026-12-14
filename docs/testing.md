@@ -98,7 +98,8 @@ Use one record for each of the [next two reviews](roadmap.md#phase-6--developer-
 2. Start the approval timer when you see the recovery guidance. Check that each coordinate is public and that you consent to sending it to `api.osv.dev`. Follow the [authorization rules](specs/online-osv.md#plan-and-authorize).
 3. Repeat the command with one `--allow-osv-target MODULE@VERSION` per approved coordinate. Stop the timer when you launch this first approved attempt. If you withhold approval or see no guidance, record why and mark approval time as `not measured`.
 4. Measure CLI wall time separately from launch to exit for every attempt. Compare each JSON report's `head` and `index` with the initial values. If either changes, start a new record. Flag missing reports and snapshot errors before comparing results.
-5. Count each edit that fixes a missing or incorrect flag or coordinate after drafting the approved command as one correction. Count each run after the first approved attempt as one retry. Record the cause of each.
+5. Before each retry, confirm every exact module and version you approve for this run. Review any new targets before adding them.
+6. Count each edit that fixes a missing or incorrect flag or coordinate after drafting the approved command as one correction. Count each run after the first approved attempt as one retry. Record the cause of each.
 
 ### Record the evidence
 
@@ -106,16 +107,20 @@ Keep the full command, exit status and a separate JSON report for each attempt i
 
 Record measured [OSV requests](specs/online-osv.md) only when you have a request trace. Label counts inferred from reports as estimates. For example, two completed queries in one initial batch with one page each and no advisory IDs imply one request. Mark unknown counts as `not measured`.
 
+Before each build or test, verify that the working tree matches the staged update you reviewed, including `go.mod`, `go.sum` and relevant source files. Check for unstaged edits and untracked inputs. Record any differences and exclude results from mismatched inputs when evaluating the reviewed update.
+
 Record the outcome of each suggested check. Record project builds and tests against the proposed update separately from the CLI decision. Mark skipped checks as `not run` and explain any gaps. Only record success for checks that ran and passed.
 
 ```text
 Project, dependency update and vee revision
-Approved public coordinates
+Trial date and time (UTC)
+Go version, Git version and operating system
 Approval time (seconds)
 Corrections and causes
 Retries and causes
 
 Per attempt (initial, first approved, each retry)
+  Approved public coordinates
   Full review command and sanitized JSON location
   Snapshot match (head and index)
   CLI wall time (ms)
@@ -126,6 +131,7 @@ Per attempt (initial, first approved, each retry)
 
 Follow-up
   Each suggested check, source or command and outcome
+  Working tree match and any differences before each build or test
   Project build command and result
   Project test command and result
   Missing measurements, skipped checks and reasons
