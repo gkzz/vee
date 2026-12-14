@@ -90,7 +90,7 @@ These fixtures describe observations from a single run. OSV records can change. 
 
 ## Measuring approval time for dependency updates
 
-Use one record for each of the [next two reviews](roadmap.md#phase-6--developer-experience-proposed). Choose a real Go dependency update in vee or another Go project. [Build vee](../README.md#use), then stage the update in a disposable clone of the project.
+Use one record per [Phase 6 review](roadmap.md#phase-6--developer-experience-proposed). Choose a real Go dependency update in vee or another Go project. [Build vee](../README.md#use), then stage the update in a disposable clone of the project.
 
 ### Run the review
 

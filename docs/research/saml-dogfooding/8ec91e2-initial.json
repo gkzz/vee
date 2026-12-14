@@ -1,0 +1,240 @@
+{
+  "start_utc": "2026-12-14T15:16:22.947109+00:00",
+  "command": "vee review --staged --allow-osv --format json",
+  "exit_status": 3,
+  "wall_ms": 27.885,
+  "report": {
+    "blocking_reasons": [
+      {
+        "code": "evidence_incomplete",
+        "check": "vulnerability",
+        "change_index": 0
+      },
+      {
+        "code": "evidence_incomplete",
+        "check": "vulnerability",
+        "change_index": 1
+      },
+      {
+        "code": "evidence_incomplete",
+        "check": "vulnerability",
+        "change_index": 2
+      }
+    ],
+    "checklist": [
+      {
+        "change_index": 0,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      },
+      {
+        "change_index": 1,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      },
+      {
+        "change_index": 2,
+        "kind": "supporting_gaps",
+        "message": "Verify the missing or incomplete information against upstream sources.",
+        "fields": [
+          "go_requirements",
+          "retraction",
+          "version_metadata",
+          "release_notes"
+        ]
+      }
+    ],
+    "recovery": [
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/beevik/etree@v1.5.0 to the review command.",
+        "change_index": 0,
+        "side": "before"
+      },
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/beevik/etree@v1.6.0 to the review command.",
+        "change_index": 0,
+        "side": "after"
+      },
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/jonboulle/clockwork@v0.2.2 to the review command.",
+        "change_index": 1,
+        "side": "before"
+      },
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/jonboulle/clockwork@v0.5.0 to the review command.",
+        "change_index": 1,
+        "side": "after"
+      },
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/russellhaering/goxmldsig@v1.4.0 to the review command.",
+        "change_index": 2,
+        "side": "before"
+      },
+      {
+        "reason": "target_not_authorized",
+        "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target github.com/russellhaering/goxmldsig@v1.6.0 to the review command.",
+        "change_index": 2,
+        "side": "after"
+      }
+    ],
+    "schema": 1,
+    "head": "e05a6f148c4eda7b5f6b3b2737085cf72b680456",
+    "index": "sha256:37b93ed019d9a47d5da012dcd38e168ab28a24118b035d96b3b316a0d2c4face",
+    "evaluated_at": "2026-12-14T15:16:22.950294094Z",
+    "online_osv": {
+      "endpoint": "https://api.osv.dev/v1/querybatch",
+      "api_version": "v1",
+      "server_build": "unknown",
+      "database_revision": "unknown",
+      "targets": []
+    },
+    "changes": [
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.23.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/beevik/etree",
+        "before": "v1.5.0",
+        "after": "v1.6.0",
+        "scanner": "osv",
+        "result": "UNKNOWN",
+        "reason": "osv_observation_incomplete",
+        "evidence_reason": "target_not_authorized",
+        "before_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        },
+        "after_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        }
+      },
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "target_v0": true,
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.23.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/jonboulle/clockwork",
+        "before": "v0.2.2",
+        "after": "v0.5.0",
+        "scanner": "osv",
+        "result": "UNKNOWN",
+        "reason": "osv_observation_incomplete",
+        "evidence_reason": "target_not_authorized",
+        "before_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        },
+        "after_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        }
+      },
+      {
+        "release_notes": {
+          "releases": [],
+          "coverage": "evidence_missing",
+          "pages_fetched": 0,
+          "complete": false
+        },
+        "retraction": {
+          "result": "UNKNOWN",
+          "reason": "retraction_evidence_missing"
+        },
+        "version_metadata": {
+          "change": "minor",
+          "direction": "upgrade",
+          "target_kind": "release",
+          "reason": "target_version_evidence_missing"
+        },
+        "go_requirements": {
+          "project": "1.23.0",
+          "change": "go_requirement_change_unknown",
+          "compatibility": "UNKNOWN",
+          "reason": "target_go_evidence_missing"
+        },
+        "path": "go.mod",
+        "module": "github.com/russellhaering/goxmldsig",
+        "before": "v1.4.0",
+        "after": "v1.6.0",
+        "scanner": "osv",
+        "result": "UNKNOWN",
+        "reason": "osv_observation_incomplete",
+        "evidence_reason": "target_not_authorized",
+        "before_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        },
+        "after_osv": {
+          "status": "NotChecked",
+          "reason": "target_not_authorized",
+          "pages": 0
+        }
+      }
+    ],
+    "reasons": [],
+    "decision": "BLOCK"
+  }
+}
