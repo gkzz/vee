@@ -13,6 +13,7 @@
 - [Product vision](vision.md) and [MVP non-goals](non-goals.md)
 - [Architecture](architecture.md), [domain model](domain-model.md), and [threat model](threat-model.md)
 - [Implementation plan](roadmap.md)
+- [Configurable upgrade review policy (proposal)](research/upgrade-review-policy.md)
 - [Tool research](existing-tools.md) and [renodash design history](migration.md)
 
 ## Provider investigations
