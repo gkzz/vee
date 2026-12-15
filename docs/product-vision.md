@@ -40,12 +40,21 @@ Compare `vee diff 101` and `vee diff 104` to see what else changes with the patc
 
 The PR number selects a GitHub lookup. The comparison uses local Git objects. If a commit is missing, explain what the developer needs to fetch. Leave the checkout untouched.
 
+## What does the diff tell you?
+
+- **Facts.** Git shows that the staged `go.mod` lowers the declared version of `golang.org/x/tools`. Local comparison needs no network access.
+- **Observations.** GitHub can report a failed check. That result alone cannot explain the downgrade or establish why the check failed.
+- **Decisions.** The developer chooses whether to investigate, try another version or accept the update. The existing [review workflow](adr/0007-online-review-flow.md) and its policy stay unchanged.
+
 ## Keep the workflow small
 
 - Read files and report changes. Leave installation, updates, PR comments and publication to other tools.
 - Keep each invocation independent. Avoid persistent caches, background jobs and database freshness rules.
-- Leave private registry integration and package lookups out of the new workflow. Use existing CI results for vulnerability checks. Show missing results as unknown.
-- Let developers decide. Keep policy decisions and existing OSV permissions in `vee review`.
+- Start without private registry integration or package lookups. Use [real updates](roadmap.md#learning-from-real-updates) to decide which external sources would help.
+
+Require explicit permission for each external lookup. Send only what that source needs. Even if a developer requests PR checks from GitHub, sending dependency names and versions to OSV requires separate permission.
+
+Show the source of each observation and what it covers. If a lookup fails, keep the facts already available and identify what remains unknown. A missing check result tells you nothing about whether the check passed.
 
 ## Bring discovery into vee
 
