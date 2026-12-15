@@ -10,7 +10,7 @@ These proposals describe priorities. The examples in the product vision illustra
 
 1. **Local comparison.** Start with staged Go declarations. Show additions, removals, upgrades and downgrades in the terminal and JSON. Extend the same view to local branches. Keep this step independent of GitHub and OSV.
 2. **Update discovery.** Use Renovate Dashboard entries, PR metadata and checks to help maintainers choose a PR. Compare its local commits with the same tools used for local changes. Try this on a Go project first.
-3. **Indirect changes.** Start with pnpm lockfile version changes in dotfiles. Compare the three [example PRs](product-vision.md#choose-a-pull-request). Use that experience to decide whether tracing dependency paths or explaining overrides merits the added maintenance.
+3. **Indirect changes.** Start with pnpm lockfile version changes in dotfiles. On a real update, check whether the diff reveals an indirect downgrade like the one in the [PR example](product-vision.md#choose-a-pull-request). Use that experience to decide whether tracing dependency paths or explaining overrides merits the added maintenance.
 4. **Version exploration.** Revisit `vee show` if maintainers still need more context about a specific version after comparing changes.
 
 ## Implementation milestones
