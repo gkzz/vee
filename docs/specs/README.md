@@ -30,7 +30,9 @@ The CLI implements these checks using separately prepared evidence files. Their 
 
 ## Specification lifecycle
 
-Record agreement on scope and acceptance criteria in the originating discussion as **Approved**. Write the specification on the implementation branch before writing tests. Merge the specification, implementation and tests together. See the [TDD workflow](../tdd.md).
+The product and package specifications retained during the migration describe existing behavior. They predate the Discussion approval process and have no recorded **Approved** status. The accepted ADRs establish design decisions. They do not establish approval of each specification’s acceptance criteria.
+
+Once the originating Discussion records agreement on scope and acceptance criteria, mark the specification **Approved** and link to that Discussion. Write the specification on the implementation branch before writing tests. Merge the specification, implementation and tests together. See the [TDD workflow](../tdd.md).
 
 The original proposals remain in GitHub Discussions. See [MVP](https://github.com/gkzz/vee/discussions/70), [Git snapshot](https://github.com/gkzz/vee/discussions/71), [Network policy](https://github.com/gkzz/vee/discussions/72), [Evidence](https://github.com/gkzz/vee/discussions/73), [CLI](https://github.com/gkzz/vee/discussions/74) and [Configurable review policy](https://github.com/gkzz/vee/discussions/75).
 
