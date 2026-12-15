@@ -1,4 +1,6 @@
-# Product vision
+# Original staged review goals
+
+This page records the original goals for `vee review --staged`. See the [product vision](product-vision.md) for the current direction and the [review specifications](specs/README.md) for supported behavior.
 
 vee makes the staged dependency review a single step in the developer's normal Git workflow. Developers can see which declarations changed and which advisories apply to the reviewed versions. The report explains relevant upstream changes and helps them decide what to verify next.
 

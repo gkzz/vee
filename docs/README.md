@@ -18,7 +18,8 @@
 
 ## Product and design
 
-- [Product vision](vision.md) and [MVP non-goals](non-goals.md)
+- [Product vision](product-vision.md) and [planned milestones](roadmap.md#planned-milestones)
+- [Original staged review goals](vision.md) and [MVP non-goals](non-goals.md)
 - [Threat model](threat-model.md)
 - [Design proposals on GitHub Discussions](https://github.com/gkzz/vee/discussions)
 - [Tool research](existing-tools.md) and [renodash design history](migration.md)
