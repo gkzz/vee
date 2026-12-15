@@ -22,6 +22,7 @@
 - [Threat model](threat-model.md)
 - [Design proposals on GitHub Discussions](https://github.com/gkzz/vee/discussions)
 - [Tool research](existing-tools.md) and [renodash design history](migration.md)
+- [Local comparison and update discovery inventory](research/dependency-workflow.md)
 
 ## Provider investigations
 
