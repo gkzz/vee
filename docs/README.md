@@ -20,7 +20,7 @@
 
 - [Product vision](vision.md) and [MVP non-goals](non-goals.md)
 - [Threat model](threat-model.md)
-- [Configurable upgrade review policy (proposal)](research/upgrade-review-policy.md)
+- [Design proposals on GitHub Discussions](https://github.com/gkzz/vee/discussions)
 - [Tool research](existing-tools.md) and [renodash design history](migration.md)
 
 ## Provider investigations
@@ -36,4 +36,4 @@
 
 ## Architecture decisions
 
-The [ADR index](adr/README.md) distinguishes accepted decisions from earlier proposals. Start with [the online review workflow](adr/0007-online-review-flow.md) and [the choice of OSV](adr/0008-osv-query-results.md).
+The [ADR index](adr/README.md) lists accepted decisions and links to their design history. Start with [the online review workflow](adr/0007-online-review-flow.md) and [the choice of OSV](adr/0008-osv-query-results.md).

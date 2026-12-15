@@ -1,6 +1,6 @@
 # Offline vulnerability review slice
 
-This slice implements the staged declaration workflow with a trusted, local evidence import. The implementation and tests are retained. [ADR 0007](../adr/0007-online-review-flow.md) places offline review outside the supported scope. The [specification index](README.md) lists the implemented contracts and MVP proposals.
+This slice implements the staged declaration workflow with a trusted, local evidence import. The implementation and tests are retained. [ADR 0007](../adr/0007-online-review-flow.md) places offline review outside the supported scope. The [specification index](README.md) lists the current contracts.
 
 | Area | Decision for this slice |
 | --- | --- |
@@ -63,16 +63,6 @@ Verify that a `go.work` symbolic link added with `git add -N` leaves the review 
 Verify that shared and transitive aliases produce the same comparison when findings are reordered. Reversing the observations should exchange the introduced and resolved advisory sets. Verify that conflicting identifiers produce exit status 3 and include the raw findings. Cancel sync before reading the source and before the rename, and verify that the previous evidence is unchanged and no lock or temporary file remains.
 
 Compare the default index with a distinct alternate index. Run review from the root and a subdirectory with the same relative alternate path and compare the results with an absolute path. Change the selected index during review and verify that the final check reports the change and blocks.
-
-## Design review against the handoff
-
-| Area | Existing design | Decision for the implemented slice |
-| --- | --- | --- |
-| CLI and status | Staged review with detailed status codes and optional release lookups | Defer release lookups. |
-| Detection | Delegate matching to one validated detector. Investigations found completed exact-target coverage unproven for the tested profiles. | Consume explicitly completed per-coordinate observations from a trusted local producer. Automatic acquisition and provider integration still require verification. |
-| Policy | Newly reported findings block. Still reported findings and supporting gaps are visible. Proposed DB age was informational. | Apply the freshness rules above. Defer the proposed seven-day release-age rule. |
-| Alternative selection | No implemented candidate evaluation | Use the same dataset for the alternative selection described above. |
-| Scope | Broad staged Go manifests, workspace semantics, supporting release data and Go requirements | Support changed dependency declarations and a separate [Go version check](go-requirements.md). Defer workspace resolution and release notes. |
 
 The initial checkout contained design documents and an OSV archive feasibility fixture. It had no Go CLI or Go test suite. That fixture covers upstream archive cases. The review tests use a fixture at the completed observation boundary because it exercises policy independently of detector semantics.
 

@@ -4,10 +4,16 @@
 
 Search the [existing issues](https://github.com/gkzz/vee/issues) before opening one. For a bug report, include the vee revision, your Go and Git versions, a minimal example, and the expected and actual results. Use synthetic or sanitized manifests and evidence.
 
+## Documentation lifecycle
+
+Use [GitHub Discussions](https://github.com/gkzz/vee/discussions) to propose behavior, compare design options, and agree on specifications and architectural decisions. Keep proposed ADRs and specifications in their discussions. After a specification's behavior and acceptance criteria are agreed, record it in `docs/specs/` with **Approved** status and a link to its discussion. Record significant accepted design decisions in `docs/adr/` with **Accepted** status and a link to the discussion when applicable.
+
+Use [GitHub Issues](https://github.com/gkzz/vee/issues) for implementation tasks, feature requests, and bugs. Link each issue to the relevant discussion when applicable. Write or update the specification on the working branch before implementing behavior, then merge the specification, implementation, and tests together. Keep design approval distinct from implementation and verification status.
+
 ## Prepare and verify a change
 
 1. Create a working branch from `main`.
-2. Follow the [development guide](docs/development.md) for setup. For behavior changes, read the [specifications](docs/specs/README.md) and follow the [TDD workflow](docs/tdd.md).
+2. Follow the [development guide](docs/development.md) for setup. For behavior changes, read the [specifications](docs/specs/README.md) and follow the [TDD workflow](docs/tdd.md). If the behavior is not agreed yet, start with a Discussion and settle the design before implementation.
 3. Run `go test ./...` and `go vet ./...` for Go changes. Run `make docs-lint` for documentation changes. Keep tests independent of live services where possible.
 
 ## Commit messages

@@ -1,6 +1,6 @@
 # OSV API lookup coverage
 
-Defer adoption for the [online review](../adr/0007-online-review-flow.md). Both queries returned all pages under the OSV API contract. The observations leave internal lookup completion, upstream ingestion completeness and a shared dataset revision unverified. Under the [evidence contract](../specs/evidence.md#vulnerability-observations-and-comparisons), the comparison remains Unknown.
+Defer adoption for the [online review](../adr/0007-online-review-flow.md). Both queries returned all pages under the OSV API contract. The observations leave internal lookup completion, upstream ingestion completeness and a shared dataset revision unverified. Under the [evidence contract](https://github.com/gkzz/vee/discussions/73), the comparison remains Unknown.
 
 ## Shared fixtures for #29, #30 and #31
 

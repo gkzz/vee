@@ -44,17 +44,6 @@ A regular file at an ancestor path initially let both file-to-directory and dire
 
 The [revalidation scope test](../../internal/cli/git_test.go) stages each change after the first capture in a temporary repository. With Git 2.56.1 and Go 1.26.0, the three unrelated paths leave the report allowed with the same index identity. The four relevant changes block with status 1 and preserve the original reported dependency changes. The ancestor cases stage the manifest deletion before capture, so the later addition of the blocker is the only index change.
 
-## Deferred design
-
-The following items describe the broader MVP proposal and are not current implementation guarantees:
-
-- Capture `go.sum` and `go.work.sum` alongside `go.mod` and `go.work`.
-- Resolve workspace membership and replacements independently on each side, then compare affected targets across manifests.
-- Record a canonical inventory with digest algorithm, modes, object IDs, and full reporting provenance. The current report exposes HEAD and a SHA-256 identity for its relevant index entries.
-- Generate bounded provider inputs in a private directory outside the worktree if a future provider requires files.
-
-An earlier proposal in this document said to anchor a relative `GIT_INDEX_FILE` to the invocation directory. That proposal is superseded. The implemented behavior and current contract anchor it to the worktree root.
-
 ## Isolated feasibility check
 
 On 2026-12-07, a feasibility check used Git 2.56.1 in a temporary repository with global and system config disabled. Reading by captured blob ID returned the staged `go.mod` version despite a later working-tree edit. A read-only cached diff distinguished intent-to-add from a deliberately staged empty file. It used `--ita-invisible-in-index`, `--no-ext-diff`, and `--no-textconv`. The Git index digest matched before and after these reads. This established a candidate mechanism for intent-to-add detection. Production behavior was subsequently implemented and is described in the contract above. Automated tests cover alternate-index selection and detect an index change during review. The historical feasibility check did not cover unborn HEAD or split indexes.

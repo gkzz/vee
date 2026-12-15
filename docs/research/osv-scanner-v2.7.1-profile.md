@@ -2,9 +2,9 @@
 
 ## Decision
 
-Adoption remains on hold for OSV-Scanner v2.7.1 with custom lockfile input and the offline Go archive. The scanner reported the requested coordinates and the public positive controls. An unreadable advisory in an otherwise valid archive still produced the expected package row, no finding, and exit 0. The JSON also included rows for packages the scanner had filtered out. This profile cannot establish completed lookups from the available output and DB identity. [ADR 0005](../adr/0005-delegate-vulnerability-detection.md) remains proposed.
+Adoption remains on hold for OSV-Scanner v2.7.1 with custom lockfile input and the offline Go archive. The scanner reported the requested coordinates and the public positive controls. An unreadable advisory in an otherwise valid archive still produced the expected package row, no finding, and exit 0. The JSON also included rows for packages the scanner had filtered out. This profile cannot establish completed lookups from the available output and DB identity. [ADR 0005](https://github.com/gkzz/vee/discussions/69) remains proposed.
 
-The experiment follows the [adoption gate](../specs/evidence.md#scanner-adoption-gate), the [existing import contract](../specs/offline-vuln.md#evidence-format), and the [v2.5.1 investigation](osv-scanner-contract.md). See the [replay instructions](../../experiments/osv-scanner/README.md#replay-the-v271-profile).
+The experiment follows the [adoption gate](https://github.com/gkzz/vee/discussions/73), the [existing import contract](../specs/offline-vuln.md#evidence-format), and the [v2.5.1 investigation](osv-scanner-contract.md). See the [replay instructions](../../experiments/osv-scanner/README.md#replay-the-v271-profile).
 
 ## Verified conditions
 
@@ -68,6 +68,6 @@ A failure on one side leaves the other side's separately captured positives avai
 | `targets[].findings` | Original IDs and explicit aliases from a validated lookup. URL is optional. Do not infer an alias or URL from a group or an arbitrary reference. An empty array asserts a completed lookup. |
 | Incomplete observations | Keep validated positives, execution outcome and reasons in the capture. Schema 1 has no partial marker for an individual target, so do not include an incomplete target merely to import its positives. |
 
-The current CLI requires both timestamps within 30 days for import and required lookup. No scanner-derived schema 1 snapshot was imported because the profile did not pass G3 and G4. The [implemented freshness contract](../specs/offline-vuln.md) and the [proposed treatment of old or undated evidence](../specs/evidence.md#vulnerability-observations-and-comparisons) differ here.
+The current CLI requires both timestamps within 30 days for import and required lookup. No scanner-derived schema 1 snapshot was imported because the profile did not pass G3 and G4. The [implemented freshness contract](../specs/offline-vuln.md) and the [proposed treatment of old or undated evidence](https://github.com/gkzz/vee/discussions/73) differ here.
 
 Start Phase 4b only after a profile can establish lookup completion for each required Go tuple and reject invalid DB records. For OSV-Scanner, pursue a structured completion and DB error contract from upstream, or test a different profile that supplies those signals. Keep matching with the provider and rerun these controls before adding production acquisition. Import and decision changes with a built vee binary under network isolation remain Phase 4c.
