@@ -35,6 +35,10 @@ type Changes struct {
 	ManifestMoves     []ManifestMove
 	ManifestConflicts []ManifestConflict
 
+	// ComparisonIssues lists paths where declaration correspondence or
+	// absence is uncertain. Review-only limitations do not belong here.
+	ComparisonIssues map[string]string
+
 	reader   gitReader
 	snapshot gitSnapshot
 }
@@ -54,7 +58,8 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 		reader:   reader,
 		snapshot: snapshot,
 	}
-	requirements, reasons, matches, err := compareManifests(reader, snapshot)
+	changes.ComparisonIssues = make(map[string]string)
+	requirements, reasons, matches, err := compareManifests(reader, snapshot, changes.ComparisonIssues)
 	changes.Requirements, changes.Reasons = requirements, reasons
 	changes.ManifestMoves, changes.ManifestConflicts = matches.moves, matches.conflicts
 	return changes, err
@@ -73,7 +78,7 @@ func (changes Changes) RevalidationIssue() string {
 	}
 }
 
-func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, []string, manifestMatches, error) {
+func compareManifests(g gitReader, snapshot gitSnapshot, issues map[string]string) ([]RequirementChange, []string, manifestMatches, error) {
 	result := []RequirementChange{}
 	reasons := []string{}
 	workspace := false
@@ -127,7 +132,18 @@ func compareManifests(g gitReader, snapshot gitSnapshot) ([]RequirementChange, [
 		}
 		unsupportedDeclaration := beforeManifest.unsupported || afterManifest.unsupported
 		unsupported := unsupportedDeclaration || (workspace && oldPath != name) || beforeManifest.obscured || afterManifest.obscured
-		if before.mode != "" && after.mode != "" && beforeManifest.owner != afterManifest.owner {
+		identityChanged := before.mode != "" && after.mode != "" && beforeManifest.owner != afterManifest.owner
+		switch {
+		case ambiguous[name]:
+			issues[name] = "ambiguous manifest move"
+		case beforeManifest.nonRegular || afterManifest.nonRegular:
+			issues[name] = "not a regular file"
+		case beforeManifest.obscured || afterManifest.obscured:
+			issues[name] = "cannot confirm manifest absence"
+		case identityChanged:
+			issues[name] = "module identity changed"
+		}
+		if identityChanged {
 			reasons = append(reasons, "unsupported_module_identity_change: "+name)
 			unsupported = true
 		}

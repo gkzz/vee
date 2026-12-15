@@ -21,7 +21,7 @@ import (
 	"golang.org/x/mod/module"
 )
 
-const usage = "Usage: vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE] [--release-evidence FILE]\n       vee review --staged --allow-osv [--allow-osv-target MODULE@VERSION ...] [--format json] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE] [--release-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence version --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence retraction --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence release --staged --allow-module MODULE [--allow-module MODULE ...] --mapping FILE --out FILE"
+const usage = "Usage: vee diff --staged\n       vee review --staged [--format json] [--evidence FILE] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE] [--release-evidence FILE]\n       vee review --staged --allow-osv [--allow-osv-target MODULE@VERSION ...] [--format json] [--go-evidence FILE] [--version-evidence FILE] [--retraction-evidence FILE] [--release-evidence FILE]\n       vee sync --from FILE [--evidence FILE]\n       vee evidence go --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence version --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence retraction --staged --allow-module MODULE [--allow-module MODULE ...] --out FILE\n       vee evidence release --staged --allow-module MODULE [--allow-module MODULE ...] --mapping FILE --out FILE"
 
 type options struct {
 	command                string
@@ -48,6 +48,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, now time.
 			return 1
 		}
 		return 0
+	}
+
+	if len(args) > 0 && args[0] == "diff" {
+		return runDiff(ctx, args[1:], stdout, stderr)
 	}
 
 	if len(args) >= 2 && args[0] == "evidence" {

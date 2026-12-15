@@ -12,6 +12,14 @@ Build with Go 1.26 or later from the vee repository.
 go build -o /tmp/vee ./cmd/vee
 ```
 
+### Compare staged changes
+
+Run `/tmp/vee diff --staged` in your Git repository to see which Go requirements changed between HEAD and the index. This [local comparison](docs/specs/staged-diff.md) needs no network access. It skips unstaged edits and makes no policy decision.
+
+A downgrade still returns exit status 0. If the comparison is incomplete, vee marks the output, explains the gaps on stderr and returns 1.
+
+### Review with OSV
+
 **Before you query OSV**, export `GOPRIVATE` in your shell if you use private modules. vee reads it from the process environment and ignores settings saved only with `go env -w`. Only approve [public module versions](docs/specs/online-osv.md#plan-and-authorize) you agree to send to OSV.
 
 Run the review from the Git repository with your staged `go.mod` change. For example, if you staged an upgrade of `golang.org/x/mod` from `v0.42.0` to `v0.43.0`, approve both versions for this invocation.

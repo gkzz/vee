@@ -4,6 +4,7 @@
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
+| [Declaration comparison limits](../../staged-diff.md#acceptance-criteria) | [Manifest comparison](../../../../internal/staged/changes.go) | [Staged diff](../../../../internal/cli/diff_test.go) |
 | [Git index selection](../../offline-vuln.md#git-index-selection) and [snapshot revalidation](../../git-snapshot.md#snapshot-revalidation) | [Git reads and snapshot capture](../../../../internal/staged/git.go), [change extraction and revalidation](../../../../internal/staged/changes.go) | [Alternate index and revalidation](../../../../internal/cli/git_test.go), [staged scope](../../../../internal/cli/cli_test.go) |
 | [Pair manifests and report ambiguous moves](../../git-snapshot.md#staged-review-acceptance-criteria) | [Manifest identity and pairing](../../../../internal/staged/manifests.go), [declaration comparison](../../../../internal/staged/changes.go) | [Manifest identity](../../../../internal/staged/manifests_test.go), [moves](../../../../internal/cli/manifest_test.go), [move policy](../../../../internal/cli/manifest_move_policy_test.go), [diagnostics](../../../../internal/cli/manifest_diagnostics_test.go) |
 | [Read the owning project's staged `go` directive for comparison](../../go-requirements.md#review-and-acceptance) | [Read and compare manifests](../../../../internal/staged/changes.go) | [Go directives by owning manifest](../../../../internal/cli/go_requirements_test.go) |
