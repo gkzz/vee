@@ -2,7 +2,7 @@
 
 The first example in [PR #87](https://github.com/gkzz/vee/pull/87) asks whether a staged Go upgrade also lowers another dependency. vee already reads the old and new declarations from Git. Answering that question requires no Dashboard, registry credentials, advisory database or freshness policy.
 
-This inventory records a source inspection of [vee at 713fb1c](https://github.com/gkzz/vee/tree/713fb1cfd49413a48e60a0cd16c9301ffd35e5a9) and [renodash at 7146b1f](https://github.com/gkzz/renodash/tree/7146b1fc3d2b698532980db8c8ec9275eee08769). The command examples in PR #87 describe future work. The [migration notes](../migration.md) cover the earlier staged review design.
+This inventory records a source inspection of [vee at 713fb1c](https://github.com/gkzz/vee/tree/713fb1cfd49413a48e60a0cd16c9301ffd35e5a9) and [renodash at 7146b1f](https://github.com/gkzz/renodash/tree/7146b1fc3d2b698532980db8c8ec9275eee08769). The [trial below](#trial-on-the-proposed-xmod-update) tests the staged example with a separate build from PR #90. The [migration notes](../migration.md) cover the earlier staged review design.
 
 ## What can a local comparison use today?
 
@@ -31,3 +31,30 @@ The [version tests](../../internal/review/version_metadata_test.go) and [manifes
 The two GitHub clients also serve different purposes. vee's [repository lookup](../../internal/github/repository.go) checks public visibility and assumes the caller has permission for the request. That check grants no permission to read issues or PRs.
 
 The main open question for PR comparison is which two commits to inspect. A comparison against the tip of the base branch can include changes made there since the branches diverged. A comparison from their merge base isolates changes on the PR side. Both require local Git objects that a checkout may lack.
+
+## Trial on the proposed x/mod update
+
+On 2026-12-16, an agent built [PR #90 at cbf57d1](https://github.com/gkzz/vee/commit/cbf57d19992a25c8393403900ae38a4cef9fb040) and ran it in a temporary clone of [vee at e00a543](https://github.com/gkzz/vee/tree/e00a543b9e6409a170790f4699b1c6ebf0fa8ae2). The trial used Go 1.26.0 and Git 2.56.1 on Linux amd64.
+
+Applying the [Dashboard proposal](https://github.com/gkzz/vee/issues/8) changed two files but only one declared dependency. To prepare the update, the agent ran `go mod edit -require=golang.org/x/mod@v0.44.0` and `go mod tidy` with cached modules and `GOPROXY=off`.
+
+| Staged files | Observed output from `vee diff --staged` | Exit |
+| --- | --- | --- |
+| Neither file | `No Go requirement changes.` | 0 |
+| Only `go.sum` in an alternate index | `No Go requirement changes.` | 0 |
+| Both files in either index | One upgrade in the root `go.mod` | 0 |
+
+With both files staged, the command printed the following report.
+
+```text
+go.mod
+  ↑ golang.org/x/mod  v0.43.0 → v0.44.0
+
+1 changed requirement
+```
+
+The default index run left stderr empty. HEAD, Git status and the SHA-256 checksums of the index, `go.mod` and `go.sum` matched before and after the command.
+
+The diff answered which declarations changed. To check compatibility, the agent ran `go test -count=1 ./...`, `go vet ./...` and a build of `./cmd/vee` with `-buildvcs=false` on the updated clone. All three passed. These checks exercised the main branch with the new dependency.
+
+The trial did not query OSV, assess upgrade safety or measure how a developer would choose a version. The [installed CLI and hook trial](https://github.com/gkzz/vee/issues/83) remains separate.
