@@ -1,4 +1,4 @@
-# CLI proposal
+# Review CLI
 
 Current commands and output are documented in the [offline vulnerability slice](offline-vuln.md), [Go requirements contract](go-requirements.md), [version metadata contract](version-metadata.md), [retraction evidence contract](retraction.md), and [release notes contract](release-notes.md). See [CLI dispatch](../../internal/cli/cli.go) and [report rendering](../../internal/review/report.go) for the implementation.
 
@@ -10,15 +10,15 @@ vee review --staged --format json
 vee review --staged --allow-osv --allow-osv-target golang.org/x/mod@v0.43.0
 ```
 
-Require `--staged` for this command. Default to text and a bounded local review. Network access requires explicit OSV approval and exact public module targets. Accept trusted local evidence and DB paths and release mappings via explicit invocation or user-owned settings. Derive review scope from the captured Git changes. Repository-owned settings cannot exclude dependencies or expand permissions in the MVP.
+Require `--staged` for this command. Default to text and a bounded local review. Network access requires explicit OSV approval and exact public module targets. Pass local evidence paths explicitly. Derive review scope from the captured Git changes. Repository-owned settings cannot exclude dependencies or expand permissions in the MVP.
 
-Text and JSON share one normalized report. JSON includes a schema version and deterministic ordering. It records review scope, required checks and planned and completed work. Include exclusions or skips with their reasons. Record per-side observations with coverage and provenance. Report the policy result separately with every applicable stop reason. Diagnostics go to stderr. A provider deadline yields a partial report if core inputs remain valid.
+Text and JSON describe the same review. The top-level `schema` field in each JSON report identifies the schema version. Its current value is the number `1`. Report the policy decision separately from the observations and coverage. Send diagnostics to stderr.
 
 ## Default policy and exit status
 
 After comparison, apply the fixed policy over the [required checks](evidence.md#required-checks-and-provider-planning) and advisory transitions. The report includes the allow or block decision and its reasons with references to the underlying evidence. Revalidate the [snapshot](git-snapshot.md#snapshot-revalidation) before finalizing the decision and rendering the report. Map the final result to the CLI status after rendering.
 
-| Proposed status | Meaning |
+| Exit status | Meaning |
 | --- | --- |
 | `0` | Policy allowed the review within its stated scope |
 | `1` | Fatal capture, manifest parse, scope determination, snapshot change or revalidation failure, or output failure |
@@ -75,35 +75,3 @@ The optional JSON `recovery` array carries the same messages and stable `reason`
 - For `target_not_authorized`, show the exact `--allow-osv-target` argument and destination. Ask the developer to confirm that the coordinate is public and approved for disclosure.
 - For `private_module`, explain the exclusion without suggesting disclosure or a change to `GOPRIVATE`.
 - For incomplete OSV lookups and identity comparisons, explain how to investigate or retry. Preserve partial findings and their coverage.
-
-| Stop reason | Guidance |
-| --- | --- |
-| `database_missing` | Prepare and select a verified offline DB revision using the [manual preparation guidance](network-policy.md#manual-scanner-preparation). |
-| `provider_unavailable` | Prepare the pinned detector and its supported local runtime outside the review. |
-| `scan_timeout` | Check local runtime health and resource constraints, then rerun the review. |
-| `unsupported_target` | Identify the affected declaration and side, and describe the unsupported coordinate or mapping and any supported way to resolve it. |
-| `advisory_newly_reported` | Show the advisory ID, affected module and version, and the advisory URL when available. |
-| `snapshot_changed_during_review` | Explain that HEAD or staged dependency inputs changed. Rerun `vee review --staged`. |
-| `snapshot_revalidation_failed` | Explain the read or consistency error, then rerun after resolving it. |
-
-## Illustrative output
-
-```text
-HEAD → Git index   Network disabled
-go.mod · example.org/library  v1.2.0 → v1.5.0
-  Advisory EXAMPLE-1 no longer reported (declared module scope)
-  Vulnerability coverage  Complete
-  Database revision      sha256:…
-  Database acquired      2026-06-10 (180 days before review)
-  Data updated           Unknown
-  Advisories published after this dataset may be missing.
-  v1.3.0  Added service-account support
-  v1.5.0  Deprecated legacy authentication API
-  Release coverage partial (local bundle, v1.4.0 notes unavailable)
-  Upstream Go requirement 1.22 → 1.24 (cached endpoint go.mod files)
-  API compatibility and runtime behavior  NotChecked
-
-  [ ] Verify Go 1.24 in the environments that build this project
-  [ ] Check whether the project uses the deprecated authentication API
-  [ ] Review the missing release notes
-```

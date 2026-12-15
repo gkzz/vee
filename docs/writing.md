@@ -6,12 +6,16 @@ Use plain English, specific verbs, short sentences, and descriptive headings. Ke
 
 | Label | Use |
 | --- | --- |
-| Proposed | A design or contract planned for implementation |
+| Proposed | A design or contract under discussion |
+| Approved | A specification agreed in its originating GitHub Discussion |
+| Accepted | An architectural decision approved and recorded in an ADR |
 | Implemented | Behavior present at an identified entry point |
 | Verified | Behavior exercised under recorded conditions with an observed result |
 | Upstream documented | A claim supported by the upstream documentation or published contract |
 | Observed upstream | A result reproduced with a recorded upstream version and setup |
 | Illustrative | An example of expected input or output, with synthetic data where applicable |
+
+Use **Approved** for agreement on the specification's intended behavior. Approval does not claim that behavior is implemented or verified. Use **Accepted** for an architectural decision recorded in an ADR. Distinguish both from implementation and verification evidence.
 
 Distinguish observations from inferred review items. Keep coverage, comparisons and policy decisions distinct. Attribute findings to their scope and source. State the verified runtime profile and conditions for isolation claims.
 

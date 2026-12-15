@@ -25,7 +25,7 @@ Cache advisory detail results by ID for one review, including both successful re
 
 ## Alternatives considered
 
-[ADR 0005](0005-delegate-vulnerability-detection.md) proposes delegating vulnerability detection. [ADR 0007](0007-online-review-flow.md) defines the online workflow. This ADR considers which interface vee should use to delegate detection.
+[ADR 0005](https://github.com/gkzz/vee/discussions/69) proposes delegating vulnerability detection. [ADR 0007](0007-online-review-flow.md) defines the online workflow. This ADR considers which interface vee should use to delegate detection.
 
 ### External scanner binary
 

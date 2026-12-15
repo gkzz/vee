@@ -145,4 +145,4 @@ the full exit status rules.
 - The [ADR index](adr/README.md) traces earlier proposals and accepted decisions.
 - [ADR 0007](adr/0007-online-review-flow.md) explains the online workflow.
 - [ADR 0008](adr/0008-osv-query-results.md) explains the OSV provider choice and its limits.
-- [Configurable policy](research/upgrade-review-policy.md) remains a proposal.
+- [Configurable policy](https://github.com/gkzz/vee/discussions/75) remains a proposal.

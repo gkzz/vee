@@ -10,4 +10,4 @@ The report answers three questions.
 
 Pre-commit is the primary MVP use case. The command applies a fixed default policy to the staged review. Required checks fail closed and supporting evidence is best effort. Developers can inspect the evidence and the reasons for the policy result even when the hook stops the commit. Keep results useful offline. Use the same normalized evidence for terminal and JSON consumers. LLM inference and numerical risk scores play no role in producing the review.
 
-See [MVP](specs/mvp.md) and [non-goals](non-goals.md).
+See [current scope](specs/README.md) and [non-goals](non-goals.md).

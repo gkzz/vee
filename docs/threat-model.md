@@ -14,7 +14,7 @@ The caller authorizes local review. Git objects and repository paths and config 
 | Cache → review | Treat cached payloads as data, validate schema and expected scope, use digest and freshness, and share immutable revisions across the two sides. Reject a symbolic link at the evidence file. The parent directories are trusted. |
 | Review → terminal / JSON | Escape control characters, bound text and treat upstream prose as quoted data. Never interpret instructions in releases as commands or prompts. Keep JSON structurally escaped and local by default. |
 
-The [execution profile](specs/network-policy.md#detector-isolation) is a trust boundary. Check input mapping, provider scope and the meaning of partial results. Offline flags constrain application behavior. Verify runtime isolation separately. For a Docker-based detector, check the daemon endpoint and host operations as well as the container. A pre-commit hook can be skipped and its result covers only the captured inventory. See [network policy](specs/network-policy.md).
+The [execution profile](https://github.com/gkzz/vee/discussions/72) is a trust boundary. Check input mapping, provider scope and the meaning of partial results. Offline flags constrain application behavior. Verify runtime isolation separately. For a Docker-based detector, check the daemon endpoint and host operations as well as the container. A pre-commit hook can be skipped and its result covers only the captured inventory. See [network policy](specs/network-policy.md).
 
 
 ## Go Module Proxy acquisition

@@ -1,6 +1,6 @@
 # Prepared Go advisory dataset
 
-Defer adoption of OSV-Scanner v2.7.1 with the OSV Go export for [online reviews](../adr/0007-online-review-flow.md). Both sides used the same read-only archive. Yet removing or breaking two records made a known vulnerable version return exit 0 with no findings. Under the [evidence contract](../specs/evidence.md#vulnerability-observations-and-comparisons), keep the observed IDs and leave the comparison Unknown.
+Defer adoption of OSV-Scanner v2.7.1 with the OSV Go export for [online reviews](../adr/0007-online-review-flow.md). Both sides used the same read-only archive. Yet removing or breaking two records made a known vulnerable version return exit 0 with no findings. Under the [evidence contract](https://github.com/gkzz/vee/discussions/73), keep the observed IDs and leave the comparison Unknown.
 
 ## Why this pair
 

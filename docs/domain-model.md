@@ -26,4 +26,4 @@ A completed lookup with no matches differs from a missing observation. See the [
 
 For example, one change may introduce an advisory while another lacks required evidence. The CLI returns `3` and records both reasons in [`blocking_reasons`](specs/cli.md#recovery-guidance). Each change-specific reason points to its declaration through `change_index`. A review-wide reason applies to the whole review.
 
-Check the [process exit status](specs/cli.md#default-policy-and-exit-status) first. A snapshot failure can override the policy status. The [configurable policy proposal](research/upgrade-review-policy.md) describes possible future controls.
+Check the [process exit status](specs/cli.md#default-policy-and-exit-status) first. A snapshot failure can override the policy status. The [configurable policy proposal](https://github.com/gkzz/vee/discussions/75) describes possible future controls.

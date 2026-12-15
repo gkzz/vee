@@ -17,6 +17,6 @@
 
 ## Go recovery for policy reports
 
-The CLI still treats Go requirements as advisory. For a report with an explicit Go block under the [proposed policy](../../../research/upgrade-review-policy.md#go-recovery), use the linked change’s Go comparison reason to select the action. Preserve OSV actions, blocking reasons and the decision. A Go warning alongside an OSV block must produce no Go recovery. Verify text and JSON with [local report fixtures](../../../../internal/review/recovery_test.go).
+The CLI still treats Go requirements as advisory. For a report with an explicit Go block under the [proposed policy](https://github.com/gkzz/vee/discussions/75), use the linked change’s Go comparison reason to select the action. Preserve OSV actions, blocking reasons and the decision. A Go warning alongside an OSV block must produce no Go recovery. Verify text and JSON with [local report fixtures](../../../../internal/review/recovery_test.go).
 
 For a missing target observation, identify the module and version and suggest a local `--go-evidence` file. Show the separate [Go evidence command](../../go-requirements.md) only as an option for public modules approved for disclosure to `proxy.golang.org`. Omit the command for modules marked private. Review never fetches Go evidence.

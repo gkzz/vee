@@ -13,14 +13,14 @@ Keep ordinary tests independent of Docker and installed detector binaries. They 
 | Provider integration | Observed behavior of the pinned detector, supported runtime profile, and immutable offline DB |
 | End-to-end | A real Git commit attempt invokes the hook and is allowed or stopped as expected |
 
-Run provider checks explicitly with authorized local prerequisites. Record the executable or image identity, detector version and runtime profile. Also record the DB revision and fixture assumptions. Adapter tests with fake runners establish behavior at the adapter boundary. Use small independent positive and negative controls and known failure fixtures. Verify real scope and runtime isolation with the chosen provider. Keep upstream matching tests outside vee. See the [scanner adoption gate](specs/evidence.md#scanner-adoption-gate).
+Run provider checks explicitly with authorized local prerequisites. Record the executable or image identity, detector version and runtime profile. Also record the DB revision and fixture assumptions. Adapter tests with fake runners establish behavior at the adapter boundary. Use small independent positive and negative controls and known failure fixtures. Verify real scope and runtime isolation with the chosen provider. Keep upstream matching tests outside vee. See the [scanner adoption gate](https://github.com/gkzz/vee/discussions/73).
 
 ## Cases to cover
 
 | Area | Representative cases |
 | --- | --- |
 | [Git snapshots](specs/git-snapshot.md) | Divergent HEAD, index, and working tree, staged manifest deletion, unborn HEAD, alternate index, subdirectory invocation, and a snapshot change during review. Assert unchanged index and worktree, including when capture fails. |
-| [Go declaration changes](specs/mvp.md#acceptance-and-test-plan) | Use fixed fixtures for version changes, replacements, workspace applicability, and manifest moves. |
+| [Go declaration changes](specs/git-snapshot.md#staged-review-acceptance-criteria) | Use fixed fixtures for version changes, replacements, workspace applicability, and manifest moves. |
 | [Evidence and comparison](specs/evidence.md) | Cover Newly reported, No longer reported, Still reported, and Unknown, alias overlap and ambiguity, missing proof of expected scope, and incompatible DB revisions. Preserve valid observations after partial failures. |
 | Scanner adapter | Use fixed JSON and fake processes for missing DB, partial and malformed output, timeout, cancellation, output limits, and cleanup. Assert exact arguments and which calls were skipped. Test resource limits and cleanup on the supported provider profile. |
 | [Network boundary](specs/network-policy.md) | Use intercepted transports to assert zero network requests in default offline mode and no online fallback for vulnerability checks. Use recorded subprocess calls to verify that rejected execution starts no provider. Opt-in release lookups with `--allow-network` are outside this offline test scope. See the linked network policy for authorization and request limits. Exercise actual isolation separately on the supported runtime. |
