@@ -2,10 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +35,7 @@ func TestDiffSelectedIndex(t *testing.T) {
 	t.Setenv("GIT_INDEX_FILE", index)
 	testGit(t, "read-tree", "HEAD")
 	checkDiff(t, 0, "No Go requirement changes.\n")
+	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[],"diagnostics":[]}`)
 	writeFile(t, "go.mod", []byte("module example.org/project\nrequire example.org/lib v1.0.1\n"))
 	testGit(t, "add", "go.mod")
 	before, err := os.ReadFile(index)
@@ -70,6 +73,13 @@ go.mod
 
 5 changed requirements
 `)
+	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[
+ {"ecosystem":"go","manifest":"a/go.mod","name":"example.org/new","before":null,"after":"v1.0.0","kind":"added"},
+ {"ecosystem":"go","manifest":"a/go.mod","name":"example.org/z","before":"v1.0.0","after":null,"kind":"removed"},
+ {"ecosystem":"go","manifest":"go.mod","name":"example.org/a","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"},
+ {"ecosystem":"go","manifest":"go.mod","name":"example.org/b","before":"v1.1.0","after":"v1.0.0","kind":"downgrade"},
+ {"ecosystem":"go","manifest":"go.mod","name":"example.org/c","before":"v1.0.0+first","after":"v1.0.0+second","kind":"equal_precedence"}
+ ],"diagnostics":[]}`)
 }
 
 func TestDiffUnknownOrder(t *testing.T) {
@@ -82,6 +92,56 @@ func TestDiffUnknownOrder(t *testing.T) {
 	writeFile(t, "go.mod", []byte(prefix+"v1.0.0\n"))
 	testGit(t, "add", ".")
 	checkDiff(t, 0, "go.mod\n  ? gopkg.in/lib.v1  v0.0.0-01 → v1.0.0 (version ordering unknown)\n\n1 changed requirement\n")
+	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[{"ecosystem":"go","manifest":"go.mod","name":"gopkg.in/lib.v1","before":"v0.0.0-01","after":"v1.0.0","kind":"unknown"}],"diagnostics":[]}`)
+}
+
+func checkDiffJSON(t *testing.T, status int, want string) {
+	t.Helper()
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+	if code != status || diag.Len() != 0 || !strings.HasSuffix(out.String(), "\n") {
+		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+	}
+	var got, expected map[string]any
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(want), &expected); err != nil {
+		t.Fatal(err)
+	}
+	// Messages can change independently of the machine-readable codes.
+	diagnostics, ok := got["diagnostics"].([]any)
+	if !ok {
+		t.Fatalf("expected diagnostics array: %s", out.String())
+	}
+	for _, item := range diagnostics {
+		d, _ := item.(map[string]any)
+		message, _ := d["message"].(string)
+		if strings.TrimSpace(message) == "" {
+			t.Fatalf("missing diagnostic message: %v", item)
+		}
+		delete(d, "message")
+	}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("got %s want %s", out.String(), want)
+	}
+}
+
+func TestDiffJSONOverlappingIssues(t *testing.T) {
+	testRepository(t)
+	if err := os.Mkdir("nested", 0700); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, "mv", "go.mod", "nested/go.mod")
+	if err := os.Symlink("nested/go.mod", "go.mod"); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, "add", "go.mod")
+	checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[],"diagnostics":[
+ {"manifest":"go.mod","code":"ambiguous_manifest_move"},
+ {"manifest":"go.mod","code":"non_regular_manifest"},
+ {"manifest":"nested/go.mod","code":"ambiguous_manifest_move"}
+ ]}`)
 }
 
 func TestDiffMoves(t *testing.T) {
@@ -129,6 +189,8 @@ func TestDiffIncomplete(t *testing.T) {
 			}
 			testGit(t, "add", "-A")
 			diag := checkDiff(t, 1, "Comparison incomplete\n\ngo.mod\n  ↑ example.org/lib  v1.0.0 → v1.1.0\n")
+			code := map[string]string{"identity": "module_identity_changed", "symlink": "non_regular_manifest", "ancestor": "manifest_absence_unverified"}[kind]
+			checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[{"ecosystem":"go","manifest":"go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}],"diagnostics":[{"manifest":"old/go.mod","code":"`+code+`"}]}`)
 			if !strings.Contains(diag, "old/go.mod") {
 				t.Fatal(diag)
 			}
@@ -146,7 +208,7 @@ func TestDiffFailures(t *testing.T) {
 }
 
 func TestDiffRevalidation(t *testing.T) {
-	for _, action := range []string{"change", "fail"} {
+	for _, action := range []string{"change", "fail", "head-json", "fail-json", "change-json"} {
 		t.Run(action, func(t *testing.T) {
 			repo := testRepository(t)
 			realGit, err := exec.LookPath("git")
@@ -160,10 +222,15 @@ func TestDiffRevalidation(t *testing.T) {
 			script := `#!/bin/sh
 for arg do
  case "$arg" in
- cat-file) touch "$MARKER" ;;
+ cat-file)
+   touch "$MARKER"
+   if test "$ACTION" = head-json; then
+     "$REAL_GIT" -c core.hooksPath=/dev/null -c commit.gpgsign=false commit --allow-empty -qm moved --only || exit 1
+   fi ;;
  ls-files)
    if test -f "$MARKER"; then
-     if test "$ACTION" = fail; then exit 1; fi
+     if test "${ACTION%-json}" = fail; then exit 1; fi
+     if test "$ACTION" = head-json; then break; fi
      "$REAL_GIT" read-tree HEAD || exit 1
    fi ;;
  esac
@@ -174,6 +241,14 @@ exec "$REAL_GIT" "$@"
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			if strings.HasSuffix(action, "-json") {
+				var out, diag bytes.Buffer
+				code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+				if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "retry") {
+					t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+				}
+				return
+			}
 			if diag := checkDiff(t, 1, ""); !strings.Contains(diag, "retry") {
 				t.Fatal(diag)
 			}
@@ -182,7 +257,7 @@ exec "$REAL_GIT" "$@"
 }
 
 func TestDiffArguments(t *testing.T) {
-	for _, args := range [][]string{{"diff"}, {"diff", "--staged", "--format", "json"}, {"diff", "main...HEAD"}, {"diff", "--staged", "--allow-osv"}} {
+	for _, args := range [][]string{{"diff"}, {"diff", "--staged", "--format", "xml"}, {"diff", "--staged", "--format"}, {"diff", "main...HEAD"}, {"diff", "--staged", "--allow-osv"}} {
 		var out, diag bytes.Buffer
 		if code := Run(t.Context(), args, &out, &diag, time.Time{}); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "diff --staged") {
 			t.Errorf("%v: %d %q %q", args, code, out.String(), diag.String())
@@ -216,5 +291,68 @@ func TestDiffOutputFailure(t *testing.T) {
 	var diag bytes.Buffer
 	if code := Run(t.Context(), []string{"diff", "--staged"}, writer, &diag, time.Time{}); code != 1 || diag.Len() == 0 {
 		t.Fatalf("exit %d, stderr %q", code, diag.String())
+	}
+}
+
+func TestDiffJSONDiagnosticsOrder(t *testing.T) {
+	testRepository(t)
+	for _, dir := range []string{"z", "a"} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("missing", dir+"/go.mod"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testGit(t, "add", "a", "z")
+	checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[
+ {"ecosystem":"go","manifest":"go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}
+ ],"diagnostics":[
+ {"manifest":"a/go.mod","code":"non_regular_manifest"},
+ {"manifest":"z/go.mod","code":"non_regular_manifest"}
+ ]}`)
+}
+
+func TestDiffExplicitText(t *testing.T) {
+	testRepository(t)
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "text"}, &out, &diag, time.Time{})
+	if code != 0 || diag.Len() != 0 {
+		t.Fatalf("exit %d stderr %q", code, diag.String())
+	}
+	checkDiff(t, 0, out.String())
+}
+
+func TestDiffJSONFailures(t *testing.T) {
+	checkFailure := func(t *testing.T, diagnostic string) {
+		t.Helper()
+		var out, diag bytes.Buffer
+		code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+		if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), diagnostic) {
+			t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+		}
+	}
+	t.Run("parse", func(t *testing.T) {
+		testRepository(t)
+		writeFile(t, "go.mod", []byte("invalid manifest\n"))
+		testGit(t, "add", "go.mod")
+		checkFailure(t, "Cannot compare staged requirements")
+	})
+	for _, kind := range []string{"change", "diagnostic"} {
+		t.Run(kind, func(t *testing.T) {
+			testRepository(t)
+			const dir = "invalid-\xff"
+			if err := os.Mkdir(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			const name = dir + "/go.mod"
+			if kind == "change" {
+				writeFile(t, name, []byte("module example.org/other\nrequire example.org/lib v1.0.0\n"))
+			} else if err := os.Symlink("missing", name); err != nil {
+				t.Fatal(err)
+			}
+			testGit(t, "add", ".")
+			checkFailure(t, "invalid UTF-8")
+		})
 	}
 }

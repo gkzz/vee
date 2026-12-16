@@ -18,6 +18,12 @@ Run `/tmp/vee diff --staged` in your Git repository to see which Go requirements
 
 A downgrade still returns exit status 0. If the comparison is incomplete, vee marks the output, explains the gaps on stderr and returns 1.
 
+### Read a staged diff as JSON
+
+Run `/tmp/vee diff --staged --format json` for a [JSON report](docs/specs/staged-diff.md#json-output). Check `complete` before counting `changes`. An empty array with `complete: true` means no requirements changed.
+
+An incomplete comparison returns 1 and keeps confirmed changes. Check `diagnostics` for the affected paths and codes. If vee cannot produce a report, it returns 1 and explains the failure on stderr. Retry if the snapshot changed.
+
 ### Review with OSV
 
 **Before you query OSV**, export `GOPRIVATE` in your shell if you use private modules. vee reads it from the process environment and ignores settings saved only with `go env -w`. Only approve [public module versions](docs/specs/online-osv.md#plan-and-authorize) you agree to send to OSV.
