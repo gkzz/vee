@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gkzz/vee/internal/adapter/osv"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/osv"
 )
 
 // compareOSV reconciles IDs from complete OSV lookups. The caller must establish

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gkzz/vee/internal/osv"
+	"github.com/gkzz/vee/internal/adapter/osv"
 )
 
 // The hook runs this test binary in a separate process with Git's index environment.

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/adapter/github"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/github"
 )
 
 func TestEvaluateReleaseNotesRangeAndCoverage(t *testing.T) {

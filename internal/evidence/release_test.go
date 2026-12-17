@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gkzz/vee/internal/github"
+	"github.com/gkzz/vee/internal/adapter/github"
 )
 
 func TestReadReleaseMappings(t *testing.T) {

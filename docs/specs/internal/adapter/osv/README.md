@@ -1,6 +1,6 @@
 # OSV API client
 
-The client implements observation collection for the [online OSV review](../../online-osv.md#collect-observations). Callers must have approval for access to OSV, the exact public Go module versions they supply, and advisory detail requests. They exclude private modules, including all `GOPRIVATE` matches, and bind each batch to its staged snapshot.
+The client implements observation collection for the [online OSV review](../../../online-osv.md#collect-observations). Callers must have approval for access to OSV, the exact public Go module versions they supply, and advisory detail requests. They exclude private modules, including all `GOPRIVATE` matches, and bind each batch to its staged snapshot.
 
 | Operation | Contract |
 | --- | --- |
@@ -14,6 +14,6 @@ Requests use anonymous HTTPS to `api.osv.dev` and reject redirects. Each request
 
 The [OSV Go bindings](https://pkg.go.dev/osv.dev/bindings/go@v0.0.0-20261113060233-e15de6dfb89d/osvdev#MaxQueriesPerQueryBatchRequest) document the upstream request limit. Cancellation preserves completed lookups and IDs from validated pages. Pending lookups record a context error if cancellation prevents the next request or interrupts it.
 
-See the [batch implementation](../../../../internal/osv/batch.go), [response validation](../../../../internal/osv/response.go), and [HTTP transport](../../../../internal/osv/http.go). The [adapter tests](../../../../internal/osv/client_test.go) use a recording transport to verify the wire format, continuation, partial results, and advisory details.
+See the [batch implementation](../../../../../internal/adapter/osv/batch.go), [response validation](../../../../../internal/adapter/osv/response.go), and [HTTP transport](../../../../../internal/adapter/osv/http.go). The [adapter tests](../../../../../internal/adapter/osv/client_test.go) use a recording transport to verify the wire format, continuation, partial results, and advisory details.
 
-The [product specification](../../online-osv.md) defines staged authorization, correspondence, alias comparison, reporting, and policy.
+The [product specification](../../../online-osv.md) defines staged authorization, correspondence, alias comparison, reporting, and policy.

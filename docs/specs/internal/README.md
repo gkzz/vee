@@ -8,8 +8,8 @@ For code in `internal/<package>/`, start at `docs/specs/internal/<package>/READM
 | [`evidence`](../../../internal/evidence) | [Local evidence and installation](evidence/README.md) |
 | [`review`](../../../internal/review) | [Offline evaluation and reporting](review/README.md) |
 | [`staged`](../../../internal/staged) | [Git snapshots and staged declarations](staged/README.md) |
-| [`github`](../../../internal/github) | [GitHub repository metadata client](github/README.md) |
+| [`adapter/github`](../../../internal/adapter/github) | [GitHub repository metadata client](adapter/github/README.md) |
 | [`githubrepo`](../../../internal/githubrepo) | [GitHub repository identifiers](githubrepo/README.md) |
-| [`osv`](../../../internal/osv) | [OSV API client](osv/README.md) |
+| [`adapter/osv`](../../../internal/adapter/osv) | [OSV API client](adapter/osv/README.md) |
 
-[`internal/testutil`](../../../internal/testutil/fakegh.go) supplies the fake `gh` process for the [GitHub client tests](github/README.md). See the [testing strategy](../../testing.md#verification-levels) for the scope of adapter checks.
+[`internal/testutil`](../../../internal/testutil/fakegh.go) supplies the fake `gh` process for the [GitHub client tests](adapter/github/README.md). See the [testing strategy](../../testing.md#verification-levels) for the scope of adapter checks.

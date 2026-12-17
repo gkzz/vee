@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/gkzz/vee/internal/adapter/github"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/github"
 	"golang.org/x/mod/semver"
 )
 

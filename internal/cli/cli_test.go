@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/adapter/osv"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/osv"
 	"github.com/gkzz/vee/internal/review"
 )
 

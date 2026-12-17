@@ -1,6 +1,6 @@
 // Package github makes bounded requests to the public GitHub REST API.
 //
-// See docs/specs/internal/github/README.md for the package specification.
+// See docs/specs/internal/adapter/github/README.md for the package specification.
 package github
 
 import (

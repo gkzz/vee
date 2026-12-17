@@ -18,11 +18,11 @@ Retraction acquisition is also explicit. It fetches the complete `@v/list`, then
 
 ## Online OSV requests
 
-For online vulnerability lookups, require explicit approval at invocation for HTTPS to `api.osv.dev` and for each public module and version. That approval also covers advisory IDs needed for comparison. Exclude private modules, including `GOPRIVATE` matches. Keep staged files, private coordinates and credentials local. Repository files cannot grant access. The [OSV client contract](internal/osv/README.md) defines request limits and redirect handling. See [ADR 0008](../adr/0008-osv-query-results.md) for the trust boundary.
+For online vulnerability lookups, require explicit approval at invocation for HTTPS to `api.osv.dev` and for each public module and version. That approval also covers advisory IDs needed for comparison. Exclude private modules, including `GOPRIVATE` matches. Keep staged files, private coordinates and credentials local. Repository files cannot grant access. The [OSV client contract](internal/adapter/osv/README.md) defines request limits and redirect handling. See [ADR 0008](../adr/0008-osv-query-results.md) for the trust boundary.
 
 ## GitHub repository lookup
 
-See the [GitHub client](internal/github/README.md) and [repository identifier](internal/githubrepo/README.md) package specifications for implementation and tests.
+See the [GitHub client](internal/adapter/github/README.md) and [repository identifier](internal/githubrepo/README.md) package specifications for implementation and tests.
 
 - The caller must grant network access to `api.github.com` for a specific repository it believes is public before calling the client. Repository settings cannot grant permission. Existing review and evidence commands have no GitHub client entry point.
 - The caller selects anonymous or authenticated mode separately from network authorization. Anonymous mode skips credential lookup. Authenticated mode lazily finds `gh` in the user's trusted `PATH` and runs `gh auth token --hostname github.com`. The caller supplies the reviewed worktree root when available. vee skips relative entries and the current directory. It rejects any candidate whose path passes through the worktree, including intermediate symlink targets and alternate spellings of the same directory. GitHub CLI checks `GH_TOKEN` before `GITHUB_TOKEN`, then checks its saved credentials. vee never starts a login flow. Missing `gh` or failed credential lookup ends the operation without an anonymous retry. vee retains the credential in client memory only. HTTP 401 clears the credential used for that request if it still occupies the cache. The current lookup returns the error. The next lookup that needs a credential calls `gh` again.
@@ -37,7 +37,7 @@ See the upstream [repository endpoint](https://docs.github.com/en/rest/repos/rep
 The default test suite uses fixture responses and runs a copy of the test executable as `gh`. Run this test from the repository root to permit an anonymous HTTPS lookup of the public `golang/go` repository.
 
 ```sh
-VEE_TEST_GITHUB=1 go test ./internal/github -run '^TestGetRepositoryPublicAnonymousIntegration$' -count=1
+VEE_TEST_GITHUB=1 go test ./internal/adapter/github -run '^TestGetRepositoryPublicAnonymousIntegration$' -count=1
 ```
 
 ### Release notes acquisition

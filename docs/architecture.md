@@ -135,9 +135,9 @@ The table describes the current implementation. [ADR 0009](adr/0009-package-boun
 | [`internal/cli`](specs/internal/cli/README.md) | Command dispatch and evidence acquisition. |
 | [`internal/staged`](specs/internal/staged/README.md) | Git snapshot, declaration changes and revalidation. |
 | [`internal/review`](specs/internal/review/README.md) | Evidence evaluation, comparisons, policy and reports. |
-| [`internal/osv`](specs/internal/osv/README.md) | OSV API requests and response validation. |
+| [`internal/adapter/osv`](specs/internal/adapter/osv/README.md) | OSV API requests and response validation. |
 | [`internal/evidence`](specs/internal/evidence/README.md) | Local evidence validation and storage. |
-| [`internal/github`](specs/internal/github/README.md) | GitHub metadata access. |
+| [`internal/adapter/github`](specs/internal/adapter/github/README.md) | GitHub metadata access. |
 | [`internal/githubrepo`](specs/internal/githubrepo/README.md) | GitHub repository identifiers. |
 
 ## Design references
