@@ -15,7 +15,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const diffUsage = "Usage: vee diff --staged [--format text|json]"
+const diffUsage = "Usage: vee diff --staged [--format text|json]\n       vee diff A...B [--format text|json]"
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
@@ -29,13 +29,26 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		format = args[2]
 		args = args[:1]
 	}
-	if len(args) != 1 || args[0] != "--staged" || (format != "text" && format != "json") {
+	if len(args) != 1 || (format != "text" && format != "json") {
 		fmt.Fprintln(stderr, diffUsage)
 		return 2
 	}
-	changes, err := staged.ReadChanges(ctx)
+	var changes staged.Changes
+	var err error
+	source := "staged"
+	if args[0] == "--staged" {
+		changes, err = staged.ReadChanges(ctx)
+	} else {
+		a, b, ok := strings.Cut(args[0], "...")
+		if !ok || !validEndpoint(a) || !validEndpoint(b) {
+			fmt.Fprintln(stderr, diffUsage)
+			return 2
+		}
+		source = "committed"
+		changes, err = staged.ReadRevisionChanges(ctx, a, b)
+	}
 	if err != nil {
-		fmt.Fprintf(stderr, "Cannot compare staged requirements: %s\n", diffText(err.Error()))
+		fmt.Fprintf(stderr, "Cannot compare %s requirements: %s\n", source, diffText(err.Error()))
 		return 1
 	}
 	var report string
@@ -169,4 +182,16 @@ func diffVersions(before, after string) (string, string) {
 	default:
 		return "?", pair + " (version ordering unknown)"
 	}
+}
+
+func validEndpoint(name string) bool {
+	if name == "" || name == "@" || strings.HasPrefix(name, "-") || strings.ContainsAny(name, " ~^:?*[\\") || strings.Contains(name, "..") || strings.Contains(name, "@{") || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return false
+	}
+	for _, part := range strings.Split(name, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	return !strings.HasSuffix(name, ".")
 }

@@ -4,7 +4,7 @@ These specifications describe the behavior and limits of vee. Start with the [ar
 
 [Online OSV review](online-osv.md) is the supported vulnerability workflow. The CLI retains the [local review implementation](offline-vuln.md) and its tests outside the supported scope. [ADR 0007](../adr/0007-online-review-flow.md) explains this distinction. [ADR 0008](../adr/0008-osv-query-results.md) explains the choice of OSV.
 
-See [staged comparison](staged-diff.md) for local changes without policy checks.
+See [staged comparison](staged-diff.md) and [revision comparison](revision-diff.md) for local changes without policy checks.
 
 ## Review behavior
 

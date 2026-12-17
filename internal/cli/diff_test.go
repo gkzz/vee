@@ -266,7 +266,12 @@ exec "$REAL_GIT" "$@"
 }
 
 func TestDiffArguments(t *testing.T) {
-	for _, args := range [][]string{{"diff"}, {"diff", "--staged", "--format", "xml"}, {"diff", "--staged", "--format"}, {"diff", "main...HEAD"}, {"diff", "--staged", "--allow-osv"}} {
+	for _, args := range [][]string{
+		{"diff"}, {"diff", "--staged", "--format", "xml"}, {"diff", "--staged", "--format"},
+		{"diff", "main..HEAD"}, {"diff", "main"}, {"diff", "...HEAD"}, {"diff", "main..."},
+		{"diff", "a...b...c"}, {"diff", "HEAD~1...HEAD"}, {"diff", "--help...HEAD"},
+		{"diff", "main...HEAD", "--staged"}, {"diff", "--staged", "--allow-osv"},
+	} {
 		var out, diag bytes.Buffer
 		if code := Run(t.Context(), args, &out, &diag, time.Time{}); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "diff --staged") {
 			t.Errorf("%v: %d %q %q", args, code, out.String(), diag.String())
@@ -363,5 +368,23 @@ func TestDiffJSONFailures(t *testing.T) {
 			testGit(t, "add", ".")
 			checkFailure(t, "invalid UTF-8")
 		})
+	}
+}
+
+func TestDiffRevisionResolution(t *testing.T) {
+	testRepository(t)
+	testGit(t, "-c", "tag.gpgSign=false", "tag", "v1.0.0")
+	testGit(t, "branch", "origin/topic")
+	testGit(t, "update-ref", "refs/remotes/origin/topic", "HEAD")
+	revisionFailure(t, "origin/topic...HEAD", "ambiguous branch")
+	short, err := exec.Command("git", "rev-parse", "--short", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{"missing", "v1.0.0", strings.TrimSpace(string(short))} {
+		var out, diag bytes.Buffer
+		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--format", "json"}, &out, &diag, time.Time{}); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", ref, code, out.String(), diag.String())
+		}
 	}
 }
