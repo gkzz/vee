@@ -127,7 +127,7 @@ func checkDiffJSON(t *testing.T, status int, want string) {
 	}
 }
 
-func TestDiffJSONOverlappingIssues(t *testing.T) {
+func TestDiffOverlappingIssues(t *testing.T) {
 	testRepository(t)
 	if err := os.Mkdir("nested", 0700); err != nil {
 		t.Fatal(err)
@@ -137,6 +137,10 @@ func TestDiffJSONOverlappingIssues(t *testing.T) {
 		t.Fatal(err)
 	}
 	testGit(t, "add", "go.mod")
+	const primary = "go.mod: ambiguous manifest move\nnested/go.mod: ambiguous manifest move\n"
+	if diag := checkDiff(t, 1, "Comparison incomplete\n"); diag != primary {
+		t.Fatalf("terminal diagnostics %q, want %q", diag, primary)
+	}
 	checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[],"diagnostics":[
  {"manifest":"go.mod","code":"ambiguous_manifest_move"},
  {"manifest":"go.mod","code":"non_regular_manifest"},
@@ -154,6 +158,11 @@ func TestDiffMoves(t *testing.T) {
 	}
 	testGit(t, "mv", "go.mod", "new/go.mod")
 	checkDiff(t, 0, "No Go requirement changes.\n")
+	writeFile(t, "new/go.mod", []byte("module example.org/project\nrequire example.org/lib v1.1.0\n"))
+	testGit(t, "add", "new/go.mod")
+	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[
+ {"ecosystem":"go","manifest":"new/go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}
+ ],"diagnostics":[]}`)
 	writeFile(t, "other/go.mod", []byte("module example.org/project\nrequire example.org/extra v1.0.0\n"))
 	testGit(t, "add", ".")
 	if diag := checkDiff(t, 1, "Comparison incomplete\n"); !strings.Contains(diag, "ambiguous") {
