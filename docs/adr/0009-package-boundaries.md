@@ -22,6 +22,8 @@ The [garage-ui trial](../research/dependency-workflow.md#installed-cli-trial) il
 
 The application connects these packages and enforces the [network policy](../specs/network-policy.md). Permission to contact GitHub grants no access to OSV. Each adapter keeps its API response types private to the adapter.
 
+Treat Dashboard content and links as untrusted input. The Renovate parser never follows links. Before sending each request, the GitHub adapter checks that it targets the repository the caller authorized. A pull request link to another repository grants no access to it.
+
 The Renovate parser and GitHub adapter import `discovery`. That package owns the interfaces it consumes and has no dependency on either implementation. Add an interface when a concrete caller needs it. Consider a shared `update` package when a second feature needs the model.
 
 Keep update targets independent of their sources. One Dashboard can describe Go modules, toolchains and npm packages. Adding local pnpm lockfile comparison should leave both the Dashboard parser and GitHub client unchanged.
