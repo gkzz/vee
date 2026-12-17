@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gkzz/vee/internal/adapter/osv"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/osv"
 )
 
 func TestCompareOSVUsesAliasesForChangedIDs(t *testing.T) {

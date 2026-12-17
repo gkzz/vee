@@ -57,7 +57,7 @@ func TestListReleasesPaginatesAndDeduplicates(t *testing.T) {
 	if !got.Complete || got.PagesFetched != 2 || requests != 2 || len(got.Releases) != 2 {
 		t.Fatalf("ListReleases() result = %#v, requests %d", got, requests)
 	}
-	if got.Releases[0].TagName != "v1.8.2" || got.Releases[1].TagName != "v1.8.1" || !got.Releases[1].Prerelease {
+	if got.Releases[0] != first || got.Releases[1] != second {
 		t.Errorf("releases = %#v, want stable API order and prerelease data", got.Releases)
 	}
 }

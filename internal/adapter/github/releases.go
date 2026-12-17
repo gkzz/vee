@@ -125,9 +125,14 @@ func (c *Client) ListReleases(ctx context.Context, repo githubrepo.Repository, r
 			return result, err
 		}
 		var releases []struct {
-			Release
-			Draft      *bool `json:"draft"`
-			Prerelease *bool `json:"prerelease"`
+			ID          int64     `json:"id"`
+			TagName     string    `json:"tag_name"`
+			Name        string    `json:"name"`
+			Body        string    `json:"body"`
+			PublishedAt time.Time `json:"published_at"`
+			Draft       *bool     `json:"draft"`
+			Prerelease  *bool     `json:"prerelease"`
+			HTMLURL     string    `json:"html_url"`
 		}
 		if !utf8.Valid(body) || json.Unmarshal(body, &releases) != nil || releases == nil || len(releases) > ReleasePageSize {
 			result.PartialReason = ReleaseReasonInvalidResponse
@@ -142,12 +147,15 @@ func (c *Client) ListReleases(ctx context.Context, repo githubrepo.Repository, r
 			if *release.Draft {
 				continue
 			}
-			release.Release.Prerelease = *release.Prerelease
-			if !release.Valid(repo) {
+			observation := Release{
+				ID: release.ID, TagName: release.TagName, Name: release.Name, Body: release.Body,
+				PublishedAt: release.PublishedAt, Prerelease: *release.Prerelease, HTMLURL: release.HTMLURL,
+			}
+			if !observation.Valid(repo) {
 				result.PartialReason = ReleaseReasonInvalidResponse
 				return result, ErrInvalidReleaseResponse
 			}
-			validPage = append(validPage, release.Release)
+			validPage = append(validPage, observation)
 		}
 		result.PagesFetched++
 		for _, release := range validPage {

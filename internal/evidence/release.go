@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/gkzz/vee/internal/github"
+	"github.com/gkzz/vee/internal/adapter/github"
 	"github.com/gkzz/vee/internal/githubrepo"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"

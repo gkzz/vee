@@ -18,7 +18,7 @@ Record excluded required sides as NotChecked with a reason. Check each side's ve
 
 ## Collect observations
 
-See the [OSV API client contract](internal/osv/README.md) for the request and response handling used by the adapter.
+See the [OSV API client contract](internal/adapter/osv/README.md) for the request and response handling used by the adapter.
 
 After checking each side independently, include each distinct eligible Go module path and version once in the initial batch. Keep the order in which eligible coordinates first appear. An excluded side cannot reuse an observation from another declaration.
 

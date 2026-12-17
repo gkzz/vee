@@ -28,7 +28,7 @@ The [version tests](../../internal/review/version_metadata_test.go) and [manifes
 | Inspect checks | The [GraphQL client](https://github.com/gkzz/renodash/blob/7146b1fc3d2b698532980db8c8ec9275eee08769/internal/github/pr.go) reads PR state, matches check results to the PR head, and rejects head changes across pages, repeated cursors and malformed check data. | A failed check identifies what to investigate. It cannot establish which dependency caused the failure. |
 | Compare revisions | [Resolve](https://github.com/gkzz/renodash/blob/7146b1fc3d2b698532980db8c8ec9275eee08769/internal/updatetarget/resolve.go) expects a repository, PR number, full base and head commit IDs and file snapshots. | The query can return a base branch name but omits the base commit ID. A branch can move between requests. |
 
-The two GitHub clients also serve different purposes. vee's [repository lookup](../../internal/github/repository.go) checks public visibility and assumes the caller has permission for the request. That check grants no permission to read issues or PRs.
+The two GitHub clients also serve different purposes. vee's [repository lookup](../../internal/adapter/github/repository.go) checks public visibility and assumes the caller has permission for the request. That check grants no permission to read issues or PRs.
 
 The main open question for PR comparison is which two commits to inspect. A comparison against the tip of the base branch can include changes made there since the branches diverged. A comparison from their merge base isolates changes on the PR side. Both require local Git objects that a checkout may lack.
 

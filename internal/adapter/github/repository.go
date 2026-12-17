@@ -31,10 +31,14 @@ func (c *Client) GetRepository(ctx context.Context, repo githubrepo.Repository) 
 		return Repository{}, err
 	}
 	var response *struct {
-		Repository
-		Private  *bool `json:"private"`
-		Archived *bool `json:"archived"`
-		Disabled *bool `json:"disabled"`
+		ID            int64  `json:"id"`
+		FullName      string `json:"full_name"`
+		Visibility    string `json:"visibility"`
+		Private       *bool  `json:"private"`
+		Archived      *bool  `json:"archived"`
+		Disabled      *bool  `json:"disabled"`
+		DefaultBranch string `json:"default_branch"`
+		HTMLURL       string `json:"html_url"`
 	}
 	if err := json.Unmarshal(body, &response); err != nil || response == nil {
 		return Repository{}, ErrInvalidResponse
@@ -42,7 +46,10 @@ func (c *Client) GetRepository(ctx context.Context, repo githubrepo.Repository) 
 	if response.Visibility != "public" || response.Private == nil || *response.Private {
 		return Repository{}, ErrNotPublic
 	}
-	result := response.Repository
+	result := Repository{
+		ID: response.ID, FullName: response.FullName, Visibility: response.Visibility,
+		DefaultBranch: response.DefaultBranch, HTMLURL: response.HTMLURL,
+	}
 	if _, err := githubrepo.Parse(result.FullName); err != nil ||
 		!strings.EqualFold(name, result.FullName) || result.ID <= 0 ||
 		response.Archived == nil || response.Disabled == nil ||

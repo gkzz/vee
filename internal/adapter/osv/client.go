@@ -1,6 +1,6 @@
 // Package osv collects exact Go module observations from the public OSV API.
 //
-// See docs/specs/internal/osv/README.md for the package specification.
+// See docs/specs/internal/adapter/osv/README.md for the package specification.
 package osv
 
 import (

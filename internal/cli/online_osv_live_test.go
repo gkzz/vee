@@ -9,8 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gkzz/vee/internal/adapter/osv"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/osv"
 	"github.com/gkzz/vee/internal/review"
 	"golang.org/x/mod/module"
 )

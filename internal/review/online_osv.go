@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gkzz/vee/internal/adapter/osv"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/osv"
 	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/module"
 )

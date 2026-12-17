@@ -2,13 +2,15 @@ package evidence
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gkzz/vee/internal/github"
+	"github.com/gkzz/vee/internal/adapter/github"
 )
 
 func TestReadReleaseMappings(t *testing.T) {
@@ -51,6 +53,9 @@ func TestReleaseEvidenceValidation(t *testing.T) {
 		Releases: []github.Release{{
 			ID: 1, TagName: "one/v1.2.3", Name: "fixture", Body: "notes",
 			PublishedAt: now.Add(-time.Hour), HTMLURL: "https://github.com/owner/repo/releases/tag/one/v1.2.3",
+		}, {
+			ID: 2, TagName: "one/v1.2.4-rc.1", Prerelease: true,
+			PublishedAt: now, HTMLURL: "https://github.com/owner/repo/releases/tag/one/v1.2.4-rc.1",
 		}},
 	}}
 	if err := WriteReleases(context.Background(), path, mappings, listings, now); err != nil {
@@ -59,6 +64,25 @@ func TestReleaseEvidenceValidation(t *testing.T) {
 	valid, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var saved struct {
+		Repositories []struct {
+			Releases []map[string]any
+		}
+	}
+	if err := json.Unmarshal(valid, &saved); err != nil || len(saved.Repositories) != 1 || len(saved.Repositories[0].Releases) != 2 {
+		t.Fatalf("expected two stored releases, got %s (error %v)", valid, err)
+	}
+	want := map[string]any{
+		"id": float64(1), "tag_name": "one/v1.2.3", "name": "fixture", "body": "notes",
+		"published_at": "2026-12-11T23:00:00Z", "draft": false, "prerelease": false,
+		"html_url": "https://github.com/owner/repo/releases/tag/one/v1.2.3",
+	}
+	if got := saved.Repositories[0].Releases[0]; !maps.Equal(got, want) {
+		t.Fatalf("stored release = %v, want %v", got, want)
+	}
+	if got := saved.Repositories[0].Releases[1]["prerelease"]; got != true {
+		t.Fatalf("stored prerelease flag = %v, want true", got)
 	}
 	observations, err := ReadReleases(path, now)
 	if err != nil || len(observations) != 2 || observations["example.org/one"].Listing == nil ||
