@@ -8,6 +8,7 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | --- | --- | --- | --- |
 | [0007](0007-online-review-flow.md) | Support online vulnerability review and retain the local implementation outside the supported scope. | [CLI](../specs/cli.md), [online OSV](../specs/online-osv.md) | [#76](https://github.com/gkzz/vee/discussions/76) |
 | [0008](0008-osv-query-results.md) | Delegate online vulnerability matching to OSV and compare completed lookups within one initial batch. | [Online OSV](../specs/online-osv.md), [network policy](../specs/network-policy.md) | [#77](https://github.com/gkzz/vee/discussions/77) |
+| [0009](0009-package-boundaries.md) | Separate local comparison, update discovery and service adapters. | [Current packages](../specs/internal/README.md), [network policy](../specs/network-policy.md) | [#98](https://github.com/gkzz/vee/discussions/98) |
 
 ## Proposal history
 
