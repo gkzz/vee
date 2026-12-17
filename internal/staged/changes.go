@@ -1,4 +1,4 @@
-// Package staged reads Go requirement changes from HEAD and the Git index.
+// Package staged reads Go requirement changes from staged or committed snapshots.
 //
 // See docs/specs/internal/staged/README.md for the package specification.
 package staged
@@ -58,11 +58,16 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
+	return compareSnapshot(reader, snapshot)
+}
+
+func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
 	changes := Changes{
-		Head:     snapshot.head,
-		Index:    snapshot.indexID(),
 		reader:   reader,
 		snapshot: snapshot,
+	}
+	if !snapshot.committed {
+		changes.Head, changes.Index = snapshot.head, snapshot.indexID()
 	}
 	changes.ComparisonIssues = make(map[string][]ComparisonIssue)
 	requirements, reasons, matches, err := compareManifests(reader, snapshot, changes.ComparisonIssues)
@@ -73,6 +78,9 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 
 // RevalidationIssue checks that the review still describes the same HEAD and index.
 func (changes Changes) RevalidationIssue() string {
+	if changes.snapshot.committed {
+		return ""
+	}
 	current, err := changes.reader.capture()
 	switch {
 	case err != nil:

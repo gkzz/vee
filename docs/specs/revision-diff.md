@@ -1,0 +1,16 @@
+# Compare Go requirements across local Git revisions
+
+**Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
+
+Run `vee diff A...B [--format text|json]` to compare Go `require` declarations in the unique best common ancestor of A and B with those in B. The default format is text.
+
+## Acceptance criteria
+
+- Accept HEAD, local branches, locally stored remote-tracking branches and full commit IDs. Exclude tags, short IDs and revision expressions. Require both endpoints. Invalid syntax, extra operands and combining a range with `--staged` print usage on stderr and return 2.
+- Resolve branch names even when they look like full commit IDs. If a branch and a full ID identify different commits, report ambiguity and return 1.
+- In a shallow clone, distinguish a true root from a cut in history. A separate root merged into one branch does not by itself prevent comparison.
+- Resolve each endpoint once. Read only committed trees using those IDs. Ignore the index, conflicts and working tree. Do not recheck refs, fetch objects, contact providers, write repository data or run policy checks.
+- If only A upgrades X and only B upgrades Y and downgrades Z, report Y and Z in both formats. Comparing a commit with itself yields a complete empty report.
+- Apply the [staged comparison rules](staged-diff.md) for manifest correspondence, classification, ordering, diagnostics and output, including JSON schema version 1 without commit metadata. Return 0 for complete results. For incomplete correspondence keep confirmed changes and return 1.
+- If an endpoint cannot resolve, the history cannot establish a unique merge base, or a Git read, parse or encoding fails, leave stdout empty, explain the failure on stderr and return 1.
+- Suggest how to restore missing history or select endpoints with a unique base.

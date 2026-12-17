@@ -4,6 +4,7 @@
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
+| [Revision comparison](../../revision-diff.md) | [Compare revisions](../../../../internal/cli/diff.go) | [Revision diff](../../../../internal/cli/revision_diff_test.go), [history failures](../../../../internal/cli/revision_history_test.go) |
 | [Staged comparison](../../staged-diff.md) | [Terminal diff](../../../../internal/cli/diff.go), [JSON report](../../../../internal/cli/diff_json.go) | [Staged diff](../../../../internal/cli/diff_test.go) |
 | [Authorize an online OSV review](../../online-osv.md#plan-and-authorize) | [Review dispatch](../../../../internal/cli/cli.go) | [CLI online review](../../../../internal/cli/cli_test.go) |
 | [Pre-commit integration](../../cli.md#pre-commit-integration) | [Review dispatch](../../../../internal/cli/cli.go) | [Git commit outcomes and retry](../../../../internal/cli/pre_commit_test.go) |

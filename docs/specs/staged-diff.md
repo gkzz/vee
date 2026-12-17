@@ -45,6 +45,6 @@ Each diagnostic includes `manifest`, `code` and a human-readable `message`. Remo
 | Complete, including unknown ordering | Print changes and a total, or `No Go requirement changes.` | 0 |
 | Incomplete correspondence or unverified absence | Mark stdout with `Comparison incomplete`, keep confirmed rows without a total and explain the limitation on stderr | 1 |
 | Git read, manifest parse or revalidation failure | Print a diagnostic on stderr without a summary | 1 |
-| Invalid arguments, including refs | Print usage on stderr | 2 |
+| Invalid staged arguments, including refs combined with `--staged` | Print usage on stderr | 2 |
 
 Both formats use the same exit codes. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE to end the process. The [review policy](cli.md#default-policy-and-exit-status) remains unchanged.

@@ -4,6 +4,7 @@
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
+| [Revision comparison](../../revision-diff.md) | [Compare revisions](../../../../internal/staged/revisions.go) | [Revision diff](../../../../internal/cli/revision_diff_test.go), [history failures](../../../../internal/cli/revision_history_test.go) |
 | [Comparison diagnostics](../../staged-diff.md#diagnostics) | [Identify each cause per path](../../../../internal/staged/changes.go) | [Multiple diagnostics](../../../../internal/cli/diff_test.go) |
 | [Declaration comparison limits](../../staged-diff.md#acceptance-criteria) | [Manifest comparison](../../../../internal/staged/changes.go) | [Staged diff](../../../../internal/cli/diff_test.go) |
 | [Git index selection](../../offline-vuln.md#git-index-selection) and [snapshot revalidation](../../git-snapshot.md#snapshot-revalidation) | [Git reads and snapshot capture](../../../../internal/staged/git.go), [change extraction and revalidation](../../../../internal/staged/changes.go) | [Alternate index and revalidation](../../../../internal/cli/git_test.go), [staged scope](../../../../internal/cli/cli_test.go) |

@@ -24,6 +24,12 @@ Run `/tmp/vee diff --staged --format json` for a [JSON report](docs/specs/staged
 
 An incomplete comparison returns 1 and keeps confirmed changes. Check `diagnostics` for the affected paths and codes. If vee cannot produce a report, it returns 1 and explains the failure on stderr. Retry if the snapshot changed.
 
+### Compare committed changes
+
+Run `/tmp/vee diff main...HEAD` to see which Go requirements changed on your branch since it diverged from main. The [revision comparison](docs/specs/revision-diff.md) ignores staged and unstaged edits. It uses local Git history and never fetches updates.
+
+Use `/tmp/vee diff origin/main...HEAD --format json` for the same JSON format as a staged diff. Both endpoints can be HEAD, a branch, a remote-tracking branch or a full commit ID. If a shallow clone lacks a unique merge base, deepen the clone and retry.
+
 ### Review with OSV
 
 **Before you query OSV**, export `GOPRIVATE` in your shell if you use private modules. vee reads it from the process environment and ignores settings saved only with `go env -w`. Only approve [public module versions](docs/specs/online-osv.md#plan-and-authorize) you agree to send to OSV.

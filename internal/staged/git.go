@@ -66,6 +66,7 @@ func (value entry) regular() bool {
 }
 
 type gitSnapshot struct {
+	committed     bool
 	head          string
 	before, after map[string]entry
 	changed       string
@@ -131,11 +132,7 @@ func (g gitReader) capture() (gitSnapshot, error) {
 		}
 	} else {
 		snapshot.head = strings.TrimSpace(head)
-		tree, err := g.read("ls-tree", "--full-tree", "-r", "-z", snapshot.head)
-		if err != nil {
-			return snapshot, err
-		}
-		snapshot.before, err = inventory(tree, false)
+		snapshot.before, err = g.tree(snapshot.head)
 		if err != nil {
 			return snapshot, err
 		}
