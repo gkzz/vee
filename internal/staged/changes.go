@@ -28,6 +28,12 @@ func (change RequirementChange) SupportsGoCheck() bool {
 	return !change.GoCheckUnsupported && (!change.Unsupported || change.ObserveAmbiguous)
 }
 
+// ComparisonIssue pairs a stable diagnostic code with its display text.
+type ComparisonIssue struct {
+	Code    string
+	Message string
+}
+
 type Changes struct {
 	Head, Index       string
 	Requirements      []RequirementChange
@@ -37,7 +43,7 @@ type Changes struct {
 
 	// ComparisonIssues lists paths where declaration correspondence or
 	// absence is uncertain. Review-only limitations do not belong here.
-	ComparisonIssues map[string]string
+	ComparisonIssues map[string][]ComparisonIssue
 
 	reader   gitReader
 	snapshot gitSnapshot
@@ -58,7 +64,7 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 		reader:   reader,
 		snapshot: snapshot,
 	}
-	changes.ComparisonIssues = make(map[string]string)
+	changes.ComparisonIssues = make(map[string][]ComparisonIssue)
 	requirements, reasons, matches, err := compareManifests(reader, snapshot, changes.ComparisonIssues)
 	changes.Requirements, changes.Reasons = requirements, reasons
 	changes.ManifestMoves, changes.ManifestConflicts = matches.moves, matches.conflicts
@@ -78,7 +84,7 @@ func (changes Changes) RevalidationIssue() string {
 	}
 }
 
-func compareManifests(g gitReader, snapshot gitSnapshot, issues map[string]string) ([]RequirementChange, []string, manifestMatches, error) {
+func compareManifests(g gitReader, snapshot gitSnapshot, issues map[string][]ComparisonIssue) ([]RequirementChange, []string, manifestMatches, error) {
 	result := []RequirementChange{}
 	reasons := []string{}
 	workspace := false
@@ -133,15 +139,19 @@ func compareManifests(g gitReader, snapshot gitSnapshot, issues map[string]strin
 		unsupportedDeclaration := beforeManifest.unsupported || afterManifest.unsupported
 		unsupported := unsupportedDeclaration || (workspace && oldPath != name) || beforeManifest.obscured || afterManifest.obscured
 		identityChanged := before.mode != "" && after.mode != "" && beforeManifest.owner != afterManifest.owner
-		switch {
-		case ambiguous[name]:
-			issues[name] = "ambiguous manifest move"
-		case beforeManifest.nonRegular || afterManifest.nonRegular:
-			issues[name] = "not a regular file"
-		case beforeManifest.obscured || afterManifest.obscured:
-			issues[name] = "cannot confirm manifest absence"
-		case identityChanged:
-			issues[name] = "module identity changed"
+		// Keep the primary terminal diagnostic first. JSON reports every cause.
+		if ambiguous[name] {
+			issues[name] = append(issues[name], ComparisonIssue{"ambiguous_manifest_move", "ambiguous manifest move"})
+		}
+		if beforeManifest.nonRegular || afterManifest.nonRegular {
+			issues[name] = append(issues[name], ComparisonIssue{"non_regular_manifest", "not a regular file"})
+		}
+		if beforeManifest.obscured || afterManifest.obscured {
+			issues[name] = append(issues[name], ComparisonIssue{"manifest_absence_unverified", "cannot confirm manifest absence"})
+		}
+		// A nonregular entry has no readable owner. Preserve review reasons below.
+		if identityChanged && before.regular() && after.regular() {
+			issues[name] = append(issues[name], ComparisonIssue{"module_identity_changed", "module identity changed"})
 		}
 		if identityChanged {
 			reasons = append(reasons, "unsupported_module_identity_change: "+name)
