@@ -58,3 +58,40 @@ The default index run left stderr empty. HEAD, Git status and the SHA-256 checks
 The diff answered which declarations changed. To check compatibility, the agent ran `go test -count=1 ./...`, `go vet ./...` and a build of `./cmd/vee` with `-buildvcs=false` on the updated clone. All three passed. These checks exercised the main branch with the new dependency.
 
 The trial did not query OSV, assess upgrade safety or measure how a developer would choose a version. The [installed CLI and hook trial](https://github.com/gkzz/vee/issues/83) remains separate.
+
+## Installed CLI trial
+
+On 2026-12-17, we installed [vee at 411a87a](https://github.com/gkzz/vee/commit/411a87a26e68118332eea91d09b136ab91f173ed) from a clean checkout with `go install ./cmd/vee` and a temporary `GOBIN`. We used Go 1.27.5 and Git 2.56.1 on Linux amd64. The binary's build metadata confirmed the revision and a clean tree.
+
+### Mixed changes in garage-ui
+
+We compared the [garage-ui dependency update](https://github.com/Noooste/garage-ui/commit/7df74cd7e8581733912dceb0a033974eaa0735c0) with [its parent](https://github.com/Noooste/garage-ui/commit/8f81c7ffea1d57cea19ad6205c32e848c24845eb). The update changed `Dockerfile`, `backend/go.mod` and `backend/go.sum`. All 32 changes came from the manifest.
+
+In a temporary clone, we named the parent `main` and pointed HEAD at the update. We fetched both manifest blobs before comparison. We then disabled Git transports and lazy fetch with `GIT_ALLOW_PROTOCOL=` and `GIT_NO_LAZY_FETCH=1`.
+
+```sh
+vee diff main...HEAD
+vee diff main...HEAD --format json
+```
+
+We also set HEAD to the parent and loaded the update into the index with `git read-tree`. We ran `vee diff --staged` and `vee diff --staged --format json`. Both reports matched their revision counterparts byte for byte.
+
+| Upgrades | Downgrades | Additions | Removals | Total |
+| --- | --- | --- | --- | --- |
+| 15 | 6 | 4 | 7 | 32 |
+
+All four commands returned 0 with empty stderr. JSON reported schema version 1, `complete: true` and no diagnostics. We checked all 32 module names and version pairs against the two manifests. The index checksum stayed the same across both staged commands.
+
+The update raised `github.com/gofiber/fiber/v3` from `v3.0.0-rc.3` to `v3.1.0`. All six downgrades involved indirect requirements. For example, `github.com/cloudflare/circl` fell from `v1.6.2` to `v1.6.1`.
+
+**Review decision for this trial.** We would hold the update for an explanation of the six lower versions. We would check which versions the build selects and ask for compatibility results before approval. The comparison alone cannot establish the cause or impact. We did not build garage-ui or change its upstream review.
+
+### Staged x/mod update in vee
+
+In a separate clone of the same vee revision, we repeated the [Dashboard update](#trial-on-the-proposed-xmod-update) with cached modules and `GOPROXY=off`. We staged `go.mod` and `go.sum` after installation.
+
+Both staged formats returned 0 and showed one upgrade, `golang.org/x/mod` from `v0.43.0` to `v0.44.0`. JSON reported a complete comparison with no diagnostics. HEAD, Git status and the checksums of the index and both files stayed unchanged.
+
+No other dependency changed in the report. The updated clone passed `go test -count=1 ./...`, `go vet ./...` and a build of `./cmd/vee`. These checks support moving on to review. They do not establish upgrade safety.
+
+This trial covers local comparison for [issue #92](https://github.com/gkzz/vee/issues/92). We did not query OSV, run a pre-commit review or measure developer effort. [Issue #83](https://github.com/gkzz/vee/issues/83) tracks that separate trial.
