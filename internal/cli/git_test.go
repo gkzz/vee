@@ -283,3 +283,19 @@ func runReviewReport(t *testing.T) (review.Report, int) {
 	}
 	return result, status
 }
+
+// installRevisionGitWrapper runs script before each Git command in this test.
+func installRevisionGitWrapper(t *testing.T, script string) {
+	t.Helper()
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	wrapper := "#!/bin/sh\n" + script + "\n" + `exec "$REAL_GIT" "$@"` + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(wrapper), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REAL_GIT", realGit)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}

@@ -19,9 +19,12 @@ func ReadRevisionChanges(ctx context.Context, left, right string) (Changes, erro
 	if err != nil {
 		return Changes{}, err
 	}
-	b, err := g.commitID(right)
-	if err != nil {
-		return Changes{}, err
+	b := a
+	if left != right {
+		b, err = g.commitID(right)
+		if err != nil {
+			return Changes{}, err
+		}
 	}
 	base, err := g.mergeBase(a, b)
 	if err != nil {

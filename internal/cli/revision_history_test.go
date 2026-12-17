@@ -2,11 +2,50 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestDiffRevisionMissingBlobDoesNotFetch(t *testing.T) {
+	source := testAddedRepository(t)
+	testGit(t, "branch", "-M", "main")
+	testGit(t, "checkout", "-b", "topic")
+	commitRevision(t, "topic")
+	// Serve objects from the local fixture only. Skip checkout to keep the blobs missing.
+	clone := filepath.Join(t.TempDir(), "partial")
+	testGit(t, "clone", "--filter=blob:none", "--no-local", "--no-checkout",
+		"--upload-pack=git -c uploadpack.allowFilter=true upload-pack", "--", source, clone)
+	t.Chdir(clone)
+	testGit(t, "branch", "main", "origin/main")
+	goModBlob := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "main:go.mod")))
+	missing := revisionGitOutput(t, "rev-list", "--objects", "--missing=print", "HEAD")
+	if !strings.Contains(string(missing), "?"+goModBlob) {
+		t.Fatalf("go.mod blob %s is not missing after filtered clone: %s", goModBlob, missing)
+	}
+
+	trace := filepath.Join(t.TempDir(), "git-trace")
+	t.Setenv("TEST_TRACE", trace)
+	installRevisionGitWrapper(t, `export GIT_TRACE="$TEST_TRACE"`)
+	var stdout, stderr bytes.Buffer
+	code := Run(t.Context(), []string{"diff", "main...HEAD", "--format", "json"}, &stdout, &stderr, time.Time{})
+	if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "cat-file") {
+		t.Fatalf("got exit %d, stdout %q, stderr %q; want missing go.mod failure", code, stdout.String(), stderr.String())
+	}
+	data, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "cat-file blob "+goModBlob) || strings.Contains(string(data), "fetch") {
+		t.Fatalf("expected a blob read attempt without fetch, trace: %s", data)
+	}
+	after := revisionGitOutput(t, "rev-list", "--objects", "--missing=print", "HEAD")
+	if !strings.Contains(string(after), "?"+goModBlob) {
+		t.Fatalf("go.mod blob was fetched during comparison: %s", after)
+	}
+}
 
 func TestDiffRevisionHistoryFailures(t *testing.T) {
 	t.Run("unrelated histories", func(t *testing.T) {

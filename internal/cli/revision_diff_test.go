@@ -69,6 +69,32 @@ func TestDiffRevisionsEmptyAndPartialReport(t *testing.T) {
 	}
 }
 
+func TestDiffRevisionSameRefPinsFirstResolvedCommit(t *testing.T) {
+	initTestRepository(t)
+	writeRevisionManifest(t, "example.org/lib", "v1.0.0")
+	commitRevision(t, "parent")
+	parent := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	writeRevisionManifest(t, "example.org/lib", "v1.1.0")
+	commitRevision(t, "child")
+	child := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	testGit(t, "update-ref", "HEAD", parent)
+	// Move HEAD immediately after Git prints the original ID. A second
+	// resolution would now see the upgrade in the child commit.
+	t.Setenv("VEE_TEST_ADVANCE_TO", child)
+	installRevisionGitWrapper(t, `
+for arg do
+    if [ "$arg" = "show-ref" ]; then
+        "$REAL_GIT" "$@" || exit 1
+        exec "$REAL_GIT" -c core.hooksPath=/dev/null update-ref HEAD "$VEE_TEST_ADVANCE_TO"
+    fi
+done
+`)
+	checkRevisionDiff(t, []string{"diff", "HEAD...HEAD"}, 0, "No Go requirement changes.\n", "")
+	if got := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD"))); got != child {
+		t.Fatalf("wrapper did not advance HEAD: got %s, want %s", got, child)
+	}
+}
+
 func writeRevisionManifest(t *testing.T, requirements ...string) {
 	t.Helper()
 	var manifest strings.Builder
