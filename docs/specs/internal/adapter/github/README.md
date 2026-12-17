@@ -2,6 +2,8 @@
 
 `github` validates the supplied [repository identifier](../../githubrepo/README.md) and returns metadata when the response confirms the requested public repository. The caller authorizes the lookup and selects the authentication mode. The [GitHub lookup contract](../../../network-policy.md#github-repository-lookup) defines authorization, transport, and failure behavior. The [release notes contract](../../../release-notes.md) defines bounded anonymous release-list requests and their coverage.
 
+The adapter decodes GitHub responses into private types and returns validated observations. The [release evidence file](../../../release-notes.md) stores the fields of each published release using the schema 1 JSON names.
+
 | Responsibility | Implementation | Tests |
 | --- | --- | --- |
 | Check repository identity and visibility | [Repository lookup](../../../../../internal/adapter/github/repository.go) | [Public metadata and rejected responses](../../../../../internal/adapter/github/repository_test.go) |

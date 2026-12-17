@@ -2,6 +2,8 @@ package evidence
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,6 +61,22 @@ func TestReleaseEvidenceValidation(t *testing.T) {
 	valid, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var saved struct {
+		Repositories []struct {
+			Releases []map[string]any
+		}
+	}
+	if err := json.Unmarshal(valid, &saved); err != nil || len(saved.Repositories) != 1 || len(saved.Repositories[0].Releases) != 1 {
+		t.Fatalf("expected one stored release, got %s (error %v)", valid, err)
+	}
+	want := map[string]any{
+		"id": float64(1), "tag_name": "one/v1.2.3", "name": "fixture", "body": "notes",
+		"published_at": "2026-12-11T23:00:00Z", "draft": false, "prerelease": false,
+		"html_url": "https://github.com/owner/repo/releases/tag/one/v1.2.3",
+	}
+	if got := saved.Repositories[0].Releases[0]; !maps.Equal(got, want) {
+		t.Fatalf("stored release = %v, want %v", got, want)
 	}
 	observations, err := ReadReleases(path, now)
 	if err != nil || len(observations) != 2 || observations["example.org/one"].Listing == nil ||
