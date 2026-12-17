@@ -1,0 +1,94 @@
+{
+  "blocking_reasons": [
+    {
+      "code": "evidence_incomplete",
+      "check": "vulnerability",
+      "change_index": 0
+    }
+  ],
+  "checklist": [
+    {
+      "change_index": 0,
+      "kind": "supporting_gaps",
+      "message": "Verify the missing or incomplete information against upstream sources.",
+      "fields": [
+        "go_requirements",
+        "retraction",
+        "version_metadata",
+        "release_notes"
+      ]
+    }
+  ],
+  "recovery": [
+    {
+      "reason": "target_not_authorized",
+      "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target golang.org/x/mod@v0.43.0 to the review command.",
+      "change_index": 0,
+      "side": "before"
+    },
+    {
+      "reason": "target_not_authorized",
+      "message": "If public and approved for disclosure to api.osv.dev, add --allow-osv-target golang.org/x/mod@v0.44.0 to the review command.",
+      "change_index": 0,
+      "side": "after"
+    }
+  ],
+  "schema": 1,
+  "head": "834f07d1ca7757f49ca207e3b3762868ddbbb6cc",
+  "index": "sha256:071710902d9dc87063a48adcc86d70bac462d6e0500d3a2105f968ec7156e75f",
+  "evaluated_at": "2026-12-17T14:32:06.981075422Z",
+  "online_osv": {
+    "endpoint": "https://api.osv.dev/v1/querybatch",
+    "api_version": "v1",
+    "server_build": "unknown",
+    "database_revision": "unknown",
+    "targets": []
+  },
+  "changes": [
+    {
+      "release_notes": {
+        "releases": [],
+        "coverage": "evidence_missing",
+        "pages_fetched": 0,
+        "complete": false
+      },
+      "retraction": {
+        "result": "UNKNOWN",
+        "reason": "retraction_evidence_missing"
+      },
+      "version_metadata": {
+        "change": "minor",
+        "direction": "upgrade",
+        "target_kind": "release",
+        "target_v0": true,
+        "reason": "target_version_evidence_missing"
+      },
+      "go_requirements": {
+        "project": "1.26.0",
+        "change": "go_requirement_change_unknown",
+        "compatibility": "UNKNOWN",
+        "reason": "target_go_evidence_missing"
+      },
+      "path": "go.mod",
+      "module": "golang.org/x/mod",
+      "before": "v0.43.0",
+      "after": "v0.44.0",
+      "scanner": "osv",
+      "result": "UNKNOWN",
+      "reason": "osv_observation_incomplete",
+      "evidence_reason": "target_not_authorized",
+      "before_osv": {
+        "status": "NotChecked",
+        "reason": "target_not_authorized",
+        "pages": 0
+      },
+      "after_osv": {
+        "status": "NotChecked",
+        "reason": "target_not_authorized",
+        "pages": 0
+      }
+    }
+  ],
+  "reasons": [],
+  "decision": "BLOCK"
+}

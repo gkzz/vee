@@ -1,0 +1,63 @@
+{
+  "blocking_reasons": [
+    {
+      "code": "evidence_incomplete",
+      "check": "vulnerability",
+      "change_index": 0
+    }
+  ],
+  "checklist": [
+    {
+      "change_index": 0,
+      "kind": "supporting_gaps",
+      "message": "Verify the missing or incomplete information against upstream sources.",
+      "fields": [
+        "go_requirements",
+        "retraction",
+        "version_metadata"
+      ]
+    }
+  ],
+  "schema": 1,
+  "head": "ac1e1e9882bc21777346707c81b498b1646063ce",
+  "index": "sha256:ac57da7f6547d1e9975feebc1718d183f8830e077674afa278a6c19027930977",
+  "evaluated_at": "2026-12-17T14:32:22.095719014Z",
+  "changes": [
+    {
+      "release_notes": {
+        "releases": [],
+        "coverage": "unsupported_upgrade",
+        "pages_fetched": 0,
+        "complete": false
+      },
+      "retraction": {
+        "result": "UNKNOWN",
+        "reason": "retraction_evidence_missing"
+      },
+      "version_metadata": {
+        "change": "minor",
+        "direction": "downgrade",
+        "target_kind": "release",
+        "target_v0": true,
+        "reason": "target_version_evidence_missing"
+      },
+      "go_requirements": {
+        "project": "1.26.0",
+        "change": "go_requirement_change_unknown",
+        "compatibility": "UNKNOWN",
+        "reason": "target_go_evidence_missing"
+      },
+      "path": "go.mod",
+      "module": "golang.org/x/mod",
+      "before": "v0.44.0",
+      "after": "v0.42.0",
+      "scanner": "vuln",
+      "result": "UNKNOWN",
+      "reason": "evidence_unavailable"
+    }
+  ],
+  "reasons": [
+    "evidence_unavailable: lstat $HOME/.config/vee/evidence.json: no such file or directory"
+  ],
+  "decision": "BLOCK"
+}

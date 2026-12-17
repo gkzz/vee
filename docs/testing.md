@@ -70,6 +70,10 @@ The following results used Git 2.56.1 and Go 1.27.4. The fixture explicitly enab
 
 Both blocked attempts preserved HEAD, the staged tree and unstaged edits to the manifest and an unrelated tracked file. Successful commits recorded exactly the staged tree. The test skips when inherited Git variables redirect repository storage or the index.
 
+### Installed CLI and Secretlint
+
+The [x/mod trial](research/installed-review.md) records real Git commit attempts with Secretlint and an installed vee binary. It separates the hook exit status from Git’s result.
+
 ## Live OSV review
 
 Run the [CLI integration test](../internal/cli/online_osv_live_test.go) from the repository root with cached Go dependencies. This command authorizes HTTPS requests to `api.osv.dev` for the public fixtures below and their advisory details.

@@ -1,0 +1,84 @@
+{
+  "blocking_reasons": [],
+  "checklist": [
+    {
+      "change_index": 0,
+      "kind": "supporting_gaps",
+      "message": "Verify the missing or incomplete information against upstream sources.",
+      "fields": [
+        "go_requirements",
+        "retraction",
+        "version_metadata",
+        "release_notes"
+      ]
+    }
+  ],
+  "schema": 1,
+  "head": "834f07d1ca7757f49ca207e3b3762868ddbbb6cc",
+  "index": "sha256:071710902d9dc87063a48adcc86d70bac462d6e0500d3a2105f968ec7156e75f",
+  "evaluated_at": "2026-12-17T14:32:07.829095092Z",
+  "online_osv": {
+    "endpoint": "https://api.osv.dev/v1/querybatch",
+    "api_version": "v1",
+    "server_build": "unknown",
+    "database_revision": "unknown",
+    "started_at": "2026-12-17T14:32:07.8461534Z",
+    "finished_at": "2026-12-17T14:32:08.255381912Z",
+    "targets": [
+      {
+        "module": "golang.org/x/mod",
+        "version": "v0.43.0"
+      },
+      {
+        "module": "golang.org/x/mod",
+        "version": "v0.44.0"
+      }
+    ]
+  },
+  "changes": [
+    {
+      "release_notes": {
+        "releases": [],
+        "coverage": "evidence_missing",
+        "pages_fetched": 0,
+        "complete": false
+      },
+      "retraction": {
+        "result": "UNKNOWN",
+        "reason": "retraction_evidence_missing"
+      },
+      "version_metadata": {
+        "change": "minor",
+        "direction": "upgrade",
+        "target_kind": "release",
+        "target_v0": true,
+        "reason": "target_version_evidence_missing"
+      },
+      "go_requirements": {
+        "project": "1.26.0",
+        "change": "go_requirement_change_unknown",
+        "compatibility": "UNKNOWN",
+        "reason": "target_go_evidence_missing"
+      },
+      "path": "go.mod",
+      "module": "golang.org/x/mod",
+      "before": "v0.43.0",
+      "after": "v0.44.0",
+      "scanner": "osv",
+      "result": "PASS",
+      "reason": "no_new_advisory",
+      "before_osv": {
+        "status": "Complete",
+        "query": 0,
+        "pages": 1
+      },
+      "after_osv": {
+        "status": "Complete",
+        "query": 1,
+        "pages": 1
+      }
+    }
+  ],
+  "reasons": [],
+  "decision": "ALLOW"
+}
