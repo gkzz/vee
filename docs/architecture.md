@@ -128,6 +128,8 @@ the full exit status rules.
 
 <a id="package-boundaries"></a>
 
+The table describes the current implementation. [ADR 0009](adr/0009-package-boundaries.md) describes the planned separation of local comparison, update discovery and service adapters.
+
 | Package | Responsibility |
 | --- | --- |
 | [`internal/cli`](specs/internal/cli/README.md) | Command dispatch and evidence acquisition. |
