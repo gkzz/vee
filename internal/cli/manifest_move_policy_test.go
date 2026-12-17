@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
 	"github.com/gkzz/vee/internal/review"
-	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestManifestMovePolicy(t *testing.T) {
@@ -77,14 +77,14 @@ func TestConcurrentManifestMoves(t *testing.T) {
 	for _, tc := range []struct {
 		name                            string
 		before, after                   map[string]string
-		moves                           []staged.ManifestMove
+		moves                           []diff.ManifestMove
 		duplicateBefore, duplicateAfter []string
 	}{
 		{
 			name:   "independent moves",
 			before: map[string]string{"one/go.mod": "example.org/one", "two/go.mod": "example.org/two"},
 			after:  map[string]string{"new-one/go.mod": "example.org/one", "new-two/go.mod": "example.org/two"},
-			moves: []staged.ManifestMove{
+			moves: []diff.ManifestMove{
 				{BeforePath: "one/go.mod", AfterPath: "new-one/go.mod", Module: "example.org/one", Basis: "module_declaration"},
 				{BeforePath: "two/go.mod", AfterPath: "new-two/go.mod", Module: "example.org/two", Basis: "module_declaration"},
 			},
@@ -131,7 +131,7 @@ func TestConcurrentManifestMoves(t *testing.T) {
 				t.Fatalf("review = %+v, status %d", got, status)
 			}
 			conflict := got.ManifestConflicts[0]
-			want := []staged.ManifestCause{{Reason: "duplicate_module_identity", BeforePaths: tc.duplicateBefore, AfterPaths: tc.duplicateAfter}}
+			want := []diff.ManifestCause{{Reason: "duplicate_module_identity", BeforePaths: tc.duplicateBefore, AfterPaths: tc.duplicateAfter}}
 			if conflict.Module != "example.org/app" || !reflect.DeepEqual(conflict.Causes, want) {
 				t.Fatalf("conflict = %+v, want causes %+v", conflict, want)
 			}
@@ -153,7 +153,7 @@ func TestMoveDestinationObscuredByGitlink(t *testing.T) {
 	stageManifests(t, map[string]string{"new/go.mod": "module example.org/app\n"})
 	got, status := manifestJSON(t, repo)
 	if status != 3 || len(got.ManifestMoves) != 0 || len(got.ManifestConflicts) != 1 ||
-		!reflect.DeepEqual(got.ManifestConflicts[0].Causes, []staged.ManifestCause{{Reason: "manifest_absence_unverified", BeforePaths: []string{"new"}}}) {
+		!reflect.DeepEqual(got.ManifestConflicts[0].Causes, []diff.ManifestCause{{Reason: "manifest_absence_unverified", BeforePaths: []string{"new"}}}) {
 		t.Fatalf("review = %+v, status %d", got, status)
 	}
 }
@@ -189,14 +189,14 @@ func TestMoveObscuredByRegularFile(t *testing.T) {
 			}
 			stageManifests(t, stage)
 			got, status := manifestJSON(t, repo)
-			want := staged.ManifestCause{Reason: "manifest_absence_unverified"}
+			want := diff.ManifestCause{Reason: "manifest_absence_unverified"}
 			if blockerInHead {
 				want.BeforePaths = []string{blocker}
 			} else {
 				want.AfterPaths = []string{blocker}
 			}
 			if status != 3 || len(got.ManifestMoves) != 0 || len(got.ManifestConflicts) != 1 ||
-				!reflect.DeepEqual(got.ManifestConflicts[0].Causes, []staged.ManifestCause{want}) {
+				!reflect.DeepEqual(got.ManifestConflicts[0].Causes, []diff.ManifestCause{want}) {
 				t.Fatalf("review = %+v, status %d; want conflict %+v", got, status, want)
 			}
 		})

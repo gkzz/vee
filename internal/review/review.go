@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
 	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/semver"
@@ -72,7 +73,7 @@ func run(ctx context.Context, goEvidenceFile, versionEvidenceFile, retractionEvi
 	return result, status, nil
 }
 
-func prepareChanges(requirements []staged.RequirementChange) []Change {
+func prepareChanges(requirements []diff.RequirementChange) []Change {
 	changes := make([]Change, 0, len(requirements))
 	for _, requirement := range requirements {
 		item := Change{
@@ -168,7 +169,7 @@ func evaluateChanges(result *Report, requirements map[evidence.Coordinate]eviden
 			block.Code = "advisory_newly_reported"
 		case "UNKNOWN":
 			switch item.Reason {
-			case "unsupported_target", staged.AmbiguousCorrespondence:
+			case "unsupported_target", diff.AmbiguousCorrespondence:
 				block.Code = "unsupported_scope"
 			default:
 				block.Check = "vulnerability"

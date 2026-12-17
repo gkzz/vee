@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/review"
-	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestOnlineRecovery(t *testing.T) {
@@ -149,11 +149,11 @@ func TestOnlineRecoveryAmbiguousMoveWithoutTargetApproval(t *testing.T) {
 	if err := json.Unmarshal([]byte(render("json")), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Decision != "BLOCK" || len(report.Changes) != 2 || !slices.Contains(report.Reasons, staged.AmbiguousCorrespondence) {
+	if report.Decision != "BLOCK" || len(report.Changes) != 2 || !slices.Contains(report.Reasons, diff.AmbiguousCorrespondence) {
 		t.Fatalf("unexpected review: %+v", report)
 	}
 	_, guidance, _ := strings.Cut(render("text"), "Blocking reasons and next steps")
-	if !strings.Contains(guidance, "Manifest correspondence ["+staged.AmbiguousCorrespondence+"]") || !strings.Contains(guidance, "[target_not_authorized]") {
+	if !strings.Contains(guidance, "Manifest correspondence ["+diff.AmbiguousCorrespondence+"]") || !strings.Contains(guidance, "[target_not_authorized]") {
 		t.Fatalf("missing blocking reason: %s", guidance)
 	}
 	for i, change := range report.Changes {
@@ -163,7 +163,7 @@ func TestOnlineRecoveryAmbiguousMoveWithoutTargetApproval(t *testing.T) {
 		} else if change.Path != "old/go.mod" {
 			t.Fatalf("unexpected manifest: %s", change.Path)
 		}
-		if change.Result != "UNKNOWN" || change.Reason != staged.AmbiguousCorrespondence {
+		if change.Result != "UNKNOWN" || change.Reason != diff.AmbiguousCorrespondence {
 			t.Fatalf("unexpected comparison: %+v", change)
 		}
 		var ambiguity, approval bool
@@ -175,7 +175,7 @@ func TestOnlineRecoveryAmbiguousMoveWithoutTargetApproval(t *testing.T) {
 				t.Fatalf("missing terminal guidance for %+v: %s", step, guidance)
 			}
 			switch step.Reason {
-			case staged.AmbiguousCorrespondence:
+			case diff.AmbiguousCorrespondence:
 				ambiguity = true
 			case "target_not_authorized":
 				approval = step.Side == side && strings.Contains(step.Message, "--allow-osv-target "+target)

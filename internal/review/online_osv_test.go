@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/gkzz/vee/internal/adapter/osv"
-	"github.com/gkzz/vee/internal/staged"
+	"github.com/gkzz/vee/internal/diff"
 )
 
 type osvBatchFunc func(context.Context, []osv.Target) osv.Batch
@@ -119,7 +119,7 @@ func TestOnlineOSVReportsPartialResultsAndPolicy(t *testing.T) {
 	before := osv.Target{Module: "example.org/updated", Version: "v1.0.0"}
 	after := osv.Target{Module: "example.org/updated", Version: "v1.0.1"}
 	targets := []osv.Target{added, before, after}
-	result := Report{Changes: prepareChanges([]staged.RequirementChange{
+	result := Report{Changes: prepareChanges([]diff.RequirementChange{
 		{Module: added.Module, After: added.Version},
 		{Module: before.Module, Before: before.Version, After: after.Version},
 	})}
@@ -201,7 +201,7 @@ func TestOnlineOSVRejectsAmbiguousBatchMapping(t *testing.T) {
 func TestOnlineOSVPlanUsesStagedScope(t *testing.T) {
 	removed := osv.Target{Module: "example.org/removed", Version: "v1.0.0"}
 	unpaired := osv.Target{Module: "example.org/unpaired", Version: "v1.0.0"}
-	result := Report{Changes: prepareChanges([]staged.RequirementChange{
+	result := Report{Changes: prepareChanges([]diff.RequirementChange{
 		{Module: removed.Module, Before: removed.Version},
 		{Module: unpaired.Module, After: unpaired.Version, Unsupported: true, ObserveAmbiguous: true},
 		{Module: "example.org/local", Before: "v1.0.0", Unsupported: true},
@@ -225,7 +225,7 @@ func TestOnlineOSVPlanUsesStagedScope(t *testing.T) {
 		removedChange.Resolved[0].ID != "OSV-REMOVED" {
 		t.Fatalf("removal = %+v", removedChange)
 	}
-	if unpairedChange.Result != "UNKNOWN" || unpairedChange.Reason != staged.AmbiguousCorrespondence ||
+	if unpairedChange.Result != "UNKNOWN" || unpairedChange.Reason != diff.AmbiguousCorrespondence ||
 		unpairedChange.BeforeOSV.Status != "NotChecked" || len(unpairedChange.AfterFindings) != 1 {
 		t.Fatalf("unpaired = %+v", unpairedChange)
 	}
@@ -270,7 +270,7 @@ func TestOnlineOSVRepeatedUpgrade(t *testing.T) {
 func TestOnlineOSVSharedPartialLookup(t *testing.T) {
 	shared := osv.Target{Module: "example.org/z", Version: "v1.0.0"}
 	other := osv.Target{Module: "example.org/a", Version: shared.Version}
-	result := Report{Changes: prepareChanges([]staged.RequirementChange{
+	result := Report{Changes: prepareChanges([]diff.RequirementChange{
 		{Path: "one/go.mod", Module: shared.Module, After: shared.Version},
 		{Path: "two/go.mod", Module: shared.Module, Before: shared.Version},
 		{Path: "three/go.mod", Module: other.Module, After: other.Version},
@@ -325,11 +325,11 @@ func TestOnlineOSVDistinctTargetLimit(t *testing.T) {
 	for _, count := range []int{1000, 1001} {
 		t.Run(fmt.Sprintf("%d distinct targets", count), func(t *testing.T) {
 			allowed := make(map[osv.Target]struct{})
-			var requirements []staged.RequirementChange
+			var requirements []diff.RequirementChange
 			for i := range count {
 				target := osv.Target{Module: "example.org/lib", Version: fmt.Sprintf("v1.0.%d", i)}
 				allowed[target] = struct{}{}
-				requirements = append(requirements, staged.RequirementChange{Path: fmt.Sprintf("service%d/go.mod", i), Module: target.Module, After: target.Version})
+				requirements = append(requirements, diff.RequirementChange{Path: fmt.Sprintf("service%d/go.mod", i), Module: target.Module, After: target.Version})
 			}
 			duplicate := requirements[0]
 			duplicate.Path = "duplicate/go.mod"

@@ -42,14 +42,13 @@ func ReadRevisionChanges(ctx context.Context, left, right string) (Changes, erro
 	retainManifestAncestors(after, before)
 	paths := maps.Clone(before)
 	maps.Copy(paths, after)
-	var changed strings.Builder
+	var changed []string
 	for _, name := range slices.Sorted(maps.Keys(paths)) {
 		if before[name] != after[name] {
-			changed.WriteString(name)
-			changed.WriteByte(0)
+			changed = append(changed, name)
 		}
 	}
-	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed.String()})
+	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed})
 }
 
 func (g gitReader) tree(id string) (map[string]entry, error) {

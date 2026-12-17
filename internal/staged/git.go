@@ -69,7 +69,7 @@ type gitSnapshot struct {
 	committed     bool
 	head          string
 	before, after map[string]entry
-	changed       string
+	changed       []string
 }
 
 func inventory(raw string, staged bool) (map[string]entry, error) {
@@ -173,7 +173,7 @@ func (g gitReader) capture() (gitSnapshot, error) {
 	}
 	for _, name := range changedPaths {
 		if snapshot.before[name].mode != "" || snapshot.after[name].mode != "" {
-			snapshot.changed += name + "\x00"
+			snapshot.changed = append(snapshot.changed, name)
 		}
 	}
 	return snapshot, nil
@@ -188,12 +188,6 @@ func (snapshot gitSnapshot) indexID() string {
 	return fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(inventory.String())))
 }
 
-func (g gitReader) manifest(value entry, name string) (string, error) {
-	if value.mode == "" {
-		return "", nil
-	}
-	if !value.regular() {
-		return "", fmt.Errorf("non-regular manifest %q", name)
-	}
-	return g.read("cat-file", "blob", value.oid)
+func (g gitReader) readBlob(id string) (string, error) {
+	return g.read("cat-file", "blob", id)
 }

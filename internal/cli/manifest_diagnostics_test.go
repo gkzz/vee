@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
 	"github.com/gkzz/vee/internal/review"
-	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestManifestDiagnosticInText(t *testing.T) {
@@ -101,7 +101,7 @@ func TestAmbiguousManifestEvidenceDiagnostics(t *testing.T) {
 			wantReason := map[string]string{"old/go.mod": tc.beforeReason, "new/go.mod": tc.afterReason}
 			for _, item := range got.Changes {
 				reason, ok := wantReason[item.Path]
-				if !ok || item.Result != "UNKNOWN" || item.Reason != staged.AmbiguousCorrespondence ||
+				if !ok || item.Result != "UNKNOWN" || item.Reason != diff.AmbiguousCorrespondence ||
 					item.EvidenceReason != reason || len(item.Introduced)+len(item.Resolved) != 0 {
 					t.Errorf("change = %+v, want evidence reason %q and unclassified transitions", item, reason)
 				}

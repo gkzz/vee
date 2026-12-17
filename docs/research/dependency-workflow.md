@@ -9,7 +9,7 @@ This inventory records a source inspection of [vee at 713fb1c](https://github.co
 | Question | Existing code | Limit |
 | --- | --- | --- |
 | Which versions changed? | [ReadChanges](../../internal/staged/changes.go) captures HEAD and the index. Each requirement change includes the manifest path, module, old version and new version. | The reader selects its own snapshots. It has no arguments for two arbitrary commits. |
-| Did a manifest move? | [Manifest matching](../../internal/staged/manifests.go) uses module identity. The result distinguishes moves from conflicts. | Reading only the requirement rows can hide conflicts and unsupported inputs. An empty list alone cannot establish that nothing changed. |
+| Did a manifest move? | [Manifest matching](../../internal/diff/manifests.go) uses module identity. The result distinguishes moves from conflicts. | Reading only the requirement rows can hide conflicts and unsupported inputs. An empty list alone cannot establish that nothing changed. |
 | Which direction did the version move? | [classifyVersionChange](../../internal/review/version_metadata.go) handles additions, removals and Go semantic version ordering. | The classifier assumes valid inputs and labels equal precedence as unchanged. Different strings can have equal precedence or no reliable ordering. |
 | Does the project pass review? | [Run](../../internal/review/review.go) builds a policy report around staged changes and evidence. | The [review exit status](../specs/cli.md#default-policy-and-exit-status) answers a separate question from which declarations changed. |
 
@@ -17,7 +17,7 @@ The staged example can start with `staged.ReadChanges`. The [review flow](../../
 
 Before returning the report, `vee review` calls `RevalidationIssue` to check HEAD and relevant index entries against the captured snapshot. A standalone diff could reuse that check. How to report a changed snapshot remains open.
 
-The [version tests](../../internal/review/version_metadata_test.go) and [manifest tests](../../internal/staged/manifests_test.go) provide examples for checking the existing behavior. Neither suite demonstrates a standalone diff command.
+The [version tests](../../internal/review/version_metadata_test.go) and [manifest tests](../../internal/diff/manifests_test.go) provide examples for checking the existing behavior. Neither suite demonstrates a standalone diff command.
 
 ## What would a pull request add?
 

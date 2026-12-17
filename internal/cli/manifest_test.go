@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/review"
-	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestReviewManifestMoves(t *testing.T) {
@@ -141,7 +141,7 @@ func TestReviewManifestMoves(t *testing.T) {
 					t.Fatalf("review = %+v, status %d", got, status)
 				}
 				if tc.unknownIdentity {
-					want := []staged.ManifestCause{{Reason: "unknown_module_identity", BeforePaths: []string{"other/go.mod"}, AfterPaths: []string{"other/go.mod"}}}
+					want := []diff.ManifestCause{{Reason: "unknown_module_identity", BeforePaths: []string{"other/go.mod"}, AfterPaths: []string{"other/go.mod"}}}
 					if len(got.ManifestConflicts) != 1 || !reflect.DeepEqual(got.ManifestConflicts[0].Causes, want) {
 						t.Fatalf("manifest conflicts = %+v, want causes %+v", got.ManifestConflicts, want)
 					}

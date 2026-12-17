@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/staged"
 )
 
 type Change struct {
@@ -47,25 +47,25 @@ type BlockingReason struct {
 }
 
 type Report struct {
-	BlockingReasons         []BlockingReason          `json:"blocking_reasons,omitzero"`
-	Checklist               []ChecklistItem           `json:"checklist,omitempty"`
-	Recovery                []RecoveryStep            `json:"recovery,omitempty"`
-	ManifestMoves           []staged.ManifestMove     `json:"manifest_moves,omitempty"`
-	ManifestConflicts       []staged.ManifestConflict `json:"manifest_conflicts,omitempty"`
-	RetractionEvidenceError string                    `json:"retraction_evidence_error,omitempty"`
-	ReleaseEvidenceError    string                    `json:"release_evidence_error,omitempty"`
-	VersionEvidenceError    string                    `json:"version_evidence_error,omitempty"`
-	GoEvidenceError         string                    `json:"go_evidence_error,omitempty"`
-	Schema                  int                       `json:"schema"`
-	Head                    string                    `json:"head,omitempty"`
-	Index                   string                    `json:"index"`
-	EvaluatedAt             time.Time                 `json:"evaluated_at"`
-	Evidence                *evidence.Provenance      `json:"evidence,omitempty"`
-	OnlineOSV               *OSVReview                `json:"online_osv,omitempty"`
-	EvidenceID              string                    `json:"evidence_id,omitempty"`
-	Changes                 []Change                  `json:"changes"`
-	Reasons                 []string                  `json:"reasons"`
-	Decision                string                    `json:"decision"`
+	BlockingReasons         []BlockingReason        `json:"blocking_reasons,omitzero"`
+	Checklist               []ChecklistItem         `json:"checklist,omitempty"`
+	Recovery                []RecoveryStep          `json:"recovery,omitempty"`
+	ManifestMoves           []diff.ManifestMove     `json:"manifest_moves,omitempty"`
+	ManifestConflicts       []diff.ManifestConflict `json:"manifest_conflicts,omitempty"`
+	RetractionEvidenceError string                  `json:"retraction_evidence_error,omitempty"`
+	ReleaseEvidenceError    string                  `json:"release_evidence_error,omitempty"`
+	VersionEvidenceError    string                  `json:"version_evidence_error,omitempty"`
+	GoEvidenceError         string                  `json:"go_evidence_error,omitempty"`
+	Schema                  int                     `json:"schema"`
+	Head                    string                  `json:"head,omitempty"`
+	Index                   string                  `json:"index"`
+	EvaluatedAt             time.Time               `json:"evaluated_at"`
+	Evidence                *evidence.Provenance    `json:"evidence,omitempty"`
+	OnlineOSV               *OSVReview              `json:"online_osv,omitempty"`
+	EvidenceID              string                  `json:"evidence_id,omitempty"`
+	Changes                 []Change                `json:"changes"`
+	Reasons                 []string                `json:"reasons"`
+	Decision                string                  `json:"decision"`
 }
 
 func Print(writer io.Writer, format string, result Report) error {
@@ -132,7 +132,7 @@ func Print(writer io.Writer, format string, result Report) error {
 		for _, advisory := range item.StillReported {
 			fmt.Fprintf(&text, "  Still reported %q\n", advisory.ID)
 		}
-		if item.BeforeOSV == nil && item.Reason == staged.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
+		if item.BeforeOSV == nil && item.Reason == diff.AmbiguousCorrespondence && len(item.BeforeFindings) != 0 {
 			fmt.Fprint(&text, "  Advisories observed at baseline")
 			for _, advisory := range item.BeforeFindings {
 				fmt.Fprintf(&text, " %q", advisory.ID)

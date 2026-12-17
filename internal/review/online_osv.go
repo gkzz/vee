@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/gkzz/vee/internal/adapter/osv"
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/module"
 )
 
@@ -160,7 +160,7 @@ func authorizeOSVSide(item *Change, target osv.Target, options OnlineOptions) (s
 	case item.unsupportedContext:
 		return "NotChecked", "unsupported_target"
 	case target.Version == "" && item.observeAmbiguous:
-		return "NotChecked", staged.AmbiguousCorrespondence
+		return "NotChecked", diff.AmbiguousCorrespondence
 	case target.Version == "":
 		return "Absent", ""
 	case !evidence.Supported(target.Module, target.Version):
@@ -209,7 +209,7 @@ func evaluateOSVComparison(item *Change, details func(string) (osv.Advisory, err
 		return
 	}
 	if item.observeAmbiguous {
-		item.Result, item.Reason = "UNKNOWN", staged.AmbiguousCorrespondence
+		item.Result, item.Reason = "UNKNOWN", diff.AmbiguousCorrespondence
 		return
 	}
 	for _, side := range []*OSVCoverage{item.BeforeOSV, item.AfterOSV} {

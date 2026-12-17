@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
 	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/module"
@@ -137,7 +138,7 @@ func (acq acquisition[T]) acquire(ctx context.Context, allowed map[string]bool, 
 	return complete, acq.write(ctx, destination, records)
 }
 
-func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private string, stderr io.Writer, label string, includeBefore, byModule bool, eligible func(staged.RequirementChange) bool) ([]evidence.Coordinate, bool) {
+func acquisitionTargets(changes staged.Changes, allowed map[string]bool, private string, stderr io.Writer, label string, includeBefore, byModule bool, eligible func(diff.RequirementChange) bool) ([]evidence.Coordinate, bool) {
 	complete := len(changes.Reasons) == 0
 	for _, reason := range changes.Reasons {
 		fmt.Fprintf(stderr, "%s staged scope: %q\n", label, reason)

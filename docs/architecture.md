@@ -133,7 +133,8 @@ The table describes the current implementation. [ADR 0009](adr/0009-package-boun
 | Package | Responsibility |
 | --- | --- |
 | [`internal/cli`](specs/internal/cli/README.md) | Command dispatch and evidence acquisition. |
-| [`internal/staged`](specs/internal/staged/README.md) | Git snapshot, declaration changes and revalidation. |
+| [`internal/staged`](specs/internal/staged/README.md) | Git snapshot capture and revalidation. |
+| [`internal/diff`](specs/internal/diff/README.md) | Local Go declaration comparison and manifest pairing. |
 | [`internal/review`](specs/internal/review/README.md) | Evidence evaluation, comparisons, policy and reports. |
 | [`internal/adapter/osv`](specs/internal/adapter/osv/README.md) | OSV API requests and response validation. |
 | [`internal/evidence`](specs/internal/evidence/README.md) | Local evidence validation and storage. |

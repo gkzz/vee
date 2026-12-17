@@ -1,6 +1,6 @@
 # Git snapshot
 
-[Git capture](../../internal/staged/git.go) · [Manifest comparison and revalidation](../../internal/staged/changes.go) · [CLI integration tests](../../internal/cli/git_test.go)
+[Git capture](../../internal/staged/git.go) · [Manifest comparison](../../internal/diff/changes.go) · [Snapshot revalidation](../../internal/staged/changes.go) · [CLI integration tests](../../internal/cli/git_test.go)
 
 ## Implemented contract
 
