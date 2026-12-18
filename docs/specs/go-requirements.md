@@ -55,7 +55,7 @@ See the package specifications for [acquisition](internal/cli/README.md), [stage
 | --- | --- | --- |
 | Acquire eligible .mod files and write schema 1 | [Acquisition command](../../internal/cli/go_acquisition.go) | [Acquisition and review integration](../../internal/cli/go_acquisition_test.go) |
 | Validate local observations | [Go evidence reader](../../internal/evidence/go_requirements.go) | [Invalid inputs](../../internal/evidence/go_requirements_test.go) |
-| Read the owning project's staged directive | [Manifest reader](../../internal/staged/changes.go) | [CLI integration](../../internal/cli/go_requirements_test.go) |
+| Read the owning project's staged directive | [Manifest reader](../../internal/diff/changes.go) | [CLI integration](../../internal/cli/go_requirements_test.go) |
 | Compare directives and report the advisory result | [Comparison](../../internal/review/go_requirements.go), [rendering](../../internal/review/report.go) | [Version ordering and dependency parsing](../../internal/review/go_requirements_test.go), [CLI integration](../../internal/cli/go_requirements_test.go) |
 
 The CLI tests use [local module fixtures](../../internal/cli/testdata/go-requirements).

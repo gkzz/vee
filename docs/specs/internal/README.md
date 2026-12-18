@@ -7,7 +7,8 @@ For code in `internal/<package>/`, start at `docs/specs/internal/<package>/READM
 | [`cli`](../../../internal/cli) | [Command dispatch and evidence acquisition](cli/README.md) |
 | [`evidence`](../../../internal/evidence) | [Local evidence and installation](evidence/README.md) |
 | [`review`](../../../internal/review) | [Offline evaluation and reporting](review/README.md) |
-| [`staged`](../../../internal/staged) | [Git snapshots and staged declarations](staged/README.md) |
+| [`staged`](../../../internal/staged) | [Git snapshots and revalidation](staged/README.md) |
+| [`diff`](../../../internal/diff) | [Local declaration comparison](diff/README.md) |
 | [`adapter/github`](../../../internal/adapter/github) | [GitHub repository metadata client](adapter/github/README.md) |
 | [`githubrepo`](../../../internal/githubrepo) | [GitHub repository identifiers](githubrepo/README.md) |
 | [`adapter/osv`](../../../internal/adapter/osv) | [OSV API client](adapter/osv/README.md) |

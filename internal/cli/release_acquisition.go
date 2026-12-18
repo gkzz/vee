@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gkzz/vee/internal/adapter/github"
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
 	"github.com/gkzz/vee/internal/githubrepo"
 	"github.com/gkzz/vee/internal/staged"
@@ -74,7 +75,7 @@ func acquireReleases(ctx context.Context, client releaseClient, clock func() tim
 	}
 
 	targets, complete := acquisitionTargets(changes, allowed, os.Getenv("GOPRIVATE"), stderr, "Release notes", false, true,
-		func(change staged.RequirementChange) bool {
+		func(change diff.RequirementChange) bool {
 			return evidence.SupportsReleaseUpgrade(change.Module, change.Before, change.After)
 		})
 	if len(targets) > evidence.MaxReleaseMappings {

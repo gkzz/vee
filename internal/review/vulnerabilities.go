@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/evidence"
-	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/module"
 	"golang.org/x/mod/semver"
 )
@@ -15,7 +15,7 @@ func evaluateVulnerabilities(item *Change, targets map[evidence.Coordinate]evide
 		return
 	}
 	if item.observeAmbiguous {
-		item.Result, item.Reason = "UNKNOWN", staged.AmbiguousCorrespondence
+		item.Result, item.Reason = "UNKNOWN", diff.AmbiguousCorrespondence
 		if unavailable != "" {
 			item.EvidenceReason = unavailable
 			return

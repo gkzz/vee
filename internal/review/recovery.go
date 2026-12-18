@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gkzz/vee/internal/staged"
+	"github.com/gkzz/vee/internal/diff"
 )
 
 // RecoveryStep links a blocking reason to the original evidence in the report.
@@ -35,7 +35,7 @@ func onlineRecovery(report Report) []RecoveryStep {
 			reason := side.coverage.Reason
 			// A missing declaration has no coordinate to fix. An unresolved
 			// manifest mapping still needs attention on that side.
-			if side.version == "" && reason != staged.AmbiguousCorrespondence {
+			if side.version == "" && reason != diff.AmbiguousCorrespondence {
 				continue
 			}
 			var message string
@@ -125,7 +125,7 @@ func recoveryMessage(reason string) string {
 		return "Check that go.mod is a regular file in each snapshot where it exists."
 	case "unsupported_manifest_context":
 		return "Check for replace or exclude directives, workspace settings and path changes that affect this manifest."
-	case staged.AmbiguousCorrespondence:
+	case diff.AmbiguousCorrespondence:
 		return "Compare manifest moves and module directives to resolve ambiguous matches between HEAD and the index."
 	case "unsupported_target":
 		return "Check the declared module path, canonical version and any workspace or replacement overrides."
@@ -162,7 +162,7 @@ func printRecovery(text *strings.Builder, report Report) {
 			_, detail, ok := strings.Cut(report.Reasons[*step.ReasonIndex], ": ")
 			if ok && detail != "" {
 				fmt.Fprintf(text, "  %q", detail)
-			} else if step.Reason == staged.AmbiguousCorrespondence {
+			} else if step.Reason == diff.AmbiguousCorrespondence {
 				fmt.Fprint(text, "  Manifest correspondence")
 			} else {
 				fmt.Fprint(text, "  Review")

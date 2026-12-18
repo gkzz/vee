@@ -1,4 +1,4 @@
-package staged
+package diff
 
 import (
 	"maps"
@@ -38,15 +38,15 @@ type manifestMatches struct {
 }
 
 type manifestReader struct {
-	gitReader
+	read   func(string) (string, error)
 	parsed map[string]*modfile.File
 }
 
-func (r manifestReader) parse(value entry, name string) (*modfile.File, error) {
-	if manifest := r.parsed[value.oid]; manifest != nil {
+func (r manifestReader) parse(value Entry, name string) (*modfile.File, error) {
+	if manifest := r.parsed[value.ID]; manifest != nil {
 		return manifest, nil
 	}
-	raw, err := r.manifest(value, name)
+	raw, err := r.read(value.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (r manifestReader) parse(value entry, name string) (*modfile.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.parsed[value.oid] = manifest
+	r.parsed[value.ID] = manifest
 	return manifest, nil
 }
 
@@ -81,31 +81,31 @@ func moduleIdentity(raw, name string) string {
 	return manifest.Module.Mod.Path
 }
 
-func obscuringPath(inventory map[string]entry, name string) string {
+func obscuringPath(inventory Inventory, name string) string {
 	for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
-		if inventory[parent].mode != "" {
+		if _, exists := inventory[parent]; exists {
 			return parent
 		}
 	}
 	return ""
 }
 
-func absenceBlocker(inventory map[string]entry, name string) string {
-	if inventory[name].mode != "" {
+func absenceBlocker(inventory Inventory, name string) string {
+	if _, exists := inventory[name]; exists {
 		return name
 	}
 	return obscuringPath(inventory, name)
 }
 
-func matchManifestMoves(r manifestReader, snapshot gitSnapshot, changed []string) (manifestMatches, error) {
-	inventories := [2]map[string]entry{snapshot.before, snapshot.after}
+func matchManifestMoves(r manifestReader, oldFiles, newFiles Inventory, changed []string) (manifestMatches, error) {
+	inventories := [2]Inventory{oldFiles, newFiles}
 	var unmatched [2][]string
 	for _, name := range changed {
 		if path.Base(name) != "go.mod" {
 			continue
 		}
 		for side, inventory := range inventories {
-			if inventory[name].regular() && !inventories[1-side][name].regular() {
+			if inventory[name].Regular && !inventories[1-side][name].Regular {
 				unmatched[side] = append(unmatched[side], name)
 			}
 		}
@@ -140,22 +140,22 @@ func matchManifestMoves(r manifestReader, snapshot gitSnapshot, changed []string
 	identities := make(map[string]string)
 	for side, inventory := range inventories {
 		for _, name := range slices.Sorted(maps.Keys(inventory)) {
-			if path.Base(name) != "go.mod" || !inventory[name].regular() {
+			if path.Base(name) != "go.mod" || !inventory[name].Regular {
 				continue
 			}
 			value := inventory[name]
-			identity, known := identities[value.oid]
+			identity, known := identities[value.ID]
 			if !known {
-				if manifest := r.parsed[value.oid]; manifest != nil {
+				if manifest := r.parsed[value.ID]; manifest != nil {
 					identity = manifest.Module.Mod.Path
 				} else {
-					raw, err := r.manifest(value, name)
+					raw, err := r.read(value.ID)
 					if err != nil {
 						return manifestMatches{}, err
 					}
 					identity = moduleIdentity(raw, name)
 				}
-				identities[value.oid] = identity
+				identities[value.ID] = identity
 			}
 			pathsByIdentity[side][identity] = append(pathsByIdentity[side][identity], name)
 		}
@@ -178,8 +178,8 @@ func matchManifestMoves(r manifestReader, snapshot gitSnapshot, changed []string
 		if beforeUnknown, afterUnknown := pathsByIdentity[0][""], pathsByIdentity[1][""]; len(beforeUnknown)+len(afterUnknown) != 0 {
 			conflict.Causes = append(conflict.Causes, ManifestCause{"unknown_module_identity", beforeUnknown, afterUnknown})
 		}
-		blockedBefore := absenceBlockers(snapshot.before, after)
-		blockedAfter := absenceBlockers(snapshot.after, before)
+		blockedBefore := absenceBlockers(oldFiles, after)
+		blockedAfter := absenceBlockers(newFiles, before)
 		if len(blockedBefore)+len(blockedAfter) != 0 {
 			conflict.Causes = append(conflict.Causes, ManifestCause{"manifest_absence_unverified", blockedBefore, blockedAfter})
 		}
@@ -192,7 +192,7 @@ func matchManifestMoves(r manifestReader, snapshot gitSnapshot, changed []string
 	return matches, nil
 }
 
-func absenceBlockers(inventory map[string]entry, paths []string) []string {
+func absenceBlockers(inventory Inventory, paths []string) []string {
 	blockers := make(map[string]bool)
 	for _, name := range paths {
 		if blocker := absenceBlocker(inventory, name); blocker != "" {

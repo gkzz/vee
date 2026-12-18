@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/staged"
 	"golang.org/x/mod/semver"
 )
@@ -89,12 +90,12 @@ func diffText(value string) string {
 	return value
 }
 
-func diffRows(changes staged.Changes) []staged.RequirementChange {
-	rows := slices.DeleteFunc(slices.Clone(changes.Requirements), func(row staged.RequirementChange) bool {
+func diffRows(changes staged.Changes) []diff.RequirementChange {
+	rows := slices.DeleteFunc(slices.Clone(changes.Requirements), func(row diff.RequirementChange) bool {
 		_, blocked := changes.ComparisonIssues[row.Path]
 		return blocked
 	})
-	slices.SortFunc(rows, func(a, b staged.RequirementChange) int {
+	slices.SortFunc(rows, func(a, b diff.RequirementChange) int {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Module, b.Module))
 	})
 	return rows
