@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDiffRevisionMissingBlobDoesNotFetch(t *testing.T) {
@@ -28,9 +27,9 @@ func TestDiffRevisionMissingBlobDoesNotFetch(t *testing.T) {
 
 	trace := filepath.Join(t.TempDir(), "git-trace")
 	t.Setenv("TEST_TRACE", trace)
-	installRevisionGitWrapper(t, `export GIT_TRACE="$TEST_TRACE"`)
+	installGitWrapper(t, `export GIT_TRACE="$TEST_TRACE"`)
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "main...HEAD", "--format", "json"}, &stdout, &stderr, time.Time{})
+	code := Run(t.Context(), []string{"diff", "main...HEAD", "--format", "json"}, &stdout, &stderr)
 	if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "cat-file") {
 		t.Fatalf("got exit %d, stdout %q, stderr %q; want missing go.mod failure", code, stdout.String(), stderr.String())
 	}
@@ -90,7 +89,7 @@ func TestDiffRevisionHistoryFailures(t *testing.T) {
 func revisionFailure(t *testing.T, rangeArg, diagnostic string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", rangeArg}, &stdout, &stderr, time.Time{})
+	code := Run(t.Context(), []string{"diff", rangeArg}, &stdout, &stderr)
 	if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), diagnostic) {
 		t.Fatalf("got exit %d, stdout %q, stderr %q; want exit 1, empty stdout and %q diagnostic", code, stdout.String(), stderr.String(), diagnostic)
 	}

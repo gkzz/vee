@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDiffJSONRejectsInvalidUTF8DependencyValues(t *testing.T) {
@@ -34,7 +33,7 @@ func TestDiffJSONRejectsInvalidUTF8DependencyValues(t *testing.T) {
 			testGit(t, "add", "go.mod")
 
 			var stdout, stderr bytes.Buffer
-			code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr, time.Time{})
+			code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr)
 			if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), test.diagnostic) {
 				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 			}
@@ -53,7 +52,7 @@ func TestDiffJSONIgnoresInvalidUTF8PathAbsentFromReport(t *testing.T) {
 	testGit(t, "add", ".")
 
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr, time.Time{})
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
@@ -96,7 +95,7 @@ func TestDiffJSONMidWriteFailure(t *testing.T) {
 	testRepository(t)
 	writer := &shortFailWriter{limit: 12}
 	var stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, writer, &stderr, time.Time{})
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, writer, &stderr)
 	if code != 1 || writer.wrote != writer.limit || !strings.Contains(stderr.String(), "injected write failure") {
 		t.Fatalf("exit %d, wrote %d bytes, stderr %q", code, writer.wrote, stderr.String())
 	}

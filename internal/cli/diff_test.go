@@ -10,13 +10,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func checkDiff(t *testing.T, status int, want string) string {
 	t.Helper()
 	var out, diag bytes.Buffer
-	got := Run(t.Context(), []string{"diff", "--staged"}, &out, &diag, time.Time{})
+	got := Run(t.Context(), []string{"diff", "--staged"}, &out, &diag)
 	if got != status || out.String() != want || (diag.Len() == 0) != (status == 0) {
 		t.Fatalf("exit %d, stdout %q, stderr %q; want exit %d, stdout %q", got, out.String(), diag.String(), status, want)
 	}
@@ -98,7 +97,7 @@ func TestDiffUnknownOrder(t *testing.T) {
 func checkDiffJSON(t *testing.T, status int, want string) {
 	t.Helper()
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
 	if code != status || diag.Len() != 0 || !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 	}
@@ -252,7 +251,7 @@ exec "$REAL_GIT" "$@"
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			if strings.HasSuffix(action, "-json") {
 				var out, diag bytes.Buffer
-				code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+				code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
 				if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "retry") {
 					t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 				}
@@ -273,7 +272,7 @@ func TestDiffArguments(t *testing.T) {
 		{"diff", "main...HEAD", "--staged"}, {"diff", "--staged", "--allow-osv"},
 	} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), args, &out, &diag, time.Time{}); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "diff --staged") {
+		if code := Run(t.Context(), args, &out, &diag); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "diff --staged") {
 			t.Errorf("%v: %d %q %q", args, code, out.String(), diag.String())
 		}
 	}
@@ -303,7 +302,7 @@ func TestDiffOutputFailure(t *testing.T) {
 	reader.Close()
 	defer writer.Close()
 	var diag bytes.Buffer
-	if code := Run(t.Context(), []string{"diff", "--staged"}, writer, &diag, time.Time{}); code != 1 || diag.Len() == 0 {
+	if code := Run(t.Context(), []string{"diff", "--staged"}, writer, &diag); code != 1 || diag.Len() == 0 {
 		t.Fatalf("exit %d, stderr %q", code, diag.String())
 	}
 }
@@ -330,7 +329,7 @@ func TestDiffJSONDiagnosticsOrder(t *testing.T) {
 func TestDiffExplicitText(t *testing.T) {
 	testRepository(t)
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "text"}, &out, &diag, time.Time{})
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "text"}, &out, &diag)
 	if code != 0 || diag.Len() != 0 {
 		t.Fatalf("exit %d stderr %q", code, diag.String())
 	}
@@ -341,7 +340,7 @@ func TestDiffJSONFailures(t *testing.T) {
 	checkFailure := func(t *testing.T, diagnostic string) {
 		t.Helper()
 		var out, diag bytes.Buffer
-		code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+		code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
 		if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), diagnostic) {
 			t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 		}
@@ -383,7 +382,7 @@ func TestDiffRevisionResolution(t *testing.T) {
 	}
 	for _, ref := range []string{"missing", "v1.0.0", strings.TrimSpace(string(short))} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--format", "json"}, &out, &diag, time.Time{}); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
+		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--format", "json"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", ref, code, out.String(), diag.String())
 		}
 	}

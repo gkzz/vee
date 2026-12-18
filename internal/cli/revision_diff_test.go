@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestDiffRevisionsUsesMergeBaseAndCommittedTrees(t *testing.T) {
@@ -62,7 +61,7 @@ func TestDiffRevisionsEmptyAndPartialReport(t *testing.T) {
 	testGit(t, "add", "-A")
 	commitRevision(t, "partial comparison")
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", sha + "...HEAD"}, &out, &diag, time.Time{})
+	code := Run(t.Context(), []string{"diff", sha + "...HEAD"}, &out, &diag)
 	want := "Comparison incomplete\n\ngo.mod\n  ↑ example.org/lib  v1.0.0 → v1.1.0\n"
 	if code != 1 || out.String() != want || !strings.Contains(diag.String(), "nested/go.mod") {
 		t.Fatalf("exit %d stdout %q stderr %q; want partial report %q", code, out.String(), diag.String(), want)
@@ -81,7 +80,7 @@ func TestDiffRevisionSameRefPinsFirstResolvedCommit(t *testing.T) {
 	// Move HEAD immediately after Git prints the original ID. A second
 	// resolution would now see the upgrade in the child commit.
 	t.Setenv("VEE_TEST_ADVANCE_TO", child)
-	installRevisionGitWrapper(t, `
+	installGitWrapper(t, `
 for arg do
     if [ "$arg" = "show-ref" ]; then
         "$REAL_GIT" "$@" || exit 1
@@ -124,7 +123,7 @@ func commitRevision(t *testing.T, message string) {
 func checkRevisionDiff(t *testing.T, args []string, status int, want, wantErr string) {
 	t.Helper()
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), args, &out, &diag, time.Time{})
+	code := Run(t.Context(), args, &out, &diag)
 	if code != status || out.String() != want || (wantErr == "" && diag.Len() != 0) || (wantErr != "" && !strings.Contains(diag.String(), wantErr)) {
 		t.Fatalf("args %v: exit %d stdout %q stderr %q; want exit %d stdout %q stderr containing %q", args, code, out.String(), diag.String(), status, want, wantErr)
 	}
