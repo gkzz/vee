@@ -12,9 +12,8 @@ import (
 
 type Changes struct {
 	diff.Result
-	Head, Index string
-	reader      gitReader
-	snapshot    gitSnapshot
+	reader   gitReader
+	snapshot gitSnapshot
 }
 
 func ReadChanges(ctx context.Context) (Changes, error) {
@@ -34,9 +33,6 @@ func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
 		reader:   reader,
 		snapshot: snapshot,
 	}
-	if !snapshot.committed {
-		changes.Head, changes.Index = snapshot.head, snapshot.indexID()
-	}
 	var err error
 	changes.Result, err = diff.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
 	return changes, err
@@ -50,7 +46,7 @@ func diffInventory(entries map[string]entry) diff.Inventory {
 	return files
 }
 
-// RevalidationIssue checks that the review still describes the same HEAD and index.
+// RevalidationIssue checks that the comparison still describes the same HEAD and index.
 func (changes Changes) RevalidationIssue() string {
 	if changes.snapshot.committed {
 		return ""

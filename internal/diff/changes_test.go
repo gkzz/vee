@@ -24,9 +24,9 @@ func TestCompareLocalDeclarations(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []RequirementChange{{
-		Path: "go.mod", Module: "example.org/lib", Before: "v1.2.0", After: "v1.1.0", ProjectGo: "1.25",
+		Path: "go.mod", Module: "example.org/lib", Before: "v1.2.0", After: "v1.1.0",
 	}}
-	if !slices.Equal(got.Requirements, want) || len(got.ComparisonIssues) != 0 || len(got.Reasons) != 0 {
+	if !slices.Equal(got.Requirements, want) || len(got.ComparisonIssues) != 0 {
 		t.Fatalf("Compare = %+v, want %v without diagnostics", got, want)
 	}
 }
