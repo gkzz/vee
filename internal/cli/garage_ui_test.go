@@ -43,8 +43,20 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	counts := map[diffKind]int{}
+	circlCount := 0
 	for _, change := range report.Changes {
 		counts[change.Kind]++
+		if change.Name == "github.com/cloudflare/circl" {
+			circlCount++
+			if change.Kind != "downgrade" || change.Before == nil || *change.Before != "v1.6.2" ||
+				change.After == nil || *change.After != "v1.6.1" {
+				row, _ := json.Marshal(change)
+				t.Fatalf("expected circl downgrade from v1.6.2 to v1.6.1, got %s", row)
+			}
+		}
+	}
+	if circlCount != 1 {
+		t.Fatalf("got %d circl changes, want 1", circlCount)
 	}
 	if !report.Complete || len(report.Diagnostics) != 0 || len(report.Changes) != 32 ||
 		counts["upgrade"] != 15 || counts["downgrade"] != 6 ||
