@@ -31,6 +31,19 @@ dependencies - old  1.0.0
 dependencies ↑ z  1.2.0 → 1.10.0
 devDependencies + @demo/new  0.2.0
 `},
+		{"unchanged workspace", `{"dependencies":{"a":"workspace:*","b":"1.0.0"}}`,
+			`{"dependencies":{"a":"workspace:*","b":"1.0.1"}}`, "dependencies ↑ b  1.0.0 → 1.0.1\n"},
+		{"alias and range", `{"devDependencies":{"a":"npm:react@19-canary","b":"^1.0.0"}}`,
+			`{"devDependencies":{"a":"npm:react@19-next","b":"1.0.0"}}`,
+			`devDependencies ? a  npm:react@19-canary → npm:react@19-next (version ordering unknown)
+devDependencies ? b  ^1.0.0 → 1.0.0 (version ordering unknown)
+`},
+		{"presence", `{"dependencies":{"a":"workspace:*"}}`, `{"dependencies":{"b":"~1.2.3"}}`,
+			"dependencies - a  workspace:*\ndependencies + b  ~1.2.3\n"},
+		{"Go-like versions", `{"dependencies":{"a":"v1.0.0"}}`, `{"dependencies":{"a":"v2.0.0"}}`,
+			"dependencies ? a  v1.0.0 → v2.0.0 (version ordering unknown)\n"},
+		{"empty string is present", `{"dependencies":{"a":""}}`, `{"dependencies":{"a":"1.0.0"}}`,
+			"dependencies ? a  \"\" → 1.0.0 (version ordering unknown)\n"},
 		{"ignore unrelated fields", `{"scripts":{},"peerDependencies":{"a":"*"}}`, `{}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,10 +61,7 @@ func TestPackageJSONSpikeRejectsUnsupportedInput(t *testing.T) {
 		`{`,
 		`null`,
 		`{"dependencies":null}`,
-		`{"dependencies":{"a":"^1.2.3"}}`,
-		`{"devDependencies":{"a":"1.2"}}`,
-		`{"dependencies":{"a":"01.2.3"}}`,
-		`{"dependencies":{"a":"1.0.0-beta"}}`,
+		`{"dependencies":{"a":42}}`,
 		`{"dependencies":{"a":null}}`,
 	} {
 		for _, pair := range [][2]string{{bad, "{}"}, {"{}", bad}} {
@@ -63,7 +73,7 @@ func TestPackageJSONSpikeRejectsUnsupportedInput(t *testing.T) {
 }
 
 // This experiment compares two supplied documents. It never participates in
-// Git capture or the public CLI. Reject unsupported values on either side.
+// Git capture or the public CLI. Compare strings before trying to order them.
 func comparePackageJSON(before, after string) (string, error) {
 	var docs [2]map[string]json.RawMessage
 	for i, input := range []string{before, after} {
@@ -76,7 +86,7 @@ func comparePackageJSON(before, after string) (string, error) {
 	}
 	var out strings.Builder
 	for _, section := range []string{"dependencies", "devDependencies"} {
-		var versions [2]map[string]string
+		var versions [2]map[string]*string
 		names := map[string]bool{}
 		for i, doc := range docs {
 			raw, ok := doc[section]
@@ -87,15 +97,15 @@ func comparePackageJSON(before, after string) (string, error) {
 				return "", fmt.Errorf("expected a map of strings in %s", section)
 			}
 			for name, version := range versions[i] {
-				if !exactTriple.MatchString(version) {
-					return "", fmt.Errorf("unsupported %s version for %q: %q", section, name, version)
+				if version == nil {
+					return "", fmt.Errorf("null %s version for %q", section, name)
 				}
 				names[name] = true
 			}
 		}
 		for _, name := range slices.Sorted(maps.Keys(names)) {
 			old, next := versions[0][name], versions[1][name]
-			if old == next {
+			if old != nil && next != nil && *old == *next {
 				continue
 			}
 			marker, values := packageVersionPair(old, next)
@@ -107,12 +117,38 @@ func comparePackageJSON(before, after string) (string, error) {
 
 var exactTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
-// The existing classifier expects Go's v prefix. Only adapt validated
-// numeric triples and keep their original spelling in the output.
-func packageVersionPair(old, next string) (string, string) {
-	if old == "" || next == "" {
-		return diffVersions(old, next)
+// A missing key differs from a present empty specifier. Only numeric
+// triples can use the Go classifier without interpreting npm syntax.
+func packageVersionKind(old, next *string) diffKind {
+	switch {
+	case old == nil:
+		return diffAdded
+	case next == nil:
+		return diffRemoved
+	case exactTriple.MatchString(*old) && exactTriple.MatchString(*next):
+		return classifyDiff("v"+*old, "v"+*next)
+	default:
+		return diffUnknown
 	}
-	marker, _ := diffVersions("v"+old, "v"+next)
-	return marker, old + " → " + next
+}
+
+func packageVersionPair(old, next *string) (string, string) {
+	display := func(s string) string {
+		if s == "" {
+			return `""`
+		}
+		return diffText(s)
+	}
+	switch packageVersionKind(old, next) {
+	case diffAdded:
+		return "+", display(*next)
+	case diffRemoved:
+		return "-", display(*old)
+	case diffUpgrade:
+		return "↑", *old + " → " + *next
+	case diffDowngrade:
+		return "↓", *old + " → " + *next
+	default:
+		return "?", display(*old) + " → " + display(*next) + " (version ordering unknown)"
+	}
 }
