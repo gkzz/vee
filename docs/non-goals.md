@@ -1,6 +1,6 @@
 # Non-goals
 
-The proposed MVP is limited to comparing Go dependency declarations across local Git snapshots. It does not:
+vee compares Go dependency declarations across local Git snapshots. It does not:
 
 - scan for vulnerabilities or assess security risk
 - query external services or read release metadata

@@ -1,6 +1,6 @@
 # ADR 0010. Focus vee on deterministic dependency diffs
 
-Status — Accepted. See [Discussion #107](https://github.com/gkzz/vee/discussions/107).
+Status — Accepted, 2026-12-18. See [Discussion #107](https://github.com/gkzz/vee/discussions/107).
 
 ## Context
 
@@ -8,7 +8,7 @@ Developers inspect staged dependency changes before committing and review pull r
 
 ## Decision
 
-Limit vee to extracting, classifying and presenting dependency changes. Compare HEAD with the index or a merge base with a target commit. Run offline and keep a stable JSON schema and exit status contract. Delegate scanning, external queries and risk assessment to dedicated tools.
+Limit vee to extracting, classifying and presenting changes to direct and indirect requirements declared in `go.mod`. Compare HEAD with the index or a merge base with a target commit. Run offline and keep a stable JSON schema and exit status contract. Delegate scanning, external queries and risk assessment to dedicated tools.
 
 ## Alternatives
 
