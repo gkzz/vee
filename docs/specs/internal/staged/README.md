@@ -1,9 +1,8 @@
 # Staged package
 
-`staged` captures HEAD and the selected Git index or resolves two committed snapshots. It passes local inputs to [diff](../diff/README.md) and revalidates staged snapshots before reporting. Its acquisition destination check protects Git inputs and the worktree before [cli](../cli/README.md) writes evidence.
+`staged` reads HEAD, the selected Git index or resolved committed snapshots, then passes captured manifests to [`diff`](../diff/README.md). Staged comparisons revalidate the snapshot before output. Git reads do not fetch missing objects or change the index and worktree.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
-| [Revision comparison](../../revision-diff.md) | [Compare revisions](../../../../internal/staged/revisions.go) | [Revision diff](../../../../internal/cli/revision_diff_test.go), [history failures](../../../../internal/cli/revision_history_test.go) |
-| [Git index selection](../../offline-vuln.md#git-index-selection) and [snapshot revalidation](../../git-snapshot.md#snapshot-revalidation) | [Git reads and snapshot capture](../../../../internal/staged/git.go), [change extraction and revalidation](../../../../internal/staged/changes.go) | [Alternate index and revalidation](../../../../internal/cli/git_test.go), [staged scope](../../../../internal/cli/cli_test.go) |
-| [Protect acquisition destinations](../../go-requirements.md#acquisition-and-acceptance) | [Destination check](../../../../internal/staged/output.go) | [Output protection](../../../../internal/cli/go_acquisition_test.go) |
+| [Revision comparison](../../revision-diff.md) | [Committed trees](../../../../internal/staged/revisions.go) | [Revision comparison](../../../../internal/cli/revision_diff_test.go), [history cases](../../../../internal/cli/revision_history_test.go) |
+| [Index selection and snapshot revalidation](../../git-snapshot.md) | [Git reads](../../../../internal/staged/git.go), [capture and revalidation](../../../../internal/staged/changes.go) | [Git integration cases](../../../../internal/cli/git_test.go) |

@@ -6,11 +6,13 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 
 | ADR | Decision | Current specification | Discussion |
 | --- | --- | --- | --- |
-| [0007](0007-online-review-flow.md) | Support online vulnerability review and retain the local implementation outside the supported scope. | [CLI](../specs/cli.md), [online OSV](../specs/online-osv.md) | [#76](https://github.com/gkzz/vee/discussions/76) |
-| [0008](0008-osv-query-results.md) | Delegate online vulnerability matching to OSV and compare completed lookups within one initial batch. | [Online OSV](../specs/online-osv.md), [network policy](../specs/network-policy.md) | [#77](https://github.com/gkzz/vee/discussions/77) |
-| [0009](0009-package-boundaries.md) | Separate local comparison, update discovery and service adapters. | [Current packages](../specs/internal/README.md), [network policy](../specs/network-policy.md) | [#98](https://github.com/gkzz/vee/discussions/98) |
+| [0007](0007-online-review-flow.md) | Online vulnerability review and retained local review implementation. | Historical scope. See [archive tag](https://github.com/gkzz/vee/tree/archive/review-engine-v1/docs/specs). | [#76](https://github.com/gkzz/vee/discussions/76) |
+| [0008](0008-osv-query-results.md) | Delegate online vulnerability matching to OSV. | Historical scope. See [archive tag](https://github.com/gkzz/vee/tree/archive/review-engine-v1/docs/specs). | [#77](https://github.com/gkzz/vee/discussions/77) |
+| [0009](0009-package-boundaries.md) | Keep local comparison independent from update discovery and service adapters. | [Current comparison packages](../specs/internal/README.md). Discovery and adapter details are historical. | [#98](https://github.com/gkzz/vee/discussions/98) |
 
 ## Proposal history
+
+[ADR 0010](https://github.com/gkzz/vee/discussions/107) remains **Proposed**. It would replace 0007 and 0008 and keep the local comparison boundary from 0009.
 
 Discuss designs in [GitHub Discussions](https://github.com/gkzz/vee/discussions). The original proposals remain available as [ADR 0001](https://github.com/gkzz/vee/discussions/65), [ADR 0002](https://github.com/gkzz/vee/discussions/66), [ADR 0003](https://github.com/gkzz/vee/discussions/67), [ADR 0004](https://github.com/gkzz/vee/discussions/68) and [ADR 0005](https://github.com/gkzz/vee/discussions/69).
 

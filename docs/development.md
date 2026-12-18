@@ -26,4 +26,4 @@ make docs-lint
 
 ## Go checks
 
-Run `go test ./...` and `go vet ./...` from the repository root. The tests use temporary Git repositories and fixture evidence. With the Go dependencies already cached, set `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to prevent dependency and toolchain downloads during the checks. Real-provider verification remains separate.
+Run `go test ./...` and `go vet ./...` from the repository root. The tests use temporary Git repositories and local fixtures. With the Go dependencies already cached, set `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to prevent dependency and toolchain downloads during the checks.

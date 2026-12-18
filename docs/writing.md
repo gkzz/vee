@@ -17,17 +17,7 @@ Use plain English, specific verbs, short sentences, and descriptive headings. Ke
 
 Use **Approved** for agreement on the specification's intended behavior. Approval does not claim that behavior is implemented or verified. Use **Accepted** for an architectural decision recorded in an ADR. Distinguish both from implementation and verification evidence.
 
-Distinguish observations from inferred review items. Keep coverage, comparisons and policy decisions distinct. Attribute findings to their scope and source. State the verified runtime profile and conditions for isolation claims.
-
-Use evidence-specific wording.
-
-- “No matching advisory was found within the checked scope.”
-- “The advisory is no longer applicable within the reviewed scope.”
-- “All required declared targets were checked.”
-- “The scanner runs with the verified network isolation profile.”
-- “The declared Go version is unchanged.”
-
-An allowed review covers the stated policy and inputs. Declaration analysis covers declared targets, while selected dependency graphs require separate evidence. Advisory applicability and vulnerable-code reachability also require distinct evidence.
+Distinguish confirmed changes from gaps in coverage. State the conditions for offline checks. A complete declaration comparison tells readers which requirements changed. It cannot establish which versions a build selects or whether an upgrade is safe.
 
 ## Review checklist
 
