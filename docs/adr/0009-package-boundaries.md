@@ -1,6 +1,6 @@
 # ADR 0009. Separate local comparison, update discovery and service adapters
 
-Status — Accepted, 2026-12-18.
+Status — Accepted, 2026-12-18. [ADR 0010](0010-deterministic-dependency-diffs.md) retains the local comparison boundary and supersedes the discovery and adapter plans.
 
 ## Context
 

@@ -13,4 +13,4 @@ The comparison reads Git object IDs, does not fetch missing objects and does not
 
 ## Limits
 
-vee compares declarations recorded in `go.mod`. It does not resolve dependency graphs, assess vulnerabilities, judge compatibility or decide whether a change should be committed. CI callers provide the commits and Git history needed for comparison. The proposed direction is recorded in [ADR 0010](https://github.com/gkzz/vee/discussions/107).
+vee compares declarations recorded in `go.mod`. It does not resolve dependency graphs, assess vulnerabilities, judge compatibility or decide whether a change should be committed. CI callers provide the commits and Git history needed for comparison. See [ADR 0010](adr/0010-deterministic-dependency-diffs.md).
