@@ -1,7 +1,12 @@
-# MVP non-goals
+# Non-goals
 
-The initial release covers Go module change review. Candidate selection and updates are separate projects or later work. The same applies to general scanning, SBOM generation and a vulnerability database. Package-manager resolution and other ecosystems are also outside the initial scope.
+The proposed MVP is limited to comparing Go dependency declarations across local Git snapshots. It does not:
 
-Full API compatibility, reachability, dynamic analysis, and project builds or tests are outside the first review. Evidence covers named sources and scopes. It gives developers a basis for deciding and carries no safety guarantee.
+- scan for vulnerabilities or assess security risk
+- query external services or read release metadata
+- resolve dependency graphs or identify available updates
+- decide whether a change is safe or should be committed
+- support other languages or package managers
+- add policy engines, plugins, configuration files or output formats
 
-The MVP is a CLI with terminal and JSON output. The MVP defers TUI, MCP and cloud publication. It also defers GitHub Actions, Renovate and Dependabot integrations. General plugins, a policy engine and LLM scoring are later work. The MVP applies a [fixed default policy](specs/cli.md#default-policy-and-exit-status). A report-only mode is deferred. Git tag discovery, Changelog collection, and an automated scanner preparation command are deferred. A user-owned pre-commit hook can call the CLI directly.
+See [ADR 0010](https://github.com/gkzz/vee/discussions/107) (**Proposed**) and the [comparison specifications](specs/README.md).

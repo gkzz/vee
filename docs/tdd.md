@@ -13,7 +13,7 @@ For behavior-preserving refactoring, use existing regression checks or add targe
 
 ## Illustrative example
 
-In this example, run the review in default offline mode. A staged dependency update requires vulnerability evidence, but the offline database is unavailable. See the [network policy](specs/network-policy.md). The [default policy](specs/cli.md#default-policy-and-exit-status) requires an incomplete result, a block decision, and exit status 3. Assert the missing DB reason and recovery guidance. Also assert zero network requests and unchanged index and worktree content. This example describes expected behavior and has not been run. Once a regression test exists, record the outcome for the cases it exercises. A test-first claim requires observed Red and Green runs.
+Stage a dependency downgrade and leave a malformed edit in the worktree. Expect the [staged comparison](specs/staged-diff.md) to report the downgrade and return 0. Assert that the index and worktree contents stay unchanged.
 
 ## Specification coverage review
 

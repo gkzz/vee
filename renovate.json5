@@ -26,7 +26,6 @@
     "**/testdata/**",
     "**/.mise/locks/**",
     "**/.config/mise/locks/**",
-    "experiments/osv-scanner/fixtures/**",
   ],
 
   customManagers: [

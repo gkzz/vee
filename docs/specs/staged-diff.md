@@ -2,7 +2,7 @@
 
 **Approved** · [Discussion #89](https://github.com/gkzz/vee/discussions/89) with the [clarification on completeness](https://github.com/gkzz/vee/discussions/89#discussioncomment-20425241).
 
-Run `vee diff --staged` to compare Go `require` declarations in HEAD and the selected Git index. Follow the [Git snapshot rules](git-snapshot.md#implemented-contract), including alternate indexes and intent-to-add entries. Ignore unstaged edits. The command makes no network requests, installs no packages, writes nothing to the repository and runs no review policy.
+Run `vee diff --staged` to compare Go `require` declarations in HEAD and the selected Git index. Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes and intent-to-add entries. Ignore unstaged edits. The command makes no network requests, installs no packages and writes nothing to the repository.
 
 ## Acceptance criteria
 
@@ -16,7 +16,7 @@ Run `vee diff --staged` to compare Go `require` declarations in HEAD and the sel
 
 **Approved** · [Discussion #93](https://github.com/gkzz/vee/discussions/93).
 
-Run `vee diff --staged --format json` for one JSON object followed by a newline. The default and `--format text` use the terminal format. The review and evidence formats stay unchanged.
+Run `vee diff --staged --format json` for one JSON object followed by a newline. The default and `--format text` use the terminal format.
 
 - Set `schema_version` to the integer `1`. Always include the arrays `changes` and `diagnostics`, even when empty. Omit `total`.
 - Sort confirmed changes by repository-relative `manifest` path and module `name`. Use the destination path for a move. Set `ecosystem` to `go`.
@@ -47,4 +47,4 @@ Each diagnostic includes `manifest`, `code` and a human-readable `message`. Remo
 | Git read, manifest parse or revalidation failure | Print a diagnostic on stderr without a summary | 1 |
 | Invalid staged arguments, including refs combined with `--staged` | Print usage on stderr | 2 |
 
-Both formats use the same exit codes. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE to end the process. The [review policy](cli.md#default-policy-and-exit-status) remains unchanged.
+Both formats use the same exit codes. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE to end the process. Downgrades alone do not change the exit status.

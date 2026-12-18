@@ -4,13 +4,13 @@ Status — Accepted, 2026-12-18.
 
 ## Context
 
-The [product vision](../product-vision.md#bring-discovery-into-vee) expanded in [#87](https://github.com/gkzz/vee/pull/87) to help users choose updates before changing a manifest. A Renovate Dashboard can propose updates for several ecosystems. Its Markdown format, GitHub pagination and the rules for comparing local declarations can all change independently.
+The [product vision](https://github.com/gkzz/vee/blob/05e33daf21ec39822a5c29083a8fb98aac8a483b/docs/product-vision.md#bring-discovery-into-vee) expanded in [#87](https://github.com/gkzz/vee/pull/87) to help users choose updates before changing a manifest. A Renovate Dashboard can propose updates for several ecosystems. Its Markdown format, GitHub pagination and the rules for comparing local declarations can all change independently.
 
-The [garage-ui trial](../research/dependency-workflow.md#installed-cli-trial) illustrates why local comparison must stand alone. With both commits available locally, vee reported 32 changes, including six downgrades, without contacting a service.
+The [garage-ui trial](https://github.com/gkzz/vee/blob/05e33daf21ec39822a5c29083a8fb98aac8a483b/docs/research/dependency-workflow.md#installed-cli-trial) illustrates why local comparison must stand alone. With both commits available locally, vee reported 32 changes, including six downgrades, without contacting a service.
 
 ## Decision
 
-[Discussion #98](https://github.com/gkzz/vee/discussions/98#discussioncomment-20490971) combines options B and D. The following table describes the target layout. See the [architecture](../architecture.md#package-boundaries) for current packages.
+[Discussion #98](https://github.com/gkzz/vee/discussions/98#discussioncomment-20490971) combines options B and D. The following table describes the target layout. See the [architecture](https://github.com/gkzz/vee/blob/05e33daf21ec39822a5c29083a8fb98aac8a483b/docs/architecture.md#package-boundaries) for current packages.
 
 | Package under `internal/` | Responsibility |
 | --- | --- |
@@ -20,7 +20,7 @@ The [garage-ui trial](../research/dependency-workflow.md#installed-cli-trial) il
 | `adapter/github` | Handle GitHub authentication, requests, pagination and response validation. |
 | `adapter/osv` | Query OSV and validate responses. |
 
-The application connects these packages and enforces the [network policy](../specs/network-policy.md). Permission to contact GitHub grants no access to OSV. Each adapter keeps its API response types private to the adapter.
+The application connects these packages and enforces the [network policy](https://github.com/gkzz/vee/blob/05e33daf21ec39822a5c29083a8fb98aac8a483b/docs/specs/network-policy.md). Permission to contact GitHub grants no access to OSV. Each adapter keeps its API response types private to the adapter.
 
 Treat Dashboard content and links as untrusted input. The Renovate parser never follows links. Before sending each request, the GitHub adapter checks that it targets the repository the caller authorized. A pull request link to another repository grants no access to it.
 
@@ -34,7 +34,7 @@ A flat layout keeps the initial change small but hides which packages perform ne
 
 ## Consequences
 
-We accept a larger migration to isolate future changes. Keep package moves separate from behavior changes. Move tests and [package specifications](../specs/internal/README.md) with their packages and update the architecture as each move lands.
+We accept a larger migration to isolate future changes. Keep package moves separate from behavior changes. Move tests and [package specifications](https://github.com/gkzz/vee/blob/05e33daf21ec39822a5c29083a8fb98aac8a483b/docs/specs/internal/README.md) with their packages and update the architecture as each move lands.
 
 GitHub reports incomplete pagination to discovery. Discovery preserves confirmed results, distinguishes updates awaiting pull request creation and marks unverified pull request states as unknown.
 

@@ -10,31 +10,10 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-const AmbiguousCorrespondence = "unsupported_manifest_correspondence"
-
-type ManifestMove struct {
-	BeforePath string `json:"before_path"`
-	AfterPath  string `json:"after_path"`
-	Module     string `json:"module"`
-	Basis      string `json:"basis"`
-}
-
-type ManifestConflict struct {
-	Module      string          `json:"module"`
-	BeforePaths []string        `json:"before_paths"`
-	AfterPaths  []string        `json:"after_paths"`
-	Causes      []ManifestCause `json:"causes"`
-}
-
-type ManifestCause struct {
-	Reason      string   `json:"reason"`
-	BeforePaths []string `json:"before_paths,omitempty"`
-	AfterPaths  []string `json:"after_paths,omitempty"`
-}
-
 type manifestMatches struct {
-	moves     []ManifestMove
-	conflicts []ManifestConflict
+	from      map[string]string // destination to source
+	moved     map[string]bool   // sources already paired with a destination
+	ambiguous map[string]bool
 }
 
 type manifestReader struct {
@@ -90,13 +69,6 @@ func obscuringPath(inventory Inventory, name string) string {
 	return ""
 }
 
-func absenceBlocker(inventory Inventory, name string) string {
-	if _, exists := inventory[name]; exists {
-		return name
-	}
-	return obscuringPath(inventory, name)
-}
-
 func matchManifestMoves(r manifestReader, oldFiles, newFiles Inventory, changed []string) (manifestMatches, error) {
 	inventories := [2]Inventory{oldFiles, newFiles}
 	var unmatched [2][]string
@@ -136,7 +108,7 @@ func matchManifestMoves(r manifestReader, oldFiles, newFiles Inventory, changed 
 	}
 
 	// Same-path matches do not compete for a pair, but still count toward uniqueness.
-	pathsByIdentity := [2]map[string][]string{make(map[string][]string), make(map[string][]string)}
+	counts := [2]map[string]int{make(map[string]int), make(map[string]int)}
 	identities := make(map[string]string)
 	for side, inventory := range inventories {
 		for _, name := range slices.Sorted(maps.Keys(inventory)) {
@@ -157,47 +129,32 @@ func matchManifestMoves(r manifestReader, oldFiles, newFiles Inventory, changed 
 				}
 				identities[value.ID] = identity
 			}
-			pathsByIdentity[side][identity] = append(pathsByIdentity[side][identity], name)
+			counts[side][identity]++
 		}
 	}
 
-	var matches manifestMatches
+	matches := manifestMatches{
+		from: make(map[string]string), moved: make(map[string]bool), ambiguous: make(map[string]bool),
+	}
 	for _, identity := range shared {
 		before, after := candidates[0][identity], candidates[1][identity]
-		conflict := ManifestConflict{Module: identity, BeforePaths: before, AfterPaths: after}
-		duplicates := ManifestCause{Reason: "duplicate_module_identity"}
-		if paths := pathsByIdentity[0][identity]; len(paths) > 1 {
-			duplicates.BeforePaths = paths
-		}
-		if paths := pathsByIdentity[1][identity]; len(paths) > 1 {
-			duplicates.AfterPaths = paths
-		}
-		if len(duplicates.BeforePaths)+len(duplicates.AfterPaths) != 0 {
-			conflict.Causes = append(conflict.Causes, duplicates)
-		}
-		if beforeUnknown, afterUnknown := pathsByIdentity[0][""], pathsByIdentity[1][""]; len(beforeUnknown)+len(afterUnknown) != 0 {
-			conflict.Causes = append(conflict.Causes, ManifestCause{"unknown_module_identity", beforeUnknown, afterUnknown})
-		}
-		blockedBefore := absenceBlockers(oldFiles, after)
-		blockedAfter := absenceBlockers(newFiles, before)
-		if len(blockedBefore)+len(blockedAfter) != 0 {
-			conflict.Causes = append(conflict.Causes, ManifestCause{"manifest_absence_unverified", blockedBefore, blockedAfter})
-		}
-		if len(conflict.Causes) != 0 {
-			matches.conflicts = append(matches.conflicts, conflict)
+		// An unreadable identity anywhere could hide another candidate.
+		source, destination := before[0], after[0]
+		if counts[0][identity] != 1 || counts[1][identity] != 1 ||
+			counts[0][""] != 0 || counts[1][""] != 0 ||
+			!absent(oldFiles, destination) || !absent(newFiles, source) {
+			for _, name := range slices.Concat(before, after) {
+				matches.ambiguous[name] = true
+			}
 			continue
 		}
-		matches.moves = append(matches.moves, ManifestMove{before[0], after[0], identity, "module_declaration"})
+		matches.from[destination] = source
+		matches.moved[source] = true
 	}
 	return matches, nil
 }
 
-func absenceBlockers(inventory Inventory, paths []string) []string {
-	blockers := make(map[string]bool)
-	for _, name := range paths {
-		if blocker := absenceBlocker(inventory, name); blocker != "" {
-			blockers[blocker] = true
-		}
-	}
-	return slices.Sorted(maps.Keys(blockers))
+func absent(inventory Inventory, name string) bool {
+	_, exists := inventory[name]
+	return !exists && obscuringPath(inventory, name) == ""
 }

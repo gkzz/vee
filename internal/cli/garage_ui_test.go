@@ -6,11 +6,10 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
-	"time"
 )
 
 // These fixtures retain only the changed requirements from the garage-ui
-// trial in docs/research/dependency-workflow.md (8f81c7f to 7df74cd).
+// trial archived at archive/review-engine-v1 (8f81c7f to 7df74cd).
 //
 //go:embed testdata/garage-ui/before.mod
 var garageBefore []byte
@@ -34,7 +33,7 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 	testGit(t, "add", "backend/go.mod")
 
 	var output, diagnostics bytes.Buffer
-	status := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &output, &diagnostics, time.Time{})
+	status := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &output, &diagnostics)
 	if status != 0 || diagnostics.Len() != 0 {
 		t.Fatalf("staged comparison: exit %d, stderr %q", status, diagnostics.String())
 	}

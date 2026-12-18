@@ -32,7 +32,7 @@ jobs:
         run: make docs-lint
       - name: Check Go formatting
         run: |
-          unformatted=$(mise exec go -- gofmt -l cmd)
+          unformatted=$(mise exec go -- gofmt -l cmd internal)
           if [[ -n "$unformatted" ]]; then
             printf '%s\n' "$unformatted"
             exit 1

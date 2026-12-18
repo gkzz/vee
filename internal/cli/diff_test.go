@@ -10,13 +10,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func checkDiff(t *testing.T, status int, want string) string {
 	t.Helper()
 	var out, diag bytes.Buffer
-	got := Run(t.Context(), []string{"diff", "--staged"}, &out, &diag, time.Time{})
+	got := Run(t.Context(), []string{"diff", "--staged"}, &out, &diag)
 	if got != status || out.String() != want || (diag.Len() == 0) != (status == 0) {
 		t.Fatalf("exit %d, stdout %q, stderr %q; want exit %d, stdout %q", got, out.String(), diag.String(), status, want)
 	}
@@ -42,7 +41,22 @@ func TestDiffSelectedIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkDiff(t, 0, "go.mod\n  ↑ example.org/lib  v1.0.0 → v1.0.1\n\n1 changed requirement\n")
+	const want = "go.mod\n  ↑ example.org/lib  v1.0.0 → v1.0.1\n\n1 changed requirement\n"
+	checkDiff(t, 0, want)
+
+	// A same-named index under the caller's directory stages v1.1.0.
+	if err := os.Mkdir("sub", 0700); err != nil {
+		t.Fatal(err)
+	}
+	decoy, err := os.ReadFile(filepath.Join(repo, ".git", "index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join("sub", "alternate"), decoy)
+	t.Setenv("GIT_INDEX_FILE", "alternate")
+	checkDiff(t, 0, want)
+	t.Chdir("sub")
+	checkDiff(t, 0, want)
 	if after, err := os.ReadFile(index); err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("index changed or unreadable: %v", err)
 	}
@@ -98,7 +112,7 @@ func TestDiffUnknownOrder(t *testing.T) {
 func checkDiffJSON(t *testing.T, status int, want string) {
 	t.Helper()
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
 	if code != status || diag.Len() != 0 || !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 	}
@@ -252,7 +266,7 @@ exec "$REAL_GIT" "$@"
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			if strings.HasSuffix(action, "-json") {
 				var out, diag bytes.Buffer
-				code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+				code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
 				if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "retry") {
 					t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 				}
@@ -273,7 +287,7 @@ func TestDiffArguments(t *testing.T) {
 		{"diff", "main...HEAD", "--staged"}, {"diff", "--staged", "--allow-osv"},
 	} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), args, &out, &diag, time.Time{}); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "diff --staged") {
+		if code := Run(t.Context(), args, &out, &diag); code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "diff --staged") {
 			t.Errorf("%v: %d %q %q", args, code, out.String(), diag.String())
 		}
 	}
@@ -303,7 +317,7 @@ func TestDiffOutputFailure(t *testing.T) {
 	reader.Close()
 	defer writer.Close()
 	var diag bytes.Buffer
-	if code := Run(t.Context(), []string{"diff", "--staged"}, writer, &diag, time.Time{}); code != 1 || diag.Len() == 0 {
+	if code := Run(t.Context(), []string{"diff", "--staged"}, writer, &diag); code != 1 || diag.Len() == 0 {
 		t.Fatalf("exit %d, stderr %q", code, diag.String())
 	}
 }
@@ -330,7 +344,7 @@ func TestDiffJSONDiagnosticsOrder(t *testing.T) {
 func TestDiffExplicitText(t *testing.T) {
 	testRepository(t)
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "text"}, &out, &diag, time.Time{})
+	code := Run(t.Context(), []string{"diff", "--staged", "--format", "text"}, &out, &diag)
 	if code != 0 || diag.Len() != 0 {
 		t.Fatalf("exit %d stderr %q", code, diag.String())
 	}
@@ -341,7 +355,7 @@ func TestDiffJSONFailures(t *testing.T) {
 	checkFailure := func(t *testing.T, diagnostic string) {
 		t.Helper()
 		var out, diag bytes.Buffer
-		code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag, time.Time{})
+		code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
 		if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), diagnostic) {
 			t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 		}
@@ -355,18 +369,12 @@ func TestDiffJSONFailures(t *testing.T) {
 	for _, kind := range []string{"change", "diagnostic"} {
 		t.Run(kind, func(t *testing.T) {
 			testRepository(t)
-			const dir = "invalid-\xff"
-			if err := os.Mkdir(dir, 0700); err != nil {
-				t.Fatal(err)
-			}
-			const name = dir + "/go.mod"
 			if kind == "change" {
-				writeFile(t, name, []byte("module example.org/other\nrequire example.org/lib v1.0.0\n"))
-			} else if err := os.Symlink("missing", name); err != nil {
-				t.Fatal(err)
+				stageInvalidUTF8Manifest(t, "100644", "module example.org/other\nrequire example.org/lib v1.0.0\n")
+			} else {
+				stageInvalidUTF8Manifest(t, "120000", "missing")
 			}
-			testGit(t, "add", ".")
-			checkFailure(t, "invalid UTF-8")
+			checkFailure(t, "invalid UTF-8 in manifest path")
 		})
 	}
 }
@@ -383,7 +391,7 @@ func TestDiffRevisionResolution(t *testing.T) {
 	}
 	for _, ref := range []string{"missing", "v1.0.0", strings.TrimSpace(string(short))} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--format", "json"}, &out, &diag, time.Time{}); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
+		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--format", "json"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", ref, code, out.String(), diag.String())
 		}
 	}

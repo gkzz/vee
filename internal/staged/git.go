@@ -2,7 +2,6 @@ package staged
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"maps"
@@ -177,15 +176,6 @@ func (g gitReader) capture() (gitSnapshot, error) {
 		}
 	}
 	return snapshot, nil
-}
-
-func (snapshot gitSnapshot) indexID() string {
-	var inventory strings.Builder
-	for _, name := range slices.Sorted(maps.Keys(snapshot.after)) {
-		item := snapshot.after[name]
-		fmt.Fprintf(&inventory, "%q %s %s %s\n", name, item.mode, item.oid, item.stage)
-	}
-	return fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(inventory.String())))
 }
 
 func (g gitReader) readBlob(id string) (string, error) {

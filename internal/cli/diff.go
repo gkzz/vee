@@ -91,10 +91,7 @@ func diffText(value string) string {
 }
 
 func diffRows(changes staged.Changes) []diff.RequirementChange {
-	rows := slices.DeleteFunc(slices.Clone(changes.Requirements), func(row diff.RequirementChange) bool {
-		_, blocked := changes.ComparisonIssues[row.Path]
-		return blocked
-	})
+	rows := slices.Clone(changes.Requirements)
 	slices.SortFunc(rows, func(a, b diff.RequirementChange) int {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Module, b.Module))
 	})
