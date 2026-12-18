@@ -5,7 +5,7 @@
 | How do I compare dependencies? | [Project README](../README.md#use) |
 | What does the comparison guarantee? | [Specifications](specs/README.md) and [architecture](architecture.md) |
 | How do I develop and verify changes? | [Development workflow](development.md), [TDD](tdd.md) and [testing](testing.md) |
-| Why is vee focused on local dependency diffs? | [ADR 0010 proposal](https://github.com/gkzz/vee/discussions/107) and [ADR history](adr/README.md) |
+| Why is vee focused on local dependency diffs? | [ADR 0010](adr/0010-deterministic-dependency-diffs.md) and [ADR history](adr/README.md) |
 
 ## Development
 

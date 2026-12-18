@@ -1,6 +1,6 @@
 # vee specifications
 
-These specifications describe the local dependency comparison contract. The proposal to focus vee on deterministic dependency diffs is [ADR 0010](https://github.com/gkzz/vee/discussions/107) (**Proposed**). Details such as command syntax, JSON fields and diagnostics remain in the specifications.
+These specifications describe the local dependency comparison contract. For the decision to focus on deterministic dependency diffs, see [ADR 0010](../adr/0010-deterministic-dependency-diffs.md). Details such as command syntax, JSON fields and diagnostics remain in the specifications.
 
 ## Comparison contracts
 

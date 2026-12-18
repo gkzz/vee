@@ -1,6 +1,6 @@
 # ADR 0008. Trust OSV query results for online reviews
 
-Status — Accepted, 2026-12-13.
+Status — Superseded by [ADR 0010](0010-deterministic-dependency-diffs.md). Originally accepted on 2026-12-13.
 
 ## Context
 
