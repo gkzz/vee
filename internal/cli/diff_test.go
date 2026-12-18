@@ -41,7 +41,22 @@ func TestDiffSelectedIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkDiff(t, 0, "go.mod\n  ↑ example.org/lib  v1.0.0 → v1.0.1\n\n1 changed requirement\n")
+	const want = "go.mod\n  ↑ example.org/lib  v1.0.0 → v1.0.1\n\n1 changed requirement\n"
+	checkDiff(t, 0, want)
+
+	// A same-named index under the caller's directory stages v1.1.0.
+	if err := os.Mkdir("sub", 0700); err != nil {
+		t.Fatal(err)
+	}
+	decoy, err := os.ReadFile(filepath.Join(repo, ".git", "index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join("sub", "alternate"), decoy)
+	t.Setenv("GIT_INDEX_FILE", "alternate")
+	checkDiff(t, 0, want)
+	t.Chdir("sub")
+	checkDiff(t, 0, want)
 	if after, err := os.ReadFile(index); err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("index changed or unreadable: %v", err)
 	}

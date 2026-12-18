@@ -82,7 +82,16 @@ func TestMoveCorrespondence(t *testing.T) {
 			stageFiles(t, after)
 			if ambiguous {
 				diag := checkDiff(t, 1, "Comparison incomplete\n")
-				for _, path := range []string{"old/go.mod", "new/go.mod"} {
+				paths := []string{"new/go.mod", "old/go.mod"}
+				if scenario == "two sources" || scenario == "two destinations" {
+					paths = append(paths, "second/go.mod")
+					checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[],"diagnostics":[
+						{"manifest":"new/go.mod","code":"ambiguous_manifest_move"},
+						{"manifest":"old/go.mod","code":"ambiguous_manifest_move"},
+						{"manifest":"second/go.mod","code":"ambiguous_manifest_move"}
+					]}`)
+				}
+				for _, path := range paths {
 					if !strings.Contains(diag, path+": ambiguous manifest move") {
 						t.Fatal(diag)
 					}
