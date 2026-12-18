@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -41,15 +41,32 @@ func TestDiffJSONRejectsInvalidUTF8DependencyValues(t *testing.T) {
 	}
 }
 
+// Git can store path bytes that the host filesystem rejects. Feed the raw
+// name to the index without creating a worktree entry or passing it in argv.
+func stageInvalidUTF8Manifest(t *testing.T, mode, content string) {
+	t.Helper()
+	hash := exec.Command("git", "hash-object", "-w", "--stdin")
+	hash.Stdin = strings.NewReader(content)
+	oid, err := hash.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "invalid-\xff/go.mod"
+	update := exec.Command("git", "-c", "core.hooksPath=/dev/null", "update-index", "-z", "--index-info")
+	update.Stdin = strings.NewReader(mode + " " + strings.TrimSpace(string(oid)) + "\t" + name + "\x00")
+	if out, err := update.CombinedOutput(); err != nil {
+		t.Fatalf("update-index: %v: %s", err, out)
+	}
+	if !bytes.Contains(revisionGitOutput(t, "ls-files", "-z"), []byte(name+"\x00")) {
+		t.Fatal("invalid UTF-8 path missing from index")
+	}
+}
+
 func TestDiffJSONIgnoresInvalidUTF8PathAbsentFromReport(t *testing.T) {
 	testRepository(t)
 	writeFile(t, "go.mod", []byte("module example.org/project\nrequire example.org/lib v1.2.0\n"))
-	const dir = "unreported-\xff"
-	if err := os.Mkdir(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, dir+"/go.mod", []byte("module example.org/other\n"))
-	testGit(t, "add", ".")
+	testGit(t, "add", "go.mod")
+	stageInvalidUTF8Manifest(t, "100644", "module example.org/other\n")
 
 	var stdout, stderr bytes.Buffer
 	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr)

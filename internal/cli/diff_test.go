@@ -369,18 +369,12 @@ func TestDiffJSONFailures(t *testing.T) {
 	for _, kind := range []string{"change", "diagnostic"} {
 		t.Run(kind, func(t *testing.T) {
 			testRepository(t)
-			const dir = "invalid-\xff"
-			if err := os.Mkdir(dir, 0700); err != nil {
-				t.Fatal(err)
-			}
-			const name = dir + "/go.mod"
 			if kind == "change" {
-				writeFile(t, name, []byte("module example.org/other\nrequire example.org/lib v1.0.0\n"))
-			} else if err := os.Symlink("missing", name); err != nil {
-				t.Fatal(err)
+				stageInvalidUTF8Manifest(t, "100644", "module example.org/other\nrequire example.org/lib v1.0.0\n")
+			} else {
+				stageInvalidUTF8Manifest(t, "120000", "missing")
 			}
-			testGit(t, "add", ".")
-			checkFailure(t, "invalid UTF-8")
+			checkFailure(t, "invalid UTF-8 in manifest path")
 		})
 	}
 }
