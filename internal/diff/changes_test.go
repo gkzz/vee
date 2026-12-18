@@ -30,3 +30,29 @@ func TestCompareLocalDeclarations(t *testing.T) {
 		t.Fatalf("Compare = %+v, want %v without diagnostics", got, want)
 	}
 }
+
+func TestCompareRejectsInvalidPathsBeforeReading(t *testing.T) {
+	read := func(id string) (string, error) {
+		t.Fatalf("unexpected content read: %q", id)
+		return "", nil
+	}
+	for _, name := range []string{"", ".", "..", "../go.mod", "a/../go.mod", "./go.mod", "a//go.mod", "dir/", "a\x00/go.mod"} {
+		if _, err := Compare(nil, nil, []string{name}, read); err == nil {
+			t.Errorf("accepted changed path %q", name)
+		}
+	}
+	valid := Inventory{"go.mod": {ID: "valid", Regular: true}}
+	invalid := Inventory{"/backend/go.mod": {ID: "invalid", Regular: true}}
+	if _, err := Compare(nil, invalid, []string{"/backend/go.mod"}, read); err == nil {
+		t.Error("accepted absolute path for an added manifest")
+	}
+	if _, err := Compare(nil, nil, []string{"/backend/go.mod"}, read); err == nil {
+		t.Error("accepted absolute changed path")
+	}
+	if _, err := Compare(invalid, valid, []string{"go.mod"}, read); err == nil {
+		t.Error("accepted absolute path in before inventory")
+	}
+	if _, err := Compare(valid, invalid, []string{"go.mod"}, read); err == nil {
+		t.Error("accepted absolute path in after inventory")
+	}
+}

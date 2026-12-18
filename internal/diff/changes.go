@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 
 	"golang.org/x/mod/modfile"
 )
@@ -51,8 +52,33 @@ type Result struct {
 	ComparisonIssues map[string][]ComparisonIssue
 }
 
+// Git paths can contain arbitrary non-NUL bytes, including invalid UTF-8.
+func validatePath(name string) error {
+	for part := range strings.SplitSeq(name, "/") {
+		if part == "" || part == "." || part == ".." || strings.ContainsRune(part, 0) {
+			return fmt.Errorf("invalid repository-relative path %q", name)
+		}
+	}
+	return nil
+}
+
 // Compare reads manifests on demand in the supplied changed-path order.
+// All paths must be slash-separated and relative to the repository root.
 func Compare(before, after Inventory, changed []string, read func(id string) (string, error)) (Result, error) {
+	for _, name := range changed {
+		if err := validatePath(name); err != nil {
+			return Result{}, err
+		}
+	}
+	workspace := false
+	for _, inventory := range []Inventory{before, after} {
+		for name := range inventory {
+			if err := validatePath(name); err != nil {
+				return Result{}, err
+			}
+			workspace = workspace || path.Base(name) == "go.work"
+		}
+	}
 	issues := make(map[string][]ComparisonIssue)
 	reader := manifestReader{read, make(map[string]*modfile.File)}
 	matches, err := matchManifestMoves(reader, before, after, changed)
@@ -61,12 +87,6 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 	}
 	result := []RequirementChange{}
 	reasons := []string{}
-	workspace := false
-	for _, inventory := range []Inventory{before, after} {
-		for name := range inventory {
-			workspace = workspace || path.Base(name) == "go.work"
-		}
-	}
 	from, moved := make(map[string]string), make(map[string]bool)
 	for _, move := range matches.moves {
 		from[move.AfterPath] = move.BeforePath

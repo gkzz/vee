@@ -4,6 +4,8 @@
 
 [Staged](../staged/README.md) supplies two file inventories, changed paths and a function that reads content by ID. The comparison pairs manifests, reports changes to `require` directives with the owning project's Go version and records diagnostics by path. It needs no Git commands, external services or update discovery code of its own.
 
+Both inventories and the changed paths use repository-relative Git paths with `/` separators. Before reading content, `Compare` rejects paths containing a NUL byte or an empty, `.` or `..` component. It preserves non-UTF-8 path bytes.
+
 | Contract | Implementation | Tests |
 | --- | --- | --- |
 | [Comparison diagnostics](../../staged-diff.md#diagnostics) | [Identify each cause per path](../../../../internal/diff/changes.go) | [Multiple diagnostics](../../../../internal/cli/diff_test.go) |
