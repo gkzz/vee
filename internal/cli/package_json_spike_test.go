@@ -56,6 +56,40 @@ devDependencies ? b  ^1.0.0 → 1.0.0 (version ordering unknown)
 	}
 }
 
+// Changed devDependencies from vercel/next.js#103427 (d026d93).
+// Filtering to numeric triples would lose the workspace addition.
+func TestPackageJSONSpikeNextLintMigration(t *testing.T) {
+	const before = `{
+  "devDependencies": {
+    "@babel/eslint-parser": "7.24.6"
+  }
+}`
+	const after = `{
+  "devDependencies": {
+    "@next/eslint-plugin-internal": "workspace:*",
+    "@typescript-eslint/eslint-plugin": "8.46.0",
+    "@typescript-eslint/parser": "8.46.0",
+    "eslint-mdx": "3.1.5",
+    "oxlint": "1.97.0",
+    "oxlint-plugin-eslint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009"
+  }
+}`
+	const want = `devDependencies - @babel/eslint-parser  7.24.6
+devDependencies + @next/eslint-plugin-internal  workspace:*
+devDependencies + @typescript-eslint/eslint-plugin  8.46.0
+devDependencies + @typescript-eslint/parser  8.46.0
+devDependencies + eslint-mdx  3.1.5
+devDependencies + oxlint  1.97.0
+devDependencies + oxlint-plugin-eslint  1.97.0
+devDependencies + oxlint-tsgolint  7.0.2009
+`
+	got, err := comparePackageJSON(before, after)
+	if err != nil || got != want {
+		t.Fatalf("got %q, %v; want %q", got, err, want)
+	}
+}
+
 func TestPackageJSONSpikeRejectsUnsupportedInput(t *testing.T) {
 	for _, bad := range []string{
 		`{`,
