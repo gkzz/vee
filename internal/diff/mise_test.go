@@ -1,0 +1,85 @@
+package diff
+
+import (
+	"strings"
+	"testing"
+)
+
+func compareMise(t *testing.T, old, next string) (Result, error) {
+	t.Helper()
+	const p = "apps/.mise.toml"
+	return Compare(Inventory{p: {old, true}}, Inventory{p: {next, true}}, []string{p}, func(id string) (string, error) { return id, nil })
+}
+
+func TestMiseDecoded(t *testing.T) {
+	r, e := compareMise(t, `tools."a.b:c/d"='go'
+tools.x=""`, `[tools]
+"a.b:c/d"="g\u006f"
+min_version=""`)
+	if e != nil || len(r.Requirements) != 2 || r.Requirements[0].Module != "min_version" || r.Requirements[0].AfterType != "tools" || r.Requirements[1].BeforeType != "tools" {
+		t.Fatal(r, e)
+	}
+}
+
+func TestMiseUnsupported(t *testing.T) {
+	for _, v := range []string{"[]", "{version='1'}", "[1,2]"} {
+		r, e := compareMise(t, "tools.z="+v+"\ntools.x='1'", "tools.a=[]\ntools.z="+v)
+		issues := r.ComparisonIssues["apps/.mise.toml"]
+		if e != nil || len(r.Requirements) != 0 || len(issues) != 2 || !strings.Contains(issues[0].Message, "tools.a") || !strings.Contains(issues[1].Message, "tools.z") {
+			t.Fatal(r, e)
+		}
+	}
+}
+
+func TestMiseFatal(t *testing.T) {
+	for _, v := range []string{"[", "tools.a=1", "tools=true", "tools.a='a'\ntools.a='b'", "\xff", "tools.a=[]\ntools.b=false"} {
+		_, e := compareMise(t, "[tools.a]", v)
+		if e == nil || !strings.Contains(e.Error(), "after") || !strings.Contains(e.Error(), "apps/.mise.toml") {
+			t.Errorf("%q: %v", v, e)
+		}
+	}
+}
+
+func TestMiseIgnoresOtherFields(t *testing.T) {
+	result, err := compareMise(t, "tools.go='company'", `min_version="2.0.0"
+tools.go="company"
+alias.go.versions.company="1.27.4"
+tasks.build.tools.go="1.20.0"
+settings.verbose=true`)
+	if err != nil || len(result.Requirements)+len(result.ComparisonIssues) != 0 {
+		t.Fatal(result, err)
+	}
+}
+
+func TestMiseMove(t *testing.T) {
+	file := Entry{"same", true}
+	r, err := Compare(Inventory{"mise.toml": file}, Inventory{".mise.toml": file}, []string{"mise.toml", ".mise.toml"}, func(string) (string, error) { return "tools.node='lts'", nil })
+	if err != nil || len(r.Requirements) != 2 || r.Requirements[0].AfterType != "" || r.Requirements[1].BeforeType != "" {
+		t.Fatal(r, err)
+	}
+}
+
+func TestMisePathBarriers(t *testing.T) {
+	const p = ".config/mise/config.toml"
+	for _, tt := range []struct{ name, code string }{{p, "nonRegularManifest"}, {".config", "manifestAbsenceUnverified"}} {
+		result, err := Compare(Inventory{tt.name: {"blocked", false}}, Inventory{p: {"after", true}}, []string{p}, func(id string) (string, error) {
+			if id != "after" {
+				t.Fatalf("unexpected read %s", id)
+			}
+			return "tools.go='1.0.0'", nil
+		})
+		issues := result.ComparisonIssues[p]
+		if err != nil || len(result.Requirements) != 0 || len(issues) != 1 || issues[0].Code != tt.code {
+			t.Fatal(result, err)
+		}
+	}
+}
+
+func TestMiseInvalidTOML(t *testing.T) {
+	for _, raw := range []string{"tools.a='1'\n[tools]\nb='2'", "[env]\nTOKEN = privateExampleValue"} {
+		result, err := compareMise(t, "", raw)
+		if err == nil || len(result.Requirements) != 0 || strings.Contains(err.Error(), "privateExampleValue") || !strings.Contains(err.Error(), "line 2") {
+			t.Errorf("unexpected result %v error %v", result, err)
+		}
+	}
+}

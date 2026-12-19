@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/gkzz/vee/internal/diff"
 )
 
 type gitReader struct {
@@ -112,7 +114,7 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 
 func isManifestPath(name string) bool {
 	base := path.Base(name)
-	return base == "go.mod" || base == "go.work" || base == "package.json"
+	return base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
 }
 
 // Keep manifests and any entries that can obscure a manifest path on the

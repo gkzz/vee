@@ -4,7 +4,7 @@
 
 Run `vee diff A...B [--json]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Text is the default. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status.
 
-The report covers Go `require` entries in `go.mod` and [npm declarations in package.json](package-json.md).
+The report covers Go `require` entries in `go.mod`, [npm declarations in package.json](package-json.md), and the approved [mise declarations](mise.md).
 
 ## Acceptance criteria
 

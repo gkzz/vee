@@ -1,0 +1,129 @@
+# mise tool declarations
+
+**Approved** in [Discussion #119](https://github.com/gkzz/vee/discussions/119).
+
+Both diff modes compare string declarations in the top-level `[tools]` table by default. Exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
+
+## How vee compares entries
+
+Match repository-relative Git paths case-sensitively. Treat each file independently. Do not apply mise discovery, precedence, inheritance or environment selection rules.
+
+| Include | Exclude |
+| --- | --- |
+| Any file named `mise.toml` or `.mise.toml`, including `apps/api/.mise.toml` | `mise.local.toml`, `mise.production.toml`, `.tool-versions` and `mise.lock` |
+| The exact path `.config/mise/config.toml` at the repository root | `apps/api/.config/mise/config.toml`, `mise/config.toml` and `.mise/config.toml` |
+
+Reject a table header that redefines a table created by a dotted key. For syntax errors, report the location without echoing input values.
+
+Parse both available sides of each changed regular file as UTF-8 TOML. A missing `[tools]` table contributes no entries. Ignore task tools, settings, alias definitions, environment variables and all other fields. A tool named `min_version` under `[tools]` remains a tool.
+
+Match by file path and decoded tool key. Keep quoted names such as `"go:example.org/tool"` intact without the delimiters. Ignore syntax changes when dotted keys or different quotes decode to the same entry. Never render templates or resolve aliases.
+
+Compare decoded strings without trimming. Skip equal values. Count a key rename or a move between files as a removal and an addition. Never pair a mise tool with a Go module or npm package.
+
+| Before | After | `changeType` | `versionChange` |
+| --- | --- | --- | --- |
+| Missing | `""` | `added` | `null` |
+| `latest` | Missing | `removed` | `null` |
+| `1.27.3` | `1.27.4` | `modified` | `upgrade` |
+| `2.10.0` | `2.9.0` | `modified` | `downgrade` |
+| `temurin-21` | `temurin-25` | `modified` | `unknown` |
+| `lts` | `22.0.0` | `modified` | `unknown` |
+
+Reuse npm’s exact `x.y.z` ordering. Compare three ASCII digit sequences numerically. Each part can be zero but cannot have leading zeros. For other distinct strings, keep both values and report `unknown`. This alone leaves the comparison complete.
+
+## Output and errors
+
+Both `vee diff --staged` and `vee diff A...B` use the [shared report contract](staged-diff.md). Sort by package file, then by tool name within each mise file. Preserve Go and npm ordering and fields.
+
+The text for [dotfiles #90](https://github.com/gkzz/dotfiles/pull/90/files) looks like this.
+
+```text
+mise.toml
+  ↑ tools:go  1.27.3 → 1.27.4
+
+1 changed requirement
+```
+
+The same comparison with `--json` produces this report.
+
+```json
+{
+  "schemaVersion": 1,
+  "complete": true,
+  "changes": [
+    {
+      "manager": "mise",
+      "packageFile": "mise.toml",
+      "depName": "go",
+      "before": { "depType": "tools", "value": "1.27.3" },
+      "after": { "depType": "tools", "value": "1.27.4" },
+      "changeType": "modified",
+      "versionChange": "upgrade"
+    }
+  ],
+  "diagnostics": []
+}
+```
+
+### Unsupported declarations
+
+Consider a changed file with an unchanged array.
+
+```diff
+ [tools]
+ go = ["1.26.0", "1.27.0"]
+-pnpm = "12.23.0"
++pnpm = "12.24.0"
+```
+
+Omit all rows for this file, including pnpm. Preserve confirmed rows from other files. Apply this rule if either side contains a tool array, an inline tool table or a nested table such as `[tools.go]`. A string becoming an array must never appear as a removal.
+
+Return 1. In text, print `Comparison incomplete` and confirmed rows without a total. Explain the limitation on stderr. In JSON, set `complete` to false and include a diagnostic like this one.
+
+```json
+{
+  "packageFile": "mise.toml",
+  "code": "unsupportedMiseDeclaration",
+  "message": "Cannot compare tools.go because its value is an array."
+}
+```
+
+Identify affected keys in deterministic order. Do not pick the first version or discard tool options.
+
+| Other cases | Expected behavior |
+| --- | --- |
+| Complete comparison | Exit 0. Keep the existing empty report when nothing changed. |
+| Nonregular file or blocked ancestor | Exit 1 with an incomplete report. Use `nonRegularManifest` or `manifestAbsenceUnverified`. |
+| Malformed TOML, duplicate keys, invalid UTF-8, non-table `tools` or a non-string scalar tool value | Exit 1 with empty stdout. Identify the file, side and cause on stderr. |
+| Git, limit, encoding or snapshot failure | Exit 1 with empty stdout and an explanation on stderr. |
+| Invalid arguments | Exit 2 with usage on stderr. |
+
+Fatal errors take precedence over incomplete results. Keep existing snapshot protections and shared staged resource limits. Never write to the repository, execute mise or tasks, fetch objects or contact the network.
+
+### Compatibility
+
+Keep JSON v1. Adding a manager by default changes counts and can change exit statuses. Document this breaking change in the implementation PR and release notes. Consumers should handle unfamiliar manager values and diagnostic codes explicitly.
+
+## Checks on real PRs
+
+We exported each file from the listed commits. The standalone Go trial used BurntSushi/toml v1.6.0. It compared both tool strings and the top-level `min_version`. The revised scope excludes that top-level key.
+
+| PR and snapshots | Observed in the trial | Expected mise rows under the approved scope |
+| --- | --- | --- |
+| [dotfiles #90](https://github.com/gkzz/dotfiles/pull/90/files) · `295afb8` → `6066f81` | `tools.go` changed from 1.27.3 to 1.27.4 | One upgrade |
+| [dotfiles #116](https://github.com/gkzz/dotfiles/pull/116/files) · `d8504a4` → `0e6c675` | `tools.pnpm` changed from 12.23.0 to 12.24.0 | One upgrade |
+| [vee #9](https://github.com/gkzz/vee/pull/9/files) · `4e1e232` → `29ade84` | `.config/mise/config.toml` added `tools.go` at 1.26.0 | One addition |
+| [vee #25](https://github.com/gkzz/vee/pull/25/files) · `0017da6` → `e2d35d4` | `min_version` changed from 2026.11.12 to 2026.11.14 | None |
+| [dotfiles #104](https://github.com/gkzz/dotfiles/pull/104/files) · `79466bb` → `dcdbff6` | Identical `mise.toml` files | None |
+
+The trial did not test file discovery, Git snapshot selection, ordering, incomplete reports or CLI output. These examples do not cover `.mise.toml`.
+
+## Acceptance criteria
+
+- Replay the five cases with local fixtures in both modes and formats. Check the expected rows, diagnostics, exit status and both output streams.
+- Test nested and hidden filenames, case sensitivity, the root-only exception, renames, file moves and excluded paths. Ignore malformed files outside the changed inputs.
+- Cover missing and empty strings, quoted keys, escapes that decode to the same string, very long numeric components, leading zeros, aliases, vendor strings and surrounding whitespace.
+- Check that edits to alias definitions, tasks, settings or top-level `min_version` alone produce a complete empty report for supported files.
+- Test arrays and tables on either side, including unchanged unsupported entries. Preserve unaffected Go, npm and mise rows. Test fatal input alongside unsupported declarations.
+- Compare identical snapshots through both modes. Verify staged isolation, shared limits, revalidation, merge-base selection and offline operation.

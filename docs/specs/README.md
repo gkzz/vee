@@ -7,7 +7,7 @@ These specifications describe the local dependency comparison contract. For the 
 | Behavior | Specification |
 | --- | --- |
 | Git snapshot capture, revalidation and manifest correspondence | [Git snapshot](git-snapshot.md) |
-| Go and npm declaration matching, text and JSON v1 reports, diagnostics and exit status | [Shared diff contract](staged-diff.md) and [package.json](package-json.md) |
+| Go, npm and mise declaration matching, text and JSON v1 reports, diagnostics and exit status | [Shared diff contract](staged-diff.md), [package.json](package-json.md) and [mise](mise.md) |
 | Staged dependency comparison | [Shared diff contract](staged-diff.md) |
 | Comparison between committed revisions | [Revision diff](revision-diff.md) |
 
@@ -16,3 +16,5 @@ The implementation entry points are [CLI](../../internal/cli), [Git snapshot han
 ## Specification lifecycle
 
 Discuss proposals and acceptance criteria in [GitHub Discussions](https://github.com/gkzz/vee/discussions). Move agreed specifications to this directory with **Approved** status and a link to the originating Discussion. Keep proposed ADRs in Discussions. Record accepted decisions in `docs/adr/`. Follow the [TDD workflow](../tdd.md) when behavior changes.
+
+The approved mise comparison scope is recorded in [ADR 0013](../adr/0013-mise.md).
