@@ -75,12 +75,24 @@ func TestMiseStagedAndRevision(t *testing.T) {
 				if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 					t.Fatal(err)
 				}
-				if !report.Complete || len(report.Changes) != 5 || len(report.Diagnostics) != 0 {
+				want := []struct{ file, tool, before, after string }{
+					{".config/mise/config.toml", "go", "1.26.0", "1.26.1"},
+					{"apps/api/.mise.toml", "python", "3.12.0", "3.13.0"},
+					{"apps/api/mise.toml", "node", "22.0.0", "22.1.0"},
+					{"mise.toml", "go", "1.27.3", "1.27.4"},
+					{"mise.toml", "pnpm", "12.23.0", "12.24.0"},
+				}
+				if !report.Complete || len(report.Changes) != len(want) || len(report.Diagnostics) != 0 {
 					t.Fatalf("unexpected report: %s", out.String())
 				}
-				for _, row := range report.Changes {
-					if row.Manager != "mise" || row.After == nil || row.After.DepType != "tools" {
-						t.Errorf("unexpected mise row: %+v", row)
+				for i, expected := range want {
+					row := report.Changes[i]
+					if row.Manager != "mise" || row.PackageFile != expected.file || row.DepName != expected.tool ||
+						row.Before == nil || *row.Before != (declaration{"tools", expected.before}) ||
+						row.After == nil || *row.After != (declaration{"tools", expected.after}) ||
+						row.ChangeType != "modified" || row.VersionChange == nil || *row.VersionChange != "upgrade" {
+						got, _ := json.Marshal(row)
+						t.Errorf("changes[%d]: got %s, want mise tools upgrade %+v", i, got, expected)
 					}
 				}
 			})
