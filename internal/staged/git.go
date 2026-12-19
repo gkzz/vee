@@ -14,17 +14,19 @@ import (
 )
 
 type gitReader struct {
-	ctx   context.Context
-	dir   string
-	index string
+	ctx    context.Context
+	dir    string
+	index  string
+	budget *readBudget
+	phase  string
 }
 
-func newGitReader(ctx context.Context) (gitReader, error) {
+func newGitReader(ctx context.Context, budget *readBudget) (gitReader, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return gitReader{}, err
 	}
-	g := gitReader{ctx: ctx, dir: dir}
+	g := gitReader{ctx: ctx, dir: dir, budget: budget, phase: "discovery"}
 	root, err := g.read("rev-parse", "--show-toplevel")
 	if err != nil {
 		return gitReader{}, err
@@ -39,7 +41,18 @@ func newGitReader(ctx context.Context) (gitReader, error) {
 
 func (g gitReader) read(args ...string) (string, error) {
 	options := []string{"--no-pager", "--no-replace-objects", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}
-	cmd := exec.CommandContext(g.ctx, "git", append(options, args...)...)
+	ctx := g.ctx
+	var cancel context.CancelCauseFunc
+	if g.budget != nil {
+		if err := g.check("git " + args[0]); err != nil {
+			return "", err
+		}
+		timed, stop := context.WithDeadline(ctx, g.budget.deadline)
+		defer stop()
+		ctx, cancel = context.WithCancelCause(timed)
+		defer cancel(nil)
+	}
+	cmd := exec.CommandContext(ctx, "git", append(options, args...)...)
 	cmd.Dir = g.dir
 	cmd.Env = append(cmd.Environ(), "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_TRACE=0", "GIT_TRACE_PACKET=0", "GIT_TRACE_PACK_ACCESS=0", "GIT_TRACE_PERFORMANCE=0", "GIT_TRACE_SETUP=0", "GIT_TRACE_SHALLOW=0", "GIT_TRACE_REFS=0", "GIT_TRACE2=0", "GIT_TRACE2_EVENT=0", "GIT_TRACE2_PERF=0")
 	if g.index != "" {
@@ -47,6 +60,9 @@ func (g gitReader) read(args ...string) (string, error) {
 	}
 	// vee uses a top-level pathspec independently of the caller's settings.
 	cmd.Env = append(cmd.Env, "GIT_LITERAL_PATHSPECS=0", "GIT_GLOB_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
+	if g.budget != nil {
+		return g.runBounded(ctx, cancel, cmd, args[0])
+	}
 	output, err := cmd.Output()
 	if err != nil {
 		var failure *exec.ExitError
@@ -120,13 +136,22 @@ func (g gitReader) capture() (gitSnapshot, error) {
 	var snapshot gitSnapshot
 	head, err := g.read("rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
+		var status *exec.ExitError
+		if !errors.As(err, &status) {
+			return snapshot, err
+		}
 		ref, refErr := g.read("symbolic-ref", "-q", "HEAD")
 		if refErr != nil {
+			if !errors.As(refErr, &status) {
+				return snapshot, refErr
+			}
 			return snapshot, err
 		}
 		_, lookupErr := g.read("show-ref", "--exists", strings.TrimSpace(ref))
-		var status *exec.ExitError
-		if !errors.As(lookupErr, &status) || status.ExitCode() != 2 {
+		if lookupErr != nil && !errors.As(lookupErr, &status) {
+			return snapshot, lookupErr
+		}
+		if lookupErr == nil || status.ExitCode() != 2 {
 			return snapshot, err
 		}
 	} else {

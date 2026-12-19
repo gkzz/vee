@@ -12,6 +12,20 @@ Disable lazy Git fetches, optional index locks, hooks, replacement objects and i
 
 A changed snapshot reports `snapshot_changed_during_review` and exits 1. A failed or inconsistent second capture reports `snapshot_revalidation_failed` and exits 1. Findings refer to the initial snapshot. Changes reverted before revalidation or made afterward may not be detected.
 
+## Staged resource limits
+
+**Approved** in [Discussion #112](https://github.com/gkzz/vee/discussions/112) for `vee diff --staged` only.
+
+Repository discovery, capture, comparison and final revalidation share a 10-second deadline. An earlier caller deadline wins. Check cancellation between operations and before releasing the report. The deadline cannot interrupt CPU-bound parsing or a blocked terminal write.
+
+| Input | Inclusive limit |
+| --- | --- |
+| Git stdout | 64 MiB across all commands, including both captures and fallback attempts |
+| Manifest blobs | 1 MiB per read and 8 MiB combined, including move detection. These bytes also count toward Git stdout. |
+| Git stderr | 64 KiB per command |
+
+On the first excess byte, cancel the command and discard its output. Bound the wait for inherited pipes and reap Git. Timeout, cancellation and overflow must bypass unborn-HEAD recovery. Leave stdout empty in both formats, exit 1 and identify the phase, operation and applicable limit on stderr. Keep `snapshot_revalidation_failed` for revalidation failures. Never compare truncated input.
+
 ## Manifest correspondence
 
 Pair unchanged paths first when their module declarations agree. Pair an unmatched old and new path by exact module declaration only when that declaration occurs once in each snapshot and both paths are unmatched. This handles moves with or without dependency edits. Git rename heuristics and cross-module-path identity are outside scope.

@@ -1,0 +1,137 @@
+package staged
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func fakeGit(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+}
+
+func TestDiscoveryStderrLimit(t *testing.T) {
+	fakeGit(t, "dd if=/dev/zero bs=65537 count=1 >&2 2>/dev/null; echo /")
+	_, err := ReadChanges(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "stderr") {
+		t.Fatalf("expected stderr overflow during discovery, got %v", err)
+	}
+}
+
+func TestByteLimits(t *testing.T) {
+	for _, resource := range []string{"stdout", "stderr", "manifest blob", "combined manifest"} {
+		t.Run(resource, func(t *testing.T) {
+			fakeGit(t, `printf '%s' "$DATA"; printf '%s' "$DIAG" >&2`)
+			for _, n := range []int{3, 4, 5} {
+				b := stagedBudget()
+				switch resource {
+				case "stdout":
+					b.stdout = 6
+				case "stderr":
+					b.stderr = 4
+				case "manifest blob":
+					b.blob = 4
+				case "combined manifest":
+					b.manifests = 6
+				}
+				g := gitReader{ctx: t.Context(), budget: b, phase: "comparison"}
+				t.Setenv("DATA", "ab")
+				t.Setenv("DIAG", "ab")
+				if _, err := g.readBlob("first"); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("DATA", strings.Repeat("x", n))
+				t.Setenv("DIAG", strings.Repeat("y", n))
+				got, err := g.readBlob("second")
+				if n <= 4 {
+					if err != nil || got != os.Getenv("DATA") {
+						t.Fatalf("size %d: %q %v", n, got, err)
+					}
+				} else if got != "" || err == nil || !strings.Contains(err.Error(), resource) {
+					t.Fatalf("expected %s overflow, got %q %v", resource, got, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRevalidationSharesBudget(t *testing.T) {
+	fakeGit(t, `case "$7" in
+ rev-parse) printf a ;;
+ ls-files) printf '100644 abc 0\tgo.mod\000' ;;
+ esac`)
+	b := stagedBudget()
+	g := gitReader{ctx: t.Context(), budget: b, phase: "capture"}
+	snap, err := g.capture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A complete-looking index record followed by one excess byte must fail.
+	b.stdout = 2 * b.usedOutput
+	fakeGit(t, `case "$7" in
+ rev-parse) printf a ;;
+ ls-files) printf '100644 abc 0\tgo.mod\000x' ;;
+ esac`)
+	issue := (Changes{reader: g, snapshot: snap}).RevalidationIssue()
+	for _, part := range []string{"snapshot_revalidation_failed", "ls-files", "stdout"} {
+		if !strings.Contains(issue, part) {
+			t.Fatal(issue)
+		}
+	}
+}
+
+func TestResourceFailureSkipsFallback(t *testing.T) {
+	t.Chdir(t.TempDir())
+	fakeGit(t, `echo "$7" >>calls; printf ab; exit 1`)
+	b := stagedBudget()
+	b.stdout = 1
+	g := gitReader{ctx: t.Context(), budget: b, phase: "capture"}
+	_, err := g.capture()
+	calls, _ := os.ReadFile("calls")
+	if err == nil || !strings.Contains(err.Error(), "stdout") || string(calls) != "rev-parse\n" {
+		t.Fatalf("%v calls %q", err, calls)
+	}
+}
+
+func TestStoppedGit(t *testing.T) {
+	for _, mode := range []string{"timeout", "caller deadline", "cancel", "held pipe"} {
+		t.Run(mode, func(t *testing.T) {
+			b := stagedBudget()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			fakeGit(t, "exec sleep 4")
+			want := context.DeadlineExceeded
+			switch mode {
+			case "timeout":
+				b.deadline = time.Now().Add(100 * time.Millisecond)
+			case "caller deadline":
+				var stop context.CancelFunc
+				ctx, stop = context.WithTimeout(ctx, 100*time.Millisecond)
+				defer stop()
+			case "cancel":
+				timer := time.AfterFunc(100*time.Millisecond, cancel)
+				defer timer.Stop()
+				want = context.Canceled
+			case "held pipe":
+				fakeGit(t, "sleep 2 &\nexit 0")
+				want = exec.ErrWaitDelay
+			}
+			start := time.Now()
+			g := gitReader{ctx: ctx, budget: b, phase: "capture"}
+			_, err := g.read("ls-files")
+			if !errors.Is(err, want) || time.Since(start) > 1500*time.Millisecond {
+				t.Fatalf("%s after %s: %v", mode, time.Since(start), err)
+			}
+		})
+	}
+}
