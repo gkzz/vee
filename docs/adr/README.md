@@ -8,6 +8,7 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | --- | --- | --- | --- |
 | [0009](0009-package-boundaries.md) | Keep local comparison independent from update discovery and service adapters. | [Current comparison packages](../specs/internal/README.md). Discovery and adapter details are historical. | [#98](https://github.com/gkzz/vee/discussions/98) |
 | [0010](0010-deterministic-dependency-diffs.md) | Focus vee on deterministic dependency diffs. | [Comparison contracts](../specs/README.md) | [#107](https://github.com/gkzz/vee/discussions/107) |
+| [0011](0011-package-json.md) | Extend ADR 0010 to npm declarations. | [package.json contract](../specs/package-json.md) | [#117](https://github.com/gkzz/vee/discussions/117) |
 
 ## Superseded decisions
 

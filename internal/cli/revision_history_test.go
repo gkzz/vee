@@ -127,7 +127,7 @@ func TestDiffRevisionShallowRoots(t *testing.T) {
 				revisionFailure(t, "primary...origin/feature", "shallow history")
 				return
 			}
-			checkRevisionDiff(t, []string{"diff", "primary...origin/feature"}, 0, "No Go requirement changes.\n", "")
+			checkRevisionDiff(t, []string{"diff", "primary...origin/feature"}, 0, "No dependency changes.\n", "")
 		})
 	}
 }

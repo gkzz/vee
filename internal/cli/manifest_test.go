@@ -98,12 +98,12 @@ func TestMoveCorrespondence(t *testing.T) {
 				}
 				return
 			}
-			checkDiff(t, 0, "No Go requirement changes.\n")
+			checkDiff(t, 0, "No dependency changes.\n")
 			if scenario == "intent to add" {
 				writeFile(t, "old", []byte("unstaged file\n"))
 				testGit(t, "add", "-N", "--", "old")
 				stageFiles(t, map[string]string{"unrelated.txt": "unrelated"})
-				checkDiff(t, 0, "No Go requirement changes.\n")
+				checkDiff(t, 0, "No dependency changes.\n")
 			}
 		})
 	}

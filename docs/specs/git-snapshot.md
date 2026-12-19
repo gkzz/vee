@@ -6,7 +6,7 @@ The staged comparison reads Git objects and the selected index. The revision com
 
 Compare HEAD with the selected Git index. A relative `GIT_INDEX_FILE` is anchored at the worktree root, including when invoked from a subdirectory. An absolute path is used as supplied. Ignore unstaged edits. Intent-to-add entries do not establish staged content. Do not inspect `go.sum` or `go.work.sum` as manifests.
 
-Capture changed and unchanged `go.mod` and `go.work` paths and index or tree entries at ancestor paths that could obscure a manifest. Read regular manifest contents by Git object ID. Keep symlinks and gitlinks visible as non-regular entries and do not follow them. Unrelated staged paths are outside the snapshot.
+Capture changed and unchanged `go.mod`, `go.work` and [`package.json`](package-json.md) paths and index or tree entries at ancestor paths that could obscure a manifest. Read regular manifest contents by Git object ID. Keep symlinks and gitlinks visible as non-regular entries and do not follow them. Unrelated staged paths are outside the snapshot.
 
 Disable lazy Git fetches, optional index locks, hooks, replacement objects and inherited tracing for Git commands. Capture HEAD and relevant index entries before analysis, then capture them again before producing output. Revalidation covers manifest additions, deletions, mode changes and intent-to-add transitions. Unstaged edits do not affect it.
 
@@ -27,6 +27,8 @@ Repository discovery, capture, comparison and final revalidation share a 10-seco
 On the first excess byte, cancel the command and discard its output. Bound the wait for inherited pipes and reap Git. On Linux and macOS, stop helpers in Git’s process group on cancellation, overflow or a pipe timeout. Timeout, cancellation and overflow must bypass unborn-HEAD recovery. Leave stdout empty in both formats, exit 1 and identify the phase, operation and applicable limit on stderr. Keep `snapshot_revalidation_failed` for revalidation failures. Never compare truncated input.
 
 ## Manifest correspondence
+
+For [package.json](package-json.md), match by path and section. A file move removes the old entries and adds the new ones. The following module identity rules apply only to Go.
 
 Pair unchanged paths first when their module declarations agree. Pair an unmatched old and new path by exact module declaration only when that declaration occurs once in each snapshot and both paths are unmatched. This handles moves with or without dependency edits. Git rename heuristics and cross-module-path identity are outside scope.
 

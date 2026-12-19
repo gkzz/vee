@@ -23,7 +23,7 @@ func TestDiffJSONRejectsInvalidUTF8DependencyValues(t *testing.T) {
 		{
 			name:       "version",
 			mod:        "module example.org/project\nrequire example.org/lib \"v1.0." + string([]byte{0xff}) + "\"\n",
-			diagnostic: "Cannot compare staged requirements",
+			diagnostic: "Cannot compare staged dependency declarations",
 		},
 	}
 	for _, test := range tests {

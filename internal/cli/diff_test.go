@@ -33,7 +33,7 @@ func TestDiffSelectedIndex(t *testing.T) {
 	index := filepath.Join(repo, "alternate")
 	t.Setenv("GIT_INDEX_FILE", index)
 	testGit(t, "read-tree", "HEAD")
-	checkDiff(t, 0, "No Go requirement changes.\n")
+	checkDiff(t, 0, "No dependency changes.\n")
 	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[],"diagnostics":[]}`)
 	writeFile(t, "go.mod", []byte("module example.org/project\nrequire example.org/lib v1.0.1\n"))
 	testGit(t, "add", "go.mod")
@@ -171,7 +171,7 @@ func TestDiffMoves(t *testing.T) {
 		}
 	}
 	testGit(t, "mv", "go.mod", "new/go.mod")
-	checkDiff(t, 0, "No Go requirement changes.\n")
+	checkDiff(t, 0, "No dependency changes.\n")
 	writeFile(t, "new/go.mod", []byte("module example.org/project\nrequire example.org/lib v1.1.0\n"))
 	testGit(t, "add", "new/go.mod")
 	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[
@@ -231,9 +231,14 @@ func TestDiffFailures(t *testing.T) {
 }
 
 func TestDiffRevalidation(t *testing.T) {
-	for _, action := range []string{"change", "fail", "head-json", "fail-json", "change-json"} {
+	for _, action := range []string{"change", "fail", "head-json", "fail-json", "change-json", "npm-json"} {
 		t.Run(action, func(t *testing.T) {
 			repo := testRepository(t)
+			if action == "npm-json" {
+				testGit(t, "read-tree", "HEAD")
+				writeFile(t, "package.json", []byte(`{"dependencies":{"pkg":"1.0.0"}}`))
+				testGit(t, "add", "package.json")
+			}
 			realGit, err := exec.LookPath("git")
 			if err != nil {
 				t.Fatal(err)
@@ -302,7 +307,7 @@ func TestDiffManifestAdditionAndRemoval(t *testing.T) {
 	name := dir + "/go.mod"
 	writeFile(t, name, []byte("module example.org/project\nrequire example.org/lib v1.0.0\n"))
 	testGit(t, "add", "-N", name)
-	checkDiff(t, 0, "No Go requirement changes.\n")
+	checkDiff(t, 0, "No dependency changes.\n")
 	testGit(t, "add", name)
 	const heading = `"nested\npath/go.mod"` + "\n"
 	checkDiff(t, 0, heading+"  + example.org/lib  v1.0.0\n\n1 changed requirement\n")
@@ -364,7 +369,7 @@ func TestDiffJSONFailures(t *testing.T) {
 		testRepository(t)
 		writeFile(t, "go.mod", []byte("invalid manifest\n"))
 		testGit(t, "add", "go.mod")
-		checkFailure(t, "Cannot compare staged requirements")
+		checkFailure(t, "Cannot compare staged dependency declarations")
 	})
 	for _, kind := range []string{"change", "diagnostic"} {
 		t.Run(kind, func(t *testing.T) {

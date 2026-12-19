@@ -20,6 +20,7 @@ type diffReport struct {
 type diffChange struct {
 	Ecosystem string   `json:"ecosystem"`
 	Manifest  string   `json:"manifest"`
+	Section   string   `json:"section,omitempty"`
 	Name      string   `json:"name"`
 	Before    *string  `json:"before"`
 	After     *string  `json:"after"`
@@ -32,8 +33,8 @@ type diffDiagnostic struct {
 	Message  string `json:"message"`
 }
 
-func diffVersion(v string) *string {
-	if v == "" {
+func diffVersion(v string, missing bool) *string {
+	if missing {
 		return nil
 	}
 	return &v
@@ -60,8 +61,10 @@ func formatDiffJSON(changes staged.Changes) (string, error) {
 			return "", fmt.Errorf("invalid UTF-8 in dependency version in %q", row.Path)
 		}
 		report.Changes = append(report.Changes, diffChange{
-			Ecosystem: "go", Manifest: row.Path, Name: row.Module,
-			Before: diffVersion(row.Before), After: diffVersion(row.After), Kind: classifyDiff(row.Before, row.After),
+			Ecosystem: row.Ecosystem(), Section: row.Section, Manifest: row.Path, Name: row.Module,
+			Before: diffVersion(row.Before, row.BeforeMissing),
+			After:  diffVersion(row.After, row.AfterMissing),
+			Kind:   classifyDiff(row),
 		})
 	}
 	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {

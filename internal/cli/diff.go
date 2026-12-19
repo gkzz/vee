@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,7 +50,7 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		changes, err = staged.ReadRevisionChanges(ctx, a, b)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "Cannot compare %s requirements: %s\n", source, diffText(err.Error()))
+		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, diffText(err.Error()))
 		return 1
 	}
 	var report string
@@ -93,7 +94,7 @@ func diffText(value string) string {
 func diffRows(changes staged.Changes) []diff.RequirementChange {
 	rows := slices.Clone(changes.Requirements)
 	slices.SortFunc(rows, func(a, b diff.RequirementChange) int {
-		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Module, b.Module))
+		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Section, b.Section), cmp.Compare(a.Module, b.Module))
 	})
 	return rows
 }
@@ -114,15 +115,19 @@ func formatDiff(changes staged.Changes) string {
 			path = row.Path
 			fmt.Fprintln(&out, diffText(path))
 		}
-		marker, versions := diffVersions(row.Before, row.After)
-		fmt.Fprintf(&out, "  %s %s  %s\n", marker, diffText(row.Module), versions)
+		marker, versions := diffVersions(row)
+		name := diffText(row.Module)
+		if row.Section != "" {
+			name = row.Section + ":" + name
+		}
+		fmt.Fprintf(&out, "  %s %s  %s\n", marker, name, versions)
 	}
 	if incomplete {
 		return out.String()
 	}
 	switch len(rows) {
 	case 0:
-		return "No Go requirement changes.\n"
+		return "No dependency changes.\n"
 	case 1:
 		out.WriteString("\n1 changed requirement\n")
 	default:
@@ -142,13 +147,23 @@ const (
 	diffUnknown   diffKind = "unknown"
 )
 
-func classifyDiff(before, after string) diffKind {
-	switch {
-	case before == "":
+var npmTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+func classifyDiff(row diff.RequirementChange) diffKind {
+	if row.BeforeMissing {
 		return diffAdded
-	case after == "":
+	}
+	if row.AfterMissing {
 		return diffRemoved
-	case !semver.IsValid(before) || !semver.IsValid(after):
+	}
+	before, after := row.Before, row.After
+	if row.Ecosystem() == "npm" {
+		if !npmTriple.MatchString(before) || !npmTriple.MatchString(after) {
+			return diffUnknown
+		}
+		before, after = "v"+before, "v"+after
+	}
+	if !semver.IsValid(before) || !semver.IsValid(after) {
 		return diffUnknown
 	}
 	switch semver.Compare(before, after) {
@@ -161,15 +176,22 @@ func classifyDiff(before, after string) diffKind {
 	}
 }
 
-func diffVersions(before, after string) (string, string) {
-	kind := classifyDiff(before, after)
+func versionText(value string) string {
+	if value == "" || strings.ContainsAny(value, `"→`) || strings.TrimSpace(value) != value {
+		return strconv.Quote(value)
+	}
+	return diffText(value)
+}
+
+func diffVersions(row diff.RequirementChange) (string, string) {
+	kind := classifyDiff(row)
 	switch kind {
 	case diffAdded:
-		return "+", diffText(after)
+		return "+", versionText(row.After)
 	case diffRemoved:
-		return "-", diffText(before)
+		return "-", versionText(row.Before)
 	}
-	pair := diffText(before) + " → " + diffText(after)
+	pair := versionText(row.Before) + " → " + versionText(row.After)
 	switch kind {
 	case diffUpgrade:
 		return "↑", pair

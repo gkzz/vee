@@ -1,9 +1,10 @@
-// Package diff compares Go declarations in local file inventories.
+// Package diff compares dependency declarations in local file inventories.
 //
 // See docs/specs/internal/diff/README.md for the package specification.
 package diff
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"path"
@@ -22,9 +23,20 @@ type Entry struct {
 
 type Inventory map[string]Entry
 
+// Section is empty for Go. In npm an empty string is a present value,
+// so absence must be tracked separately for each side.
 type RequirementChange struct {
-	Path, Module  string
-	Before, After string
+	Path, Section, Module       string
+	BeforeMissing, AfterMissing bool
+	Before, After               string
+}
+
+// Ecosystem identifies the declaration format. Only npm entries have a section.
+func (r RequirementChange) Ecosystem() string {
+	if r.Section != "" {
+		return "npm"
+	}
+	return "go"
 }
 
 // ComparisonIssue pairs a stable diagnostic code with its display text.
@@ -74,7 +86,7 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 	}
 	result := []RequirementChange{}
 	for _, name := range changed {
-		if path.Base(name) != "go.mod" || matches.moved[name] {
+		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json") || matches.moved[name] {
 			continue
 		}
 		oldPath := name
@@ -111,13 +123,19 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 		}
 		keys := maps.Clone(beforeManifest.versions)
 		maps.Copy(keys, afterManifest.versions)
-		for _, key := range slices.Sorted(maps.Keys(keys)) {
-			old, next := beforeManifest.versions[key], afterManifest.versions[key]
-			if old == next {
+		ordered := slices.SortedFunc(maps.Keys(keys), func(a, b dependency) int {
+			return cmp.Or(cmp.Compare(a.section, b.section), cmp.Compare(a.name, b.name))
+		})
+		for _, key := range ordered {
+			old, had := beforeManifest.versions[key]
+			next, has := afterManifest.versions[key]
+			if had == has && old == next {
 				continue
 			}
 			result = append(result, RequirementChange{
-				Path: name, Module: key, Before: old, After: next,
+				Path: name, Section: key.section, Module: key.name,
+				Before: old, After: next,
+				BeforeMissing: !had, AfterMissing: !has,
 			})
 		}
 	}
@@ -127,15 +145,17 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 	}, nil
 }
 
+type dependency struct{ section, name string }
+
 type manifestDeclarations struct {
 	owner      string
-	versions   map[string]string
+	versions   map[dependency]string
 	nonRegular bool
 	obscured   bool
 }
 
 func readManifest(reader manifestReader, inventory Inventory, name string) (manifestDeclarations, error) {
-	result := manifestDeclarations{versions: make(map[string]string)}
+	result := manifestDeclarations{versions: make(map[dependency]string)}
 	value, exists := inventory[name]
 	if !exists {
 		result.obscured = obscuringPath(inventory, name) != ""
@@ -146,16 +166,26 @@ func readManifest(reader manifestReader, inventory Inventory, name string) (mani
 		return result, nil
 	}
 
+	if path.Base(name) == "package.json" {
+		raw, err := reader.read(value.ID)
+		if err != nil {
+			return result, err
+		}
+		if err := packageDeclarations(raw, result.versions); err != nil {
+			return result, fmt.Errorf("invalid package.json at %q: %w", name, err)
+		}
+		return result, nil
+	}
 	manifest, err := reader.parse(value, name)
 	if err != nil {
 		return result, err
 	}
 	result.owner = manifest.Module.Mod.Path
 	for _, req := range manifest.Require {
-		if _, duplicate := result.versions[req.Mod.Path]; duplicate {
+		if _, duplicate := result.versions[dependency{name: req.Mod.Path}]; duplicate {
 			return result, fmt.Errorf("duplicate requirement in %q: %s", name, req.Mod.Path)
 		}
-		result.versions[req.Mod.Path] = req.Mod.Version
+		result.versions[dependency{name: req.Mod.Path}] = req.Mod.Version
 	}
 	return result, nil
 }
