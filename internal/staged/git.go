@@ -112,7 +112,7 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 
 func isManifestPath(name string) bool {
 	base := path.Base(name)
-	return base == "go.mod" || base == "go.work"
+	return base == "go.mod" || base == "go.work" || base == "package.json"
 }
 
 // Keep manifests and any entries that can obscure a manifest path on the

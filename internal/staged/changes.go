@@ -1,4 +1,4 @@
-// Package staged reads Go requirement changes from staged or committed snapshots.
+// Package staged reads dependency changes from staged or committed snapshots.
 //
 // See docs/specs/internal/staged/README.md for the package specification.
 package staged

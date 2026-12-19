@@ -1,9 +1,10 @@
 # Diff package
 
-`diff` matches captured `go.mod` manifests and compares their Go `require` declarations. It uses local input supplied by [`staged`](../staged/README.md) and does not call Git or external services.
+`diff` matches captured manifests and compares Go and npm declarations. It uses local input supplied by [`staged`](../staged/README.md) and does not call Git or external services.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
 | [Requirement comparison](../../staged-diff.md#acceptance-criteria) | [Changes](../../../../internal/diff/changes.go) | [Change cases](../../../../internal/diff/changes_test.go) |
 | [Manifest correspondence and diagnostics](../../git-snapshot.md#manifest-correspondence) | [Manifest matching](../../../../internal/diff/manifests.go) | [Manifest cases](../../../../internal/diff/manifests_test.go), [CLI move tests](../../../../internal/cli/manifest_test.go), [diagnostics](../../../../internal/cli/manifest_diagnostics_test.go) |
 | [Committed revision comparison](../../revision-diff.md) | [Shared comparison](../../../../internal/diff/changes.go) | [Garage UI fixture](../../../../internal/cli/garage_ui_test.go) |
+| [npm declarations](../../package-json.md) | [Implementation](../../../../internal/diff/package_json.go) | [CLI integration](../../../../internal/cli/package_json_test.go) |

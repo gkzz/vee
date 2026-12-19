@@ -4,6 +4,8 @@
 
 Run `vee diff A...B [--format text|json]` to compare Go `require` declarations in the unique best common ancestor of A and B with those in B. The default format is text.
 
+Also compare [package.json declarations](package-json.md) between the same commits.
+
 ## Acceptance criteria
 
 - Accept HEAD, local branches, locally stored remote-tracking branches and full commit IDs. Exclude tags, short IDs and revision expressions. Require both endpoints. Invalid syntax, extra operands and combining a range with `--staged` print usage on stderr and return 2.

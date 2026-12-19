@@ -1,5 +1,7 @@
 # Roadmap
 
-vee focuses on deterministic dependency diffs under [ADR 0010](adr/0010-deterministic-dependency-diffs.md).
+vee focuses on local, deterministic dependency comparisons. It supports Go requirements and, under [ADR 0011](adr/0011-package-json.md), npm declarations in `package.json`.
 
-Potential improvements should be discussed and tracked separately. See [non-goals](non-goals.md) for the current exclusions and [the specifications](specs/README.md) for the comparison contract.
+The package.json behavior is defined by the [approved specification](specs/package-json.md). [Issue #114](https://github.com/gkzz/vee/issues/114) tracks repeatable dogfooding against real dependency updates and review clarity before release preparation proceeds.
+
+Discuss proposed changes first. See [non-goals](non-goals.md) for current exclusions and the [specification index](specs/README.md) for supported behavior.

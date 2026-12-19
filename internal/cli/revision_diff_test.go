@@ -41,7 +41,7 @@ func TestDiffRevisionsEmptyAndPartialReport(t *testing.T) {
 	writeRevisionManifest(t, "example.org/lib", "v1.0.0")
 	commitRevision(t, "base")
 	sha := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
-	checkRevisionDiff(t, []string{"diff", sha + "...HEAD"}, 0, "No Go requirement changes.\n", "")
+	checkRevisionDiff(t, []string{"diff", sha + "...HEAD"}, 0, "No dependency changes.\n", "")
 
 	if err := os.Mkdir("nested", 0700); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ for arg do
     fi
 done
 `)
-	checkRevisionDiff(t, []string{"diff", "HEAD...HEAD"}, 0, "No Go requirement changes.\n", "")
+	checkRevisionDiff(t, []string{"diff", "HEAD...HEAD"}, 0, "No dependency changes.\n", "")
 	if got := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD"))); got != child {
 		t.Fatalf("wrapper did not advance HEAD: got %s, want %s", got, child)
 	}

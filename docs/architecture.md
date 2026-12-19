@@ -1,6 +1,6 @@
 # Architecture
 
-vee compares Go dependency declarations in locally available Git snapshots. The staged mode compares HEAD with the selected index. The revision mode compares a merge base with a target commit. Both modes feed captured `go.mod` contents to the same declaration comparator.
+vee compares Go and npm dependency declarations in locally available Git snapshots. The staged mode compares HEAD with the selected index. The revision mode compares a merge base with a target commit. Both modes feed captured `go.mod` and `package.json` contents to the same declaration comparator.
 
 ## Package boundaries
 
@@ -13,4 +13,4 @@ The comparison reads Git object IDs, does not fetch missing objects and does not
 
 ## Limits
 
-vee compares declarations recorded in `go.mod`. It does not resolve dependency graphs, assess vulnerabilities, judge compatibility or decide whether a change should be committed. CI callers provide the commits and Git history needed for comparison. See [ADR 0010](adr/0010-deterministic-dependency-diffs.md).
+vee compares declarations recorded in `go.mod` and [`package.json`](specs/package-json.md). It does not resolve dependency graphs, assess vulnerabilities, judge compatibility or decide whether a change should be committed. CI callers provide the commits and Git history needed for comparison. See [ADR 0011](adr/0011-package-json.md).

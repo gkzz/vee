@@ -6,3 +6,4 @@
 | --- | --- | --- |
 | [Staged comparison](../../staged-diff.md) | [Diff output](../../../../internal/cli/diff.go), [JSON report](../../../../internal/cli/diff_json.go) | [CLI tests](../../../../internal/cli/diff_test.go), [JSON tests](../../../../internal/cli/diff_json_test.go) |
 | [Revision comparison](../../revision-diff.md) | [Diff command](../../../../internal/cli/diff.go) | [Revision comparison](../../../../internal/cli/revision_diff_test.go), [history cases](../../../../internal/cli/revision_history_test.go) |
+| [npm declarations](../../package-json.md) | [Implementation](../../../../internal/cli/diff_json.go) | [CLI integration](../../../../internal/cli/package_json_test.go) |

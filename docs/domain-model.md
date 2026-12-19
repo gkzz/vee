@@ -1,10 +1,12 @@
 # Domain model
 
-vee compares dependency declarations in Go manifests captured from Git snapshots.
+vee compares dependency declarations from Git snapshots.
 
-- A **snapshot** is either HEAD and the selected index, or a resolved merge base and target commit.
-- A **manifest** is a regular `go.mod` file at a repository-relative path.
-- A **requirement change** identifies a module and its before and after version strings. An absent version indicates an addition or removal.
-- A **diagnostic** identifies a condition that prevents a complete comparison, such as ambiguous manifest correspondence.
+- A **snapshot** is HEAD and the selected index, or a merge base and target commit.
+- A **manifest** is a regular `go.mod` or `package.json` file at a repository-relative path.
+- A **requirement change** or **dependency change** records the declaration before and after comparison. A missing value means an addition or removal.
+- A **diagnostic** describes why some input could not be compared completely.
 
-The comparison reports declared versions. It does not infer selected graph versions, security status or upgrade safety. See the [comparison specifications](specs/README.md) for observable behavior.
+For npm, a dependency is identified by its manifest path, section and package name. The compared sections are `dependencies` and `devDependencies`. Exact numeric `x.y.z` versions have an ordered result. Other edits have unknown ordering.
+
+vee reports declared values. It does not infer selected graph versions, security status or upgrade safety. See the [comparison specifications](specs/README.md).
