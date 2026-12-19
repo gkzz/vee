@@ -24,7 +24,7 @@ Repository discovery, capture, comparison and final revalidation share a 10-seco
 | Manifest blobs | 1 MiB per read and 8 MiB combined, including move detection. These bytes also count toward Git stdout. |
 | Git stderr | 64 KiB per command |
 
-On the first excess byte, cancel the command and discard its output. Bound the wait for inherited pipes and reap Git. Timeout, cancellation and overflow must bypass unborn-HEAD recovery. Leave stdout empty in both formats, exit 1 and identify the phase, operation and applicable limit on stderr. Keep `snapshot_revalidation_failed` for revalidation failures. Never compare truncated input.
+On the first excess byte, cancel the command and discard its output. Bound the wait for inherited pipes and reap Git. On Linux and macOS, stop helpers in Git’s process group on cancellation, overflow or a pipe timeout. Timeout, cancellation and overflow must bypass unborn-HEAD recovery. Leave stdout empty in both formats, exit 1 and identify the phase, operation and applicable limit on stderr. Keep `snapshot_revalidation_failed` for revalidation failures. Never compare truncated input.
 
 ## Manifest correspondence
 

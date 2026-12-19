@@ -104,18 +104,23 @@ func runWithPipeTimeout(cmd *exec.Cmd, out, diag *limitedOutput) error {
 	}
 	readers.Go(func() { drain(out, stdout) })
 	readers.Go(func() { drain(diag, stderr) })
+	isolateGit(cmd)
 	runErr := cmd.Run()
 	stdoutWriter.Close()
 	stderrWriter.Close()
 
 	// A helper can hold either pipe open after Git exits.
 	const delay = 250 * time.Millisecond
+	cleanupDone := make(chan struct{})
 	timer := time.AfterFunc(delay, func() {
+		_ = cmd.Cancel()
 		stdout.Close()
 		stderr.Close()
+		close(cleanupDone)
 	})
 	readers.Wait()
 	if !timer.Stop() {
+		<-cleanupDone
 		return fmt.Errorf("output pipes still open after %s: %w", delay, exec.ErrWaitDelay)
 	}
 	return runErr
