@@ -140,15 +140,17 @@ func TestPackageJSONOnlyExactTriplesHaveDirection(t *testing.T) {
 
 func TestPackageJSONDistinctTextValues(t *testing.T) {
 	initTestRepository(t)
-	writeFile(t, "package.json", []byte(`{"dependencies":{"foo":"","bar":"1.0.0"}}`))
+	writeFile(t, "package.json", []byte(`{"dependencies":{"foo":"","bar":"1.0.0","left":"a → b","right":"a"}}`))
 	testGit(t, "add", "package.json")
 	commitRevision(t, "baseline")
-	writeFile(t, "package.json", []byte(`{"dependencies":{"foo":"\"\"","bar":"1.0.0 "}}`))
+	writeFile(t, "package.json", []byte(`{"dependencies":{"foo":"\"\"","bar":"1.0.0 ","left":"c","right":"b → c"}}`))
 	testGit(t, "add", "package.json")
 	checkDiff(t, 0, `package.json
   ? dependencies:bar  1.0.0 → "1.0.0 " (version ordering unknown)
   ? dependencies:foo  "" → "\"\"" (version ordering unknown)
+  ? dependencies:left  "a → b" → c (version ordering unknown)
+  ? dependencies:right  a → "b → c" (version ordering unknown)
 
-2 changed requirements
+4 changed requirements
 `)
 }

@@ -157,7 +157,7 @@ func classifyDiff(row diff.RequirementChange) diffKind {
 		return diffRemoved
 	}
 	before, after := row.Before, row.After
-	if row.Section != "" {
+	if row.Ecosystem() == "npm" {
 		if !npmTriple.MatchString(before) || !npmTriple.MatchString(after) {
 			return diffUnknown
 		}
@@ -177,7 +177,7 @@ func classifyDiff(row diff.RequirementChange) diffKind {
 }
 
 func versionText(value string) string {
-	if value == "" || strings.ContainsRune(value, '"') || strings.TrimSpace(value) != value {
+	if value == "" || strings.ContainsAny(value, `"→`) || strings.TrimSpace(value) != value {
 		return strconv.Quote(value)
 	}
 	return diffText(value)

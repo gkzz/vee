@@ -60,12 +60,8 @@ func formatDiffJSON(changes staged.Changes) (string, error) {
 		if !utf8.ValidString(row.Before) || !utf8.ValidString(row.After) {
 			return "", fmt.Errorf("invalid UTF-8 in dependency version in %q", row.Path)
 		}
-		ecosystem := "go"
-		if row.Section != "" {
-			ecosystem = "npm"
-		}
 		report.Changes = append(report.Changes, diffChange{
-			Ecosystem: ecosystem, Section: row.Section, Manifest: row.Path, Name: row.Module,
+			Ecosystem: row.Ecosystem(), Section: row.Section, Manifest: row.Path, Name: row.Module,
 			Before: diffVersion(row.Before, row.BeforeMissing),
 			After:  diffVersion(row.After, row.AfterMissing),
 			Kind:   classifyDiff(row),

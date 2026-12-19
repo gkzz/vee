@@ -31,6 +31,14 @@ type RequirementChange struct {
 	Before, After               string
 }
 
+// Ecosystem identifies the declaration format. Only npm entries have a section.
+func (r RequirementChange) Ecosystem() string {
+	if r.Section != "" {
+		return "npm"
+	}
+	return "go"
+}
+
 // ComparisonIssue pairs a stable diagnostic code with its display text.
 type ComparisonIssue struct {
 	Code    string
