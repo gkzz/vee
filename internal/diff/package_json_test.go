@@ -1,6 +1,9 @@
 package diff
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func comparePackages(old, next string) (Result, error) {
 	const name = "app/package.json"
@@ -63,12 +66,52 @@ func TestPackageJSONPathMove(t *testing.T) {
 }
 
 func TestSameSectionTakesPriority(t *testing.T) {
-	got, err := comparePackages(`{"dependencies":{"foo":"1.0.0"},"devDependencies":{"foo":"2.0.0"}}`, `{"dependencies":{"foo":"3.0.0"}}`)
-	if err != nil || len(got.Requirements) != 2 {
-		t.Fatalf("%+v %v", got, err)
+	const prod = `{"dependencies":{"foo":"1.0.0"}}`
+	const both = `{"dependencies":{"foo":"1.0.0"},"devDependencies":{"foo":"2.0.0"}}`
+	tests := []struct {
+		name, before, after string
+		want                []RequirementChange
+	}{
+		{
+			name:   "update production and remove development",
+			before: both,
+			after:  `{"dependencies":{"foo":"3.0.0"}}`,
+			want: []RequirementChange{
+				{Path: "app/package.json", Module: "foo", BeforeType: "dependencies", AfterType: "dependencies", Before: "1.0.0", After: "3.0.0"},
+				{Path: "app/package.json", Module: "foo", BeforeType: "devDependencies", Before: "2.0.0"},
+			},
+		},
+		{
+			name:   "unchanged dependency with new development declaration",
+			before: prod,
+			after:  both,
+			want:   []RequirementChange{{Path: "app/package.json", Module: "foo", AfterType: "devDependencies", After: "2.0.0"}},
+		},
+		{
+			name:   "remove development declaration while retaining dependency",
+			before: both,
+			after:  prod,
+			want:   []RequirementChange{{Path: "app/package.json", Module: "foo", BeforeType: "devDependencies", Before: "2.0.0"}},
+		},
+		{
+			name:   "versions change in both matching sections",
+			before: both,
+			after:  `{"dependencies":{"foo":"2.0.0"},"devDependencies":{"foo":"1.0.0"}}`,
+			want: []RequirementChange{
+				{Path: "app/package.json", Module: "foo", BeforeType: "dependencies", AfterType: "dependencies", Before: "1.0.0", After: "2.0.0"},
+				{Path: "app/package.json", Module: "foo", BeforeType: "devDependencies", AfterType: "devDependencies", Before: "2.0.0", After: "1.0.0"},
+			},
+		},
 	}
-	first, second := got.Requirements[0], got.Requirements[1]
-	if first.Before != "1.0.0" || first.After != "3.0.0" || second.Before != "2.0.0" || second.AfterType != "" {
-		t.Fatal(got.Requirements)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := comparePackages(tt.before, tt.after)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got.Requirements, tt.want) {
+				t.Fatalf("got %+v, want %+v", got.Requirements, tt.want)
+			}
+		})
 	}
 }

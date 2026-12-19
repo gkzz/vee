@@ -42,7 +42,7 @@ func TestPackageJSONStagedMixedOrderingAndValues(t *testing.T) {
 	if report.Changes[0].Manager != "gomod" || report.Changes[1].PackageFile != "nested/package.json" || report.Changes[2].After.DepType != "dependencies" || report.Changes[3].After.DepType != "devDependencies" {
 		t.Fatalf("wrong ordering or ecosystem fields: %s", out.String())
 	}
-	if report.Changes[2].DepName != "zeta" || report.Changes[2].Before == nil || report.Changes[2].Before.Value != "1.0.0" || report.Changes[2].After == nil || report.Changes[2].After.Value != "2.0.0" || report.Changes[2].VersionChange == nil || *report.Changes[2].VersionChange != diffUpgrade {
+	if report.Changes[2].DepName != "zeta" || report.Changes[2].Before == nil || report.Changes[2].Before.Value != "1.0.0" || report.Changes[2].After == nil || report.Changes[2].After.Value != "2.0.0" || report.Changes[2].VersionChange == nil || *report.Changes[2].VersionChange != versionUpgrade {
 		t.Fatalf("wrong npm values: %s", out.String())
 	}
 }
@@ -121,14 +121,14 @@ func TestPackageJSONSectionMovesAndUnknownVersions(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil || !report.Complete || len(report.Changes) != 5 || len(report.Diagnostics) != 0 {
 		t.Fatalf("%s %v", out.String(), err)
 	}
-	wants := []diffKind{diffUnknown, diffDowngrade, diffUnknown, diffUnchanged}
+	wants := []versionChange{versionUnknown, versionDowngrade, versionUnknown, versionUnchanged}
 	for i, want := range wants {
 		row := report.Changes[i]
 		if row.Manager != "npm" || row.VersionChange == nil || *row.VersionChange != want {
 			t.Fatalf("change %d: %+v", i, row)
 		}
 	}
-	if row := report.Changes[4]; row.ChangeType != "added" || row.VersionChange != nil {
+	if row := report.Changes[4]; row.ChangeType != changeAdded || row.VersionChange != nil {
 		t.Fatalf("addition should have no version direction: %+v", row)
 	}
 	moved := report.Changes[3]
@@ -139,7 +139,7 @@ func TestPackageJSONSectionMovesAndUnknownVersions(t *testing.T) {
 
 func TestPackageJSONOnlyExactTriplesHaveDirection(t *testing.T) {
 	for _, version := range []string{"", "1", "1.2", "01.2.3", "v1.2.3", "1.2.3-beta", "1.2.3+build", "~1.2.3", "workspace:*", "latest", "file:../lib"} {
-		if got := classifyDiff(diff.RequirementChange{Path: "package.json", Before: version, After: "2.0.0"}); got != diffUnknown {
+		if got := classifyVersionChange(diff.RequirementChange{Path: "package.json", Before: version, After: "2.0.0"}); got != versionUnknown {
 			t.Errorf("%q: %s", version, got)
 		}
 	}

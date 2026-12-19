@@ -41,22 +41,20 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	counts := map[diffKind]int{}
+	operations := map[changeType]int{}
+	directions := map[versionChange]int{}
 	circlCount := 0
 	for _, change := range report.Changes {
+		operations[change.ChangeType]++
+		if (change.ChangeType == changeModified) != (change.VersionChange != nil) {
+			t.Fatalf("inconsistent change and version direction: %+v", change)
+		}
 		if change.VersionChange != nil {
-			counts[*change.VersionChange]++
-		} else {
-			if change.ChangeType == "added" {
-				counts[diffAdded]++
-			}
-			if change.ChangeType == "removed" {
-				counts[diffRemoved]++
-			}
+			directions[*change.VersionChange]++
 		}
 		if change.DepName == "github.com/cloudflare/circl" {
 			circlCount++
-			if change.VersionChange == nil || *change.VersionChange != diffDowngrade || change.Before == nil || change.Before.Value != "v1.6.2" ||
+			if change.VersionChange == nil || *change.VersionChange != versionDowngrade || change.Before == nil || change.Before.Value != "v1.6.2" ||
 				change.After == nil || change.After.Value != "v1.6.1" {
 				row, _ := json.Marshal(change)
 				t.Fatalf("expected circl downgrade from v1.6.2 to v1.6.1, got %s", row)
@@ -67,9 +65,9 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 		t.Fatalf("got %d circl changes, want 1", circlCount)
 	}
 	if !report.Complete || len(report.Diagnostics) != 0 || len(report.Changes) != 32 ||
-		counts["upgrade"] != 15 || counts["downgrade"] != 6 ||
-		counts["added"] != 4 || counts["removed"] != 7 {
-		t.Fatalf("garage-ui comparison: complete %v, diagnostics %v, counts %v", report.Complete, report.Diagnostics, counts)
+		directions[versionUpgrade] != 15 || directions[versionDowngrade] != 6 ||
+		operations[changeAdded] != 4 || operations[changeRemoved] != 7 {
+		t.Fatalf("garage-ui comparison: complete %v, diagnostics %v, operations %v, directions %v", report.Complete, report.Diagnostics, operations, directions)
 	}
 	commitRevision(t, "garage-ui update")
 	checkRevisionDiff(t, []string{"diff", "main...HEAD", "--json"}, 0, output.String(), "")

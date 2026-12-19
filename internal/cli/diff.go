@@ -132,41 +132,47 @@ func formatDiff(report diffReport) string {
 	return out.String()
 }
 
-type diffKind string
+type changeType string
 
 const (
-	diffAdded     diffKind = "added"
-	diffRemoved   diffKind = "removed"
-	diffUpgrade   diffKind = "upgrade"
-	diffDowngrade diffKind = "downgrade"
-	diffEqual     diffKind = "equalPrecedence"
-	diffUnchanged diffKind = "unchanged"
-	diffUnknown   diffKind = "unknown"
+	changeAdded    changeType = "added"
+	changeRemoved  changeType = "removed"
+	changeModified changeType = "modified"
+)
+
+type versionChange string
+
+const (
+	versionUpgrade         versionChange = "upgrade"
+	versionDowngrade       versionChange = "downgrade"
+	versionEqualPrecedence versionChange = "equalPrecedence"
+	versionUnchanged       versionChange = "unchanged"
+	versionUnknown         versionChange = "unknown"
 )
 
 var npmTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
-func classifyDiff(row diff.RequirementChange) diffKind {
+func classifyVersionChange(row diff.RequirementChange) versionChange {
 	if row.Before == row.After {
-		return diffUnchanged
+		return versionUnchanged
 	}
 	before, after := row.Before, row.After
 	if row.Manager() == "npm" {
 		if !npmTriple.MatchString(before) || !npmTriple.MatchString(after) {
-			return diffUnknown
+			return versionUnknown
 		}
 		before, after = "v"+before, "v"+after
 	}
 	if !semver.IsValid(before) || !semver.IsValid(after) {
-		return diffUnknown
+		return versionUnknown
 	}
 	switch semver.Compare(before, after) {
 	case -1:
-		return diffUpgrade
+		return versionUpgrade
 	case 1:
-		return diffDowngrade
+		return versionDowngrade
 	default:
-		return diffEqual
+		return versionEqualPrecedence
 	}
 }
 
@@ -179,21 +185,21 @@ func versionText(value string) string {
 
 func diffVersions(row diffChange) (string, string) {
 	switch row.ChangeType {
-	case "added":
+	case changeAdded:
 		return "+", versionText(row.After.Value)
-	case "removed":
+	case changeRemoved:
 		return "-", versionText(row.Before.Value)
 	}
-	if *row.VersionChange == diffUnchanged {
+	if *row.VersionChange == versionUnchanged {
 		return "=", versionText(row.Before.Value) + " (version unchanged)"
 	}
 	pair := versionText(row.Before.Value) + " → " + versionText(row.After.Value)
 	switch *row.VersionChange {
-	case diffUpgrade:
+	case versionUpgrade:
 		return "↑", pair
-	case diffDowngrade:
+	case versionDowngrade:
 		return "↓", pair
-	case diffEqual:
+	case versionEqualPrecedence:
 		return "=", pair + " (equal precedence)"
 	default:
 		return "?", pair + " (version ordering unknown)"

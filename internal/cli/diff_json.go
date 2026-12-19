@@ -25,13 +25,13 @@ type declaration struct {
 }
 
 type diffChange struct {
-	Manager       string       `json:"manager"`
-	PackageFile   string       `json:"packageFile"`
-	DepName       string       `json:"depName"`
-	Before        *declaration `json:"before"`
-	After         *declaration `json:"after"`
-	ChangeType    string       `json:"changeType"`
-	VersionChange *diffKind    `json:"versionChange"`
+	Manager       string         `json:"manager"`
+	PackageFile   string         `json:"packageFile"`
+	DepName       string         `json:"depName"`
+	Before        *declaration   `json:"before"`
+	After         *declaration   `json:"after"`
+	ChangeType    changeType     `json:"changeType"`
+	VersionChange *versionChange `json:"versionChange"`
 }
 
 type diffDiagnostic struct {
@@ -59,12 +59,12 @@ func newDiffReport(changes staged.Changes) diffReport {
 		}
 		switch {
 		case c.Before == nil:
-			c.ChangeType = "added"
+			c.ChangeType = changeAdded
 		case c.After == nil:
-			c.ChangeType = "removed"
+			c.ChangeType = changeRemoved
 		default:
-			c.ChangeType = "modified"
-			direction := classifyDiff(row)
+			c.ChangeType = changeModified
+			direction := classifyVersionChange(row)
 			c.VersionChange = &direction
 		}
 		report.Changes = append(report.Changes, c)
