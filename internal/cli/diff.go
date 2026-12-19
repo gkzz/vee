@@ -150,15 +150,16 @@ const (
 	versionUnknown         versionChange = "unknown"
 )
 
-var npmTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var exactTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func classifyVersionChange(row diff.RequirementChange) versionChange {
 	if row.Before == row.After {
 		return versionUnchanged
 	}
 	before, after := row.Before, row.After
-	if row.Manager() == "npm" {
-		if !npmTriple.MatchString(before) || !npmTriple.MatchString(after) {
+	switch row.Manager() {
+	case "npm", "mise":
+		if !exactTriple.MatchString(before) || !exactTriple.MatchString(after) {
 			return versionUnknown
 		}
 		before, after = "v"+before, "v"+after

@@ -10,6 +10,7 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | [0010](0010-deterministic-dependency-diffs.md) | Focus vee on deterministic dependency diffs. | [Comparison contracts](../specs/README.md) | [#107](https://github.com/gkzz/vee/discussions/107) |
 | [0011](0011-package-json.md) | Extend ADR 0010 to npm declarations. | [package.json contract](../specs/package-json.md) | [#117](https://github.com/gkzz/vee/discussions/117) |
 | [0012](0012-shared-report.md) | Share one comparison report across text and JSON. | [Report contract](../specs/staged-diff.md#json-output) | [#120](https://github.com/gkzz/vee/discussions/120) |
+| [0013](0013-mise.md) | Compare supported mise tool declarations from local Git snapshots. | [mise contract](../specs/mise.md) | [#119](https://github.com/gkzz/vee/discussions/119) |
 
 ## Superseded decisions
 

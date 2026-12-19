@@ -31,6 +31,9 @@ type RequirementChange struct {
 }
 
 func (r RequirementChange) Manager() string {
+	if IsMisePath(r.Path) {
+		return "mise"
+	}
 	if path.Base(r.Path) == "package.json" {
 		return "npm"
 	}
@@ -84,7 +87,7 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 	}
 	result := []RequirementChange{}
 	for _, name := range changed {
-		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json") || matches.moved[name] {
+		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name)) || matches.moved[name] {
 			continue
 		}
 		oldPath := name
@@ -93,11 +96,11 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 		}
 		oldEntry, hadOld := before[oldPath]
 		newEntry, hasNew := after[name]
-		beforeManifest, err := readManifest(reader, before, oldPath)
+		beforeManifest, err := readManifest(reader, before, oldPath, "before")
 		if err != nil {
 			return Result{}, err
 		}
-		afterManifest, err := readManifest(reader, after, name)
+		afterManifest, err := readManifest(reader, after, name, "after")
 		if err != nil {
 			return Result{}, err
 		}
@@ -116,6 +119,9 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 		if identityChanged && oldEntry.Regular && newEntry.Regular {
 			issues[name] = append(issues[name], ComparisonIssue{"moduleIdentityChanged", "module identity changed"})
 		}
+		if unsupported := miseIssues(beforeManifest.unsupported, afterManifest.unsupported); len(unsupported) > 0 {
+			issues[name] = append(issues[name], unsupported...)
+		}
 		if len(issues[name]) != 0 {
 			continue
 		}
@@ -129,7 +135,7 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 
 type dependency struct{ section, name string }
 
-// Each manager currently allows a transition between exactly two types.
+// Go and npm allow type transitions. mise has only one type.
 // An exact match on either side takes priority, even for unchanged values.
 func counterpart(key dependency) dependency {
 	switch key.section {
@@ -184,13 +190,14 @@ func compareEntries(name string, before, after map[dependency]string) []Requirem
 }
 
 type manifestDeclarations struct {
-	owner      string
-	versions   map[dependency]string
-	nonRegular bool
-	obscured   bool
+	unsupported []string
+	owner       string
+	versions    map[dependency]string
+	nonRegular  bool
+	obscured    bool
 }
 
-func readManifest(reader manifestReader, inventory Inventory, name string) (manifestDeclarations, error) {
+func readManifest(reader manifestReader, inventory Inventory, name, side string) (manifestDeclarations, error) {
 	result := manifestDeclarations{versions: make(map[dependency]string)}
 	value, exists := inventory[name]
 	if !exists {
@@ -202,10 +209,16 @@ func readManifest(reader manifestReader, inventory Inventory, name string) (mani
 		return result, nil
 	}
 
-	if path.Base(name) == "package.json" {
+	if IsMisePath(name) || path.Base(name) == "package.json" {
 		raw, err := reader.read(value.ID)
 		if err != nil {
 			return result, err
+		}
+		if IsMisePath(name) {
+			if err := miseDeclarations(raw, &result); err != nil {
+				return result, fmt.Errorf("invalid mise TOML at %q (%s): %w", name, side, err)
+			}
+			return result, nil
 		}
 		if err := packageDeclarations(raw, result.versions); err != nil {
 			return result, fmt.Errorf("invalid package.json at %q: %w", name, err)

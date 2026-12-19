@@ -2,7 +2,7 @@
 
 See what changed in your dependencies.
 
-vee compares Go and npm dependency declarations across local Git snapshots. Use it before committing changes or reviewing a pull request. Comparison requires no network access.
+vee compares Go, npm and mise dependency declarations across local Git snapshots. Use it before committing changes or reviewing a pull request. Comparison requires no network access.
 
 ## Use
 
@@ -30,7 +30,9 @@ package.json
 1 changed requirement
 ```
 
-For npm, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
+vee also compares string values in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. It ignores the top-level `min_version`. See the [mise rules](docs/specs/mise.md).
+
+For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
 | Exit | Meaning |
 | --- | --- |
@@ -54,6 +56,8 @@ report=$(vee diff --staged --json) &&
 ```
 
 A unique npm section move within one file now counts once. Changes to the Go `// indirect` marker also count. Diagnostic paths use `packageFile` and codes use lowerCamelCase.
+
+**Breaking change.** Both commands now include mise by default. JSON v1 adds the `mise` manager and `unsupportedMiseDeclaration` diagnostic. Counts and exit statuses can change. An array or table under `[tools]` in a changed file makes the report incomplete and suppresses that file’s rows.
 
 The switch to local comparison removed `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous implementation](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
 
