@@ -11,7 +11,7 @@ import (
 
 // ReadRevisionChanges compares the unique merge base with the right commit.
 func ReadRevisionChanges(ctx context.Context, left, right string) (Changes, error) {
-	g, err := newGitReader(ctx)
+	g, err := newGitReader(ctx, nil)
 	if err != nil {
 		return Changes{}, err
 	}

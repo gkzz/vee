@@ -17,14 +17,16 @@ type Changes struct {
 }
 
 func ReadChanges(ctx context.Context) (Changes, error) {
-	reader, err := newGitReader(ctx)
+	reader, err := newGitReader(ctx, stagedBudget())
 	if err != nil {
 		return Changes{}, err
 	}
+	reader.phase = "capture"
 	snapshot, err := reader.capture()
 	if err != nil {
 		return Changes{}, err
 	}
+	reader.phase = "comparison"
 	return compareSnapshot(reader, snapshot)
 }
 
@@ -51,6 +53,7 @@ func (changes Changes) RevalidationIssue() string {
 	if changes.snapshot.committed {
 		return ""
 	}
+	changes.reader.phase = "revalidation"
 	current, err := changes.reader.capture()
 	switch {
 	case err != nil:
@@ -58,6 +61,9 @@ func (changes Changes) RevalidationIssue() string {
 	case !reflect.DeepEqual(changes.snapshot, current):
 		return "snapshot_changed_during_review"
 	default:
+		if err := changes.reader.check("release report"); err != nil {
+			return "snapshot_revalidation_failed: " + err.Error()
+		}
 		return ""
 	}
 }
