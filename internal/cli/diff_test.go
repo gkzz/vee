@@ -369,7 +369,7 @@ func TestDiffJSONFailures(t *testing.T) {
 		testRepository(t)
 		writeFile(t, "go.mod", []byte("invalid manifest\n"))
 		testGit(t, "add", "go.mod")
-		checkFailure(t, "Cannot compare staged requirements")
+		checkFailure(t, "Cannot compare staged dependency declarations")
 	})
 	for _, kind := range []string{"change", "diagnostic"} {
 		t.Run(kind, func(t *testing.T) {

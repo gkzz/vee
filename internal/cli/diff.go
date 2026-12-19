@@ -50,7 +50,7 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		changes, err = staged.ReadRevisionChanges(ctx, a, b)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "Cannot compare %s requirements: %s\n", source, diffText(err.Error()))
+		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, diffText(err.Error()))
 		return 1
 	}
 	var report string

@@ -1,16 +1,16 @@
-# Compare staged Go requirements
+# Compare staged dependency declarations
 
 **Approved** · [Discussion #89](https://github.com/gkzz/vee/discussions/89) with the [clarification on completeness](https://github.com/gkzz/vee/discussions/89#discussioncomment-20425241).
 
-Also compare [package.json declarations](package-json.md) in the same report. The Go rules below apply to `go.mod`.
+Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. The report covers Go `require` entries in `go.mod` and [npm declarations in package.json](package-json.md).
 
-Run `vee diff --staged` to compare Go `require` declarations in HEAD and the selected Git index. Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes and intent-to-add entries. Ignore unstaged edits. The command makes no network requests, installs no packages and writes nothing to the repository.
+Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes and intent-to-add entries. Ignore unstaged edits. The command makes no network requests, installs no packages and writes nothing to the repository.
 
 ## Acceptance criteria
 
 - Group terminal output by manifest path. Sort paths and modules in ascending order. Count each changed declaration once.
-- Show `+` or `-` and the available version only when the opposite declaration is absent. For a version change show both strings. Use Go semantic version order for upgrades and downgrades. Label distinct strings with equal precedence or unknown ordering without assigning a direction.
-- Follow [manifest correspondence](git-snapshot.md#manifest-correspondence). A unique move alone contributes no changes. Skip all transitions for ambiguous moves, changed module identities, nonregular manifests and paths where an ancestor prevents proving absence.
+- Show `+` or `-` and the available version only when the opposite declaration is absent. For a version change show both strings. For Go, use Go semantic version order for upgrades and downgrades. Label distinct strings with equal precedence or unknown ordering without assigning a direction.
+- Follow [manifest correspondence](git-snapshot.md#manifest-correspondence). For Go, a unique move alone contributes no changes. Skip all transitions for ambiguous moves, changed module identities, nonregular manifests and paths where an ancestor prevents proving absence.
 - A workspace, replacement or exclusion alone does not prevent declaration comparison. The result says nothing about build selection or upgrade safety.
 - Recheck HEAD and relevant index entries before printing. Discard stale results and ask the developer to retry if the snapshot changes or the second read fails.
 

@@ -1,10 +1,10 @@
-# Compare Go requirements across local Git revisions
+# Compare dependency declarations across local Git revisions
 
 **Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
 
-Run `vee diff A...B [--format text|json]` to compare Go `require` declarations in the unique best common ancestor of A and B with those in B. The default format is text.
+Run `vee diff A...B [--format text|json]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. The default format is text.
 
-Also compare [package.json declarations](package-json.md) between the same commits.
+The report covers Go `require` entries in `go.mod` and [npm declarations in package.json](package-json.md).
 
 ## Acceptance criteria
 

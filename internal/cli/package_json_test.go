@@ -63,7 +63,7 @@ func TestPackageJSONRevisionAndInvalidInput(t *testing.T) {
 	testGit(t, "add", "package.json")
 	for _, format := range []string{"json", "text"} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), []string{"diff", "--staged", "--format", format}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "package.json") {
+		if code := Run(t.Context(), []string{"diff", "--staged", "--format", format}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), `Cannot compare staged dependency declarations: invalid package.json at "package.json": invalid JSON syntax`) {
 			t.Fatalf("invalid JSON: exit %d stdout %q stderr %q", code, out.String(), diag.String())
 		}
 	}

@@ -20,7 +20,7 @@ func TestPackageJSONRevisionInvalidOnEitherSide(t *testing.T) {
 	}
 	for _, span := range []string{"before...broken", "broken...after"} {
 		for _, format := range []string{"text", "json"} {
-			checkRevisionDiff(t, []string{"diff", span, "--format", format}, 1, "", "invalid package.json")
+			checkRevisionDiff(t, []string{"diff", span, "--format", format}, 1, "", `Cannot compare committed dependency declarations: invalid package.json at "package.json": invalid JSON syntax`)
 		}
 	}
 }

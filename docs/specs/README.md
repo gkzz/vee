@@ -8,7 +8,7 @@ These specifications describe the local dependency comparison contract. For the 
 | --- | --- |
 | Git snapshot capture, revalidation and manifest correspondence | [Git snapshot](git-snapshot.md) |
 | npm declarations in both modes | [package.json](package-json.md) |
-| Staged Go requirement comparison and JSON schema version 1 | [Staged diff](staged-diff.md) |
+| Staged dependency comparison and JSON schema version 1 | [Staged diff](staged-diff.md) |
 | Comparison between committed revisions | [Revision diff](revision-diff.md) |
 
 The implementation entry points are [CLI](../../internal/cli), [Git snapshot handling](../../internal/staged) and [dependency comparison](../../internal/diff). Tests live beside the Go implementation.
