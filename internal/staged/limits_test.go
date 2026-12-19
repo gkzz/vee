@@ -104,6 +104,23 @@ func TestResourceFailureSkipsFallback(t *testing.T) {
 }
 
 func TestStoppedGit(t *testing.T) {
+	t.Run("held pipe after failed HEAD lookup", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		fakeGit(t, `echo "$7" >>calls
+ if [ "$7" = rev-parse ]; then
+   sleep 2 &
+   exit 1
+ fi
+ exit 0`)
+		g := gitReader{ctx: t.Context(), budget: stagedBudget(), phase: "capture"}
+		start := time.Now()
+		_, err := g.capture()
+		calls, readErr := os.ReadFile("calls")
+		if readErr != nil || string(calls) != "rev-parse\n" || !errors.Is(err, exec.ErrWaitDelay) || time.Since(start) > 1500*time.Millisecond {
+			t.Fatalf("after %s: %v, calls %q (read error %v)", time.Since(start), err, calls, readErr)
+		}
+	})
+
 	for _, mode := range []string{"timeout", "caller deadline", "cancel", "held pipe"} {
 		t.Run(mode, func(t *testing.T) {
 			b := stagedBudget()
