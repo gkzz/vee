@@ -5,9 +5,9 @@ vee compares Go and npm dependency declarations in locally available Git snapsho
 ## Package boundaries
 
 - `cmd/vee` starts the command-line program.
-- `internal/cli` parses arguments, classifies version changes and presents text or JSON results.
+- `internal/cli` parses arguments, classifies version changes and builds a [shared report](adr/0012-shared-report.md) for text and JSON.
 - `internal/staged` reads Git snapshots and revalidates the staged snapshot.
-- `internal/diff` matches manifests and compares declared versions.
+- `internal/diff` matches manifests and matches declarations across types and compares their values.
 
 The comparison reads Git object IDs, does not fetch missing objects and does not change the index or worktree. See the [Git snapshot specification](specs/git-snapshot.md) for capture and manifest correspondence rules.
 

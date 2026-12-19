@@ -33,7 +33,7 @@ func TestDiffJSONRejectsInvalidUTF8DependencyValues(t *testing.T) {
 			testGit(t, "add", "go.mod")
 
 			var stdout, stderr bytes.Buffer
-			code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr)
+			code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &stdout, &stderr)
 			if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), test.diagnostic) {
 				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 			}
@@ -69,20 +69,20 @@ func TestDiffJSONIgnoresInvalidUTF8PathAbsentFromReport(t *testing.T) {
 	stageInvalidUTF8Manifest(t, "100644", "module example.org/other\n")
 
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &stdout, &stderr)
+	code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &stdout, &stderr)
 	if code != 0 || stderr.Len() != 0 {
 		t.Fatalf("exit %d, stderr %q", code, stderr.String())
 	}
 	var report struct {
 		Complete bool `json:"complete"`
 		Changes  []struct {
-			Manifest string `json:"manifest"`
+			PackageFile string `json:"packageFile"`
 		} `json:"changes"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if !report.Complete || len(report.Changes) != 1 || report.Changes[0].Manifest != "go.mod" {
+	if !report.Complete || len(report.Changes) != 1 || report.Changes[0].PackageFile != "go.mod" {
 		t.Fatalf("unexpected report: %s", stdout.String())
 	}
 }
@@ -112,7 +112,7 @@ func TestDiffJSONMidWriteFailure(t *testing.T) {
 	testRepository(t)
 	writer := &shortFailWriter{limit: 12}
 	var stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, writer, &stderr)
+	code := Run(t.Context(), []string{"diff", "--staged", "--json"}, writer, &stderr)
 	if code != 1 || writer.wrote != writer.limit || !strings.Contains(stderr.String(), "injected write failure") {
 		t.Fatalf("exit %d, wrote %d bytes, stderr %q", code, writer.wrote, stderr.String())
 	}

@@ -1,13 +1,10 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
-	"maps"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -17,7 +14,7 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const diffUsage = "Usage: vee diff --staged [--format text|json]\n       vee diff A...B [--format text|json]"
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff A...B [--json]"
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
@@ -26,12 +23,11 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	format := "text"
-	if len(args) == 3 && args[1] == "--format" {
-		format = args[2]
+	asJSON := len(args) == 2 && args[1] == "--json"
+	if asJSON {
 		args = args[:1]
 	}
-	if len(args) != 1 || (format != "text" && format != "json") {
+	if len(args) != 1 {
 		fmt.Fprintln(stderr, diffUsage)
 		return 2
 	}
@@ -53,30 +49,35 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, diffText(err.Error()))
 		return 1
 	}
-	var report string
-	if format == "json" {
-		report, err = formatDiffJSON(changes)
+	report := newDiffReport(changes)
+	if err := report.validateEncoding(); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	var output string
+	if asJSON {
+		output, err = formatDiffJSON(report)
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
 	} else {
-		report = formatDiff(changes)
+		output = formatDiff(report)
 	}
 	if issue := changes.RevalidationIssue(); issue != "" {
 		fmt.Fprintf(stderr, "Cannot verify Git snapshot (%s). Please retry.\n", diffText(issue))
 		return 1
 	}
-	if _, err := io.WriteString(stdout, report); err != nil {
+	if _, err := io.WriteString(stdout, output); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if len(changes.ComparisonIssues) > 0 {
-		if format == "json" {
+	if !report.Complete {
+		if asJSON {
 			return 1
 		}
-		for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
-			fmt.Fprintf(stderr, "%s: %s\n", diffText(name), changes.ComparisonIssues[name][0].Message)
+		for _, issue := range report.Diagnostics {
+			fmt.Fprintf(stderr, "%s: %s\n", diffText(issue.PackageFile), issue.Message)
 		}
 		return 1
 	}
@@ -91,34 +92,29 @@ func diffText(value string) string {
 	return value
 }
 
-func diffRows(changes staged.Changes) []diff.RequirementChange {
-	rows := slices.Clone(changes.Requirements)
-	slices.SortFunc(rows, func(a, b diff.RequirementChange) int {
-		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Section, b.Section), cmp.Compare(a.Module, b.Module))
-	})
-	return rows
-}
-
-func formatDiff(changes staged.Changes) string {
+func formatDiff(report diffReport) string {
 	var out strings.Builder
-	incomplete := len(changes.ComparisonIssues) > 0
+	incomplete := !report.Complete
 	if incomplete {
 		out.WriteString("Comparison incomplete\n")
 	}
-	rows := diffRows(changes)
+	rows := report.Changes
 	path := ""
 	for _, row := range rows {
-		if path != row.Path {
+		if path != row.PackageFile {
 			if out.Len() > 0 {
 				out.WriteByte('\n')
 			}
-			path = row.Path
+			path = row.PackageFile
 			fmt.Fprintln(&out, diffText(path))
 		}
 		marker, versions := diffVersions(row)
-		name := diffText(row.Module)
-		if row.Section != "" {
-			name = row.Section + ":" + name
+		name := diffText(row.DepName)
+		if typ := row.displayType(); typ != "require" {
+			name = typ + ":" + name
+		}
+		if row.Before != nil && row.After != nil && row.Before.DepType != row.After.DepType {
+			versions += fmt.Sprintf(" (type: %s to %s)", row.Before.DepType, row.After.DepType)
 		}
 		fmt.Fprintf(&out, "  %s %s  %s\n", marker, name, versions)
 	}
@@ -136,43 +132,47 @@ func formatDiff(changes staged.Changes) string {
 	return out.String()
 }
 
-type diffKind string
+type changeType string
 
 const (
-	diffAdded     diffKind = "added"
-	diffRemoved   diffKind = "removed"
-	diffUpgrade   diffKind = "upgrade"
-	diffDowngrade diffKind = "downgrade"
-	diffEqual     diffKind = "equal_precedence"
-	diffUnknown   diffKind = "unknown"
+	changeAdded    changeType = "added"
+	changeRemoved  changeType = "removed"
+	changeModified changeType = "modified"
+)
+
+type versionChange string
+
+const (
+	versionUpgrade         versionChange = "upgrade"
+	versionDowngrade       versionChange = "downgrade"
+	versionEqualPrecedence versionChange = "equalPrecedence"
+	versionUnchanged       versionChange = "unchanged"
+	versionUnknown         versionChange = "unknown"
 )
 
 var npmTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
-func classifyDiff(row diff.RequirementChange) diffKind {
-	if row.BeforeMissing {
-		return diffAdded
-	}
-	if row.AfterMissing {
-		return diffRemoved
+func classifyVersionChange(row diff.RequirementChange) versionChange {
+	if row.Before == row.After {
+		return versionUnchanged
 	}
 	before, after := row.Before, row.After
-	if row.Ecosystem() == "npm" {
+	if row.Manager() == "npm" {
 		if !npmTriple.MatchString(before) || !npmTriple.MatchString(after) {
-			return diffUnknown
+			return versionUnknown
 		}
 		before, after = "v"+before, "v"+after
 	}
 	if !semver.IsValid(before) || !semver.IsValid(after) {
-		return diffUnknown
+		return versionUnknown
 	}
 	switch semver.Compare(before, after) {
 	case -1:
-		return diffUpgrade
+		return versionUpgrade
 	case 1:
-		return diffDowngrade
+		return versionDowngrade
 	default:
-		return diffEqual
+		return versionEqualPrecedence
 	}
 }
 
@@ -183,21 +183,23 @@ func versionText(value string) string {
 	return diffText(value)
 }
 
-func diffVersions(row diff.RequirementChange) (string, string) {
-	kind := classifyDiff(row)
-	switch kind {
-	case diffAdded:
-		return "+", versionText(row.After)
-	case diffRemoved:
-		return "-", versionText(row.Before)
+func diffVersions(row diffChange) (string, string) {
+	switch row.ChangeType {
+	case changeAdded:
+		return "+", versionText(row.After.Value)
+	case changeRemoved:
+		return "-", versionText(row.Before.Value)
 	}
-	pair := versionText(row.Before) + " → " + versionText(row.After)
-	switch kind {
-	case diffUpgrade:
+	if *row.VersionChange == versionUnchanged {
+		return "=", versionText(row.Before.Value) + " (version unchanged)"
+	}
+	pair := versionText(row.Before.Value) + " → " + versionText(row.After.Value)
+	switch *row.VersionChange {
+	case versionUpgrade:
 		return "↑", pair
-	case diffDowngrade:
+	case versionDowngrade:
 		return "↓", pair
-	case diffEqual:
+	case versionEqualPrecedence:
 		return "=", pair + " (equal precedence)"
 	default:
 		return "?", pair + " (version ordering unknown)"

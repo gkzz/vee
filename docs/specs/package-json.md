@@ -10,7 +10,7 @@ Compare only `dependencies` and `devDependencies`. Each section, if present, mus
 
 ## Changes and output
 
-- Match by repository path, section and package name. A move across paths or sections produces a removal and an addition. Ignore other fields and unchanged declarations.
+- Apply the [shared declaration matching rules](staged-diff.md#how-vee-matches-declarations). Within matched files, a unique transition between `dependencies` and `devDependencies` is one modified row. A move across paths produces a removal and an addition. Ignore other fields and unchanged declarations.
 - Report missing keys as additions or removals. Preserve empty strings. In text, quote empty values, values with surrounding whitespace and values containing double quotes or the arrow separator (`→`). Escape embedded quotes so literal quotes remain distinct from an empty string. Order two exact numeric `x.y.z` versions by component. Each component allows zero or a positive integer without leading zeros. For other edits preserve both values and report `unknown`. This alone keeps the comparison complete.
-- Sort by manifest, section and name. Include the section in text. A complete empty comparison prints `No dependency changes.`
-- In [JSON version 1](staged-diff.md#json-output), npm rows use `ecosystem` equal to `npm`, the original package name and a `section` field. Use null only for missing entries. Go rows keep their existing fields.
+- Sort by path, section and name. Use the destination section for a matched move and the source section for a removal. Include the section in text. A complete empty comparison prints `No dependency changes.`
+- In [JSON v1](staged-diff.md#json-v1), npm rows use `manager` equal to `npm`, the package key as `depName` and the section as `depType` on each present side. Use null only for missing entries. Go rows use `manager` equal to `gomod`.

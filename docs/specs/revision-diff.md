@@ -2,7 +2,7 @@
 
 **Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
 
-Run `vee diff A...B [--format text|json]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. The default format is text.
+Run `vee diff A...B [--json]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Text is the default. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status.
 
 The report covers Go `require` entries in `go.mod` and [npm declarations in package.json](package-json.md).
 
@@ -13,6 +13,6 @@ The report covers Go `require` entries in `go.mod` and [npm declarations in pack
 - In a shallow clone, distinguish a true root from a cut in history. A separate root merged into one branch does not by itself prevent comparison.
 - Resolve each endpoint once. Read only committed trees using those IDs. Ignore the index, conflicts and working tree. Do not recheck refs, fetch objects, contact providers, write repository data or run policy checks.
 - If only A upgrades X and only B upgrades Y and downgrades Z, report Y and Z in both formats. Comparing a commit with itself yields a complete empty report.
-- Apply the [staged comparison rules](staged-diff.md) for manifest correspondence, classification, ordering, diagnostics and output, including JSON schema version 1 without commit metadata. Return 0 for complete results. For incomplete correspondence keep confirmed changes and return 1.
+- Apply the [shared comparison rules](staged-diff.md) for file correspondence, declaration matching, classification, ordering, diagnostics and output. JSON has no commit metadata. Return 0 for complete results. For incomplete correspondence keep confirmed changes and return 1.
 - If an endpoint cannot resolve, the history cannot establish a unique merge base, or a Git read, parse or encoding fails, leave stdout empty, explain the failure on stderr and return 1.
 - Suggest how to restore missing history or select endpoints with a unique base.

@@ -1,52 +1,94 @@
 # Compare staged dependency declarations
 
-**Approved** · [Discussion #89](https://github.com/gkzz/vee/discussions/89) with the [clarification on completeness](https://github.com/gkzz/vee/discussions/89#discussioncomment-20425241).
+**Approved** · [Discussion #120](https://github.com/gkzz/vee/discussions/120). This revises the output contracts in [#89](https://github.com/gkzz/vee/discussions/89), [#93](https://github.com/gkzz/vee/discussions/93) and [#95](https://github.com/gkzz/vee/discussions/95), and the npm matching rule in [#117](https://github.com/gkzz/vee/discussions/117). The [staged limits in #112](https://github.com/gkzz/vee/discussions/112) stay in force. Approval covers the behavior below. Implementation and verification follow separately.
 
-Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. The report covers Go `require` entries in `go.mod` and [npm declarations in package.json](package-json.md).
+Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. Text is the default. Add `--json` for JSON v1. The same format defaults apply to terminals, pipes and files. The former `--format` option is invalid.
 
-Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes and intent-to-add entries. Ignore unstaged edits. The command makes no network requests, installs no packages and writes nothing to the repository.
+The report covers Go `require` entries in `go.mod` and [npm declarations in package.json](package-json.md). [Discussion #119](https://github.com/gkzz/vee/discussions/119) tracks mise separately. This decision adds no mise files, runtime requirements or lockfiles.
+
+Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes, intent-to-add entries and staged resource limits. Ignore unstaged edits. The command makes no network requests, installs no packages, resolves no dependencies and writes nothing to the repository. It does not infer imports from source code.
 
 ## Acceptance criteria
 
-- Group terminal output by manifest path. Sort paths and modules in ascending order. Count each changed declaration once.
-- Show `+` or `-` and the available version only when the opposite declaration is absent. For a version change show both strings. For Go, use Go semantic version order for upgrades and downgrades. Label distinct strings with equal precedence or unknown ordering without assigning a direction.
-- Follow [manifest correspondence](git-snapshot.md#manifest-correspondence). For Go, a unique move alone contributes no changes. Skip all transitions for ambiguous moves, changed module identities, nonregular manifests and paths where an ancestor prevents proving absence.
-- A workspace, replacement or exclusion alone does not prevent declaration comparison. The result says nothing about build selection or upgrade safety.
-- Recheck HEAD and relevant index entries before printing. Discard stale results and ask the developer to retry if the snapshot changes or the second read fails.
+- Group text output by manifest path. Sort paths and declarations deterministically. Count each changed declaration once. A complete empty comparison prints `No dependency changes.`
+- For additions and removals, show the available value. For edits to a value, show both values. Show both types for a type transition and label an unchanged version. Quote empty values, surrounding whitespace, quotes and the arrow separator as needed to distinguish the original values.
+- For Go, use Go semantic version ordering. For npm, compare exact numeric `x.y.z` values component by component, allowing zero but no leading zeros. Other distinct npm values have unknown ordering. Unknown ordering alone leaves the comparison complete.
+- Apply the [manifest correspondence rules](git-snapshot.md#manifest-correspondence). A unique Go file move alone produces no changes. Preserve module identity checks. Skip rows for ambiguous moves, changed module identities, nonregular manifests and paths whose absence cannot be verified. Keep confirmed rows from unaffected paths.
+- A workspace, replacement or exclusion alone does not prevent Go declaration comparison. The result says nothing about build selection or upgrade safety.
+- Compare HEAD with the selected index and ignore worktree edits. Revalidate HEAD and relevant index entries before output. Discard stale results and return an error if the snapshot changes or the second read fails.
 
 ## JSON output
 
-**Approved** · [Discussion #93](https://github.com/gkzz/vee/discussions/93).
+### JSON v1
 
-Run `vee diff --staged --format json` for one JSON object followed by a newline. The default and `--format text` use the terminal format.
+With `--json`, write one JSON object followed by a newline for complete and incomplete comparisons. Both output formats read the same comparison report. Text rendering does not encode or decode JSON.
 
-- Set `schema_version` to the integer `1`. Always include the arrays `changes` and `diagnostics`, even when empty. Omit `total`.
-- Sort confirmed changes by repository-relative `manifest` path and module `name`. Use the destination path for a move. For Go rows, set `ecosystem` to `go`. For npm rows, follow the [section and ordering rules](package-json.md#changes-and-output).
-- Include both version strings, `before` and `after`. Use `null` only for an absent declaration. Set `kind` to `added`, `removed`, `upgrade`, `downgrade`, `equal_precedence` or `unknown`.
-- Set `complete` to true if there are no diagnostics. Unknown version order alone leaves the comparison complete.
-- On incomplete comparisons, set `complete` to false and return 1. Omit changes for affected paths and keep confirmed changes from other paths. Write diagnostics only in JSON.
-- Reject invalid UTF-8 in any path, module name or version in the report. Git, parsing, encoding and revalidation failures leave stdout empty. Explain the failure on stderr and return 1.
+The report contains `schemaVersion: 1`, `complete`, `changes` and `diagnostics`. Use lowerCamelCase and always include all fields, empty arrays and explicit nulls. Omit totals and commit metadata. A complete empty report is `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`.
 
-### Diagnostics
+Each change has `manager`, `packageFile`, `depName`, `before`, `after`, `changeType` and `versionChange`. `manager` is `gomod` or `npm`. Each present side contains `depType` and its string `value`. A missing side is null. An empty string is present.
 
-Report every detected problem, even when several affect the same path. Sort by `manifest` path. A missing diagnostic does not prove that a problem is absent.
+| Situation | `changeType` | `versionChange` |
+| --- | --- | --- |
+| Only after exists | `added` | `null` |
+| Only before exists | `removed` | `null` |
+| Only the type changed | `modified` | `unchanged` |
+| The value increased or decreased | `modified` | `upgrade` or `downgrade` |
+| Distinct values have equal version precedence | `modified` | `equalPrecedence` |
+| Distinct values cannot be ordered | `modified` | `unknown` |
+
+For Go, `depType` is `require` or `indirect`, based on the `// indirect` marker. For npm, the types are `dependencies` or `devDependencies`.
+
+### How vee matches declarations
+
+First apply file correspondence. Within a matched file pair, match declarations by manager and name.
+
+- Match identical types first, including unchanged declarations, then remove those pairs from further matching.
+- Pair remaining declarations only when exactly one remains on each side for that name and the type transition is allowed. Go allows `require` ↔ `indirect`. npm allows `dependencies` ↔ `devDependencies`.
+- Report unmatched old declarations as removals and unmatched new declarations as additions. Never guess from version similarity.
+- Skip a matched pair only when both type and value are identical. Count each other pair once.
+
+For example, if `foo` appears in both npm sections at versions 1.0.0 (production) and 2.0.0 (development), and only production 3.0.0 remains, report an upgrade from 1.0.0 and removal of the development entry. An npm move across files remains a removal and an addition. Use the destination path for a unique Go file move. Sort Go rows by path and name. Sort npm rows by path, section and name. Use the destination section for a matched move and the source section for a removal.
+
+## Diagnostics
+
+Set `complete` to true exactly when `diagnostics` is empty. Each diagnostic contains `packageFile`, a stable `code` and a human-readable `message`. Sort diagnostics by path and include several problems at one path. Consumers must handle new codes and must not parse message text.
 
 | Stable `code` | Meaning |
 | --- | --- |
-| `ambiguous_manifest_move` | vee cannot match the source and destination. |
-| `non_regular_manifest` | The manifest is not a regular file. |
-| `manifest_absence_unverified` | An ancestor prevents confirmation of absence. |
-| `module_identity_changed` | The module identity changed at the same path. |
+| `ambiguousManifestMove` | vee cannot match a source and destination manifest. |
+| `nonRegularManifest` | A manifest is not a regular file. |
+| `manifestAbsenceUnverified` | An ancestor prevents confirmation that a manifest is absent. |
+| `moduleIdentityChanged` | The Go module identity changed at the same path. |
 
-Each diagnostic includes `manifest`, `code` and a human-readable `message`. Removing a code, renaming it or changing its meaning breaks compatibility. Messages may change. Consumers must handle new codes.
+Keep confirmed changes from unaffected paths. Omit rows for paths whose correspondence or absence cannot be established. Removing a code, renaming it or changing its meaning breaks compatibility. Messages may change.
 
 ## Output and exit status
 
-| Condition | Terminal output | Exit |
-| --- | --- | --- |
-| Complete, including unknown ordering | Print changes and a total, or `No dependency changes.` | 0 |
-| Incomplete correspondence or unverified absence | Mark stdout with `Comparison incomplete`, keep confirmed rows without a total and explain the limitation on stderr | 1 |
-| Git read, manifest parse or revalidation failure | Print a diagnostic on stderr without a summary | 1 |
-| Invalid staged arguments, including refs combined with `--staged` | Print usage on stderr | 2 |
+| Condition | Text (stdout / stderr) | JSON (stdout / stderr) | Exit |
+| --- | --- | --- | --- |
+| Complete, including unknown version order | Changes and total, or `No dependency changes.` / empty | Report with `complete: true` / empty | 0 |
+| Incomplete correspondence or unverified absence | `Comparison incomplete`, confirmed rows without a total / diagnostics | Report with `complete: false`, confirmed rows and diagnostics / empty | 1 |
+| Git, parsing, encoding, limit or snapshot failure | Empty / error message | Empty / error message | 1 |
+| Invalid arguments | Empty / usage | Empty / usage | 2 |
 
-Both formats use the same exit codes. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE to end the process. Downgrades alone do not change the exit status.
+Reject invalid UTF-8 in reported paths, names and values. If a Git read, parsing, encoding or snapshot revalidation fails, leave stdout empty. Explain the error on stderr and return 1.
+
+Invalid arguments include refs combined with `--staged`. Print usage and return 2. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE. Downgrades alone do not change the exit status.
+
+## Breaking changes and migration
+
+The earlier v1 contract is already public. This is a one-time reset before the first stable release. Keeping the number 1 means it cannot identify the format by itself. No compatibility mode or dual output is planned.
+
+- Replace `--format json` with `--json`. Remove `--format text`. Scripts that redirect stdout still need `--json` for JSON.
+- Detect the new shape by `schemaVersion`. The old shape has `schema_version`. Reject unexpected shapes before processing rows.
+- Replace `ecosystem` with `manager` and `go` with `gomod`. Replace `manifest` with `packageFile` and `name` with `depName`.
+- Read the old npm `section` from each present side's `depType`. Read values from `before.value` and `after.value` only after checking for an absent side.
+- Replace `kind` with `changeType` for operation filters and `versionChange` for direction. Rename `equal_precedence` to `equalPrecedence`. Revisit count checks because section moves count once and Go type-only changes now count.
+- Migrate stable diagnostic codes while preserving their meanings.
+
+| Previous code | New code |
+| --- | --- |
+| `non_regular_manifest` | `nonRegularManifest` |
+| `ambiguous_manifest_move` | `ambiguousManifestMove` |
+| `manifest_absence_unverified` | `manifestAbsenceUnverified` |
+| `module_identity_changed` | `moduleIdentityChanged` |

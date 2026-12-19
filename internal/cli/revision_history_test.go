@@ -29,7 +29,7 @@ func TestDiffRevisionMissingBlobDoesNotFetch(t *testing.T) {
 	t.Setenv("TEST_TRACE", trace)
 	installGitWrapper(t, `export GIT_TRACE="$TEST_TRACE"`)
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "main...HEAD", "--format", "json"}, &stdout, &stderr)
+	code := Run(t.Context(), []string{"diff", "main...HEAD", "--json"}, &stdout, &stderr)
 	if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "cat-file") {
 		t.Fatalf("got exit %d, stdout %q, stderr %q; want missing go.mod failure", code, stdout.String(), stderr.String())
 	}

@@ -34,7 +34,7 @@ func TestDiffSelectedIndex(t *testing.T) {
 	t.Setenv("GIT_INDEX_FILE", index)
 	testGit(t, "read-tree", "HEAD")
 	checkDiff(t, 0, "No dependency changes.\n")
-	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[],"diagnostics":[]}`)
+	checkDiffJSON(t, 0, `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`)
 	writeFile(t, "go.mod", []byte("module example.org/project\nrequire example.org/lib v1.0.1\n"))
 	testGit(t, "add", "go.mod")
 	before, err := os.ReadFile(index)
@@ -87,13 +87,7 @@ go.mod
 
 5 changed requirements
 `)
-	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[
- {"ecosystem":"go","manifest":"a/go.mod","name":"example.org/new","before":null,"after":"v1.0.0","kind":"added"},
- {"ecosystem":"go","manifest":"a/go.mod","name":"example.org/z","before":"v1.0.0","after":null,"kind":"removed"},
- {"ecosystem":"go","manifest":"go.mod","name":"example.org/a","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"},
- {"ecosystem":"go","manifest":"go.mod","name":"example.org/b","before":"v1.1.0","after":"v1.0.0","kind":"downgrade"},
- {"ecosystem":"go","manifest":"go.mod","name":"example.org/c","before":"v1.0.0+first","after":"v1.0.0+second","kind":"equal_precedence"}
- ],"diagnostics":[]}`)
+	checkDiffJSON(t, 0, `{"schemaVersion":1,"complete":true,"changes":[{"manager":"gomod","packageFile":"a/go.mod","depName":"example.org/new","before":null,"after":{"depType":"require","value":"v1.0.0"},"changeType":"added","versionChange":null},{"manager":"gomod","packageFile":"a/go.mod","depName":"example.org/z","before":{"depType":"require","value":"v1.0.0"},"after":null,"changeType":"removed","versionChange":null},{"manager":"gomod","packageFile":"go.mod","depName":"example.org/a","before":{"depType":"require","value":"v1.0.0"},"after":{"depType":"require","value":"v1.1.0"},"changeType":"modified","versionChange":"upgrade"},{"manager":"gomod","packageFile":"go.mod","depName":"example.org/b","before":{"depType":"require","value":"v1.1.0"},"after":{"depType":"require","value":"v1.0.0"},"changeType":"modified","versionChange":"downgrade"},{"manager":"gomod","packageFile":"go.mod","depName":"example.org/c","before":{"depType":"require","value":"v1.0.0+first"},"after":{"depType":"require","value":"v1.0.0+second"},"changeType":"modified","versionChange":"equalPrecedence"}],"diagnostics":[]}`)
 }
 
 func TestDiffUnknownOrder(t *testing.T) {
@@ -106,13 +100,13 @@ func TestDiffUnknownOrder(t *testing.T) {
 	writeFile(t, "go.mod", []byte(prefix+"v1.0.0\n"))
 	testGit(t, "add", ".")
 	checkDiff(t, 0, "go.mod\n  ? gopkg.in/lib.v1  v0.0.0-01 → v1.0.0 (version ordering unknown)\n\n1 changed requirement\n")
-	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[{"ecosystem":"go","manifest":"go.mod","name":"gopkg.in/lib.v1","before":"v0.0.0-01","after":"v1.0.0","kind":"unknown"}],"diagnostics":[]}`)
+	checkDiffJSON(t, 0, `{"schemaVersion":1,"complete":true,"changes":[{"manager":"gomod","packageFile":"go.mod","depName":"gopkg.in/lib.v1","before":{"depType":"require","value":"v0.0.0-01"},"after":{"depType":"require","value":"v1.0.0"},"changeType":"modified","versionChange":"unknown"}],"diagnostics":[]}`)
 }
 
 func checkDiffJSON(t *testing.T, status int, want string) {
 	t.Helper()
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
+	code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)
 	if code != status || diag.Len() != 0 || !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 	}
@@ -151,15 +145,11 @@ func TestDiffOverlappingIssues(t *testing.T) {
 		t.Fatal(err)
 	}
 	testGit(t, "add", "go.mod")
-	const primary = "go.mod: ambiguous manifest move\nnested/go.mod: ambiguous manifest move\n"
+	const primary = "go.mod: ambiguous manifest move\ngo.mod: not a regular file\nnested/go.mod: ambiguous manifest move\n"
 	if diag := checkDiff(t, 1, "Comparison incomplete\n"); diag != primary {
 		t.Fatalf("terminal diagnostics %q, want %q", diag, primary)
 	}
-	checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[],"diagnostics":[
- {"manifest":"go.mod","code":"ambiguous_manifest_move"},
- {"manifest":"go.mod","code":"non_regular_manifest"},
- {"manifest":"nested/go.mod","code":"ambiguous_manifest_move"}
- ]}`)
+	checkDiffJSON(t, 1, `{"schemaVersion":1,"complete":false,"changes":[],"diagnostics":[{"packageFile":"go.mod","code":"ambiguousManifestMove"},{"packageFile":"go.mod","code":"nonRegularManifest"},{"packageFile":"nested/go.mod","code":"ambiguousManifestMove"}]}`)
 }
 
 func TestDiffMoves(t *testing.T) {
@@ -174,9 +164,7 @@ func TestDiffMoves(t *testing.T) {
 	checkDiff(t, 0, "No dependency changes.\n")
 	writeFile(t, "new/go.mod", []byte("module example.org/project\nrequire example.org/lib v1.1.0\n"))
 	testGit(t, "add", "new/go.mod")
-	checkDiffJSON(t, 0, `{"schema_version":1,"complete":true,"changes":[
- {"ecosystem":"go","manifest":"new/go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}
- ],"diagnostics":[]}`)
+	checkDiffJSON(t, 0, `{"schemaVersion":1,"complete":true,"changes":[{"manager":"gomod","packageFile":"new/go.mod","depName":"example.org/lib","before":{"depType":"require","value":"v1.0.0"},"after":{"depType":"require","value":"v1.1.0"},"changeType":"modified","versionChange":"upgrade"}],"diagnostics":[]}`)
 	writeFile(t, "other/go.mod", []byte("module example.org/project\nrequire example.org/extra v1.0.0\n"))
 	testGit(t, "add", ".")
 	if diag := checkDiff(t, 1, "Comparison incomplete\n"); !strings.Contains(diag, "ambiguous") {
@@ -212,8 +200,8 @@ func TestDiffIncomplete(t *testing.T) {
 			}
 			testGit(t, "add", "-A")
 			diag := checkDiff(t, 1, "Comparison incomplete\n\ngo.mod\n  ↑ example.org/lib  v1.0.0 → v1.1.0\n")
-			code := map[string]string{"identity": "module_identity_changed", "symlink": "non_regular_manifest", "ancestor": "manifest_absence_unverified"}[kind]
-			checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[{"ecosystem":"go","manifest":"go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}],"diagnostics":[{"manifest":"old/go.mod","code":"`+code+`"}]}`)
+			code := map[string]string{"identity": "moduleIdentityChanged", "symlink": "nonRegularManifest", "ancestor": "manifestAbsenceUnverified"}[kind]
+			checkDiffJSON(t, 1, `{"schemaVersion":1,"complete":false,"changes":[{"manager":"gomod","packageFile":"go.mod","depName":"example.org/lib","before":{"depType":"require","value":"v1.0.0"},"after":{"depType":"require","value":"v1.1.0"},"changeType":"modified","versionChange":"upgrade"}],"diagnostics":[{"packageFile":"old/go.mod","code":"`+code+`"}]}`)
 			if !strings.Contains(diag, "old/go.mod") {
 				t.Fatal(diag)
 			}
@@ -271,7 +259,7 @@ exec "$REAL_GIT" "$@"
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			if strings.HasSuffix(action, "-json") {
 				var out, diag bytes.Buffer
-				code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
+				code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)
 				if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "retry") {
 					t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 				}
@@ -338,18 +326,13 @@ func TestDiffJSONDiagnosticsOrder(t *testing.T) {
 		}
 	}
 	testGit(t, "add", "a", "z")
-	checkDiffJSON(t, 1, `{"schema_version":1,"complete":false,"changes":[
- {"ecosystem":"go","manifest":"go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}
- ],"diagnostics":[
- {"manifest":"a/go.mod","code":"non_regular_manifest"},
- {"manifest":"z/go.mod","code":"non_regular_manifest"}
- ]}`)
+	checkDiffJSON(t, 1, `{"schemaVersion":1,"complete":false,"changes":[{"manager":"gomod","packageFile":"go.mod","depName":"example.org/lib","before":{"depType":"require","value":"v1.0.0"},"after":{"depType":"require","value":"v1.1.0"},"changeType":"modified","versionChange":"upgrade"}],"diagnostics":[{"packageFile":"a/go.mod","code":"nonRegularManifest"},{"packageFile":"z/go.mod","code":"nonRegularManifest"}]}`)
 }
 
 func TestDiffExplicitText(t *testing.T) {
 	testRepository(t)
 	var out, diag bytes.Buffer
-	code := Run(t.Context(), []string{"diff", "--staged", "--format", "text"}, &out, &diag)
+	code := Run(t.Context(), []string{"diff", "--staged"}, &out, &diag)
 	if code != 0 || diag.Len() != 0 {
 		t.Fatalf("exit %d stderr %q", code, diag.String())
 	}
@@ -360,7 +343,7 @@ func TestDiffJSONFailures(t *testing.T) {
 	checkFailure := func(t *testing.T, diagnostic string) {
 		t.Helper()
 		var out, diag bytes.Buffer
-		code := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &out, &diag)
+		code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)
 		if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), diagnostic) {
 			t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 		}
@@ -396,7 +379,7 @@ func TestDiffRevisionResolution(t *testing.T) {
 	}
 	for _, ref := range []string{"missing", "v1.0.0", strings.TrimSpace(string(short))} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--format", "json"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
+		if code := Run(t.Context(), []string{"diff", ref + "...HEAD", "--json"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ref) {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", ref, code, out.String(), diag.String())
 		}
 	}

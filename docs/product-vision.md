@@ -7,7 +7,7 @@ vee shows how Go and npm dependency declarations changed between local Git snaps
 ```sh
 vee diff --staged
 vee diff origin/main...HEAD
-vee diff origin/main...HEAD --format json
+vee diff origin/main...HEAD --json
 ```
 
 Comparison uses locally available Git history and needs no network access. CI callers provide the target commits and enough history to find their merge base.
