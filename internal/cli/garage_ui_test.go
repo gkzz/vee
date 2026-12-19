@@ -33,7 +33,7 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 	testGit(t, "add", "backend/go.mod")
 
 	var output, diagnostics bytes.Buffer
-	status := Run(t.Context(), []string{"diff", "--staged", "--format", "json"}, &output, &diagnostics)
+	status := Run(t.Context(), []string{"diff", "--staged", "--json"}, &output, &diagnostics)
 	if status != 0 || diagnostics.Len() != 0 {
 		t.Fatalf("staged comparison: exit %d, stderr %q", status, diagnostics.String())
 	}
@@ -44,11 +44,20 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 	counts := map[diffKind]int{}
 	circlCount := 0
 	for _, change := range report.Changes {
-		counts[change.Kind]++
-		if change.Name == "github.com/cloudflare/circl" {
+		if change.VersionChange != nil {
+			counts[*change.VersionChange]++
+		} else {
+			if change.ChangeType == "added" {
+				counts[diffAdded]++
+			}
+			if change.ChangeType == "removed" {
+				counts[diffRemoved]++
+			}
+		}
+		if change.DepName == "github.com/cloudflare/circl" {
 			circlCount++
-			if change.Kind != "downgrade" || change.Before == nil || *change.Before != "v1.6.2" ||
-				change.After == nil || *change.After != "v1.6.1" {
+			if change.VersionChange == nil || *change.VersionChange != diffDowngrade || change.Before == nil || change.Before.Value != "v1.6.2" ||
+				change.After == nil || change.After.Value != "v1.6.1" {
 				row, _ := json.Marshal(change)
 				t.Fatalf("expected circl downgrade from v1.6.2 to v1.6.1, got %s", row)
 			}
@@ -63,5 +72,5 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 		t.Fatalf("garage-ui comparison: complete %v, diagnostics %v, counts %v", report.Complete, report.Diagnostics, counts)
 	}
 	commitRevision(t, "garage-ui update")
-	checkRevisionDiff(t, []string{"diff", "main...HEAD", "--format", "json"}, 0, output.String(), "")
+	checkRevisionDiff(t, []string{"diff", "main...HEAD", "--json"}, 0, output.String(), "")
 }

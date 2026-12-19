@@ -14,8 +14,12 @@ func comparePackages(old, next string) (Result, error) {
 
 func TestPackageJSONPresence(t *testing.T) {
 	got, err := comparePackages(`{"dependencies":{"x":"","keep":"^1"}}`, `{"dependencies":{"keep":"^1"},"devDependencies":{"x":""}}`)
-	if err != nil || len(got.Requirements) != 2 {
+	if err != nil || len(got.Requirements) != 1 {
 		t.Fatalf("section move: %+v %v", got, err)
+	}
+	row := got.Requirements[0]
+	if row.BeforeType != "dependencies" || row.AfterType != "devDependencies" || row.Before != "" || row.After != "" || row.Module != "x" {
+		t.Fatal(row)
 	}
 }
 
@@ -53,7 +57,18 @@ func TestPackageJSONPathMove(t *testing.T) {
 	got, err := Compare(old, next, []string{"a/package.json", "b/package.json"}, func(string) (string, error) {
 		return `{"dependencies":{"foo":"1.0.0"}}`, nil
 	})
-	if err != nil || len(got.Requirements) != 2 || !got.Requirements[0].AfterMissing || !got.Requirements[1].BeforeMissing {
+	if err != nil || len(got.Requirements) != 2 || got.Requirements[0].AfterType != "" || got.Requirements[1].BeforeType != "" {
 		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestSameSectionTakesPriority(t *testing.T) {
+	got, err := comparePackages(`{"dependencies":{"foo":"1.0.0"},"devDependencies":{"foo":"2.0.0"}}`, `{"dependencies":{"foo":"3.0.0"}}`)
+	if err != nil || len(got.Requirements) != 2 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	first, second := got.Requirements[0], got.Requirements[1]
+	if first.Before != "1.0.0" || first.After != "3.0.0" || second.Before != "2.0.0" || second.AfterType != "" {
+		t.Fatal(got.Requirements)
 	}
 }

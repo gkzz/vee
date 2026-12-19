@@ -23,20 +23,18 @@ type Entry struct {
 
 type Inventory map[string]Entry
 
-// Section is empty for Go. In npm an empty string is a present value,
-// so absence must be tracked separately for each side.
+// A missing declaration has no type. The value itself may be an empty string.
 type RequirementChange struct {
-	Path, Section, Module       string
-	BeforeMissing, AfterMissing bool
-	Before, After               string
+	Path, Module          string
+	BeforeType, AfterType string
+	Before, After         string
 }
 
-// Ecosystem identifies the declaration format. Only npm entries have a section.
-func (r RequirementChange) Ecosystem() string {
-	if r.Section != "" {
+func (r RequirementChange) Manager() string {
+	if path.Base(r.Path) == "package.json" {
 		return "npm"
 	}
-	return "go"
+	return "gomod"
 }
 
 // ComparisonIssue pairs a stable diagnostic code with its display text.
@@ -104,40 +102,24 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 			return Result{}, err
 		}
 		identityChanged := hadOld && hasNew && beforeManifest.owner != afterManifest.owner
-		// Keep the primary terminal diagnostic first. JSON reports every cause.
+		// Keep causes in a stable order for both formats.
 		if matches.ambiguous[name] {
-			issues[name] = append(issues[name], ComparisonIssue{"ambiguous_manifest_move", "ambiguous manifest move"})
+			issues[name] = append(issues[name], ComparisonIssue{"ambiguousManifestMove", "ambiguous manifest move"})
 		}
 		if beforeManifest.nonRegular || afterManifest.nonRegular {
-			issues[name] = append(issues[name], ComparisonIssue{"non_regular_manifest", "not a regular file"})
+			issues[name] = append(issues[name], ComparisonIssue{"nonRegularManifest", "not a regular file"})
 		}
 		if beforeManifest.obscured || afterManifest.obscured {
-			issues[name] = append(issues[name], ComparisonIssue{"manifest_absence_unverified", "cannot confirm manifest absence"})
+			issues[name] = append(issues[name], ComparisonIssue{"manifestAbsenceUnverified", "cannot confirm manifest absence"})
 		}
 		// A nonregular entry has no readable owner.
 		if identityChanged && oldEntry.Regular && newEntry.Regular {
-			issues[name] = append(issues[name], ComparisonIssue{"module_identity_changed", "module identity changed"})
+			issues[name] = append(issues[name], ComparisonIssue{"moduleIdentityChanged", "module identity changed"})
 		}
 		if len(issues[name]) != 0 {
 			continue
 		}
-		keys := maps.Clone(beforeManifest.versions)
-		maps.Copy(keys, afterManifest.versions)
-		ordered := slices.SortedFunc(maps.Keys(keys), func(a, b dependency) int {
-			return cmp.Or(cmp.Compare(a.section, b.section), cmp.Compare(a.name, b.name))
-		})
-		for _, key := range ordered {
-			old, had := beforeManifest.versions[key]
-			next, has := afterManifest.versions[key]
-			if had == has && old == next {
-				continue
-			}
-			result = append(result, RequirementChange{
-				Path: name, Section: key.section, Module: key.name,
-				Before: old, After: next,
-				BeforeMissing: !had, AfterMissing: !has,
-			})
-		}
+		result = append(result, compareEntries(name, beforeManifest.versions, afterManifest.versions)...)
 	}
 	return Result{
 		Requirements:     result,
@@ -146,6 +128,60 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 }
 
 type dependency struct{ section, name string }
+
+// Each manager currently allows a transition between exactly two types.
+// An exact match on either side takes priority, even for unchanged values.
+func counterpart(key dependency) dependency {
+	switch key.section {
+	case "require":
+		key.section = "indirect"
+	case "indirect":
+		key.section = "require"
+	case "dependencies":
+		key.section = "devDependencies"
+	case "devDependencies":
+		key.section = "dependencies"
+	}
+	return key
+}
+
+func compareEntries(name string, before, after map[dependency]string) []RequirementChange {
+	keys := maps.Clone(before)
+	maps.Copy(keys, after)
+	ordered := slices.SortedFunc(maps.Keys(keys), func(a, b dependency) int {
+		return cmp.Or(cmp.Compare(a.section, b.section), cmp.Compare(a.name, b.name))
+	})
+	var changes []RequirementChange
+	for _, key := range ordered {
+		old, had := before[key]
+		next, has := after[key]
+		row := RequirementChange{Path: name, Module: key.name, Before: old, After: next}
+		if had {
+			row.BeforeType = key.section
+		}
+		if has {
+			row.AfterType = key.section
+		}
+		if had && has {
+			if old == next {
+				continue
+			}
+		} else {
+			other := counterpart(key)
+			previous, wasOther := before[other]
+			_, nowOther := after[other]
+			if had && nowOther && !wasOther {
+				continue // Emit this transition once at the destination.
+			}
+			if has && wasOther && !nowOther {
+				row.BeforeType = other.section
+				row.Before = previous
+			}
+		}
+		changes = append(changes, row)
+	}
+	return changes
+}
 
 type manifestDeclarations struct {
 	owner      string
@@ -182,10 +218,16 @@ func readManifest(reader manifestReader, inventory Inventory, name string) (mani
 	}
 	result.owner = manifest.Module.Mod.Path
 	for _, req := range manifest.Require {
-		if _, duplicate := result.versions[dependency{name: req.Mod.Path}]; duplicate {
+		key := dependency{section: "require", name: req.Mod.Path}
+		if req.Indirect {
+			key.section = "indirect"
+		}
+		_, same := result.versions[key]
+		_, other := result.versions[counterpart(key)]
+		if same || other {
 			return result, fmt.Errorf("duplicate requirement in %q: %s", name, req.Mod.Path)
 		}
-		result.versions[dependency{name: req.Mod.Path}] = req.Mod.Version
+		result.versions[key] = req.Mod.Version
 	}
 	return result, nil
 }

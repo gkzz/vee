@@ -30,8 +30,8 @@ func TestDiffRevisionsUsesMergeBaseAndCommittedTrees(t *testing.T) {
 
 	want := "go.mod\n  ↑ example.org/y  v1.0.0 → v1.2.0\n  ↓ example.org/z  v1.2.0 → v1.0.0\n\n2 changed requirements\n"
 	checkRevisionDiff(t, []string{"diff", "origin/main...HEAD"}, 0, want, "")
-	checkRevisionDiff(t, []string{"diff", "main...HEAD", "--format", "json"}, 0,
-		`{"schema_version":1,"complete":true,"changes":[{"ecosystem":"go","manifest":"go.mod","name":"example.org/y","before":"v1.0.0","after":"v1.2.0","kind":"upgrade"},{"ecosystem":"go","manifest":"go.mod","name":"example.org/z","before":"v1.2.0","after":"v1.0.0","kind":"downgrade"}],"diagnostics":[]}`+"\n", "")
+	checkRevisionDiff(t, []string{"diff", "main...HEAD", "--json"}, 0,
+		`{"schemaVersion":1,"complete":true,"changes":[{"manager":"gomod","packageFile":"go.mod","depName":"example.org/y","before":{"depType":"require","value":"v1.0.0"},"after":{"depType":"require","value":"v1.2.0"},"changeType":"modified","versionChange":"upgrade"},{"manager":"gomod","packageFile":"go.mod","depName":"example.org/z","before":{"depType":"require","value":"v1.2.0"},"after":{"depType":"require","value":"v1.0.0"},"changeType":"modified","versionChange":"downgrade"}],"diagnostics":[]}`+"\n", "")
 	sha := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
 	checkRevisionDiff(t, []string{"diff", "main..." + sha}, 0, want, "")
 }

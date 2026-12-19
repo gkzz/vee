@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -10,71 +11,107 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
+// diffReport is the shared input to the text renderer and JSON encoder.
 type diffReport struct {
-	SchemaVersion int              `json:"schema_version"`
+	SchemaVersion int              `json:"schemaVersion"`
 	Complete      bool             `json:"complete"`
 	Changes       []diffChange     `json:"changes"`
 	Diagnostics   []diffDiagnostic `json:"diagnostics"`
 }
 
+type declaration struct {
+	DepType string `json:"depType"`
+	Value   string `json:"value"`
+}
+
 type diffChange struct {
-	Ecosystem string   `json:"ecosystem"`
-	Manifest  string   `json:"manifest"`
-	Section   string   `json:"section,omitempty"`
-	Name      string   `json:"name"`
-	Before    *string  `json:"before"`
-	After     *string  `json:"after"`
-	Kind      diffKind `json:"kind"`
+	Manager       string       `json:"manager"`
+	PackageFile   string       `json:"packageFile"`
+	DepName       string       `json:"depName"`
+	Before        *declaration `json:"before"`
+	After         *declaration `json:"after"`
+	ChangeType    string       `json:"changeType"`
+	VersionChange *diffKind    `json:"versionChange"`
 }
 
 type diffDiagnostic struct {
-	Manifest string `json:"manifest"`
-	Code     string `json:"code"`
-	Message  string `json:"message"`
+	PackageFile string `json:"packageFile"`
+	Code        string `json:"code"`
+	Message     string `json:"message"`
 }
 
-func diffVersion(v string, missing bool) *string {
-	if missing {
-		return nil
+func (c diffChange) displayType() string {
+	if c.After != nil {
+		return c.After.DepType
 	}
-	return &v
+	return c.Before.DepType
 }
 
-func formatDiffJSON(changes staged.Changes) (string, error) {
-	rows := diffRows(changes)
-	report := diffReport{
-		SchemaVersion: 1,
-		Complete:      len(changes.ComparisonIssues) == 0,
-		Changes:       make([]diffChange, 0, len(rows)),
-		Diagnostics:   []diffDiagnostic{},
+func newDiffReport(changes staged.Changes) diffReport {
+	report := diffReport{SchemaVersion: 1, Complete: len(changes.ComparisonIssues) == 0, Changes: make([]diffChange, 0, len(changes.Requirements)), Diagnostics: []diffDiagnostic{}}
+	for _, row := range changes.Requirements {
+		c := diffChange{Manager: row.Manager(), PackageFile: row.Path, DepName: row.Module}
+		if row.BeforeType != "" {
+			c.Before = &declaration{row.BeforeType, row.Before}
+		}
+		if row.AfterType != "" {
+			c.After = &declaration{row.AfterType, row.After}
+		}
+		switch {
+		case c.Before == nil:
+			c.ChangeType = "added"
+		case c.After == nil:
+			c.ChangeType = "removed"
+		default:
+			c.ChangeType = "modified"
+			direction := classifyDiff(row)
+			c.VersionChange = &direction
+		}
+		report.Changes = append(report.Changes, c)
 	}
-
-	// encoding/json replaces invalid UTF-8, which can collapse distinct names.
-	for _, row := range rows {
-		if !utf8.ValidString(row.Path) {
-			return "", fmt.Errorf("invalid UTF-8 in manifest path %q", row.Path)
+	slices.SortFunc(report.Changes, func(a, b diffChange) int {
+		if c := cmp.Compare(a.PackageFile, b.PackageFile); c != 0 {
+			return c
 		}
-		if !utf8.ValidString(row.Module) {
-			return "", fmt.Errorf("invalid UTF-8 in dependency name in %q", row.Path)
+		if a.Manager == "npm" {
+			if c := cmp.Compare(a.displayType(), b.displayType()); c != 0 {
+				return c
+			}
 		}
-		if !utf8.ValidString(row.Before) || !utf8.ValidString(row.After) {
-			return "", fmt.Errorf("invalid UTF-8 in dependency version in %q", row.Path)
-		}
-		report.Changes = append(report.Changes, diffChange{
-			Ecosystem: row.Ecosystem(), Section: row.Section, Manifest: row.Path, Name: row.Module,
-			Before: diffVersion(row.Before, row.BeforeMissing),
-			After:  diffVersion(row.After, row.AfterMissing),
-			Kind:   classifyDiff(row),
-		})
-	}
+		return cmp.Compare(a.DepName, b.DepName)
+	})
 	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
-		if !utf8.ValidString(name) {
-			return "", fmt.Errorf("invalid UTF-8 in manifest path %q", name)
-		}
 		for _, issue := range changes.ComparisonIssues[name] {
-			report.Diagnostics = append(report.Diagnostics, diffDiagnostic{Manifest: name, Code: issue.Code, Message: issue.Message})
+			report.Diagnostics = append(report.Diagnostics, diffDiagnostic{name, issue.Code, issue.Message})
 		}
 	}
+	return report
+}
+
+func (report diffReport) validateEncoding() error {
+	// encoding/json replaces invalid UTF-8, which can collapse distinct names.
+	for _, row := range report.Changes {
+		if !utf8.ValidString(row.PackageFile) {
+			return fmt.Errorf("invalid UTF-8 in manifest path %q", row.PackageFile)
+		}
+		if !utf8.ValidString(row.DepName) {
+			return fmt.Errorf("invalid UTF-8 in dependency name in %q", row.PackageFile)
+		}
+		for _, side := range []*declaration{row.Before, row.After} {
+			if side != nil && !utf8.ValidString(side.Value) {
+				return fmt.Errorf("invalid UTF-8 in dependency version in %q", row.PackageFile)
+			}
+		}
+	}
+	for _, issue := range report.Diagnostics {
+		if !utf8.ValidString(issue.PackageFile) {
+			return fmt.Errorf("invalid UTF-8 in manifest path %q", issue.PackageFile)
+		}
+	}
+	return nil
+}
+
+func formatDiffJSON(report diffReport) (string, error) {
 	data, err := json.Marshal(report)
 	return string(data) + "\n", err
 }

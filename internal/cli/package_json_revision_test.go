@@ -19,8 +19,12 @@ func TestPackageJSONRevisionInvalidOnEitherSide(t *testing.T) {
 		testGit(t, "branch", step.name)
 	}
 	for _, span := range []string{"before...broken", "broken...after"} {
-		for _, format := range []string{"text", "json"} {
-			checkRevisionDiff(t, []string{"diff", span, "--format", format}, 1, "", `Cannot compare committed dependency declarations: invalid package.json at "package.json": invalid JSON syntax`)
+		for _, format := range []string{"default", "json"} {
+			args := []string{"diff", span}
+			if format == "json" {
+				args = append(args, "--json")
+			}
+			checkRevisionDiff(t, args, 1, "", `Cannot compare committed dependency declarations: invalid package.json at "package.json": invalid JSON syntax`)
 		}
 	}
 }
@@ -39,6 +43,6 @@ func TestPackageJSONRevisionSymlinkKeepsConfirmedGoChanges(t *testing.T) {
 	testGit(t, "update-index", "--cacheinfo", "120000,"+blob+",package.json")
 	commitRevision(t, "go update and package symlink")
 	checkRevisionDiff(t, []string{"diff", "before...HEAD"}, 1, "Comparison incomplete\n\ngo.mod\n  ↑ example.org/lib  v1.0.0 → v1.1.0\n", "package.json")
-	checkRevisionDiff(t, []string{"diff", "before...HEAD", "--format", "json"}, 1,
-		`{"schema_version":1,"complete":false,"changes":[{"ecosystem":"go","manifest":"go.mod","name":"example.org/lib","before":"v1.0.0","after":"v1.1.0","kind":"upgrade"}],"diagnostics":[{"manifest":"package.json","code":"non_regular_manifest","message":"not a regular file"}]}`+"\n", "")
+	checkRevisionDiff(t, []string{"diff", "before...HEAD", "--json"}, 1,
+		`{"schemaVersion":1,"complete":false,"changes":[{"manager":"gomod","packageFile":"go.mod","depName":"example.org/lib","before":{"depType":"require","value":"v1.0.0"},"after":{"depType":"require","value":"v1.1.0"},"changeType":"modified","versionChange":"upgrade"}],"diagnostics":[{"packageFile":"package.json","code":"nonRegularManifest","message":"not a regular file"}]}`+"\n", "")
 }

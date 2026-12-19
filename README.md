@@ -16,7 +16,7 @@ vee diff --staged
 vee diff origin/main...HEAD
 
 # Read the same changes as JSON
-vee diff origin/main...HEAD --format json
+vee diff origin/main...HEAD --json
 ```
 
 The [staged comparison](docs/specs/staged-diff.md) ignores unstaged edits. In CI, check out the target commit and provide both refs and enough history to establish a unique merge base. The [revision comparison](docs/specs/revision-diff.md) never fetches missing objects.
@@ -42,8 +42,19 @@ With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` a
 
 ## Migration
 
-Both commands now include npm declarations. Check `ecosystem` before treating a JSON row as a Go module. npm rows include a `section` field. The empty text report now says `No dependency changes.`
+Text remains the default, even in a pipe. Replace `--format json` with `--json` and remove `--format text`.
 
-This breaking change removes `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous implementation](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
+[Discussion #120](https://github.com/gkzz/vee/discussions/120) resets the pre-release JSON v1 contract. Check for `schemaVersion` instead of `schema_version`. Both versions use the number 1. Update scripts to read `manager` (`gomod` or `npm`), `packageFile` and `depName`. Each present side has a `depType` and a `value`. A missing side is null.
+
+Use `changeType` for additions, removals and modifications. Filter on `versionChange` for direction. This example runs `jq` only if vee completes the comparison. It finds downgrades even when the dependency type changes.
+
+```sh
+report=$(vee diff --staged --json) &&
+  printf '%s\n' "$report" | jq '.changes[] | select(.versionChange == "downgrade")'
+```
+
+A unique npm section move within one file now counts once. Changes to the Go `// indirect` marker also count. Diagnostic paths use `packageFile` and codes use lowerCamelCase.
+
+The switch to local comparison removed `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous implementation](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
 
 See the [documentation](docs/README.md) and [contributing guide](CONTRIBUTING.md).

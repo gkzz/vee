@@ -28,7 +28,7 @@ On the first excess byte, cancel the command and discard its output. Bound the w
 
 ## Manifest correspondence
 
-For [package.json](package-json.md), match by path and section. A file move removes the old entries and adds the new ones. The following module identity rules apply only to Go.
+For [package.json](package-json.md), match files by path before [matching declarations](staged-diff.md#how-vee-matches-declarations). A file move removes the old entries and adds the new ones. The following module identity rules apply only to Go.
 
 Pair unchanged paths first when their module declarations agree. Pair an unmatched old and new path by exact module declaration only when that declaration occurs once in each snapshot and both paths are unmatched. This handles moves with or without dependency edits. Git rename heuristics and cross-module-path identity are outside scope.
 

@@ -1,9 +1,9 @@
 # CLI package
 
-`cli` validates arguments, dispatches the supported diff command and writes terminal or JSON output. It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
+`cli` validates arguments, dispatches the supported diff command and renders text or JSON from the shared comparison report. It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
-| [Staged comparison](../../staged-diff.md) | [Diff output](../../../../internal/cli/diff.go), [JSON report](../../../../internal/cli/diff_json.go) | [CLI tests](../../../../internal/cli/diff_test.go), [JSON tests](../../../../internal/cli/diff_json_test.go) |
+| [Staged comparison and shared report](../../staged-diff.md) | [Diff output](../../../../internal/cli/diff.go), [JSON encoder](../../../../internal/cli/diff_json.go) | [CLI tests](../../../../internal/cli/diff_test.go), [JSON tests](../../../../internal/cli/diff_json_test.go), [report transition](../../../../internal/cli/report_transition_test.go) |
 | [Revision comparison](../../revision-diff.md) | [Diff command](../../../../internal/cli/diff.go) | [Revision comparison](../../../../internal/cli/revision_diff_test.go), [history cases](../../../../internal/cli/revision_history_test.go) |
 | [npm declarations](../../package-json.md) | [Implementation](../../../../internal/cli/diff_json.go) | [CLI integration](../../../../internal/cli/package_json_test.go) |

@@ -12,7 +12,7 @@ import (
 )
 
 func TestStagedManifestLimitIncludesUnchangedManifestDuringMove(t *testing.T) {
-	for _, format := range []string{"text", "json"} {
+	for _, format := range []string{"default", "json"} {
 		t.Run(format, func(t *testing.T) {
 			repo := initTestRepository(t)
 			large := "module example.org/project\n\ngo 1.26\n\n//" + strings.Repeat("x", 1<<20) + "\n"
@@ -36,7 +36,10 @@ func TestStagedManifestLimitIncludesUnchangedManifestDuringMove(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			args := []string{"diff", "--staged", "--format", format}
+			args := []string{"diff", "--staged"}
+			if format == "json" {
+				args = append(args, "--json")
+			}
 			var out, diag bytes.Buffer
 			code := Run(t.Context(), args, &out, &diag)
 			message := strings.ToLower(diag.String())
@@ -61,7 +64,7 @@ func TestStagedStderrLimitDuringRevalidation(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the Git wrapper requires a POSIX shell")
 	}
-	for _, format := range []string{"text", "json"} {
+	for _, format := range []string{"default", "json"} {
 		t.Run(format, func(t *testing.T) {
 			repo := testRepository(t)
 			counter := filepath.Join(t.TempDir(), "ls-files-count")
@@ -71,7 +74,10 @@ if [ "$7" = ls-files ]; then
   if [ -f "$VEE_TEST_LS_FILES_COUNT" ]; then dd if=/dev/zero bs=65537 count=1 >&2 2>/dev/null; fi
   touch "$VEE_TEST_LS_FILES_COUNT"
 fi`)
-			args := []string{"diff", "--staged", "--format", format}
+			args := []string{"diff", "--staged"}
+			if format == "json" {
+				args = append(args, "--json")
+			}
 			var out, diag bytes.Buffer
 			if code := Run(t.Context(), args, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "snapshot_revalidation_failed") || !strings.Contains(diag.String(), "ls-files") || !strings.Contains(diag.String(), "65536") {
 				t.Fatalf("exit %d stdout %q stderr %q, want failed revalidation with empty stdout", code, out.String(), diag.String())

@@ -24,7 +24,7 @@ func TestCompareLocalDeclarations(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []RequirementChange{{
-		Path: "go.mod", Module: "example.org/lib", Before: "v1.2.0", After: "v1.1.0",
+		Path: "go.mod", BeforeType: "require", AfterType: "require", Module: "example.org/lib", Before: "v1.2.0", After: "v1.1.0",
 	}}
 	if !slices.Equal(got.Requirements, want) || len(got.ComparisonIssues) != 0 {
 		t.Fatalf("Compare = %+v, want %v without diagnostics", got, want)
@@ -54,5 +54,22 @@ func TestCompareRejectsInvalidPathsBeforeReading(t *testing.T) {
 	}
 	if _, err := Compare(valid, invalid, []string{"go.mod"}, read); err == nil {
 		t.Error("accepted absolute path in after inventory")
+	}
+}
+
+func TestGoTypeTransitions(t *testing.T) {
+	const old = "module example.org/app\nrequire example.org/lib v1.0.0\n"
+	const next = "module example.org/app\nrequire example.org/lib v1.1.0 // indirect\n"
+	inventory := func(id string) Inventory { return Inventory{"go.mod": {ID: id, Regular: true}} }
+	compare := func(after string) (Result, error) {
+		return Compare(inventory(old), inventory(after), []string{"go.mod"}, func(id string) (string, error) { return id, nil })
+	}
+	got, err := compare(next)
+	want := RequirementChange{Path: "go.mod", Module: "example.org/lib", BeforeType: "require", AfterType: "indirect", Before: "v1.0.0", After: "v1.1.0"}
+	if err != nil || !slices.Equal(got.Requirements, []RequirementChange{want}) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if _, err := compare(next + "require example.org/lib v1.2.0\n"); err == nil {
+		t.Fatal("accepted duplicate requirement with different types")
 	}
 }
