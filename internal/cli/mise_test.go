@@ -100,6 +100,46 @@ func TestMiseStagedAndRevision(t *testing.T) {
 	}
 }
 
+func TestMiseMinVersionRemainsExcluded(t *testing.T) {
+	const lower = "min_version = '2026.1.0'\n"
+	const higher = "min_version = '2026.2.0'\n"
+	for _, tc := range []struct{ name, before, after string }{
+		{"added", "", lower},
+		{"raised", lower, higher},
+		{"lowered", higher, lower},
+		{"removed", lower, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			initTestRepository(t)
+			writeFile(t, "mise.toml", []byte(tc.before))
+			testGit(t, "add", "mise.toml")
+			commitRevision(t, "before")
+			writeFile(t, "mise.toml", []byte(tc.after))
+			testGit(t, "add", "mise.toml")
+
+			check := func(target string) {
+				t.Helper()
+				for _, format := range []string{"text", "json"} {
+					args := []string{"diff", target}
+					want := "No dependency changes.\n"
+					if format == "json" {
+						args = append(args, "--json")
+						want = emptyReport + "\n"
+					}
+					var out, diag bytes.Buffer
+					if code := Run(t.Context(), args, &out, &diag); code != 0 || out.String() != want || diag.Len() != 0 {
+						t.Errorf("%v: exit %d stdout %q stderr %q, want stdout %q and no stderr", args, code, out.String(), diag.String(), want)
+					}
+				}
+			}
+			check("--staged")
+			commitRevision(t, "after")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD^")))
+			check(base + "...HEAD")
+		})
+	}
+}
+
 func TestMiseUnsupportedFileKeepsOtherManagerRows(t *testing.T) {
 	initTestRepository(t)
 	writeFile(t, "go.mod", []byte("module example.org/project\n\nrequire example.org/lib v1.0.0\n"))
