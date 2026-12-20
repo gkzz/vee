@@ -8,11 +8,12 @@ import (
 	"unicode"
 
 	"github.com/gkzz/vee/internal/compare"
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B"
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -29,8 +30,14 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	var target string
 	var asJSON bool
+	var options diff.Options
 	for _, arg := range args {
 		switch arg {
+		case "--mise-min-version":
+			if options.MiseMinVersion {
+				return invalid("duplicate --mise-min-version option")
+			}
+			options.MiseMinVersion = true
 		case "--json":
 			if asJSON {
 				return invalid("duplicate --json option")
@@ -55,14 +62,14 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var err error
 	source := "staged"
 	if target == "--staged" {
-		changes, err = staged.ReadChanges(ctx)
+		changes, err = staged.ReadChanges(ctx, options)
 	} else {
 		a, b, ok := strings.Cut(target, "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
 			return invalid("invalid revision range, expected A...B")
 		}
 		source = "committed"
-		changes, err = staged.ReadRevisionChanges(ctx, a, b)
+		changes, err = staged.ReadRevisionChanges(ctx, a, b, options)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, report.QuoteText(err.Error()))

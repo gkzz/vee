@@ -66,9 +66,14 @@ func validatePath(name string) error {
 	return nil
 }
 
+// Options selects additional declarations to compare. The zero value uses the defaults.
+type Options struct {
+	MiseMinVersion bool
+}
+
 // Compare reads manifests on demand in the supplied changed-path order.
 // All paths must be slash-separated and relative to the repository root.
-func Compare(before, after Inventory, changed []string, read func(id string) (string, error)) (Result, error) {
+func (opts Options) Compare(before, after Inventory, changed []string, read func(id string) (string, error)) (Result, error) {
 	for _, name := range changed {
 		if err := validatePath(name); err != nil {
 			return Result{}, err
@@ -98,11 +103,11 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 		}
 		oldEntry, hadOld := before[oldPath]
 		newEntry, hasNew := after[name]
-		beforeManifest, err := readManifest(reader, before, oldPath, "before")
+		beforeManifest, err := opts.readManifest(reader, before, oldPath, "before")
 		if err != nil {
 			return Result{}, err
 		}
-		afterManifest, err := readManifest(reader, after, name, "after")
+		afterManifest, err := opts.readManifest(reader, after, name, "after")
 		if err != nil {
 			return Result{}, err
 		}
@@ -124,7 +129,14 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 		if unsupported := miseIssues(beforeManifest.unsupported, afterManifest.unsupported); len(unsupported) > 0 {
 			issues[name] = append(issues[name], unsupported...)
 		}
-		if len(issues[name]) != 0 {
+		fileBlocked := len(issues[name]) != 0
+		if beforeManifest.invalidMinimum || afterManifest.invalidMinimum {
+			// Neither side is comparable. Do not turn a valid peer into a removal or addition.
+			delete(beforeManifest.versions, miseMinimum)
+			delete(afterManifest.versions, miseMinimum)
+			issues[name] = append(issues[name], ComparisonIssue{"unsupportedMiseMinVersion", "Cannot compare min_version because it is not a string."})
+		}
+		if fileBlocked {
 			continue
 		}
 		result = append(result, compareEntries(name, beforeManifest.versions, afterManifest.versions)...)
@@ -137,7 +149,7 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 
 type dependency struct{ section, name string }
 
-// Go and npm allow type transitions. mise has only one type.
+// Go and npm allow type transitions. mise declarations always match by type.
 // An exact match on either side takes priority, even for unchanged values.
 func counterpart(key dependency) dependency {
 	switch key.section {
@@ -192,14 +204,15 @@ func compareEntries(name string, before, after map[dependency]string) []Requirem
 }
 
 type manifestDeclarations struct {
-	unsupported []string
-	owner       string
-	versions    map[dependency]string
-	nonRegular  bool
-	obscured    bool
+	unsupported    []string
+	invalidMinimum bool
+	owner          string
+	versions       map[dependency]string
+	nonRegular     bool
+	obscured       bool
 }
 
-func readManifest(reader manifestReader, inventory Inventory, name, side string) (manifestDeclarations, error) {
+func (opts Options) readManifest(reader manifestReader, inventory Inventory, name, side string) (manifestDeclarations, error) {
 	result := manifestDeclarations{versions: make(map[dependency]string)}
 	value, exists := inventory[name]
 	if !exists {
@@ -217,7 +230,7 @@ func readManifest(reader manifestReader, inventory Inventory, name, side string)
 			return result, err
 		}
 		if IsMisePath(name) {
-			if err := miseDeclarations(raw, &result); err != nil {
+			if err := opts.miseDeclarations(raw, &result); err != nil {
 				return result, fmt.Errorf("invalid mise TOML at %q (%s): %w", name, side, err)
 			}
 			return result, nil

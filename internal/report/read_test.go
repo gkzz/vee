@@ -60,6 +60,9 @@ func TestReadJSONRejectsInvalidReports(t *testing.T) {
 	}
 	replace := func(input, old, new string) []byte { return []byte(strings.Replace(input, old, new, 1)) }
 	for name, input := range map[string][]byte{
+		"mise missing both sides":       valid(`{"manager":"mise","packageFile":"mise.toml","depName":"mise","before":null,"after":null,"changeType":"added","versionChange":null}`),
+		"wrong minimum name":            valid(`{"manager":"mise","packageFile":"mise.toml","depName":"go","before":null,"after":{"depType":"minimum","value":"1"},"changeType":"added","versionChange":null}`),
+		"minimum to tool":               valid(`{"manager":"mise","packageFile":"mise.toml","depName":"mise","before":{"depType":"minimum","value":"1"},"after":{"depType":"tools","value":"2"},"changeType":"modified","versionChange":"unknown"}`),
 		"not object":                    []byte(`[]`),
 		"unknown schema":                replace(empty, `"schemaVersion":1`, `"schemaVersion":2`),
 		"missing field":                 replace(empty, `,"diagnostics":[]`, ``),

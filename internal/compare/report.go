@@ -52,7 +52,7 @@ func Build(changes diff.Result) report.Report {
 				return c
 			}
 		}
-		return cmp.Compare(a.DepName, b.DepName)
+		return cmp.Or(cmp.Compare(a.DepName, b.DepName), cmp.Compare(a.DisplayType(), b.DisplayType()))
 	})
 	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
 		for _, issue := range changes.ComparisonIssues[name] {

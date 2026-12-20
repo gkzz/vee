@@ -7,10 +7,12 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/gkzz/vee/internal/diff"
 )
 
 // ReadRevisionChanges compares the unique merge base with the right commit.
-func ReadRevisionChanges(ctx context.Context, left, right string) (Changes, error) {
+func ReadRevisionChanges(ctx context.Context, left, right string, options diff.Options) (Changes, error) {
 	g, err := newGitReader(ctx, nil)
 	if err != nil {
 		return Changes{}, err
@@ -48,7 +50,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string) (Changes, erro
 			changed = append(changed, name)
 		}
 	}
-	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed})
+	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed}, options)
 }
 
 func (g gitReader) tree(id string) (map[string]entry, error) {

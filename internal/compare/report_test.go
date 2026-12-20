@@ -46,3 +46,13 @@ func TestBuildTypeChangeWithEmptyVersion(t *testing.T) {
 		t.Errorf("expected a type change with unchanged version: %+v", c)
 	}
 }
+
+func TestBuildOrdersMiseMinimumBeforeSameNamedTool(t *testing.T) {
+	got := Build(diff.Result{Requirements: []diff.RequirementChange{
+		{Path: "mise.toml", Module: "mise", AfterType: "tools", After: "latest"},
+		{Path: "mise.toml", Module: "mise", BeforeType: "minimum", Before: "1.0.0"},
+	}})
+	if len(got.Changes) != 2 || got.Changes[0].DisplayType() != "minimum" || got.Changes[1].DisplayType() != "tools" {
+		t.Fatalf("unexpected order: %+v", got.Changes)
+	}
+}

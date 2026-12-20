@@ -115,6 +115,12 @@ func readChange(d *json.Decoder, first json.Token, c *Change) error {
 		if side != nil && !declarationTypes[DeclarationType{c.Manager, side.DepType}] {
 			return errors.New("invalid manager or declaration type")
 		}
+		if side != nil && side.DepType == "minimum" && c.DepName != "mise" {
+			return errors.New("invalid mise minimum name")
+		}
+	}
+	if c.Manager == "mise" && c.Before != nil && c.After != nil && c.Before.DepType != c.After.DepType {
+		return errors.New("inconsistent mise declaration types")
 	}
 	switch c.ChangeType {
 	case ChangeAdded:
@@ -155,6 +161,7 @@ var declarationTypes = map[DeclarationType]bool{
 	{"gomod", "indirect"}:      true,
 	{"npm", "dependencies"}:    true,
 	{"npm", "devDependencies"}: true,
+	{"mise", "minimum"}:        true,
 	{"mise", "tools"}:          true,
 }
 

@@ -8,7 +8,7 @@ import (
 func compareMise(t *testing.T, old, next string) (Result, error) {
 	t.Helper()
 	const p = "apps/.mise.toml"
-	return Compare(Inventory{p: {old, true}}, Inventory{p: {next, true}}, []string{p}, func(id string) (string, error) { return id, nil })
+	return (Options{}).Compare(Inventory{p: {old, true}}, Inventory{p: {next, true}}, []string{p}, func(id string) (string, error) { return id, nil })
 }
 
 func TestMiseDecoded(t *testing.T) {
@@ -53,7 +53,7 @@ settings.verbose=true`)
 
 func TestMiseMove(t *testing.T) {
 	file := Entry{"same", true}
-	r, err := Compare(Inventory{"mise.toml": file}, Inventory{".mise.toml": file}, []string{"mise.toml", ".mise.toml"}, func(string) (string, error) { return "tools.node='lts'", nil })
+	r, err := (Options{}).Compare(Inventory{"mise.toml": file}, Inventory{".mise.toml": file}, []string{"mise.toml", ".mise.toml"}, func(string) (string, error) { return "tools.node='lts'", nil })
 	if err != nil || len(r.Requirements) != 2 || r.Requirements[0].AfterType != "" || r.Requirements[1].BeforeType != "" {
 		t.Fatal(r, err)
 	}
@@ -62,7 +62,7 @@ func TestMiseMove(t *testing.T) {
 func TestMisePathBarriers(t *testing.T) {
 	const p = ".config/mise/config.toml"
 	for _, tt := range []struct{ name, code string }{{p, "nonRegularManifest"}, {".config", "manifestAbsenceUnverified"}} {
-		result, err := Compare(Inventory{tt.name: {"blocked", false}}, Inventory{p: {"after", true}}, []string{p}, func(id string) (string, error) {
+		result, err := (Options{}).Compare(Inventory{tt.name: {"blocked", false}}, Inventory{p: {"after", true}}, []string{p}, func(id string) (string, error) {
 			if id != "after" {
 				t.Fatalf("unexpected read %s", id)
 			}
@@ -80,6 +80,23 @@ func TestMiseInvalidTOML(t *testing.T) {
 		result, err := compareMise(t, "", raw)
 		if err == nil || len(result.Requirements) != 0 || strings.Contains(err.Error(), "privateExampleValue") || !strings.Contains(err.Error(), "line 2") {
 			t.Errorf("unexpected result %v error %v", result, err)
+		}
+	}
+}
+
+func TestMiseMinimumIndependentOfToolKey(t *testing.T) {
+	const name = ".config/mise/config.toml"
+	const previous = "min_version = 1\ntools.min_version = '1.0.0'"
+	const next = "min_version = ''\ntools.min_version = '2.0.0'"
+	for _, enabled := range []bool{false, true} {
+		opts := Options{MiseMinVersion: enabled}
+		result, err := opts.Compare(Inventory{name: {previous, true}}, Inventory{name: {next, true}}, []string{name}, func(id string) (string, error) { return id, nil })
+		if err != nil || len(result.Requirements) != 1 || result.Requirements[0].Module != "min_version" || result.Requirements[0].AfterType != "tools" {
+			t.Fatalf("enabled=%v changes=%+v err=%v", enabled, result, err)
+		}
+		issues := result.ComparisonIssues[name]
+		if enabled && (len(issues) != 1 || issues[0].Code != "unsupportedMiseMinVersion") || !enabled && len(issues) != 0 {
+			t.Fatalf("enabled=%v issues=%+v", enabled, issues)
 		}
 	}
 }

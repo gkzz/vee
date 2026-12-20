@@ -2,7 +2,21 @@
 
 **Approved** in [Discussion #119](https://github.com/gkzz/vee/discussions/119).
 
-Both diff modes compare string declarations in the top-level `[tools]` table by default. Exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
+Both diff modes compare string declarations in the top-level `[tools]` table. By default, exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
+
+## Minimum required mise version
+
+**Approved** in [Discussion #146](https://github.com/gkzz/vee/discussions/146#discussioncomment-20566275).
+
+Use `vee diff --staged --mise-min-version` or `vee diff A...B --mise-min-version` to include the top-level `min_version` in the same files. The option applies only to `diff`. Place it before or after the target and in either order with `--json`. Follow the [CLI conventions](cli.md) for duplicates, explicit values, help and usage errors.
+
+Compare decoded strings by path using the tool version ordering below. Preserve empty strings and skip equal strings. Count each addition, modification or removal once. Never consult installed versions or lockfiles.
+
+Use `minimum:mise` in text. Keep JSON v1 with manager `mise`, name `mise` and type `minimum` on each present side. Match by path, type and name. A change from `min_version` to a tool named `mise` produces a removal and an addition. For the same path and name, sort `minimum` before `tools`.
+
+If either side has a non-string `min_version`, omit that entry on both sides. Report `unsupportedMiseMinVersion` once per path without echoing the value. Keep comparable tool changes, mark the report incomplete and exit 1. Existing file-level errors still apply.
+
+Check additions, increases, decreases and removals in both modes with and without each option. Verify the default exclusions, text escaping, JSON nulls and [saved report playback](show.md) from files and stdin. Update strict readers before opting in. Older readers may reject `minimum` even though the schema version stays at 1.
 
 ## How vee compares entries
 
@@ -15,7 +29,7 @@ Match repository-relative Git paths case-sensitively. Treat each file independen
 
 Reject a table header that redefines a table created by a dotted key. For syntax errors, report the location without echoing input values.
 
-Parse both available sides of each changed regular file as UTF-8 TOML. A missing `[tools]` table contributes no entries. Ignore task tools, settings, alias definitions, environment variables and all other fields. A tool named `min_version` under `[tools]` remains a tool.
+Parse both available sides of each changed regular file as UTF-8 TOML. A missing `[tools]` table contributes no tool entries. Ignore task tools, settings, alias definitions and environment variables. A tool named `min_version` under `[tools]` remains a tool.
 
 Match by file path and decoded tool key. Keep quoted names such as `"go:example.org/tool"` intact without the delimiters. Ignore syntax changes when dotted keys or different quotes decode to the same entry. Never render templates or resolve aliases.
 
@@ -107,9 +121,9 @@ Keep JSON v1. Adding a manager by default changes counts and can change exit sta
 
 ## Checks on real PRs
 
-We exported each file from the listed commits. The standalone Go trial used BurntSushi/toml v1.6.0. It compared both tool strings and the top-level `min_version`. The revised scope excludes that top-level key.
+We exported each file from the listed commits. The standalone Go trial used BurntSushi/toml v1.6.0. It compared both tool strings and the top-level `min_version`. The default comparison excludes that top-level key.
 
-| PR and snapshots | Observed in the trial | Expected mise rows under the approved scope |
+| PR and snapshots | Observed in the trial | Expected mise rows by default |
 | --- | --- | --- |
 | [dotfiles #90](https://github.com/gkzz/dotfiles/pull/90/files) · `295afb8` → `6066f81` | `tools.go` changed from 1.27.3 to 1.27.4 | One upgrade |
 | [dotfiles #116](https://github.com/gkzz/dotfiles/pull/116/files) · `d8504a4` → `0e6c675` | `tools.pnpm` changed from 12.23.0 to 12.24.0 | One upgrade |
@@ -124,6 +138,6 @@ The trial did not test file discovery, Git snapshot selection, ordering, incompl
 - Replay the five cases with local fixtures in both modes and formats. Check the expected rows, diagnostics, exit status and both output streams.
 - Test nested and hidden filenames, case sensitivity, the root-only exception, renames, file moves and excluded paths. Ignore malformed files outside the changed inputs.
 - Cover missing and empty strings, quoted keys, escapes that decode to the same string, very long numeric components, leading zeros, aliases, vendor strings and surrounding whitespace.
-- Check that edits to alias definitions, tasks, settings or top-level `min_version` alone produce a complete empty report for supported files.
+- By default, check that edits to alias definitions, tasks, settings or top-level `min_version` alone produce a complete empty report for supported files.
 - Test arrays and tables on either side, including unchanged unsupported entries. Preserve unaffected Go, npm and mise rows. Test fatal input alongside unsupported declarations.
 - Compare identical snapshots through both modes. Verify staged isolation, shared limits, revalidation, merge-base selection and offline operation.

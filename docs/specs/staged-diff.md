@@ -36,7 +36,7 @@ Each change has `manager`, `packageFile`, `depName`, `before`, `after`, `changeT
 | Distinct values have equal version precedence | `modified` | `equalPrecedence` |
 | Distinct values cannot be ordered | `modified` | `unknown` |
 
-For Go, `depType` is `require` or `indirect`, based on the `// indirect` marker. For mise, use `tools`. For npm, the types are `dependencies` or `devDependencies`.
+For Go, `depType` is `require` or `indirect`, based on the `// indirect` marker. For mise, use `tools` or the [opt-in `minimum` type](mise.md#minimum-required-mise-version). For npm, the types are `dependencies` or `devDependencies`.
 
 ### How vee matches declarations
 
@@ -47,7 +47,7 @@ First apply file correspondence. Within a matched file pair, match declarations 
 - Report unmatched old declarations as removals and unmatched new declarations as additions. Never guess from version similarity.
 - Skip a matched pair only when both type and value are identical. Count each other pair once.
 
-For example, if `foo` appears in both npm sections at versions 1.0.0 (production) and 2.0.0 (development), and only production 3.0.0 remains, report an upgrade from 1.0.0 and removal of the development entry. An npm move across files remains a removal and an addition. Use the destination path for a unique Go file move. Sort Go and mise rows by path and name. Sort npm rows by path, section and name. Use the destination section for a matched move and the source section for a removal.
+For example, if `foo` appears in both npm sections at versions 1.0.0 (production) and 2.0.0 (development), and only production 3.0.0 remains, report an upgrade from 1.0.0 and removal of the development entry. An npm move across files remains a removal and an addition. Use the destination path for a unique Go file move. Sort Go and mise rows by path and name. Break mise ties by type, with `minimum` first. Sort npm rows by path, section and name. Use the destination section for a matched move and the source section for a removal.
 
 ## Diagnostics
 
@@ -59,6 +59,7 @@ Set `complete` to true exactly when `diagnostics` is empty. Each diagnostic cont
 | `nonRegularManifest` | A manifest is not a regular file. |
 | `manifestAbsenceUnverified` | An ancestor prevents confirmation that a manifest is absent. |
 | `moduleIdentityChanged` | The Go module identity changed at the same path. |
+| `unsupportedMiseMinVersion` | With `--mise-min-version`, a non-string minimum on either side suppresses only the minimum row. |
 | `unsupportedMiseDeclaration` | A tool uses an array or table on either side. Omit all rows for that file. |
 
 Keep confirmed changes from unaffected paths. Omit rows for paths whose correspondence or absence cannot be established. Removing a code, renaming it or changing its meaning breaks compatibility. Messages may change.

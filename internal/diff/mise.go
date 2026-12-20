@@ -18,7 +18,9 @@ func IsMisePath(name string) bool {
 	return base == "mise.toml" || base == ".mise.toml" || name == ".config/mise/config.toml"
 }
 
-func miseDeclarations(raw string, result *manifestDeclarations) error {
+var miseMinimum = dependency{"minimum", "mise"}
+
+func (opts Options) miseDeclarations(raw string, result *manifestDeclarations) error {
 	if !utf8.ValidString(raw) {
 		return fmt.Errorf("invalid UTF-8")
 	}
@@ -30,6 +32,13 @@ func miseDeclarations(raw string, result *manifestDeclarations) error {
 			return fmt.Errorf("TOML syntax error at line %d, column %d", line, column)
 		}
 		return fmt.Errorf("cannot decode TOML")
+	}
+	if minimum, exists := doc["min_version"]; opts.MiseMinVersion && exists {
+		if version, ok := minimum.(string); ok {
+			result.versions[miseMinimum] = version
+		} else {
+			result.invalidMinimum = true
+		}
 	}
 	value, exists := doc["tools"]
 	if !exists {

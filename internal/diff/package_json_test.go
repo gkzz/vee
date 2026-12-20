@@ -7,7 +7,7 @@ import (
 
 func comparePackages(old, next string) (Result, error) {
 	const name = "app/package.json"
-	return Compare(Inventory{name: {ID: "a", Regular: true}}, Inventory{name: {ID: "b", Regular: true}}, []string{name}, func(id string) (string, error) {
+	return (Options{}).Compare(Inventory{name: {ID: "a", Regular: true}}, Inventory{name: {ID: "b", Regular: true}}, []string{name}, func(id string) (string, error) {
 		if id == "a" {
 			return old, nil
 		}
@@ -57,7 +57,7 @@ func TestPackageJSONUnicode(t *testing.T) {
 func TestPackageJSONPathMove(t *testing.T) {
 	old := Inventory{"a/package.json": {ID: "same", Regular: true}}
 	next := Inventory{"b/package.json": {ID: "same", Regular: true}}
-	got, err := Compare(old, next, []string{"a/package.json", "b/package.json"}, func(string) (string, error) {
+	got, err := (Options{}).Compare(old, next, []string{"a/package.json", "b/package.json"}, func(string) (string, error) {
 		return `{"dependencies":{"foo":"1.0.0"}}`, nil
 	})
 	if err != nil || len(got.Requirements) != 2 || got.Requirements[0].AfterType != "" || got.Requirements[1].BeforeType != "" {

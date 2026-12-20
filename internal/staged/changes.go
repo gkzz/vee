@@ -16,7 +16,7 @@ type Changes struct {
 	snapshot gitSnapshot
 }
 
-func ReadChanges(ctx context.Context) (Changes, error) {
+func ReadChanges(ctx context.Context, options diff.Options) (Changes, error) {
 	reader, err := newGitReader(ctx, stagedBudget())
 	if err != nil {
 		return Changes{}, err
@@ -27,16 +27,16 @@ func ReadChanges(ctx context.Context) (Changes, error) {
 		return Changes{}, err
 	}
 	reader.phase = "comparison"
-	return compareSnapshot(reader, snapshot)
+	return compareSnapshot(reader, snapshot, options)
 }
 
-func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
+func compareSnapshot(reader gitReader, snapshot gitSnapshot, options diff.Options) (Changes, error) {
 	changes := Changes{
 		reader:   reader,
 		snapshot: snapshot,
 	}
 	var err error
-	changes.Result, err = diff.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
+	changes.Result, err = options.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
 	return changes, err
 }
 
