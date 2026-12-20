@@ -16,3 +16,12 @@
 [Run](../../../../internal/cli/cli.go) handles root help and command selection. Commands own their usage text, argument parsing and exit codes. They share the code that writes help and usage.
 
 The [dispatch tests](../../../../internal/cli/usage_test.go) check both streams and exit codes across calls. Help and argument errors must not invoke Git. Each call uses only its own arguments and writers.
+
+At the root and under `diff`, accept `-h` or `--help` alone. Both levels use the same usage text.
+
+| Request | stdout | stderr | Exit |
+| --- | --- | --- | --- |
+| Help | Usage once | Empty | 0 |
+| Invalid arguments | Empty | Usage once | 2 |
+
+A failed help write returns 1. Invalid arguments still return 2 if writing usage fails. See the [shared diff contract](../../staged-diff.md#output-and-exit-status) for report output.
