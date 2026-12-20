@@ -13,7 +13,7 @@ Both diff modes compare [Go requirements](specs/staged-diff.md), [npm declaratio
 [ADR 0014](adr/0014-report-consumers.md) sets the order of work.
 
 1. Separate comparison from report output while preserving both diff modes.
-2. Define and build `vee show` to display saved reports without a Git checkout.
+2. Display saved reports without a Git checkout using [`vee show`](specs/show.md).
 3. Define and build `vee github summary` to append a job summary.
 4. Test the CLI on Renovate pull requests before adding a GitHub Action.
 

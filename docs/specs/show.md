@@ -1,0 +1,37 @@
+# Display a saved JSON v1 report
+
+**Approved** · [Discussion #135](https://github.com/gkzz/vee/discussions/135#discussioncomment-20561830)
+
+Run `vee show report.json` or `vee show - < report.json` to display plain text without a checkout. Use only the saved report, as required by [ADR 0014](../adr/0014-report-consumers.md).
+
+## Input
+
+- Require one path or an explicit `-` for standard input. Missing arguments must never cause a read. Follow the [CLI conventions](cli.md) for help and usage errors.
+- Enforce a 32 MiB limit (33,554,432 bytes) while reading either source, including whitespace. Accept a valid report at the limit. Reject one byte more and include the limit in the error.
+- The initial limit covers the [17.10 MiB test report](https://github.com/gkzz/vee/discussions/135). Larger valid reports can exceed it. Revisit it using real CI reports.
+
+## Validation
+
+Check the entire [JSON v1 report](staged-diff.md#json-v1) before writing to stdout.
+
+- Require one UTF-8 JSON object with `schemaVersion` 1. Allow trailing whitespace. Reject duplicate keys at any depth, missing required fields, wrong types and extra data.
+- Reject unpaired UTF-16 surrogate escapes before decoding. Preserve valid pairs and literal backslashes.
+- Check managers, declaration types, change labels and required nulls. Keep empty version strings. Require `complete` to be true exactly when the diagnostics array is empty.
+- Ignore extra fields and accept new diagnostic codes. Preserve order and recorded classifications. Never interpret diagnostic messages or repeat the comparison.
+- Escape control characters in displayed data. Never open paths inside the report, access Git or the network, or write to `GITHUB_STEP_SUMMARY`.
+
+## Output and acceptance checks
+
+Compare both input methods with the original text output for every supported manager and declaration type. Include empty results. Test outside a repository with Git unavailable.
+
+| Case | stdout | stderr | Exit |
+| --- | --- | --- | ---: |
+| Complete | Default diff text | Empty | 0 |
+| Incomplete | Incomplete label and confirmed changes | Diagnostics in report order | 1 |
+| Read or validation failure, including malformed input near EOF | Empty | Error | 1 |
+| Invalid arguments | Empty | Error and usage once | 2 |
+| Help | Help once | Empty | 0 |
+
+A write error returned to `vee show` results in exit code 1 and can leave partial output. On Unix, if stdout or stderr is a closed pipe, `SIGPIPE` can end the process before it returns an exit code.
+
+CI must preserve the original comparison status. Check `complete` in a valid report to identify incomplete comparisons.

@@ -9,8 +9,17 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	code := cli.Run(ctx, os.Args[1:], os.Stdout, os.Stderr)
-	stop()
-	os.Exit(code)
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	ctx := context.Background()
+	// Only diff needs to cancel Git subprocesses. Keep the default interrupt
+	// behavior for blocking reads such as "vee show -" on an open pipe.
+	if len(args) > 0 && args[0] == "diff" {
+		var stop context.CancelFunc
+		ctx, stop = signal.NotifyContext(ctx, os.Interrupt)
+		defer stop()
+	}
+	return cli.Run(ctx, args, os.Stdout, os.Stderr)
 }

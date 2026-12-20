@@ -6,6 +6,8 @@ The [CLI](../cli/README.md) checks the report encoding before output. For an inc
 
 See the [incomplete report test](../../../../internal/report/report_test.go) and [CLI encoding and output tests](../../../../internal/cli/diff_json_test.go).
 
+The [JSON v1 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go).
+
 ## Package dependencies
 
 [ADR 0015](../../../adr/0015-go-package-layout.md) keeps the report independent of the CLI, comparison code and optional features. The [dependency test](../../../../internal/report/dependencies_test.go) checks the production import graph for the current build. It rejects direct and indirect imports of sibling packages under `internal/`, including future consumers. Test imports do not count.
