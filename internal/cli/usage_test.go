@@ -45,3 +45,12 @@ func TestDispatchWithoutGit(t *testing.T) {
 		t.Fatalf("unexpected Git invocation: %v", err)
 	}
 }
+
+func TestUsageWriteFailure(t *testing.T) {
+	for _, args := range [][]string{{"unknown"}, {"diff", "--invalid"}} {
+		var out bytes.Buffer
+		if code := Run(t.Context(), args, &out, &shortFailWriter{}); code != 2 || out.Len() != 0 {
+			t.Errorf("%v: exit %d, stdout %q", args, code, out.String())
+		}
+	}
+}

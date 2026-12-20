@@ -11,6 +11,8 @@
 
 ## Command dispatch
 
-[Discussion #128](https://github.com/gkzz/vee/discussions/128) assigns root help and command selection to [Run](../../../../internal/cli/cli.go). Commands own their usage text, argument parsing and exit codes. They share the code that writes help and usage.
+**Approved** · [Discussion #128](https://github.com/gkzz/vee/discussions/128)
+
+[Run](../../../../internal/cli/cli.go) handles root help and command selection. Commands own their usage text, argument parsing and exit codes. They share the code that writes help and usage.
 
 The [dispatch tests](../../../../internal/cli/usage_test.go) check both streams and exit codes across calls. Help and argument errors must not invoke Git. Each call uses only its own arguments and writers.
