@@ -42,3 +42,59 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go test -count=1 ./...
+
+  renovate-report:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Gather feedback on real updates without gating merges during the trial.
+    continue-on-error: true
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      # Build the base version of vee and keep history for the merge base.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
+      - name: Build vee
+        run: mise exec go -- go build -o "$RUNNER_TEMP/vee" ./cmd/vee
+      - name: Compare changed files with the saved dependency report
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          range="$BASE_SHA...$HEAD_SHA"
+          report="$RUNNER_TEMP/report.json"
+
+          # Treat filenames and dependency values as data in the Actions log.
+          token=$(cat /proc/sys/kernel/random/uuid)
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
+
+          echo "Git changes for $range"
+          git diff --stat "$range"
+          diff_status=0
+          "$RUNNER_TEMP/vee" diff "$range" --json > "$report" || diff_status=$?
+          echo "vee diff --json exited with $diff_status"
+
+          # Incomplete comparisons still produce a report worth displaying.
+          if [[ ! -s "$report" ]]; then
+            echo "No JSON report to display." >&2
+            exit 1
+          fi
+          show_status=0
+          "$RUNNER_TEMP/vee" show "$report" || show_status=$?
+          echo "vee show exited with $show_status"
+          exit "$((diff_status || show_status))"
