@@ -52,13 +52,35 @@ func (opts Options) miseDeclarations(raw string, result *manifestDeclarations) e
 		switch v := tools[key].(type) {
 		case string:
 			result.versions[dependency{"tools", key}] = v
-		case []any, []map[string]any, map[string]any:
+		case map[string]any:
+			if version, ok := miseToolVersion(v); ok {
+				result.versions[dependency{"tools", key}] = version
+			} else {
+				result.unsupported = append(result.unsupported, key)
+			}
+		case []any, []map[string]any:
 			result.unsupported = append(result.unsupported, key)
 		default:
 			return fmt.Errorf("expected a string for tool %q", key)
 		}
 	}
 	return nil
+}
+
+func miseToolVersion(table map[string]any) (string, bool) {
+	version, ok := table["version"].(string)
+	if !ok {
+		return "", false
+	}
+	switch len(table) {
+	case 1:
+		return version, true
+	case 2:
+		_, hasAge := table["minimum_release_age"].(string)
+		return version, hasAge
+	default:
+		return "", false
+	}
 }
 
 func miseIssues(before, after []string) []ComparisonIssue {
@@ -70,7 +92,7 @@ func miseIssues(before, after []string) []ComparisonIssue {
 		if key != "" && strings.Trim(key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == "" {
 			label = key
 		}
-		issues = append(issues, ComparisonIssue{"unsupportedMiseDeclaration", fmt.Sprintf("Cannot compare tools.%s because its value is an array or a table.", label)})
+		issues = append(issues, ComparisonIssue{"unsupportedMiseDeclaration", fmt.Sprintf("Cannot compare tools.%s because its value is an array or an unsupported table.", label)})
 	}
 	return issues
 }

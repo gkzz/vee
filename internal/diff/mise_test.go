@@ -21,8 +21,68 @@ min_version=""`)
 	}
 }
 
+func TestMiseEquivalentToolForms(t *testing.T) {
+	forms := []string{
+		"tools.node='22'",
+		"tools.node={version='22'}",
+		"tools.node={version='22', minimum_release_age='14d'}",
+		"tools.node={version='22', minimum_release_age='7d'}",
+		"[tools.node]\nversion='22'",
+		"tools.node.version='22'",
+	}
+	for _, before := range forms {
+		for _, after := range forms {
+			result, err := compareMise(t, before, after)
+			if err != nil || len(result.Requirements) != 0 || len(result.ComparisonIssues) != 0 {
+				t.Errorf("%q to %q: %+v, %v", before, after, result, err)
+			}
+		}
+	}
+}
+
+func TestMiseToolTableChanges(t *testing.T) {
+	const old = "tools.node={version='22', minimum_release_age='14d'}"
+	const next = "[tools.node]\nversion='23'\nminimum_release_age='7d'"
+	for _, tc := range []struct {
+		name, before, after string
+		want                RequirementChange
+	}{
+		{"add empty", "", "tools.node.version=''", RequirementChange{AfterType: "tools"}},
+		{"remove", old, "", RequirementChange{BeforeType: "tools", Before: "22"}},
+		{"change version and policy", old, next, RequirementChange{BeforeType: "tools", AfterType: "tools", Before: "22", After: "23"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := compareMise(t, tc.before, tc.after)
+			want := tc.want
+			want.Path, want.Module = "apps/.mise.toml", "node"
+			if err != nil || len(result.ComparisonIssues) != 0 || len(result.Requirements) != 1 || result.Requirements[0] != want {
+				t.Fatalf("got %+v, %v, want %+v", result, err, want)
+			}
+		})
+	}
+}
+
+func TestMiseUnsupportedToolTableTransitions(t *testing.T) {
+	const supported = "tools.node={version='22'}\ntools.go='1'"
+	for _, table := range []string{
+		"{}", "{minimum_release_age='secret'}", "{version=22}", "{version=['secret']}",
+		"{version='22', minimum_release_age=14}", "{version='22', backend='secret'}",
+		"{version='22', minimum_release_age='14d', extra='secret'}",
+	} {
+		unsupported := "tools.node=" + table + "\ntools.go='2'"
+		for _, pair := range [][2]string{{supported, unsupported}, {unsupported, supported}} {
+			result, err := compareMise(t, pair[0], pair[1])
+			issues := result.ComparisonIssues["apps/.mise.toml"]
+			if err != nil || len(result.Requirements) != 0 || len(issues) != 1 ||
+				issues[0].Code != "unsupportedMiseDeclaration" || strings.Contains(issues[0].Message, "secret") {
+				t.Errorf("%q to %q: %+v, %v", pair[0], pair[1], result, err)
+			}
+		}
+	}
+}
+
 func TestMiseUnsupported(t *testing.T) {
-	for _, v := range []string{"[]", "{version='1'}", "[1,2]"} {
+	for _, v := range []string{"[]", "{version=1}", "[1,2]", "[{version='1'}]"} {
 		r, e := compareMise(t, "tools.z="+v+"\ntools.x='1'", "tools.a=[]\ntools.z="+v)
 		issues := r.ComparisonIssues["apps/.mise.toml"]
 		if e != nil || len(r.Requirements) != 0 || len(issues) != 2 || !strings.Contains(issues[0].Message, "tools.a") || !strings.Contains(issues[1].Message, "tools.z") {

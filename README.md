@@ -32,7 +32,7 @@ package.json
 1 changed requirement
 ```
 
-vee also compares string values in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. By default, vee ignores the top-level `min_version`.
+vee also compares strings and [tool tables](docs/specs/mise.md#tool-tables) in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. For tool tables, vee compares the requested `version` and ignores changes to `minimum_release_age`. The `version` string is required. The optional `minimum_release_age` must also be a string. By default, vee ignores the top-level `min_version`.
 
 To compare the [minimum required mise version](docs/specs/mise.md#minimum-required-mise-version), add `--mise-min-version` to either diff mode.
 
@@ -83,7 +83,7 @@ report=$(vee diff --staged --json) &&
 
 A unique npm section move within one file now counts once. Changes to the Go `// indirect` marker also count. Diagnostic paths use `packageFile` and codes use lowerCamelCase.
 
-**Breaking change.** Both diff modes now include mise by default. JSON v1 adds the `mise` manager and `unsupportedMiseDeclaration` diagnostic. Counts and exit statuses can change. An array or table under `[tools]` in a changed file makes the report incomplete and suppresses that file’s rows.
+**Breaking change.** Both diff modes now include mise by default. JSON v1 adds the `mise` manager and `unsupportedMiseDeclaration` diagnostic. Counts and exit statuses can change. An array or unsupported table under `[tools]` in a changed file makes the report incomplete and suppresses that file’s rows.
 
 The switch to local comparison removed `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous implementation](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
 
