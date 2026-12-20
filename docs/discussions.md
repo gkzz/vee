@@ -21,7 +21,8 @@ Explain the problem, constraints and evidence. Compare relevant alternatives and
 ## Record the outcome
 
 1. Post a final comment with the outcome, rationale and scope. Link to any acceptance criteria in the original proposal that still apply. Send open questions to a separate discussion when they need a decision of their own.
-2. Replace the title prefix and summarize the outcome in the title. Close the discussion once the outcome is clear.
+2. If research ends without a design decision, keep the `Research:` prefix and summarize the findings in the final comment. Otherwise, replace the title prefix and summarize the outcome in the title.
+3. Close the discussion once the outcome is clear.
 
 For accepted architecture or approved specifications, follow the applicable steps below.
 
