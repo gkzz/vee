@@ -70,7 +70,7 @@ func classifyVersionChange(row diff.RequirementChange) report.VersionChange {
 	}
 	before, after := row.Before, row.After
 	switch row.Manager() {
-	case "npm", "mise":
+	case "npm", "mise", "mise-lock", "pnpm":
 		if !exactTriple.MatchString(before) || !exactTriple.MatchString(after) {
 			return report.VersionUnknown
 		}

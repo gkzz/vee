@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/gkzz/vee/internal/compare"
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
 	"github.com/gkzz/vee/internal/staged"
 )
@@ -69,6 +70,9 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	result := compare.Build(changes.Result)
+	if diff.SpikeEnabled() {
+		result.SchemaVersion = 0
+	}
 	if err := result.ValidateEncoding(); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

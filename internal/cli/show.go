@@ -62,5 +62,8 @@ func readSavedReport(path string, stdin io.Reader) (report.Report, error) {
 	if len(data) > reportLimit {
 		return report.Report{}, fmt.Errorf("input exceeds the %d MiB limit", reportLimit>>20)
 	}
+	if os.Getenv("VEE_SPIKE_LOCKFILES") == "1" {
+		return report.ReadSpikeJSON(data)
+	}
 	return report.ReadJSON(data)
 }

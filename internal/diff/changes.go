@@ -33,6 +33,9 @@ type RequirementChange struct {
 }
 
 func (r RequirementChange) Manager() string {
+	if manager := LockManager(r.Path); manager != "" {
+		return manager
+	}
 	if IsMisePath(r.Path) {
 		return "mise"
 	}
@@ -89,7 +92,7 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 	}
 	result := []RequirementChange{}
 	for _, name := range changed {
-		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name)) || matches.moved[name] {
+		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name) && !(SpikeEnabled() && LockManager(name) != "")) || matches.moved[name] {
 			continue
 		}
 		oldPath := name
@@ -211,12 +214,35 @@ func readManifest(reader manifestReader, inventory Inventory, name, side string)
 		return result, nil
 	}
 
+	if manager := LockManager(name); manager != "" && SpikeEnabled() {
+		raw, err := reader.read(value.ID)
+		if err != nil {
+			return result, err
+		}
+		versions, err := readLock(manager, raw)
+		if err != nil {
+			return result, fmt.Errorf("invalid %s lockfile at %q (%s): %w", manager, name, side, err)
+		}
+		for key, v := range versions {
+			result.versions[dependency{"locked", key}] = v
+		}
+		return result, nil
+	}
 	if IsMisePath(name) || path.Base(name) == "package.json" {
 		raw, err := reader.read(value.ID)
 		if err != nil {
 			return result, err
 		}
 		if IsMisePath(name) {
+			if SpikeEnabled() {
+				v, present, err := miseMinimum(raw)
+				if err != nil {
+					return result, fmt.Errorf("invalid mise config at %q (%s): %w", name, side, err)
+				}
+				if present {
+					result.versions[dependency{"min_version", "mise"}] = v
+				}
+			}
 			if err := miseDeclarations(raw, &result); err != nil {
 				return result, fmt.Errorf("invalid mise TOML at %q (%s): %w", name, side, err)
 			}

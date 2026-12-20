@@ -14,6 +14,15 @@ import (
 // ReadJSON checks one saved JSON v1 report before exposing it to Text.
 // Keep names case-sensitive and distinguish missing fields from explicit nulls.
 func ReadJSON(data []byte) (Report, error) {
+	return readJSON(data, 1)
+}
+
+// ReadSpikeJSON accepts only the experimental schema, never a v1 extension.
+func ReadSpikeJSON(data []byte) (Report, error) {
+	return readJSON(data, 0)
+}
+
+func readJSON(data []byte, version int) (Report, error) {
 	if !utf8.Valid(data) || !json.Valid(data) {
 		return Report{}, errors.New("expected one UTF-8 JSON document")
 	}
@@ -29,10 +38,10 @@ func ReadJSON(data []byte) (Report, error) {
 	}
 	err = object(d, first, fields{
 		"schemaVersion": func(v json.Token) error {
-			if v != json.Number("1") {
-				return errors.New("expected schema version 1")
+			if v != json.Number(strconv.Itoa(version)) {
+				return fmt.Errorf("expected schema version %d", version)
 			}
-			r.SchemaVersion = 1
+			r.SchemaVersion = version
 			return nil
 		},
 		"complete": func(v json.Token) error {
@@ -43,7 +52,7 @@ func ReadJSON(data []byte) (Report, error) {
 			}
 			return nil
 		},
-		"changes":     array(d, &r.Changes, readChange),
+		"changes":     array(d, &r.Changes, func(d *json.Decoder, first json.Token, c *Change) error { return readChange(d, first, c, version) }),
 		"diagnostics": array(d, &r.Diagnostics, readDiagnostic),
 	})
 	if err != nil {
@@ -92,7 +101,7 @@ func readDiagnostic(d *json.Decoder, first json.Token, issue *Diagnostic) error 
 	})
 }
 
-func readChange(d *json.Decoder, first json.Token, c *Change) error {
+func readChange(d *json.Decoder, first json.Token, c *Change, version int) error {
 	err := object(d, first, fields{
 		"manager":     textField(&c.Manager),
 		"packageFile": textField(&c.PackageFile),
@@ -112,7 +121,11 @@ func readChange(d *json.Decoder, first json.Token, c *Change) error {
 		return err
 	}
 	for _, side := range []*Declaration{c.Before, c.After} {
-		if side != nil && !declarationTypes[DeclarationType{c.Manager, side.DepType}] {
+		if side == nil {
+			continue
+		}
+		pair := DeclarationType{c.Manager, side.DepType}
+		if !declarationTypes[pair] && !(version == 0 && spikeTypes[pair]) {
 			return errors.New("invalid manager or declaration type")
 		}
 	}
@@ -148,6 +161,13 @@ func readChange(d *json.Decoder, first json.Token, c *Change) error {
 // DeclarationType identifies a manager and declaration type in JSON v1.
 type DeclarationType struct {
 	Manager, DepType string
+}
+
+var spikeTypes = map[DeclarationType]bool{
+	{"mise", "min_version"}:    true,
+	{"mise-lock", "locked"}:    true,
+	{"pnpm", "locked"}:         true,
+	{"actions-lock", "locked"}: true,
 }
 
 var declarationTypes = map[DeclarationType]bool{
