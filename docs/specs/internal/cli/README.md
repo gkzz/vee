@@ -8,3 +8,9 @@
 | [Revision comparison](../../revision-diff.md) | [Diff command](../../../../internal/cli/diff.go) | [Revision comparison](../../../../internal/cli/revision_diff_test.go), [history cases](../../../../internal/cli/revision_history_test.go) |
 | [npm declarations](../../package-json.md) | [Classification](../../../../internal/compare/report.go) | [CLI integration](../../../../internal/cli/package_json_test.go) |
 | [mise declarations](../../mise.md) | [Diff output](../../../../internal/cli/diff.go), [Text](../../../../internal/report/text.go), [JSON](../../../../internal/report/report.go) | [Mise CLI tests](../../../../internal/cli/mise_test.go) |
+
+## Command dispatch
+
+[Discussion #128](https://github.com/gkzz/vee/discussions/128) assigns root help and command selection to [Run](../../../../internal/cli/cli.go). Commands own their usage text, argument parsing and exit codes. They share the code that writes help and usage.
+
+The [dispatch tests](../../../../internal/cli/usage_test.go) check both streams and exit codes across calls. Help and argument errors must not invoke Git. Each call uses only its own arguments and writers.

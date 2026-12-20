@@ -15,19 +15,15 @@ import (
 const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff A...B [--json]"
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		if _, err := fmt.Fprintln(stdout, diffUsage); err != nil {
-			return 1
-		}
-		return 0
+	if helpRequested(args) {
+		return writeHelp(stdout, diffUsage)
 	}
 	asJSON := len(args) == 2 && args[1] == "--json"
 	if asJSON {
 		args = args[:1]
 	}
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, diffUsage)
-		return 2
+		return writeUsage(stderr, diffUsage)
 	}
 	var changes staged.Changes
 	var err error
@@ -37,8 +33,7 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	} else {
 		a, b, ok := strings.Cut(args[0], "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
-			fmt.Fprintln(stderr, diffUsage)
-			return 2
+			return writeUsage(stderr, diffUsage)
 		}
 		source = "committed"
 		changes, err = staged.ReadRevisionChanges(ctx, a, b)
