@@ -103,11 +103,18 @@ func TestMiseStagedAndRevision(t *testing.T) {
 func TestMiseMinVersionRemainsExcluded(t *testing.T) {
 	const lower = "min_version = '2026.1.0'\n"
 	const higher = "min_version = '2026.2.0'\n"
-	for _, tc := range []struct{ name, before, after string }{
-		{"added", "", lower},
-		{"raised", lower, higher},
-		{"lowered", higher, lower},
-		{"removed", lower, ""},
+	const noChanges = "No dependency changes.\n"
+	const goText = "mise.toml\n  ↑ tools:go  1.27.3 → 1.27.4\n\n1 changed requirement\n"
+	const goReport = `{"schemaVersion":1,"complete":true,"changes":[` +
+		`{"manager":"mise","packageFile":"mise.toml","depName":"go",` +
+		`"before":{"depType":"tools","value":"1.27.3"},"after":{"depType":"tools","value":"1.27.4"},` +
+		`"changeType":"modified","versionChange":"upgrade"}],"diagnostics":[]}`
+	for _, tc := range []struct{ name, before, after, text, report string }{
+		{"added", "", lower, noChanges, emptyReport},
+		{"raised", lower, higher, noChanges, emptyReport},
+		{"lowered", higher, lower, noChanges, emptyReport},
+		{"removed", lower, "", noChanges, emptyReport},
+		{"with tool upgrade", lower + "[tools]\ngo = '1.27.3'\n", higher + "[tools]\ngo = '1.27.4'\n", goText, goReport},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			initTestRepository(t)
@@ -121,10 +128,10 @@ func TestMiseMinVersionRemainsExcluded(t *testing.T) {
 				t.Helper()
 				for _, format := range []string{"text", "json"} {
 					args := []string{"diff", target}
-					want := "No dependency changes.\n"
+					want := tc.text
 					if format == "json" {
 						args = append(args, "--json")
-						want = emptyReport + "\n"
+						want = tc.report + "\n"
 					}
 					var out, diag bytes.Buffer
 					if code := Run(t.Context(), args, &out, &diag); code != 0 || out.String() != want || diag.Len() != 0 {
