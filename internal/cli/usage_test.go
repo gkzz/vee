@@ -73,25 +73,29 @@ func TestJSONOptionOrder(t *testing.T) {
 }
 
 func TestCommandSpecificUsageErrors(t *testing.T) {
-	t.Chdir(t.TempDir())
-	installGitWrapper(t, "touch called; exit 99")
 	for _, tc := range []struct {
+		name          string
 		args          []string
 		reason, usage string
 	}{
-		{[]string{"--help", "extra"}, "help must be used alone", rootUsage},
-		{[]string{"diff", "--unknown", "--help"}, "invalid diff option", diffUsage},
-		{[]string{"diff", "--help", "--unknown"}, "help must be used alone", diffUsage},
-		{[]string{"diff", "--mise-min-version", "--mise-min-version", "--help"}, "duplicate --mise-min-version option", diffUsage},
-		{[]string{"show", "--help", "report.json"}, "expected one report path or - for standard input", showUsage},
+		{"root help with extra argument", []string{"--help", "extra"}, "help must be used alone", rootUsage},
+		{"diff unknown option before help", []string{"diff", "--unknown", "--help"}, "invalid diff option", diffUsage},
+		{"diff help before unknown option", []string{"diff", "--help", "--unknown"}, "help must be used alone", diffUsage},
+		{"diff duplicate option before help", []string{"diff", "--mise-min-version", "--mise-min-version", "--help"}, "duplicate --mise-min-version option", diffUsage},
+		{"show help with report path", []string{"show", "--help", "report.json"}, "expected one report path or - for standard input", showUsage},
 	} {
-		var out, diag bytes.Buffer
-		want := "Error: " + tc.reason + "\n" + tc.usage + "\n"
-		if code := Run(t.Context(), tc.args, &out, &diag); code != 2 || out.Len() != 0 || diag.String() != want {
-			t.Errorf("%v: exit %d, stdout %q, stderr %q, want %q on stderr", tc.args, code, out.String(), diag.String(), want)
-		}
-	}
-	if _, err := os.Stat("called"); !os.IsNotExist(err) {
-		t.Fatal("unexpected Git invocation")
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			installGitWrapper(t, "touch called; exit 99")
+
+			var out, diag bytes.Buffer
+			want := "Error: " + tc.reason + "\n" + tc.usage + "\n"
+			if code := Run(t.Context(), tc.args, &out, &diag); code != 2 || out.Len() != 0 || diag.String() != want {
+				t.Errorf("%v: exit %d, stdout %q, stderr %q, want %q on stderr", tc.args, code, out.String(), diag.String(), want)
+			}
+			if _, err := os.Stat("called"); !os.IsNotExist(err) {
+				t.Errorf("unexpected Git invocation: %v", err)
+			}
+		})
 	}
 }
