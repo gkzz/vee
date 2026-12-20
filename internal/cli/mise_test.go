@@ -148,41 +148,61 @@ func TestMiseMinVersionRemainsExcluded(t *testing.T) {
 	}
 }
 
-// Documents the current limitation until mise inline tables are supported (#144).
-func TestMiseInlineVersionUpdateIsIncomplete(t *testing.T) {
+func TestMiseInlineVersionUpdate(t *testing.T) {
+	const path = ".config/mise/config.toml"
+	const text = path + "\n  ↑ tools:go  1.26.0 → 1.27.0\n" +
+		"  ? tools:maestro  cli-2.8.0 → cli-2.11.0 (version ordering unknown)\n\n2 changed requirements\n"
 	for _, tc := range []struct{ name, extra string }{
 		{"version only", ""},
 		{"with minimum release age", `, minimum_release_age = "14d"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			initTestRepository(t)
-			const path = ".config/mise/config.toml"
 			if err := os.MkdirAll(".config/mise", 0700); err != nil {
 				t.Fatal(err)
 			}
-			stage := func(version string) {
+			stage := func(maestro, goVersion string) {
 				t.Helper()
-				config := fmt.Sprintf("[tools]\nmaestro = { version = %q%s }\n", version, tc.extra)
+				config := fmt.Sprintf("[tools]\nmaestro = { version = %q%s }\ngo = %q\n", maestro, tc.extra, goVersion)
 				writeFile(t, path, []byte(config))
 				testGit(t, "add", path)
 			}
-			stage("cli-2.8.0")
+			stage("cli-2.8.0", "1.26.0")
 			commitRevision(t, "before")
-			stage("cli-2.11.0")
+			stage("cli-2.11.0", "1.27.0")
 
-			var out, diag bytes.Buffer
-			code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)
-			if code != 1 || diag.Len() != 0 {
-				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+			check := func(target string) {
+				t.Helper()
+				checkRevisionDiff(t, []string{"diff", target}, 0, text, "")
+				var out, diag bytes.Buffer
+				args := []string{"diff", target, "--json"}
+				if code := Run(t.Context(), args, &out, &diag); code != 0 || diag.Len() != 0 {
+					t.Fatalf("%v: exit %d stdout %q stderr %q", args, code, out.String(), diag.String())
+				}
+				var got reports.Report
+				if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+					t.Fatal(err)
+				}
+				if got.SchemaVersion != 1 || !got.Complete || len(got.Diagnostics) != 0 || len(got.Changes) != 2 {
+					t.Fatalf("unexpected report: %s", out.String())
+				}
+				row := got.Changes[1]
+				if row.Manager != "mise" || row.PackageFile != path || row.DepName != "maestro" ||
+					row.ChangeType != "modified" || row.VersionChange == nil || *row.VersionChange != "unknown" {
+					t.Fatalf("unexpected Maestro change: %s", out.String())
+				}
+				writeFile(t, "report.json", out.Bytes())
+				for _, source := range []string{"report.json", "-"} {
+					var shown, showDiag bytes.Buffer
+					if code := runShow([]string{source}, bytes.NewReader(out.Bytes()), &shown, &showDiag); code != 0 || shown.String() != text || showDiag.Len() != 0 {
+						t.Errorf("show %s: exit %d stdout %q stderr %q", source, code, shown.String(), showDiag.String())
+					}
+				}
 			}
-			var report reports.Report
-			if err := json.Unmarshal(out.Bytes(), &report); err != nil {
-				t.Fatal(err)
-			}
-			if report.Complete || len(report.Changes) != 0 || len(report.Diagnostics) != 1 ||
-				report.Diagnostics[0].Code != "unsupportedMiseDeclaration" || report.Diagnostics[0].PackageFile != path {
-				t.Fatalf("unexpected report: %s", out.String())
-			}
+			check("--staged")
+			commitRevision(t, "after")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD^")))
+			check(base + "...HEAD")
 		})
 	}
 }

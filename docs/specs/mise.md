@@ -2,7 +2,22 @@
 
 **Approved** in [Discussion #119](https://github.com/gkzz/vee/discussions/119).
 
-Both diff modes compare string declarations in the top-level `[tools]` table. By default, exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
+Both diff modes compare requested versions in the top-level `[tools]` table. By default, exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
+
+## Tool tables
+
+**Approved** in [Discussion #158](https://github.com/gkzz/vee/discussions/158#discussioncomment-20568127).
+
+Compare a string declaration and a table with the same string `version` as equal. Accept an optional string `minimum_release_age`. Apply the same rules to inline tables, nested tables and dotted keys.
+
+```toml
+[tools]
+maestro = { version = "cli-2.11.0", minimum_release_age = "14d" }
+```
+
+For tools, `complete: true` covers requested versions only. Ignore additions, changes and removals of the release policy. When both fields change, report the version change once using the existing `mise` manager and `tools` type. Never substitute a resolved version.
+
+A missing or non-string `version`, a non-string `minimum_release_age` or any other field makes the table [unsupported](#unsupported-declarations).
 
 ## Minimum required mise version
 
@@ -91,7 +106,7 @@ Consider a changed file with an unchanged array.
 +pnpm = "12.24.0"
 ```
 
-Omit all rows for this file, including pnpm. Preserve confirmed rows from other files. Apply this rule if either side contains a tool array, an inline tool table or a nested table such as `[tools.go]`. A string becoming an array must never appear as a removal.
+Omit all rows for this file, including pnpm. Preserve confirmed rows from other files. Apply this rule if either side contains a tool array or an unsupported tool table. A transition between supported and unsupported declarations must never appear as an addition or removal.
 
 Return 1. In text, print `Comparison incomplete` and confirmed rows without a total. Explain the limitation on stderr. In JSON, set `complete` to false and include a diagnostic like this one.
 
@@ -99,11 +114,11 @@ Return 1. In text, print `Comparison incomplete` and confirmed rows without a to
 {
   "packageFile": "mise.toml",
   "code": "unsupportedMiseDeclaration",
-  "message": "Cannot compare tools.go because its value is an array."
+  "message": "Cannot compare tools.go because its value is an array or an unsupported table."
 }
 ```
 
-Identify affected keys in deterministic order. Do not pick the first version or discard tool options.
+Identify affected keys in deterministic order. Never echo unsupported field values or select a version from an array.
 
 | Other cases | Expected behavior |
 | --- | --- |
@@ -139,5 +154,6 @@ The trial did not test file discovery, Git snapshot selection, ordering, incompl
 - Test nested and hidden filenames, case sensitivity, the root-only exception, renames, file moves and excluded paths. Ignore malformed files outside the changed inputs.
 - Cover missing and empty strings, quoted keys, escapes that decode to the same string, very long numeric components, leading zeros, aliases, vendor strings and surrounding whitespace.
 - By default, check that edits to alias definitions, tasks, settings or top-level `min_version` alone produce a complete empty report for supported files.
-- Test arrays and tables on either side, including unchanged unsupported entries. Preserve unaffected Go, npm and mise rows. Test fatal input alongside unsupported declarations.
+- Check tool table additions, removals, simultaneous policy and version changes, policy-only edits and conversions between supported forms in both directions. Replay saved JSON with `vee show`.
+- Test arrays and unsupported tables on either side, including unchanged unsupported entries. Preserve unaffected Go, npm and mise rows. Test fatal input alongside unsupported declarations.
 - Compare identical snapshots through both modes. Verify staged isolation, shared limits, revalidation, merge-base selection and offline operation.

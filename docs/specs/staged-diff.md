@@ -60,7 +60,7 @@ Set `complete` to true exactly when `diagnostics` is empty. Each diagnostic cont
 | `manifestAbsenceUnverified` | An ancestor prevents confirmation that a manifest is absent. |
 | `moduleIdentityChanged` | The Go module identity changed at the same path. |
 | `unsupportedMiseMinVersion` | With `--mise-min-version`, a non-string minimum on either side suppresses only the minimum row. |
-| `unsupportedMiseDeclaration` | A tool uses an array or table on either side. Omit all rows for that file. |
+| `unsupportedMiseDeclaration` | A tool uses an array or [unsupported tool table](mise.md#tool-tables) on either side. Omit all rows for that file. |
 
 Keep confirmed changes from unaffected paths. Omit rows for paths whose correspondence or absence cannot be established. Removing a code, renaming it or changing its meaning breaks compatibility. Messages may change.
 
