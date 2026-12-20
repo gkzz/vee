@@ -1,6 +1,6 @@
 # Diff package
 
-`diff` matches captured manifests and compares Go, npm and mise declarations in the shared report. It uses local input supplied by [`staged`](../staged/README.md) and does not call Git or external services.
+`diff` matches captured manifests and compares Go, npm and mise declarations. It returns a `diff.Result` to the caller. It uses local input supplied by [`staged`](../staged/README.md) and does not call Git or external services.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
