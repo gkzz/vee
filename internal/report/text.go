@@ -15,6 +15,10 @@ func QuoteText(value string) string {
 	return value
 }
 
+// Text renders the default text output. Call [Report.ValidateEncoding] first.
+// Each addition requires After, each removal requires Before, and each
+// modification requires Before, After and VersionChange. Text can panic
+// if any required pointer is nil.
 func (report Report) Text() string {
 	var out strings.Builder
 	incomplete := !report.Complete

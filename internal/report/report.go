@@ -63,8 +63,9 @@ const (
 	VersionUnknown         VersionChange = "unknown"
 )
 
+// ValidateEncoding checks manifest paths, dependency names and version values
+// for invalid UTF-8. It does not check the structure of a change.
 func (report Report) ValidateEncoding() error {
-	// encoding/json replaces invalid UTF-8, which can collapse distinct names.
 	for _, row := range report.Changes {
 		if !utf8.ValidString(row.PackageFile) {
 			return fmt.Errorf("invalid UTF-8 in manifest path %q", row.PackageFile)
@@ -86,6 +87,8 @@ func (report Report) ValidateEncoding() error {
 	return nil
 }
 
+// JSON encodes the report with a trailing newline. Call [Report.ValidateEncoding]
+// first because encoding/json silently replaces invalid UTF-8 with U+FFFD.
 func (report Report) JSON() (string, error) {
 	data, err := json.Marshal(report)
 	return string(data) + "\n", err
