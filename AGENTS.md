@@ -22,6 +22,8 @@ Use the [development guide](docs/development.md) and [documentation index](docs/
 ## Documentation lifecycle
 
 - Use GitHub Discussions for architectural proposals, technical choices, and specifications awaiting agreement.
+- When creating or renaming a GitHub Discussion, [choose a prefix](docs/discussions.md#choose-a-title) and use the format `<prefix> <title>`, such as `Research: How should vee compare lockfiles?`. Check the prefix before publishing and verify the saved title afterward.
+- When a discussion concludes, read the final comment and [record the outcome](docs/discussions.md#record-the-outcome) before closing it.
 - Move a specification into `docs/specs/` after its behavior and acceptance criteria are agreed in the originating Discussion. Mark it **Approved** and link the Discussion.
 - Record significant accepted architectural decisions in `docs/adr/`. Mark those ADRs **Accepted** and link the originating Discussion when applicable.
 - Do not commit proposed ADRs or unapproved specifications to the main branch.
