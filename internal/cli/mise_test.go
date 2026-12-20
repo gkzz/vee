@@ -148,6 +148,7 @@ func TestMiseMinVersionRemainsExcluded(t *testing.T) {
 	}
 }
 
+// Documents the current limitation until mise inline tables are supported (#144).
 func TestMiseInlineVersionUpdateIsIncomplete(t *testing.T) {
 	for _, tc := range []struct{ name, extra string }{
 		{"version only", ""},
