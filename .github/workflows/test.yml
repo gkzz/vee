@@ -43,7 +43,7 @@ jobs:
           GOSUMDB: 'off'
         run: mise exec go -- go test -count=1 ./...
 
-  renovate-report:
+  vee-diff:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.user.login == 'renovate[bot]' &&
