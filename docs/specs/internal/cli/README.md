@@ -4,7 +4,7 @@
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
-| [CLI conventions](../../cli.md) | [Dispatch and output](../../../../internal/cli/cli.go) | [Help, usage and option order](../../../../internal/cli/usage_test.go) |
+| [CLI conventions](../../cli.md) | [Dispatch](../../../../internal/cli/cli.go) and [usage output](../../../../internal/cli/args.go) | [Help, usage and option order](../../../../internal/cli/usage_test.go) |
 | [Opt-in mise comparison](../../mise.md#minimum-required-mise-version) | [Diff options](../../../../internal/cli/diff.go) | [Both modes, saved reports and diagnostics](../../../../internal/cli/mise_min_version_test.go) |
 | [Saved report display](../../show.md) | [Show command](../../../../internal/cli/show.go) | [Show tests](../../../../internal/cli/show_test.go) |
 | [Staged comparison and shared report](../../staged-diff.md) | [Diff output](../../../../internal/cli/diff.go), [Text](../../../../internal/report/text.go), [JSON](../../../../internal/report/report.go) | [CLI tests](../../../../internal/cli/diff_test.go), [JSON tests](../../../../internal/cli/diff_json_test.go), [report transition](../../../../internal/cli/report_transition_test.go) |
@@ -16,7 +16,7 @@
 
 **Approved** · [Discussion #128](https://github.com/gkzz/vee/discussions/128)
 
-[Run](../../../../internal/cli/cli.go) handles root help and command selection. Commands own their usage text, argument parsing and exit codes. They share the code that writes help and usage.
+[Run](../../../../internal/cli/cli.go) handles root help and command selection. Commands own their usage text, argument parsing and error precedence. They share standalone help detection, usage output and the exit codes for those responses. See [Discussion #152](https://github.com/gkzz/vee/discussions/152#discussioncomment-20566355).
 
 The [dispatch tests](../../../../internal/cli/usage_test.go) check both streams and exit codes across calls. Help and argument errors must not invoke Git. Each call uses only its own arguments and writers.
 
