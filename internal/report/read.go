@@ -164,6 +164,9 @@ type DeclarationType struct {
 }
 
 var spikeTypes = map[DeclarationType]bool{
+	{"gomod", "runtime"}:       true,
+	{"npm", "runtime"}:         true,
+	{"github-actions", "uses"}: true,
 	{"mise", "min_version"}:    true,
 	{"mise-lock", "locked"}:    true,
 	{"pnpm", "locked"}:         true,

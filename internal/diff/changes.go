@@ -33,7 +33,7 @@ type RequirementChange struct {
 }
 
 func (r RequirementChange) Manager() string {
-	if manager := LockManager(r.Path); manager != "" {
+	if manager := SpikeManager(r.Path); manager != "" {
 		return manager
 	}
 	if IsMisePath(r.Path) {
@@ -92,7 +92,7 @@ func Compare(before, after Inventory, changed []string, read func(id string) (st
 	}
 	result := []RequirementChange{}
 	for _, name := range changed {
-		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name) && !(SpikeEnabled() && LockManager(name) != "")) || matches.moved[name] {
+		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name) && SpikeManager(name) == "") || matches.moved[name] {
 			continue
 		}
 		oldPath := name
@@ -214,17 +214,21 @@ func readManifest(reader manifestReader, inventory Inventory, name, side string)
 		return result, nil
 	}
 
-	if manager := LockManager(name); manager != "" && SpikeEnabled() {
+	if manager := SpikeManager(name); manager != "" {
 		raw, err := reader.read(value.ID)
 		if err != nil {
 			return result, err
 		}
-		versions, err := readLock(manager, raw)
+		versions, err := readSpike(manager, raw)
 		if err != nil {
-			return result, fmt.Errorf("invalid %s lockfile at %q (%s): %w", manager, name, side, err)
+			return result, fmt.Errorf("invalid %s input at %q (%s): %w", manager, name, side, err)
+		}
+		section := "locked"
+		if manager == "github-actions" {
+			section = "uses"
 		}
 		for key, v := range versions {
-			result.versions[dependency{"locked", key}] = v
+			result.versions[dependency{section, key}] = v
 		}
 		return result, nil
 	}
@@ -234,7 +238,7 @@ func readManifest(reader manifestReader, inventory Inventory, name, side string)
 			return result, err
 		}
 		if IsMisePath(name) {
-			if SpikeEnabled() {
+			if lockSpike() {
 				v, present, err := miseMinimum(raw)
 				if err != nil {
 					return result, fmt.Errorf("invalid mise config at %q (%s): %w", name, side, err)
@@ -251,6 +255,15 @@ func readManifest(reader manifestReader, inventory Inventory, name, side string)
 		if err := packageDeclarations(raw, result.versions); err != nil {
 			return result, fmt.Errorf("invalid package.json at %q: %w", name, err)
 		}
+		if runtimeSpike() {
+			runtime, err := nodeRuntime(raw)
+			if err != nil {
+				return result, fmt.Errorf("invalid runtime declaration in %q: %w", name, err)
+			}
+			for key, v := range runtime {
+				result.versions[dependency{"runtime", key}] = v
+			}
+		}
 		return result, nil
 	}
 	manifest, err := reader.parse(value, name)
@@ -258,6 +271,11 @@ func readManifest(reader manifestReader, inventory Inventory, name, side string)
 		return result, err
 	}
 	result.owner = manifest.Module.Mod.Path
+	if runtimeSpike() {
+		for key, v := range goRuntime(manifest) {
+			result.versions[dependency{"runtime", key}] = v
+		}
+	}
 	for _, req := range manifest.Require {
 		key := dependency{section: "require", name: req.Mod.Path}
 		if req.Indirect {

@@ -5,9 +5,17 @@ import (
 	"path"
 )
 
-func SpikeEnabled() bool { return os.Getenv("VEE_SPIKE_LOCKFILES") == "1" }
+func runtimeSpike() bool { return os.Getenv("VEE_SPIKE_RUNTIMES") == "1" }
+func SpikeEnabled() bool { return runtimeSpike() || lockSpike() }
+func lockSpike() bool    { return os.Getenv("VEE_SPIKE_LOCKFILES") == "1" }
 
-func LockManager(name string) string {
+func SpikeManager(name string) string {
+	if path.Dir(name) == ".github/workflows" && (path.Ext(name) == ".yml" || path.Ext(name) == ".yaml") && runtimeSpike() {
+		return "github-actions"
+	}
+	if !lockSpike() {
+		return ""
+	}
 	switch {
 	case path.Base(name) == "mise.lock":
 		return "mise-lock"
@@ -19,8 +27,10 @@ func LockManager(name string) string {
 	return ""
 }
 
-func readLock(manager, raw string) (map[string]string, error) {
+func readSpike(manager, raw string) (map[string]string, error) {
 	switch manager {
+	case "github-actions":
+		return workflowUses(raw)
 	case "mise-lock":
 		return miseLock(raw)
 	case "pnpm":

@@ -58,3 +58,29 @@ dependencies:
 		t.Fatalf("normal reader accepted spike report: %d %q %q", code, out.String(), diag.String())
 	}
 }
+
+func TestRuntimeSpike(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "base")
+	writeFile(t, "go.mod", []byte("module example.org/foo\ngo 1.25.0\ntoolchain go1.26.1\n"))
+	writeFile(t, "package.json", []byte(`{"packageManager":"pnpm@9.15.0","engines":{"node":">=20"}}`))
+	writeFile(t, ".github/workflows/test.yml", []byte("jobs:\n  build:\n    steps:\n      - uses: actions/cache@v6\n"))
+	testGit(t, "add", ".")
+	t.Setenv("VEE_SPIKE_LOCKFILES", "")
+	t.Setenv("VEE_SPIKE_RUNTIMES", "1")
+	var saved, out, diag bytes.Buffer
+	if c := Run(t.Context(), []string{"diff", "--staged", "--json"}, &saved, &diag); c != 0 {
+		t.Fatal(diag.String())
+	}
+	if c := runShow([]string{"-"}, &saved, &out, &diag); c != 0 {
+		t.Fatal(diag.String())
+	}
+	for _, v := range []string{"1.25.0", "go1.26.1", "pnpm@9.15.0", "engines.node", "actions/cache"} {
+		if !strings.Contains(out.String(), v) {
+			t.Errorf("missing %q in %q", v, out.String())
+		}
+	}
+}
