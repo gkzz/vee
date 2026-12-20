@@ -70,11 +70,11 @@ Keep confirmed changes from unaffected paths. Omit rows for paths whose correspo
 | Complete, including unknown version order | Changes and total, or `No dependency changes.` / empty | Report with `complete: true` / empty | 0 |
 | Incomplete correspondence, unsupported tools or unverified absence | `Comparison incomplete`, confirmed rows without a total / diagnostics | Report with `complete: false`, confirmed rows and diagnostics / empty | 1 |
 | Git, parsing, encoding, limit or snapshot failure | Empty / error message | Empty / error message | 1 |
-| Invalid arguments | Empty / usage | Empty / usage | 2 |
+| Invalid arguments | Empty / error and usage | Empty / error and usage | 2 |
 
 Reject invalid UTF-8 in reported paths, names and values. If a Git read, parsing, encoding or snapshot revalidation fails, leave stdout empty. Explain the error on stderr and return 1.
 
-Invalid arguments include refs combined with `--staged`. Return 2 even if writing usage to stderr fails. A report write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE. Downgrades alone do not change the exit status.
+Invalid arguments include refs combined with `--staged`. Follow the [CLI conventions](cli.md) for usage errors. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE. Downgrades alone do not change the exit status.
 
 ## Breaking changes and migration
 
