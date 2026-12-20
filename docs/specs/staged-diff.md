@@ -2,7 +2,7 @@
 
 **Approved** · [Discussion #120](https://github.com/gkzz/vee/discussions/120). This revises the output contracts in [#89](https://github.com/gkzz/vee/discussions/89), [#93](https://github.com/gkzz/vee/discussions/93) and [#95](https://github.com/gkzz/vee/discussions/95), and the npm matching rule in [#117](https://github.com/gkzz/vee/discussions/117). The [staged limits in #112](https://github.com/gkzz/vee/discussions/112) stay in force. Approval covers the behavior below. Implementation and verification follow separately.
 
-Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. Text is the default. Add `--json` for JSON v1. The same format defaults apply to terminals, pipes and files. The former `--format` option is invalid.
+Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. Text is the default. For JSON v1, place `--json` before or after `--staged`. The help and usage text show both forms. The same format defaults apply to terminals, pipes and files. The former `--format` option is invalid.
 
 The report covers Go `require` entries in `go.mod`, [npm declarations in package.json](package-json.md), and the approved [mise declarations](mise.md).
 

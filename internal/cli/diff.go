@@ -12,7 +12,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff A...B [--json]"
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B"
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -21,24 +21,45 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	asJSON := len(args) == 2 && args[1] == "--json"
-	if asJSON {
-		args = args[:1]
-	}
-	if len(args) != 1 {
-		_ = writeUsage(stderr, diffUsage)
+	invalid := func(reason string) int {
+		if err := writeUsageError(stderr, diffUsage, reason); err != nil {
+			return 1
+		}
 		return 2
+	}
+	var target string
+	var asJSON bool
+	for _, arg := range args {
+		switch arg {
+		case "--json":
+			if asJSON {
+				return invalid("duplicate --json option")
+			}
+			asJSON = true
+		case "-h", "--help":
+			return invalid("help must be used alone")
+		default:
+			if strings.HasPrefix(arg, "-") && arg != "--staged" {
+				return invalid("invalid diff option")
+			}
+			if target != "" || arg == "" {
+				return invalid("expected exactly one of --staged or A...B")
+			}
+			target = arg
+		}
+	}
+	if target == "" {
+		return invalid("expected --staged or A...B")
 	}
 	var changes staged.Changes
 	var err error
 	source := "staged"
-	if args[0] == "--staged" {
+	if target == "--staged" {
 		changes, err = staged.ReadChanges(ctx)
 	} else {
-		a, b, ok := strings.Cut(args[0], "...")
+		a, b, ok := strings.Cut(target, "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
-			_ = writeUsage(stderr, diffUsage)
-			return 2
+			return invalid("invalid revision range, expected A...B")
 		}
 		source = "committed"
 		changes, err = staged.ReadRevisionChanges(ctx, a, b)

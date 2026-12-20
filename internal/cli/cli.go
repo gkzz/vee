@@ -9,7 +9,7 @@ import (
 	"io"
 )
 
-const rootUsage = diffUsage
+const rootUsage = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations"
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "diff" {
@@ -21,7 +21,15 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	_ = writeUsage(stderr, rootUsage)
+	reason := "unknown command"
+	if len(args) == 0 {
+		reason = "missing command"
+	} else if helpRequested(args[:1]) {
+		reason = "help must be used alone"
+	}
+	if err := writeUsageError(stderr, rootUsage, reason); err != nil {
+		return 1
+	}
 	return 2
 }
 
@@ -32,4 +40,8 @@ func helpRequested(args []string) bool {
 func writeUsage(w io.Writer, usage string) error {
 	_, err := fmt.Fprintln(w, usage)
 	return err
+}
+
+func writeUsageError(stderr io.Writer, usage, reason string) error {
+	return writeUsage(stderr, "Error: "+reason+"\n"+usage)
 }
