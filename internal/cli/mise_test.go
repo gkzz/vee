@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -143,6 +144,44 @@ func TestMiseMinVersionRemainsExcluded(t *testing.T) {
 			commitRevision(t, "after")
 			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD^")))
 			check(base + "...HEAD")
+		})
+	}
+}
+
+func TestMiseInlineVersionUpdateIsIncomplete(t *testing.T) {
+	for _, tc := range []struct{ name, extra string }{
+		{"version only", ""},
+		{"with minimum release age", `, minimum_release_age = "14d"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			initTestRepository(t)
+			const path = ".config/mise/config.toml"
+			if err := os.MkdirAll(".config/mise", 0700); err != nil {
+				t.Fatal(err)
+			}
+			stage := func(version string) {
+				t.Helper()
+				config := fmt.Sprintf("[tools]\nmaestro = { version = %q%s }\n", version, tc.extra)
+				writeFile(t, path, []byte(config))
+				testGit(t, "add", path)
+			}
+			stage("cli-2.8.0")
+			commitRevision(t, "before")
+			stage("cli-2.11.0")
+
+			var out, diag bytes.Buffer
+			code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)
+			if code != 1 || diag.Len() != 0 {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+			}
+			var report reports.Report
+			if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+				t.Fatal(err)
+			}
+			if report.Complete || len(report.Changes) != 0 || len(report.Diagnostics) != 1 ||
+				report.Diagnostics[0].Code != "unsupportedMiseDeclaration" || report.Diagnostics[0].PackageFile != path {
+				t.Fatalf("unexpected report: %s", out.String())
+			}
 		})
 	}
 }
