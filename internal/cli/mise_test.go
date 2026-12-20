@@ -100,6 +100,53 @@ func TestMiseStagedAndRevision(t *testing.T) {
 	}
 }
 
+func TestMiseMinVersionRemainsExcluded(t *testing.T) {
+	const lower = "min_version = '2026.1.0'\n"
+	const higher = "min_version = '2026.2.0'\n"
+	const noChanges = "No dependency changes.\n"
+	const goText = "mise.toml\n  ↑ tools:go  1.27.3 → 1.27.4\n\n1 changed requirement\n"
+	const goReport = `{"schemaVersion":1,"complete":true,"changes":[` +
+		`{"manager":"mise","packageFile":"mise.toml","depName":"go",` +
+		`"before":{"depType":"tools","value":"1.27.3"},"after":{"depType":"tools","value":"1.27.4"},` +
+		`"changeType":"modified","versionChange":"upgrade"}],"diagnostics":[]}`
+	for _, tc := range []struct{ name, before, after, text, report string }{
+		{"added", "", lower, noChanges, emptyReport},
+		{"raised", lower, higher, noChanges, emptyReport},
+		{"lowered", higher, lower, noChanges, emptyReport},
+		{"removed", lower, "", noChanges, emptyReport},
+		{"with tool upgrade", lower + "[tools]\ngo = '1.27.3'\n", higher + "[tools]\ngo = '1.27.4'\n", goText, goReport},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			initTestRepository(t)
+			writeFile(t, "mise.toml", []byte(tc.before))
+			testGit(t, "add", "mise.toml")
+			commitRevision(t, "before")
+			writeFile(t, "mise.toml", []byte(tc.after))
+			testGit(t, "add", "mise.toml")
+
+			check := func(target string) {
+				t.Helper()
+				for _, format := range []string{"text", "json"} {
+					args := []string{"diff", target}
+					want := tc.text
+					if format == "json" {
+						args = append(args, "--json")
+						want = tc.report + "\n"
+					}
+					var out, diag bytes.Buffer
+					if code := Run(t.Context(), args, &out, &diag); code != 0 || out.String() != want || diag.Len() != 0 {
+						t.Errorf("%v: exit %d stdout %q stderr %q, want stdout %q and no stderr", args, code, out.String(), diag.String(), want)
+					}
+				}
+			}
+			check("--staged")
+			commitRevision(t, "after")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD^")))
+			check(base + "...HEAD")
+		})
+	}
+}
+
 func TestMiseUnsupportedFileKeepsOtherManagerRows(t *testing.T) {
 	initTestRepository(t)
 	writeFile(t, "go.mod", []byte("module example.org/project\n\nrequire example.org/lib v1.0.0\n"))
