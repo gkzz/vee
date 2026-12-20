@@ -69,11 +69,18 @@ func (opts Options) miseDeclarations(raw string, result *manifestDeclarations) e
 
 func miseToolVersion(table map[string]any) (string, bool) {
 	version, ok := table["version"].(string)
-	if !ok || len(table) == 1 {
-		return version, ok
+	if !ok {
+		return "", false
 	}
-	_, hasAge := table["minimum_release_age"].(string)
-	return version, len(table) == 2 && hasAge
+	switch len(table) {
+	case 1:
+		return version, true
+	case 2:
+		_, hasAge := table["minimum_release_age"].(string)
+		return version, hasAge
+	default:
+		return "", false
+	}
 }
 
 func miseIssues(before, after []string) []ComparisonIssue {

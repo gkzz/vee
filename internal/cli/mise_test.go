@@ -193,8 +193,12 @@ func TestMiseInlineVersionUpdate(t *testing.T) {
 				}
 				writeFile(t, "report.json", out.Bytes())
 				for _, source := range []string{"report.json", "-"} {
+					var stdin bytes.Reader
+					if source == "-" {
+						stdin.Reset(out.Bytes())
+					}
 					var shown, showDiag bytes.Buffer
-					if code := runShow([]string{source}, bytes.NewReader(out.Bytes()), &shown, &showDiag); code != 0 || shown.String() != text || showDiag.Len() != 0 {
+					if code := runShow([]string{source}, &stdin, &shown, &showDiag); code != 0 || shown.String() != text || showDiag.Len() != 0 {
 						t.Errorf("show %s: exit %d stdout %q stderr %q", source, code, shown.String(), showDiag.String())
 					}
 				}
