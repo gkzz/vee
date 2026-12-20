@@ -17,7 +17,7 @@ The **Design** section groups Specs and Architecture. If a change needs separate
 
 ## Choose a title
 
-Begin with a prefix and name the question or proposed change. Use the first two prefixes for new topics. The others describe outcomes.
+Name the question or proposed change using `<prefix> <title>`, for example `Research: How should vee compare lockfiles?`. Use the first two prefixes for new topics. The others describe outcomes.
 
 | Prefix | When to use it |
 | --- | --- |
@@ -29,11 +29,13 @@ Begin with a prefix and name the question or proposed change. Use the first two 
 | `Rejected:` | Contributors decided against the proposal. Explain why. |
 | `Archived:` | The topic is obsolete, superseded or a duplicate. Link to the current discussion if one exists. |
 
+When renaming a discussion, keep its existing prefix unless the stage or outcome changes. Check the prefix before publishing. After saving, read the title again on GitHub and verify that both the prefix and wording match what you intended.
+
 Explain the problem, constraints and evidence. Compare relevant alternatives and their trade-offs. State what needs a decision and how to check the result. Keep draft specifications and ADRs in the discussion.
 
 ## Record the outcome
 
-1. Post a final comment with the outcome, rationale and scope. Link to any acceptance criteria in the original proposal that still apply. Send open questions to a separate discussion when they need a decision of their own.
+1. Review the final comment or post one if none exists. Make sure it covers the outcome, rationale and scope. Link to any acceptance criteria in the original proposal that still apply. Send open questions to a separate discussion when they need a decision of their own.
 2. If research ends without a design decision, keep the `Research:` prefix and summarize the findings in the final comment. Otherwise, replace the title prefix and summarize the outcome in the title.
 3. Close the discussion once the outcome is clear.
 
