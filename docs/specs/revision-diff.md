@@ -2,13 +2,13 @@
 
 **Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
 
-Run `vee diff A...B [--json]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Text is the default. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status.
+Run `vee diff A...B [--json]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Text is the default. The [CLI conventions](cli.md) also allow `--json` before the range. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status.
 
 The report covers Go `require` entries in `go.mod`, [npm declarations in package.json](package-json.md), and the approved [mise declarations](mise.md).
 
 ## Acceptance criteria
 
-- Accept HEAD, local branches, locally stored remote-tracking branches and full commit IDs. Exclude tags, short IDs and revision expressions. Require both endpoints. Invalid syntax, extra operands and combining a range with `--staged` print usage on stderr and return 2.
+- Accept HEAD, local branches, locally stored remote-tracking branches and full commit IDs. Exclude tags, short IDs and revision expressions. Require both endpoints. Invalid syntax, extra operands and combining a range with `--staged` print an error and usage on stderr and return 2.
 - Resolve branch names even when they look like full commit IDs. If a branch and a full ID identify different commits, report ambiguity and return 1.
 - In a shallow clone, distinguish a true root from a cut in history. A separate root merged into one branch does not by itself prevent comparison.
 - Resolve each endpoint once. Read only committed trees using those IDs. Ignore the index, conflicts and working tree. Do not recheck refs, fetch objects, contact providers, write repository data or run policy checks.

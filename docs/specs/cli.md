@@ -1,0 +1,26 @@
+# CLI conventions
+
+Status — **Approved** in [Discussion #129](https://github.com/gkzz/vee/discussions/129).
+
+These rules apply to the root and each command level. [Discussion #128](https://github.com/gkzz/vee/discussions/128) leaves parser selection to each command.
+
+## Arguments and help
+
+- Allow options before and after positional arguments. In a repository with a commit, `vee diff HEAD...HEAD --json` and `vee diff --json HEAD...HEAD` must produce the same JSON report.
+- Reject repeated options unless the command documents support for repetition. Boolean options take no explicit value. Accept `--json` and reject `-json`, `--json=true`, `--json=false` and duplicate `--json` flags.
+- Accept `-h` or `--help` as the only argument at the requested level. Root help lists available commands. Each command, including a nested command, provides its own help.
+- Treat `vee --help extra`, `vee diff --help extra` and `vee diff --unknown --help` as usage errors. Handle help and invalid arguments before accessing Git.
+
+## Output and exit status
+
+Check both streams and the exit code for each invocation.
+
+| Case | stdout | stderr | Exit |
+| --- | --- | --- | --- |
+| Success | Result | Empty | 0 |
+| Help | Help once | Empty | 0 |
+| Incomplete comparison | Report with confirmed changes | Text diagnostics or empty for JSON | 1 |
+| Execution failure before output | Empty | Error | 1 |
+| Invalid arguments | Empty | Explanation and usage once | 2 |
+
+An output write failure returns 1, even when printing help or usage. Partial output may remain. See the [shared report contract](staged-diff.md#output-and-exit-status) for incomplete reports, JSON diagnostics and closed pipes.

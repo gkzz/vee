@@ -4,6 +4,7 @@
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
+| [CLI conventions](../../cli.md) | [Dispatch and output](../../../../internal/cli/cli.go) | [Help, usage and option order](../../../../internal/cli/usage_test.go) |
 | [Staged comparison and shared report](../../staged-diff.md) | [Diff output](../../../../internal/cli/diff.go), [Text](../../../../internal/report/text.go), [JSON](../../../../internal/report/report.go) | [CLI tests](../../../../internal/cli/diff_test.go), [JSON tests](../../../../internal/cli/diff_json_test.go), [report transition](../../../../internal/cli/report_transition_test.go) |
 | [Revision comparison](../../revision-diff.md) | [Diff command](../../../../internal/cli/diff.go) | [Revision comparison](../../../../internal/cli/revision_diff_test.go), [history cases](../../../../internal/cli/revision_history_test.go) |
 | [npm declarations](../../package-json.md) | [Classification](../../../../internal/compare/report.go) | [CLI integration](../../../../internal/cli/package_json_test.go) |
@@ -17,11 +18,4 @@
 
 The [dispatch tests](../../../../internal/cli/usage_test.go) check both streams and exit codes across calls. Help and argument errors must not invoke Git. Each call uses only its own arguments and writers.
 
-At the root and under `diff`, accept `-h` or `--help` alone. Both levels use the same usage text.
-
-| Request | stdout | stderr | Exit |
-| --- | --- | --- | --- |
-| Help | Usage once | Empty | 0 |
-| Invalid arguments | Empty | Usage once | 2 |
-
-A failed help write returns 1. Invalid arguments still return 2 if writing usage fails. See the [shared diff contract](../../staged-diff.md#output-and-exit-status) for report output.
+Follow the [CLI output and exit rules](../../cli.md#output-and-exit-status) at both levels. If writing usage to stderr fails, return 1 even though the arguments were invalid.

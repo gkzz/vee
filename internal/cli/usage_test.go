@@ -3,42 +3,48 @@ package cli
 import (
 	"bytes"
 	"os"
+	"strings"
 	"testing"
 )
-
-func TestDiffOnlyUsage(t *testing.T) {
-	t.Chdir(t.TempDir())
-	t.Setenv("PATH", t.TempDir())
-	for _, args := range [][]string{nil, {"review", "--staged"}, {"sync", "--from", "unused"}, {"evidence", "go"}, {"unknown"}, {"--help", "extra"}} {
-		var out, errOut bytes.Buffer
-		code := Run(t.Context(), args, &out, &errOut)
-		if code != 2 || out.Len() != 0 || errOut.String() != diffUsage+"\n" {
-			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out.String(), errOut.String())
-		}
-	}
-}
 
 func TestDispatchWithoutGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	installGitWrapper(t, "touch called; exit 99")
-	const usage = "Usage: vee diff --staged [--json]\n       vee diff A...B [--json]\n"
-	for _, args := range [][]string{{"-h"}, {"--help"}, {"diff", "-h"}, {"diff", "--help"}} {
+	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n"
+	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n"
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-h"}, root}, {[]string{"--help"}, root}, {[]string{"diff", "-h"}, diff}, {[]string{"diff", "--help"}, diff},
+	} {
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), args, &out, &diag); code != 0 || out.String() != usage || diag.Len() != 0 {
-			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out.String(), diag.String())
+		if code := Run(t.Context(), tc.args, &out, &diag); code != 0 || out.String() != tc.want || diag.Len() != 0 {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", tc.args, code, out.String(), diag.String())
 		}
-		if code := Run(t.Context(), args, &shortFailWriter{}, &diag); code != 1 {
-			t.Errorf("%v: write failure returned %d", args, code)
+		if code := Run(t.Context(), tc.args, &shortFailWriter{}, &diag); code != 1 {
+			t.Errorf("%v: write failure returned %d", tc.args, code)
 		}
 	}
 	for _, args := range [][]string{
-		{"diff", "--help", "extra"}, {"diff", "--unknown", "--help"}, {"diff", "--invalid"},
-		{"diff", "--json", "HEAD...HEAD"}, {"diff", "--staged", "-json"}, {"diff", "--staged", "--json=false"},
-		{"diff", "--staged", "--json=true"}, {"diff", "--staged", "--json", "--json"},
+		nil, {"review", "--staged"}, {"sync", "--from", "unused"}, {"evidence", "go"}, {"unknown"}, {"--help", "extra"},
+		{"diff"}, {"diff", "--help", "extra"}, {"diff", "--unknown", "--help"}, {"diff", "--invalid"},
+		{"diff", "--staged", "-json"}, {"diff", "--staged", "--json=false"}, {"diff", "--staged", "--json=true"},
+		{"diff", "--staged", "--json", "--json"}, {"diff", "--json", "HEAD...HEAD", "--json"}, {"diff", "--staged", "--staged"},
+		{"diff", "--json", "--help"}, {"diff", "--json", "--staged", "HEAD...HEAD"},
 	} {
+		usage := root
+		if len(args) > 0 && args[0] == "diff" {
+			usage = diff
+		}
 		var out, diag bytes.Buffer
-		if code := Run(t.Context(), args, &out, &diag); code != 2 || out.Len() != 0 || diag.String() != usage {
+		code := Run(t.Context(), args, &out, &diag)
+		msg, rest, _ := strings.Cut(diag.String(), "\n")
+		if code != 2 || out.Len() != 0 || !strings.HasPrefix(msg, "Error: ") || rest != usage {
 			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out.String(), diag.String())
+		}
+		if code := Run(t.Context(), args, &out, &shortFailWriter{}); code != 1 {
+			t.Errorf("%v: write failure returned %d", args, code)
 		}
 	}
 	if _, err := os.Stat("called"); !os.IsNotExist(err) {
@@ -46,11 +52,19 @@ func TestDispatchWithoutGit(t *testing.T) {
 	}
 }
 
-func TestUsageWriteFailure(t *testing.T) {
-	for _, args := range [][]string{{"unknown"}, {"diff", "--invalid"}} {
-		var out bytes.Buffer
-		if code := Run(t.Context(), args, &out, &shortFailWriter{}); code != 2 || out.Len() != 0 {
-			t.Errorf("%v: exit %d, stdout %q", args, code, out.String())
+func TestJSONOptionOrder(t *testing.T) {
+	testAddedRepository(t)
+	for _, operand := range []string{"HEAD...HEAD", "--staged"} {
+		var want string
+		for _, args := range [][]string{{"diff", operand, "--json"}, {"diff", "--json", operand}} {
+			var out, diag bytes.Buffer
+			if code := Run(t.Context(), args, &out, &diag); code != 0 || diag.Len() != 0 || !strings.Contains(out.String(), `"complete":true`) {
+				t.Fatalf("%v: exit %d, stdout %q, stderr %q", args, code, out.String(), diag.String())
+			}
+			if want != "" && out.String() != want {
+				t.Fatalf("%v: %q, want %q", args, out.String(), want)
+			}
+			want = out.String()
 		}
 	}
 }

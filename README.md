@@ -17,6 +17,8 @@ vee diff origin/main...HEAD
 
 # Read the same changes as JSON
 vee diff origin/main...HEAD --json
+# The option can also precede the range
+vee diff --json origin/main...HEAD
 ```
 
 The [staged comparison](docs/specs/staged-diff.md) ignores unstaged edits. In CI, check out the target commit and provide both refs and enough history to establish a unique merge base. The [revision comparison](docs/specs/revision-diff.md) never fetches missing objects.

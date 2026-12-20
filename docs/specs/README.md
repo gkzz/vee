@@ -6,6 +6,7 @@ These specifications describe the local dependency comparison contract. For the 
 
 | Behavior | Specification |
 | --- | --- |
+| Command arguments, help, output and exit codes | [CLI conventions](cli.md) |
 | Git snapshot capture, revalidation and manifest correspondence | [Git snapshot](git-snapshot.md) |
 | Go, npm and mise declaration matching, text and JSON v1 reports, diagnostics and exit status | [Shared diff contract](staged-diff.md), [package.json](package-json.md) and [mise](mise.md) |
 | Staged dependency comparison | [Shared diff contract](staged-diff.md) |
