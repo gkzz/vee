@@ -11,3 +11,13 @@ Package specifications link responsibilities to implementation and tests. Produc
 | [`diff`](../../../internal/diff) | [Manifest correspondence and dependency comparison](diff/README.md) |
 
 The executable entry point is [`cmd/vee`](../../../cmd/vee/main.go). Tests are kept beside the implementation.
+
+## Package dependencies
+
+The [dependency test](../../../internal/dependencies_test.go) checks direct and transitive imports in the current build against [ADR 0015](../../adr/0015-go-package-layout.md). It excludes test imports.
+
+- `report` must stay independent of all sibling packages under `internal/`.
+- `diff` must stay independent of `report` and `staged`. It returns declaration changes and issues in `diff.Result`.
+- `compare` can use `diff` and `report`. It must stay independent of `staged` so it can build reports without Git.
+
+Run `go test -count=1 ./internal` from the repository root to check these boundaries.
