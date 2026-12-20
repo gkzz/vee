@@ -135,3 +135,27 @@ func TestShowReadsOnlyExplicitStdin(t *testing.T) {
 		}
 	}
 }
+
+func TestShowRejectsUnpairedSurrogates(t *testing.T) {
+	const row = `{"manager":"npm","packageFile":"PATH/package.json","depName":"lib","before":null,"after":{"depType":"dependencies","value":"1"},"changeType":"added","versionChange":null}`
+	report := func(path string) string {
+		return strings.Replace(emptyReport, `"changes":[]`, `"changes":[`+strings.Replace(row, "PATH", path, 1)+`]`, 1)
+	}
+	for _, input := range []string{
+		report(`\ud800`), report(`\uDC00`), report(`\ud800\uD800`), report(`\ud800\u0000`),
+		strings.Replace(emptyReport, "{", `{"extra":{"\udfff":0},`, 1),
+	} {
+		var out, diag bytes.Buffer
+		code := runShow([]string{"-"}, strings.NewReader(input), &out, &diag)
+		if code != 1 || out.Len() != 0 || diag.Len() == 0 {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", input, code, out.String(), diag.String())
+		}
+	}
+	for path, want := range map[string]string{`\uD83D\ude00`: "😀", `\\ud800`: `\ud800`, `\ufffd`: `"�/package.json"`} {
+		var out, diag bytes.Buffer
+		code := runShow([]string{"-"}, strings.NewReader(report(path)), &out, &diag)
+		if code != 0 || !strings.HasPrefix(out.String(), want) || diag.Len() != 0 {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", path, code, out.String(), diag.String())
+		}
+	}
+}

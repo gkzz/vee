@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"unicode/utf8"
 )
 
@@ -13,6 +14,9 @@ import (
 func ReadJSON(data []byte) (Report, error) {
 	if !utf8.Valid(data) || !json.Valid(data) {
 		return Report{}, errors.New("expected one UTF-8 JSON document")
+	}
+	if !validSurrogates(data) {
+		return Report{}, errors.New("unpaired UTF-16 surrogate escape")
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
@@ -47,6 +51,35 @@ func ReadJSON(data []byte) (Report, error) {
 		return Report{}, errors.New("complete conflicts with diagnostics")
 	}
 	return r, nil
+}
+
+// Call after json.Valid, which checks escape lengths and hex digits.
+// encoding/json would replace lone surrogates with U+FFFD, merging distinct paths.
+func validSurrogates(data []byte) bool {
+	for {
+		i := bytes.IndexByte(data, '\\')
+		if i < 0 {
+			return true
+		}
+		data = data[i+1:]
+		if data[0] != 'u' {
+			data = data[1:] // Skip the escaped character, including a literal backslash.
+			continue
+		}
+		n, _ := strconv.ParseUint(string(data[1:5]), 16, 16)
+		data = data[5:]
+		if n < 0xd800 || n > 0xdfff {
+			continue
+		}
+		if n > 0xdbff || len(data) < 6 || data[0] != '\\' || data[1] != 'u' {
+			return false
+		}
+		low, _ := strconv.ParseUint(string(data[2:6]), 16, 16)
+		if low < 0xdc00 || low > 0xdfff {
+			return false
+		}
+		data = data[6:]
+	}
 }
 
 func readDiagnostic(d *json.Decoder, first json.Token, issue *Diagnostic) error {
