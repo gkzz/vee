@@ -1,5 +1,13 @@
 # Writing guide
 
+For discussions, issues, pull requests and documentation, lead with the question, result or change. Keep the context readers need to understand why it matters, which constraints apply and what trade-offs you considered.
+
+- Use bullets for independent points, tables to compare options and Mermaid diagrams to show flows or relationships.
+- Choose the simplest format that makes the point clear. Avoid decorative formatting and repeating the same point.
+- Link to the [discussion decision](discussions.md#record-the-outcome) or other source when readers need more detail.
+
+## Language and structure
+
 Use plain English, specific verbs, short sentences, and descriptive headings. Keep existing heading anchors stable. Use consistent terms from the [domain model](domain-model.md). Put product rules in the [authoritative specifications](specs/README.md) and link to the relevant section from guides and examples.
 
 ## Claims and evidence

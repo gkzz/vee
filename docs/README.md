@@ -13,7 +13,7 @@
 - [Development workflow](development.md)
 - [Specification-driven TDD](tdd.md)
 - [Testing strategy](testing.md)
-- [Writing guide](writing.md)
+- [Contributing](../CONTRIBUTING.md), [writing guide](writing.md) and [discussion guide](discussions.md)
 
 ## Product and design
 
