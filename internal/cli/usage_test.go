@@ -10,7 +10,7 @@ import (
 func TestDispatchWithoutGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	installGitWrapper(t, "touch called; exit 99")
-	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n"
+	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n  show  Display a saved JSON v1 report\n"
 	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n"
 	for _, tc := range []struct {
 		args []string

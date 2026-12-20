@@ -7,7 +7,7 @@ vee compares Go, npm and mise declarations in locally available Git snapshots. T
 - `cmd/vee` starts the command-line program.
 - `internal/cli` parses arguments, coordinates comparison and output, and maps results to exit codes.
 - `internal/compare` classifies changes and builds a [shared report](adr/0012-shared-report.md) from the confirmed changes and diagnostics in `diff.Result`.
-- `internal/report` defines the report types, checks UTF-8 encoding and produces text and JSON. It can render a report without Git or the comparison core. See [ADR 0014](adr/0014-report-consumers.md).
+- `internal/report` defines the report types, checks [saved JSON v1 reports](specs/show.md) and produces text and JSON. It can render a report without Git or the comparison core. See [ADR 0014](adr/0014-report-consumers.md).
 - `internal/staged` reads Git snapshots and revalidates the staged snapshot.
 - `internal/diff` matches manifests, matches declarations across types and compares their values.
 

@@ -44,6 +44,19 @@ For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both 
 
 With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` and `diagnostics` before using `changes`. An incomplete report keeps confirmed changes. A failure can leave stdout empty.
 
+## Read a saved report
+
+[`vee show`](docs/specs/show.md) displays a saved JSON v1 report as text. You can read a CI artifact outside the repository without Git or network access.
+
+```sh
+vee show report.json
+vee show - < report.json
+```
+
+Both inputs have a 32 MiB limit. Use `-` to read standard input. An incomplete report prints confirmed changes on stdout and diagnostics on stderr, then exits with 1. An invalid report exits with 1 and leaves stdout empty.
+
+In CI, save the original exit status from `vee diff`. Displaying a report cannot recover that status.
+
 ## Migration
 
 Text remains the default, even in a pipe. Replace `--format json` with `--json` and remove `--format text`.
@@ -59,7 +72,7 @@ report=$(vee diff --staged --json) &&
 
 A unique npm section move within one file now counts once. Changes to the Go `// indirect` marker also count. Diagnostic paths use `packageFile` and codes use lowerCamelCase.
 
-**Breaking change.** Both commands now include mise by default. JSON v1 adds the `mise` manager and `unsupportedMiseDeclaration` diagnostic. Counts and exit statuses can change. An array or table under `[tools]` in a changed file makes the report incomplete and suppresses that file’s rows.
+**Breaking change.** Both diff modes now include mise by default. JSON v1 adds the `mise` manager and `unsupportedMiseDeclaration` diagnostic. Counts and exit statuses can change. An array or table under `[tools]` in a changed file makes the report incomplete and suppresses that file’s rows.
 
 The switch to local comparison removed `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous implementation](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
 
