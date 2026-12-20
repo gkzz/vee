@@ -1,6 +1,19 @@
 # Discussion guide
 
-Start a [GitHub Discussion](https://github.com/gkzz/vee/discussions) to investigate a question or agree on a change. Use General for research and design choices or Ideas to explore an improvement. Follow the [writing guide](writing.md).
+Start a [GitHub Discussion](https://github.com/gkzz/vee/discussions) to investigate a question or agree on a change. Follow the [writing guide](writing.md).
+
+## Choose a category
+
+Choose the category by topic. Use the title prefix to show the stage of the discussion. Keep the category when you record the outcome.
+
+| Category | Use it to | Example |
+| --- | --- | --- |
+| [Specs](https://github.com/gkzz/vee/discussions/categories/specs) | Define observable behavior and acceptance criteria. | [CLI conventions](https://github.com/gkzz/vee/discussions/129) |
+| [Architecture](https://github.com/gkzz/vee/discussions/categories/architecture) | Compare design alternatives and decide where responsibilities belong. | [CLI dispatch and help](https://github.com/gkzz/vee/discussions/128) |
+| [General](https://github.com/gkzz/vee/discussions/categories/general) | Gather evidence or discuss a broad question. | [Manifest support research](https://github.com/gkzz/vee/discussions/110) |
+| [Ideas](https://github.com/gkzz/vee/discussions/categories/ideas) | Explore a possible improvement before defining its behavior. | [Optional CLI settings](https://github.com/gkzz/vee/discussions/124) |
+
+The **Design** section groups Specs and Architecture. If a change needs separate decisions about behavior and implementation, link the two discussions.
 
 ## Choose a title
 

@@ -1,0 +1,15 @@
+title: "Proposal: "
+body:
+  - type: textarea
+    id: specification
+    attributes:
+      label: Specification proposal
+      description: >-
+        Describe the observable behavior and acceptance criteria. Explain why
+        it matters, relevant constraints, and what feedback or decision you
+        need. Compare alternatives and trade-offs where useful.
+        Use bullets, tables or Mermaid diagrams when they improve clarity.
+        See the [discussion guide](https://github.com/gkzz/vee/blob/main/docs/discussions.md).
+      placeholder: What should users be able to observe, and how will we know it meets the intended behavior?
+    validations:
+      required: true

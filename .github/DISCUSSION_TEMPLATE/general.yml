@@ -4,7 +4,7 @@ body:
     attributes:
       label: Discussion
       description: >-
-        Start the title with `Research:` for a question or `Proposal:` for a suggested change.
+        Use `Research:` for investigations. For design proposals, choose Specs or Architecture.
         Briefly explain why it matters, any constraints and the feedback you need.
         Compare alternatives and trade-offs if a decision is needed.
         Use bullets, tables or Mermaid diagrams when they improve clarity.
