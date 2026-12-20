@@ -36,6 +36,8 @@ vee also compares string values in `[tools]` in `mise.toml` and `.mise.toml` at 
 
 For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
+When `vee diff` or `vee show` prints `No dependency changes.`, the comparison found no changes to the declarations vee checks. Dependencies outside that scope may still have changed. For example, a lockfile update alone produces this message.
+
 | Exit | Meaning |
 | --- | --- |
 | 0 | Complete comparison, including downgrades |
