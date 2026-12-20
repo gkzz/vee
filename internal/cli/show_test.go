@@ -2,10 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/gkzz/vee/internal/report"
 )
 
 const emptyReport = `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`
@@ -67,8 +70,35 @@ func TestShowErrors(t *testing.T) {
 	}
 }
 
+func checkShowDeclarations(t *testing.T, data []byte) {
+	t.Helper()
+	var saved report.Report
+	if err := json.Unmarshal(data, &saved); err != nil {
+		t.Fatal(err)
+	}
+	seen := make(map[report.DeclarationType]bool)
+	for _, change := range saved.Changes {
+		if change.After != nil {
+			seen[report.DeclarationType{Manager: change.Manager, DepType: change.After.DepType}] = true
+		}
+	}
+	for pair := range report.DeclarationTypes() {
+		if !seen[pair] {
+			t.Errorf("missing staged fixture for %s/%s", pair.Manager, pair.DepType)
+		}
+	}
+}
+
 func TestShowMatchesDiff(t *testing.T) {
-	testAddedRepository(t)
+	initTestRepository(t)
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "baseline")
+	writeFile(t, "go.mod", []byte(`module example.org/app
+require example.org/lib v1.0.0
+require example.org/transitive v1.0.0 // indirect
+`))
+	writeFile(t, "package.json", []byte(`{"dependencies":{"lib":"1.0.0"},"devDependencies":{"test":"2.0.0"}}`))
+	writeFile(t, "mise.toml", []byte("[tools]\nnode = \"22\"\n"))
+	testGit(t, "add", "go.mod", "package.json", "mise.toml")
 	for status, name := range []string{"complete", "incomplete"} {
 		if status == 1 {
 			writeFile(t, "mise.toml", []byte("[tools]\nnode = [\"20\",\"22\"]\n"))
@@ -80,6 +110,9 @@ func TestShowMatchesDiff(t *testing.T) {
 		}
 		if code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &saved, io.Discard); code != status {
 			t.Fatal(code)
+		}
+		if status == 0 {
+			checkShowDeclarations(t, saved.Bytes())
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Chdir(t.TempDir())

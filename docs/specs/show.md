@@ -22,7 +22,7 @@ Check the entire [JSON v1 report](staged-diff.md#json-v1) before writing to stdo
 
 ## Output and acceptance checks
 
-Compare both input methods with the original text output, including empty results. Test outside a repository with Git unavailable.
+Compare both input methods with the original text output for every supported manager and declaration type. Include empty results. Test outside a repository with Git unavailable.
 
 | Case | stdout | stderr | Exit |
 | --- | --- | --- | ---: |
@@ -32,4 +32,6 @@ Compare both input methods with the original text output, including empty result
 | Invalid arguments | Empty | Error and usage once | 2 |
 | Help | Help once | Empty | 0 |
 
-A write failure returns 1 and can leave partial output. CI must preserve the original comparison status. Check `complete` in a valid report to identify incomplete comparisons.
+A write error returned to `vee show` results in exit code 1 and can leave partial output. On Unix, if stdout or stderr is a closed pipe, `SIGPIPE` can end the process before it returns an exit code.
+
+CI must preserve the original comparison status. Check `complete` in a valid report to identify incomplete comparisons.

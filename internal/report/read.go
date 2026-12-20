@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
+	"maps"
 	"strconv"
 	"unicode/utf8"
 )
@@ -110,7 +112,7 @@ func readChange(d *json.Decoder, first json.Token, c *Change) error {
 		return err
 	}
 	for _, side := range []*Declaration{c.Before, c.After} {
-		if side != nil && !validType(c.Manager, side.DepType) {
+		if side != nil && !declarationTypes[DeclarationType{c.Manager, side.DepType}] {
 			return errors.New("invalid manager or declaration type")
 		}
 	}
@@ -143,16 +145,22 @@ func readChange(d *json.Decoder, first json.Token, c *Change) error {
 	return errors.New("inconsistent changeType, declarations or versionChange")
 }
 
-func validType(manager, typ string) bool {
-	switch manager {
-	case "gomod":
-		return typ == "require" || typ == "indirect"
-	case "npm":
-		return typ == "dependencies" || typ == "devDependencies"
-	case "mise":
-		return typ == "tools"
-	}
-	return false
+// DeclarationType identifies a manager and declaration type in JSON v1.
+type DeclarationType struct {
+	Manager, DepType string
+}
+
+var declarationTypes = map[DeclarationType]bool{
+	{"gomod", "require"}:       true,
+	{"gomod", "indirect"}:      true,
+	{"npm", "dependencies"}:    true,
+	{"npm", "devDependencies"}: true,
+	{"mise", "tools"}:          true,
+}
+
+// DeclarationTypes lists the pairs accepted by ReadJSON in unspecified order.
+func DeclarationTypes() iter.Seq[DeclarationType] {
+	return maps.Keys(declarationTypes)
 }
 
 func declaration(d *json.Decoder, side **Declaration) field {
