@@ -1,14 +1,16 @@
 # Contributing to vee
 
+Follow the [writing guide](docs/writing.md) for discussions, issues, pull requests and documentation.
+
 ## Report an issue
 
 Search the [existing issues](https://github.com/gkzz/vee/issues) before opening one. For a bug report, include the vee revision, your Go and Git versions, a minimal example, and the expected and actual results. Use synthetic or sanitized manifests.
 
 ## Documentation lifecycle
 
-Use [GitHub Discussions](https://github.com/gkzz/vee/discussions) to propose behavior, compare design options, and agree on specifications and architectural decisions. Keep proposed ADRs and specifications in their discussions. After a specification's behavior and acceptance criteria are agreed, record it in `docs/specs/` with **Approved** status and a link to its discussion. Record significant accepted design decisions in `docs/adr/` with **Accepted** status and a link to the discussion when applicable.
+Use the [discussion guide](docs/discussions.md) to propose changes, record decisions and close discussions. Keep proposals in GitHub Discussions. Record approved specifications in `docs/specs/` and significant accepted decisions in `docs/adr/`.
 
-Use [GitHub Issues](https://github.com/gkzz/vee/issues) for implementation tasks, feature requests, and bugs. Link each issue to the relevant discussion when applicable. Write or update the specification on the working branch before implementing behavior, then merge the specification, implementation, and tests together. Keep design approval distinct from implementation and verification status.
+Use [GitHub Issues](https://github.com/gkzz/vee/issues) for implementation tasks, feature requests and bugs. Write or update the specification on the working branch before implementing behavior, then merge the specification, implementation, and tests together. Keep design approval distinct from implementation and verification status.
 
 ## Prepare and verify a change
 

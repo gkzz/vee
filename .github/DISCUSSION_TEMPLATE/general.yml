@@ -1,0 +1,13 @@
+body:
+  - type: textarea
+    id: discussion
+    attributes:
+      label: Discussion
+      description: >-
+        Start the title with `Research:` for a question or `Proposal:` for a suggested change.
+        Briefly explain why it matters, any constraints and the feedback you need.
+        Compare alternatives and trade-offs if a decision is needed.
+        See the [discussion guide](https://github.com/gkzz/vee/blob/main/docs/discussions.md).
+      placeholder: What should people understand or decide?
+    validations:
+      required: true

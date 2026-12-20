@@ -1,0 +1,15 @@
+title: "Proposal: "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: >-
+        Briefly explain the motivation and intended outcome. Where relevant,
+        include alternatives, trade-offs, constraints, and what feedback or
+        decision you need. Use bullets, tables,
+        or Mermaid diagrams when they clarify the idea. See the
+        [discussion guidelines](https://github.com/gkzz/vee/blob/main/docs/discussions.md).
+      placeholder: What problem or opportunity should we discuss?
+    validations:
+      required: true

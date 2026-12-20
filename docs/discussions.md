@@ -1,0 +1,28 @@
+# Discussion guide
+
+Start a [GitHub Discussion](https://github.com/gkzz/vee/discussions) to investigate a question or agree on a change. Use General for research and design choices or Ideas to explore an improvement. Follow the [writing guide](writing.md).
+
+## Choose a title
+
+Begin with a prefix and name the question or proposed change. Use the first two prefixes for new topics. The others describe outcomes.
+
+| Prefix | When to use it |
+| --- | --- |
+| `Research:` | You need evidence or feedback before choosing an approach. |
+| `Proposal:` | You have a specific change or set of options for review. |
+| `Accepted architecture:` | Contributors agreed on a design and its boundaries. |
+| `Approved spec:` | Contributors agreed on observable behavior and acceptance criteria. |
+| `Deferred:` | The decision can wait. Explain what would prompt another review. |
+| `Rejected:` | Contributors decided against the proposal. Explain why. |
+| `Archived:` | The topic is obsolete, superseded or a duplicate. Link to the current discussion if one exists. |
+
+Explain the problem, constraints and evidence. Compare relevant alternatives and their trade-offs. State what needs a decision and how to check the result. Keep draft specifications and ADRs in the discussion.
+
+## Record the outcome
+
+1. Post a final comment with the outcome, rationale and scope. Link to any acceptance criteria in the original proposal that still apply. Send open questions to a separate discussion when they need a decision of their own.
+2. Replace the title prefix and summarize the outcome in the title. Close the discussion once the outcome is clear. Implementation can follow later.
+3. Record significant architectural decisions in [ADRs](adr/README.md) with **Accepted** status. Record agreed behavior and acceptance criteria in [specifications](specs/README.md) with **Approved** status. Link each record to its originating discussion.
+4. Track implementation in a separate [issue](https://github.com/gkzz/vee/issues) linked to the discussion. Follow the [contribution workflow](../CONTRIBUTING.md#documentation-lifecycle) and report implementation and verification separately.
+
+For example, [the decision in #128](https://github.com/gkzz/vee/discussions/128#discussioncomment-20560202) keeps the current root help output and uses the proposal's compatibility checks as acceptance criteria. It leaves future CLI conventions to [#129](https://github.com/gkzz/vee/discussions/129) and implementation to a separate issue.
