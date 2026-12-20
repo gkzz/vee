@@ -15,8 +15,8 @@ import (
 const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff A...B [--json]"
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-		if _, err := fmt.Fprintln(stdout, diffUsage); err != nil {
+	if helpRequested(args) {
+		if err := writeUsage(stdout, diffUsage); err != nil {
 			return 1
 		}
 		return 0
@@ -26,7 +26,7 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		args = args[:1]
 	}
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, diffUsage)
+		_ = writeUsage(stderr, diffUsage)
 		return 2
 	}
 	var changes staged.Changes
@@ -37,7 +37,7 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	} else {
 		a, b, ok := strings.Cut(args[0], "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
-			fmt.Fprintln(stderr, diffUsage)
+			_ = writeUsage(stderr, diffUsage)
 			return 2
 		}
 		source = "committed"

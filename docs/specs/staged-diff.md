@@ -74,7 +74,7 @@ Keep confirmed changes from unaffected paths. Omit rows for paths whose correspo
 
 Reject invalid UTF-8 in reported paths, names and values. If a Git read, parsing, encoding or snapshot revalidation fails, leave stdout empty. Explain the error on stderr and return 1.
 
-Invalid arguments include refs combined with `--staged`. Print usage and return 2. A write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE. Downgrades alone do not change the exit status.
+Invalid arguments include refs combined with `--staged`. Return 2 even if writing usage to stderr fails. A report write error returns 1 and may leave partial output. A closed pipe may cause SIGPIPE. Downgrades alone do not change the exit status.
 
 ## Breaking changes and migration
 
