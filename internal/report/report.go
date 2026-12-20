@@ -1,0 +1,95 @@
+// Package report defines the shared dependency report and its output formats.
+//
+// See docs/specs/internal/report/README.md for the package specification.
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"unicode/utf8"
+)
+
+// Report is the shared input to the text renderer and JSON encoder.
+type Report struct {
+	SchemaVersion int          `json:"schemaVersion"`
+	Complete      bool         `json:"complete"`
+	Changes       []Change     `json:"changes"`
+	Diagnostics   []Diagnostic `json:"diagnostics"`
+}
+
+type Declaration struct {
+	DepType string `json:"depType"`
+	Value   string `json:"value"`
+}
+
+type Change struct {
+	Manager       string         `json:"manager"`
+	PackageFile   string         `json:"packageFile"`
+	DepName       string         `json:"depName"`
+	Before        *Declaration   `json:"before"`
+	After         *Declaration   `json:"after"`
+	ChangeType    ChangeType     `json:"changeType"`
+	VersionChange *VersionChange `json:"versionChange"`
+}
+
+type Diagnostic struct {
+	PackageFile string `json:"packageFile"`
+	Code        string `json:"code"`
+	Message     string `json:"message"`
+}
+
+func (c Change) DisplayType() string {
+	if c.After != nil {
+		return c.After.DepType
+	}
+	return c.Before.DepType
+}
+
+type ChangeType string
+
+const (
+	ChangeAdded    ChangeType = "added"
+	ChangeRemoved  ChangeType = "removed"
+	ChangeModified ChangeType = "modified"
+)
+
+type VersionChange string
+
+const (
+	VersionUpgrade         VersionChange = "upgrade"
+	VersionDowngrade       VersionChange = "downgrade"
+	VersionEqualPrecedence VersionChange = "equalPrecedence"
+	VersionUnchanged       VersionChange = "unchanged"
+	VersionUnknown         VersionChange = "unknown"
+)
+
+// ValidateEncoding checks manifest paths, dependency names and version values
+// for invalid UTF-8. It does not check the structure of a change.
+func (report Report) ValidateEncoding() error {
+	for _, row := range report.Changes {
+		if !utf8.ValidString(row.PackageFile) {
+			return fmt.Errorf("invalid UTF-8 in manifest path %q", row.PackageFile)
+		}
+		if !utf8.ValidString(row.DepName) {
+			return fmt.Errorf("invalid UTF-8 in dependency name in %q", row.PackageFile)
+		}
+		for _, side := range []*Declaration{row.Before, row.After} {
+			if side != nil && !utf8.ValidString(side.Value) {
+				return fmt.Errorf("invalid UTF-8 in dependency version in %q", row.PackageFile)
+			}
+		}
+	}
+	for _, issue := range report.Diagnostics {
+		if !utf8.ValidString(issue.PackageFile) {
+			return fmt.Errorf("invalid UTF-8 in manifest path %q", issue.PackageFile)
+		}
+	}
+	return nil
+}
+
+// JSON encodes the report with a trailing newline. Call [Report.ValidateEncoding]
+// first because encoding/json silently replaces invalid UTF-8 with U+FFFD.
+func (report Report) JSON() (string, error) {
+	data, err := json.Marshal(report)
+	return string(data) + "\n", err
+}

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+
+	reports "github.com/gkzz/vee/internal/report"
 )
 
 // These fixtures retain only the changed requirements from the garage-ui
@@ -37,16 +39,16 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 	if status != 0 || diagnostics.Len() != 0 {
 		t.Fatalf("staged comparison: exit %d, stderr %q", status, diagnostics.String())
 	}
-	var report diffReport
+	var report reports.Report
 	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	operations := map[changeType]int{}
-	directions := map[versionChange]int{}
+	operations := map[reports.ChangeType]int{}
+	directions := map[reports.VersionChange]int{}
 	circlCount := 0
 	for _, change := range report.Changes {
 		operations[change.ChangeType]++
-		if (change.ChangeType == changeModified) != (change.VersionChange != nil) {
+		if (change.ChangeType == reports.ChangeModified) != (change.VersionChange != nil) {
 			t.Fatalf("inconsistent change and version direction: %+v", change)
 		}
 		if change.VersionChange != nil {
@@ -54,7 +56,7 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 		}
 		if change.DepName == "github.com/cloudflare/circl" {
 			circlCount++
-			if change.VersionChange == nil || *change.VersionChange != versionDowngrade || change.Before == nil || change.Before.Value != "v1.6.2" ||
+			if change.VersionChange == nil || *change.VersionChange != reports.VersionDowngrade || change.Before == nil || change.Before.Value != "v1.6.2" ||
 				change.After == nil || change.After.Value != "v1.6.1" {
 				row, _ := json.Marshal(change)
 				t.Fatalf("expected circl downgrade from v1.6.2 to v1.6.1, got %s", row)
@@ -65,8 +67,8 @@ func TestGarageUIDependencyUpdateOfflineFixture(t *testing.T) {
 		t.Fatalf("got %d circl changes, want 1", circlCount)
 	}
 	if !report.Complete || len(report.Diagnostics) != 0 || len(report.Changes) != 32 ||
-		directions[versionUpgrade] != 15 || directions[versionDowngrade] != 6 ||
-		operations[changeAdded] != 4 || operations[changeRemoved] != 7 {
+		directions[reports.VersionUpgrade] != 15 || directions[reports.VersionDowngrade] != 6 ||
+		operations[reports.ChangeAdded] != 4 || operations[reports.ChangeRemoved] != 7 {
 		t.Fatalf("garage-ui comparison: complete %v, diagnostics %v, operations %v, directions %v", report.Complete, report.Diagnostics, operations, directions)
 	}
 	commitRevision(t, "garage-ui update")

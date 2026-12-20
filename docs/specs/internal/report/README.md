@@ -1,0 +1,11 @@
+# Report package
+
+The [report model and JSON encoder](../../../../internal/report/report.go) and [text renderer](../../../../internal/report/text.go) follow the [shared output contract](../../staged-diff.md). They use the classifications and completeness supplied by [the comparison core](../compare/README.md). They need no Git checkout.
+
+The [CLI](../cli/README.md) checks the report encoding before output. For an incomplete comparison, text output marks the comparison incomplete and the CLI writes diagnostics to standard error. [JSON output](../../staged-diff.md#json-output) includes diagnostics in the report.
+
+See the [incomplete report test](../../../../internal/report/report_test.go) and [CLI encoding and output tests](../../../../internal/cli/diff_json_test.go).
+
+## Package dependencies
+
+[ADR 0015](../../../adr/0015-go-package-layout.md) keeps the report independent of the CLI, comparison code and optional features. The [dependency test](../../../../internal/report/dependencies_test.go) checks the production import graph for the current build. It rejects direct and indirect imports of sibling packages under `internal/`, including future consumers. Test imports do not count.

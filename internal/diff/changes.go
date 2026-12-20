@@ -1,4 +1,6 @@
 // Package diff compares dependency declarations in local file inventories.
+// It matches declarations and records issues in Result. The compare package
+// classifies version changes and builds the report from that result.
 //
 // See docs/specs/internal/diff/README.md for the package specification.
 package diff
