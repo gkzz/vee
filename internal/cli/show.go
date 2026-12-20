@@ -14,16 +14,10 @@ const reportLimit = 32 << 20
 
 func runShow(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
-		if err := writeUsage(stdout, showUsage); err != nil {
-			return 1
-		}
-		return 0
+		return printHelp(stdout, showUsage)
 	}
 	if len(args) != 1 || args[0] == "" || (args[0] != "-" && strings.HasPrefix(args[0], "-")) {
-		if err := writeUsageError(stderr, showUsage, "expected one report path or - for standard input"); err != nil {
-			return 1
-		}
-		return 2
+		return usageError(stderr, showUsage, "expected one report path or - for standard input")
 	}
 	r, err := readSavedReport(args[0], stdin)
 	if err != nil {

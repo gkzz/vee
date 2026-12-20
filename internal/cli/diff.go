@@ -17,16 +17,10 @@ const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --s
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
-		if err := writeUsage(stdout, diffUsage); err != nil {
-			return 1
-		}
-		return 0
+		return printHelp(stdout, diffUsage)
 	}
 	invalid := func(reason string) int {
-		if err := writeUsageError(stderr, diffUsage, reason); err != nil {
-			return 1
-		}
-		return 2
+		return usageError(stderr, diffUsage, reason)
 	}
 	var target string
 	var asJSON bool
