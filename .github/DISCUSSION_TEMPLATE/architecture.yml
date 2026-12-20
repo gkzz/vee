@@ -1,0 +1,14 @@
+title: "Proposal: "
+body:
+  - type: textarea
+    id: architecture
+    attributes:
+      label: Architecture proposal
+      description: >-
+        Explain the problem and relevant constraints. Describe the alternatives
+        and their trade-offs, then state what decision or feedback is needed.
+        Use bullets, tables or Mermaid diagrams when they improve clarity.
+        See the [discussion guide](https://github.com/gkzz/vee/blob/main/docs/discussions.md).
+      placeholder: What decision is needed, and what are the main alternatives and trade-offs?
+    validations:
+      required: true
