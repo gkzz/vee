@@ -21,8 +21,11 @@ Explain the problem, constraints and evidence. Compare relevant alternatives and
 ## Record the outcome
 
 1. Post a final comment with the outcome, rationale and scope. Link to any acceptance criteria in the original proposal that still apply. Send open questions to a separate discussion when they need a decision of their own.
-2. Replace the title prefix and summarize the outcome in the title. Close the discussion once the outcome is clear. Implementation can follow later.
-3. Record significant architectural decisions in [ADRs](adr/README.md) with **Accepted** status. Record agreed behavior and acceptance criteria in [specifications](specs/README.md) with **Approved** status. Link each record to its originating discussion.
-4. Track implementation in a separate [issue](https://github.com/gkzz/vee/issues) linked to the discussion. Follow the [contribution workflow](../CONTRIBUTING.md#documentation-lifecycle) and report implementation and verification separately.
+2. Replace the title prefix and summarize the outcome in the title. Close the discussion once the outcome is clear.
+
+For accepted architecture or approved specifications, follow the applicable steps below.
+
+- Record significant architectural decisions in [ADRs](adr/README.md) with **Accepted** status. Record agreed behavior and acceptance criteria in [specifications](specs/README.md) with **Approved** status. Link each record to its originating discussion.
+- If the decision requires implementation, track the work in a separate [issue](https://github.com/gkzz/vee/issues) linked to the discussion. Follow the [contribution workflow](../CONTRIBUTING.md#documentation-lifecycle) and report implementation and verification separately.
 
 For example, [the decision in #128](https://github.com/gkzz/vee/discussions/128#discussioncomment-20560202) keeps the current root help output and uses the proposal's compatibility checks as acceptance criteria. It leaves future CLI conventions to [#129](https://github.com/gkzz/vee/discussions/129) and implementation to a separate issue.
