@@ -45,7 +45,9 @@ A change to `min_version` appears as `minimum:mise`. JSON stays at v1. Update ol
 
 For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. By default, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
-Use [`--mise-lock`](docs/specs/mise-lock.md) to compare `.config/mise/config.toml` with its sibling `mise.lock`. This mode counts a tool once when its request, locked version or both change. It uses JSON v2 with `--json`. Read grouped updates from `miseLock.updates` and other changes from `changes`.
+Use [`--mise-lock`](docs/specs/mise-lock.md) to compare `.config/mise/config.toml` with its sibling `mise.lock`. vee supports `lockfile_version = 1`. When either file changes, other formats, including version 4 in [this repository](.config/mise/mise.lock), make the comparison incomplete.
+
+This mode counts a tool once when its request, locked version or both change. It uses JSON v2 with `--json`. Read grouped updates from `miseLock.updates` and other changes from `changes`.
 
 ```sh
 vee diff --staged --mise-lock

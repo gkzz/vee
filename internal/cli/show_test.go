@@ -21,7 +21,7 @@ func TestShowWithoutGit(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("GITHUB_STEP_SUMMARY", "summary")
 	writeFile(t, "summary", []byte("original"))
-	const usage = "Usage: vee show <path|->\nUse - to read a JSON v1 report from standard input.\n"
+	const usage = "Usage: vee show <path|->\nUse - to read a JSON v1 or v2 report from standard input.\n"
 	for _, tc := range []struct {
 		args                  []string
 		input, stdout, stderr string
