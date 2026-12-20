@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gkzz/vee/internal/diff"
+	reports "github.com/gkzz/vee/internal/report"
 )
 
 // These integration cases exercise the approved mise contract through Git
@@ -71,7 +71,7 @@ func TestMiseStagedAndRevision(t *testing.T) {
 					}
 					return
 				}
-				var report diffReport
+				var report reports.Report
 				if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 					t.Fatal(err)
 				}
@@ -88,8 +88,8 @@ func TestMiseStagedAndRevision(t *testing.T) {
 				for i, expected := range want {
 					row := report.Changes[i]
 					if row.Manager != "mise" || row.PackageFile != expected.file || row.DepName != expected.tool ||
-						row.Before == nil || *row.Before != (declaration{"tools", expected.before}) ||
-						row.After == nil || *row.After != (declaration{"tools", expected.after}) ||
+						row.Before == nil || *row.Before != (reports.Declaration{DepType: "tools", Value: expected.before}) ||
+						row.After == nil || *row.After != (reports.Declaration{DepType: "tools", Value: expected.after}) ||
 						row.ChangeType != "modified" || row.VersionChange == nil || *row.VersionChange != "upgrade" {
 						got, _ := json.Marshal(row)
 						t.Errorf("changes[%d]: got %s, want mise tools upgrade %+v", i, got, expected)
@@ -124,7 +124,7 @@ func TestMiseUnsupportedFileKeepsOtherManagerRows(t *testing.T) {
 		var out, diag bytes.Buffer
 		code := Run(t.Context(), args, &out, &diag)
 		if jsonFormat {
-			var report diffReport
+			var report reports.Report
 			if err := json.Unmarshal(out.Bytes(), &report); err != nil || report.Complete || len(report.Diagnostics) != 1 || report.Diagnostics[0].Code != "unsupportedMiseDeclaration" || diag.Len() != 0 {
 				t.Fatalf("unexpected JSON %s stderr %s", out.String(), diag.String())
 			}
@@ -152,27 +152,6 @@ func TestMiseMalformedTOMLFailsWithoutOutput(t *testing.T) {
 		var out, diag bytes.Buffer
 		if code := Run(t.Context(), args, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "mise.toml") || !strings.Contains(diag.String(), "line 2") || strings.Contains(diag.String(), "privateExampleValue") {
 			t.Errorf("json=%v exit %d stdout %q stderr %q", jsonFormat, code, out.String(), diag.String())
-		}
-	}
-}
-
-func TestMiseOrdering(t *testing.T) {
-	long := strings.Repeat("9", 80)
-	for _, tt := range []struct {
-		old, next string
-		want      versionChange
-	}{
-		{"2.10.0", "2.9.0", versionDowngrade},
-		{long + ".0.0", "1" + long + ".0.0", versionUpgrade},
-		{"01.2.3", "1.2.4", versionUnknown},
-		{"1.2.3 ", "1.2.3", versionUnknown},
-		{"lts", "latest", versionUnknown},
-		{"temurin-21", "temurin-25", versionUnknown},
-		{"v1.0.0", "v2.0.0", versionUnknown},
-	} {
-		got := classifyVersionChange(diff.RequirementChange{Path: "mise.toml", Before: tt.old, After: tt.next})
-		if got != tt.want {
-			t.Errorf("%q to %q: %s", tt.old, tt.next, got)
 		}
 	}
 }

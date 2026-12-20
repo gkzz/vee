@@ -1,0 +1,90 @@
+// Package compare classifies declaration changes and builds dependency reports.
+// Build converts a diff.Result into a report.Report without reading Git snapshots.
+//
+// See docs/specs/internal/compare/README.md for the package specification.
+package compare
+
+import (
+	"cmp"
+	"maps"
+	"regexp"
+	"slices"
+
+	"github.com/gkzz/vee/internal/diff"
+	"github.com/gkzz/vee/internal/report"
+	"golang.org/x/mod/semver"
+)
+
+// Build turns confirmed changes and comparison issues into a deterministic report.
+func Build(changes diff.Result) report.Report {
+	result := report.Report{
+		SchemaVersion: 1,
+		Complete:      len(changes.ComparisonIssues) == 0,
+		Changes:       make([]report.Change, 0, len(changes.Requirements)),
+		Diagnostics:   []report.Diagnostic{},
+	}
+	for _, row := range changes.Requirements {
+		c := report.Change{Manager: row.Manager(), PackageFile: row.Path, DepName: row.Module}
+		if row.BeforeType != "" {
+			c.Before = &report.Declaration{DepType: row.BeforeType, Value: row.Before}
+		}
+		if row.AfterType != "" {
+			c.After = &report.Declaration{DepType: row.AfterType, Value: row.After}
+		}
+		switch {
+		case c.Before == nil:
+			c.ChangeType = report.ChangeAdded
+		case c.After == nil:
+			c.ChangeType = report.ChangeRemoved
+		default:
+			c.ChangeType = report.ChangeModified
+			direction := classifyVersionChange(row)
+			c.VersionChange = &direction
+		}
+		result.Changes = append(result.Changes, c)
+	}
+	slices.SortFunc(result.Changes, func(a, b report.Change) int {
+		if c := cmp.Compare(a.PackageFile, b.PackageFile); c != 0 {
+			return c
+		}
+		if a.Manager == "npm" {
+			if c := cmp.Compare(a.DisplayType(), b.DisplayType()); c != 0 {
+				return c
+			}
+		}
+		return cmp.Compare(a.DepName, b.DepName)
+	})
+	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
+		for _, issue := range changes.ComparisonIssues[name] {
+			result.Diagnostics = append(result.Diagnostics, report.Diagnostic{PackageFile: name, Code: issue.Code, Message: issue.Message})
+		}
+	}
+	return result
+}
+
+var exactTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+
+func classifyVersionChange(row diff.RequirementChange) report.VersionChange {
+	if row.Before == row.After {
+		return report.VersionUnchanged
+	}
+	before, after := row.Before, row.After
+	switch row.Manager() {
+	case "npm", "mise":
+		if !exactTriple.MatchString(before) || !exactTriple.MatchString(after) {
+			return report.VersionUnknown
+		}
+		before, after = "v"+before, "v"+after
+	}
+	if !semver.IsValid(before) || !semver.IsValid(after) {
+		return report.VersionUnknown
+	}
+	switch semver.Compare(before, after) {
+	case -1:
+		return report.VersionUpgrade
+	case 1:
+		return report.VersionDowngrade
+	default:
+		return report.VersionEqualPrecedence
+	}
+}
