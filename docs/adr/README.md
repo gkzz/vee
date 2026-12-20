@@ -11,6 +11,8 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | [0011](0011-package-json.md) | Extend ADR 0010 to npm declarations. | [package.json contract](../specs/package-json.md) | [#117](https://github.com/gkzz/vee/discussions/117) |
 | [0012](0012-shared-report.md) | Share one comparison report across text and JSON. | [Report contract](../specs/staged-diff.md#json-output) | [#120](https://github.com/gkzz/vee/discussions/120) |
 | [0013](0013-mise.md) | Compare supported mise tool declarations from local Git snapshots. | [mise contract](../specs/mise.md) | [#119](https://github.com/gkzz/vee/discussions/119) |
+| [0014](0014-report-consumers.md) | Separate dependency comparison from report consumers. | [Report contract](../specs/staged-diff.md#json-output). New command contracts remain open. | [#123](https://github.com/gkzz/vee/discussions/123) |
+| [0015](0015-go-package-layout.md) | Keep a flat Go package layout for comparison and reporting. | [Current package contracts](../specs/internal/README.md) | [#126](https://github.com/gkzz/vee/discussions/126) |
 
 ## Superseded decisions
 
