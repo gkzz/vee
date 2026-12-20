@@ -11,7 +11,7 @@ func TestDispatchWithoutGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	installGitWrapper(t, "touch called; exit 99")
 	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n  show  Display a saved JSON v1 report\n"
-	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n"
+	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n"
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -27,6 +27,9 @@ func TestDispatchWithoutGit(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
+		{"diff", "--mise-min-version", "--staged", "--mise-min-version"},
+		{"diff", "-mise-min-version", "--staged"}, {"diff", "--mise-min-version=true", "--staged"},
+		{"diff", "--help", "--mise-min-version"}, {"diff", "--mise-min-version", "--help"},
 		nil, {"review", "--staged"}, {"sync", "--from", "unused"}, {"evidence", "go"}, {"unknown"}, {"--help", "extra"},
 		{"diff"}, {"diff", "--help", "extra"}, {"diff", "--unknown", "--help"}, {"diff", "--invalid"},
 		{"diff", "--staged", "-json"}, {"diff", "--staged", "--json=false"}, {"diff", "--staged", "--json=true"},

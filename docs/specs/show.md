@@ -16,7 +16,7 @@ Check the entire [JSON v1 report](staged-diff.md#json-v1) before writing to stdo
 
 - Require one UTF-8 JSON object with `schemaVersion` 1. Allow trailing whitespace. Reject duplicate keys at any depth, missing required fields, wrong types and extra data.
 - Reject unpaired UTF-16 surrogate escapes before decoding. Preserve valid pairs and literal backslashes.
-- Check managers, declaration types, change labels and required nulls. Keep empty version strings. Require `complete` to be true exactly when the diagnostics array is empty.
+- Check managers, declaration types, change labels and required nulls. Accept [mise minimum requirements](mise.md#minimum-required-mise-version) alongside existing v1 reports. Keep empty version strings. Require `complete` to be true exactly when the diagnostics array is empty.
 - Ignore extra fields and accept new diagnostic codes. Preserve order and recorded classifications. Never interpret diagnostic messages or repeat the comparison.
 - Escape control characters in displayed data. Never open paths inside the report, access Git or the network, or write to `GITHUB_STEP_SUMMARY`.
 

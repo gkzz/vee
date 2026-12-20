@@ -32,7 +32,16 @@ package.json
 1 changed requirement
 ```
 
-vee also compares string values in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. It ignores the top-level `min_version`. See the [mise rules](docs/specs/mise.md).
+vee also compares string values in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. By default, vee ignores the top-level `min_version`.
+
+To compare the [minimum required mise version](docs/specs/mise.md#minimum-required-mise-version), add `--mise-min-version` to either diff mode.
+
+```sh
+vee diff --staged --mise-min-version
+vee diff origin/main...HEAD --mise-min-version --json
+```
+
+A change to `min_version` appears as `minimum:mise`. JSON stays at v1. Update older versions of `vee show` and any readers that check declaration types before enabling the option. They may reject the new `minimum` type.
 
 For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 

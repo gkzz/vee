@@ -19,7 +19,7 @@ func TestCompareLocalDeclarations(t *testing.T) {
 			return "", nil
 		}
 	}
-	got, err := Compare(before, after, []string{"go.mod"}, read)
+	got, err := (Options{}).Compare(before, after, []string{"go.mod"}, read)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,22 +37,22 @@ func TestCompareRejectsInvalidPathsBeforeReading(t *testing.T) {
 		return "", nil
 	}
 	for _, name := range []string{"", ".", "..", "../go.mod", "a/../go.mod", "./go.mod", "a//go.mod", "dir/", "a\x00/go.mod"} {
-		if _, err := Compare(nil, nil, []string{name}, read); err == nil {
+		if _, err := (Options{}).Compare(nil, nil, []string{name}, read); err == nil {
 			t.Errorf("accepted changed path %q", name)
 		}
 	}
 	valid := Inventory{"go.mod": {ID: "valid", Regular: true}}
 	invalid := Inventory{"/backend/go.mod": {ID: "invalid", Regular: true}}
-	if _, err := Compare(nil, invalid, []string{"/backend/go.mod"}, read); err == nil {
+	if _, err := (Options{}).Compare(nil, invalid, []string{"/backend/go.mod"}, read); err == nil {
 		t.Error("accepted absolute path for an added manifest")
 	}
-	if _, err := Compare(nil, nil, []string{"/backend/go.mod"}, read); err == nil {
+	if _, err := (Options{}).Compare(nil, nil, []string{"/backend/go.mod"}, read); err == nil {
 		t.Error("accepted absolute changed path")
 	}
-	if _, err := Compare(invalid, valid, []string{"go.mod"}, read); err == nil {
+	if _, err := (Options{}).Compare(invalid, valid, []string{"go.mod"}, read); err == nil {
 		t.Error("accepted absolute path in before inventory")
 	}
-	if _, err := Compare(valid, invalid, []string{"go.mod"}, read); err == nil {
+	if _, err := (Options{}).Compare(valid, invalid, []string{"go.mod"}, read); err == nil {
 		t.Error("accepted absolute path in after inventory")
 	}
 }
@@ -62,7 +62,7 @@ func TestGoTypeTransitions(t *testing.T) {
 	const next = "module example.org/app\nrequire example.org/lib v1.1.0 // indirect\n"
 	inventory := func(id string) Inventory { return Inventory{"go.mod": {ID: id, Regular: true}} }
 	compare := func(after string) (Result, error) {
-		return Compare(inventory(old), inventory(after), []string{"go.mod"}, func(id string) (string, error) { return id, nil })
+		return (Options{}).Compare(inventory(old), inventory(after), []string{"go.mod"}, func(id string) (string, error) { return id, nil })
 	}
 	got, err := compare(next)
 	want := RequirementChange{Path: "go.mod", Module: "example.org/lib", BeforeType: "require", AfterType: "indirect", Before: "v1.0.0", After: "v1.1.0"}

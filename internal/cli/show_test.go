@@ -97,7 +97,7 @@ require example.org/lib v1.0.0
 require example.org/transitive v1.0.0 // indirect
 `))
 	writeFile(t, "package.json", []byte(`{"dependencies":{"lib":"1.0.0"},"devDependencies":{"test":"2.0.0"}}`))
-	writeFile(t, "mise.toml", []byte("[tools]\nnode = \"22\"\n"))
+	writeFile(t, "mise.toml", []byte("min_version = '1.0.0'\n[tools]\nnode = \"22\"\n"))
 	testGit(t, "add", "go.mod", "package.json", "mise.toml")
 	for status, name := range []string{"complete", "incomplete"} {
 		if status == 1 {
@@ -105,10 +105,10 @@ require example.org/transitive v1.0.0 // indirect
 			testGit(t, "add", "mise.toml")
 		}
 		var saved, want, wantErr bytes.Buffer
-		if code := Run(t.Context(), []string{"diff", "--staged"}, &want, &wantErr); code != status {
+		if code := Run(t.Context(), []string{"diff", "--staged", "--mise-min-version"}, &want, &wantErr); code != status {
 			t.Fatal(wantErr.String())
 		}
-		if code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &saved, io.Discard); code != status {
+		if code := Run(t.Context(), []string{"diff", "--staged", "--mise-min-version", "--json"}, &saved, io.Discard); code != status {
 			t.Fatal(code)
 		}
 		if status == 0 {
