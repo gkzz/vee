@@ -5,6 +5,8 @@ Package specifications link responsibilities to implementation and tests. Produc
 | Package | Responsibility |
 | --- | --- |
 | [`cli`](../../../internal/cli) | [Arguments and output](cli/README.md) |
+| [`compare`](../../../internal/compare) | [Change classification and report construction](compare/README.md) |
+| [`report`](../../../internal/report) | [Report model and output](report/README.md) |
 | [`staged`](../../../internal/staged) | [Git snapshots and revalidation](staged/README.md) |
 | [`diff`](../../../internal/diff) | [Manifest correspondence and dependency comparison](diff/README.md) |
 
