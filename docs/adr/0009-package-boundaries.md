@@ -2,6 +2,8 @@
 
 Status — Accepted, 2026-12-18. [ADR 0010](0010-deterministic-dependency-diffs.md) retains the local comparison boundary and supersedes the discovery and adapter plans.
 
+[ADR 0015](0015-go-package-layout.md) sets the package layout for local comparison and reporting. The discovery and service packages below describe the earlier plan.
+
 ## Context
 
 The [product vision](https://github.com/gkzz/vee/blob/05e33daf21ec39822a5c29083a8fb98aac8a483b/docs/product-vision.md#bring-discovery-into-vee) expanded in [#87](https://github.com/gkzz/vee/pull/87) to help users choose updates before changing a manifest. A Renovate Dashboard can propose updates for several ecosystems. Its Markdown format, GitHub pagination and the rules for comparing local declarations can all change independently.

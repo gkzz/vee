@@ -20,4 +20,4 @@ The shared report defines validity. The core determines completeness. The render
 
 A valid incomplete report must remain renderable with confirmed changes, diagnostics and a visible incomplete status. For example, a summary can show confirmed npm changes alongside a mise diagnostic and mark the comparison as incomplete. The workflow or Action must preserve a comparison failure even when rendering succeeds.
 
-This preserves local comparison under [ADR 0010](0010-deterministic-dependency-diffs.md). It adds no online discovery. The first planned consumer is `vee show`, followed by `vee github summary`. Directory layout, names, extension mechanisms and individual command contracts remain open.
+This preserves local comparison under [ADR 0010](0010-deterministic-dependency-diffs.md). It adds no online discovery. The first planned consumer is `vee show`, followed by `vee github summary`. [ADR 0015](0015-go-package-layout.md) records the package layout decision. Extension mechanisms and individual command contracts remain open.
