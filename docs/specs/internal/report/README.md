@@ -6,7 +6,7 @@ The [CLI](../cli/README.md) checks the report encoding before output. For an inc
 
 See the [incomplete report test](../../../../internal/report/report_test.go) and [CLI encoding and output tests](../../../../internal/cli/diff_json_test.go).
 
-The [JSON v1 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go).
+The [JSON v1 and v2 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go).
 
 ## Package dependencies
 

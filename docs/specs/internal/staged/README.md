@@ -1,5 +1,7 @@
 # Staged package
 
+[Opt-in mise lock comparison](../../mise-lock.md) — Include the fixed lock path in snapshot capture and revalidation only when requested.
+
 `staged` reads HEAD, the selected Git index or resolved committed snapshots, then passes captured manifests to [`diff`](../diff/README.md). Staged comparisons revalidate the snapshot before output. Git reads do not fetch missing objects or change the index and worktree.
 
 | Contract | Implementation | Tests |

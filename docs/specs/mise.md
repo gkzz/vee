@@ -4,6 +4,8 @@
 
 Both diff modes compare requested versions in the top-level `[tools]` table. By default, exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
 
+To group requested and locked versions, use [the opt-in lock comparison](mise-lock.md). The default comparison excludes lockfiles.
+
 ## Tool tables
 
 **Approved** in [Discussion #158](https://github.com/gkzz/vee/discussions/158#discussioncomment-20568127).

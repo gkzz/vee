@@ -1,5 +1,7 @@
 # CLI package
 
+[Opt-in mise lock comparison](../../mise-lock.md) — Accept `--mise-lock` in both diff modes and replay saved JSON v2 reports.
+
 `cli` validates arguments, dispatches `diff` and `show`, and writes text or JSON from the [shared report](../report/README.md). It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
 
 | Contract | Implementation | Tests |

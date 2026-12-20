@@ -19,6 +19,8 @@ Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes, i
 
 ## JSON output
 
+The [opt-in mise lock comparison](mise-lock.md) uses JSON v2 in both diff modes.
+
 ### JSON v1
 
 With `--json`, write one JSON object followed by a newline for complete and incomplete comparisons. Both output formats read the same comparison report. Text rendering does not encode or decode JSON.
