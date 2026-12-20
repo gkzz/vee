@@ -16,11 +16,12 @@ import (
 )
 
 type gitReader struct {
-	ctx    context.Context
-	dir    string
-	index  string
-	budget *readBudget
-	phase  string
+	miseLock bool
+	ctx      context.Context
+	dir      string
+	index    string
+	budget   *readBudget
+	phase    string
 }
 
 func newGitReader(ctx context.Context, budget *readBudget) (gitReader, error) {
@@ -89,7 +90,7 @@ type gitSnapshot struct {
 	changed       []string
 }
 
-func inventory(raw string, staged bool) (map[string]entry, error) {
+func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) {
 	entries := make(map[string]entry)
 	for _, record := range strings.Split(strings.TrimSuffix(raw, "\x00"), "\x00") {
 		if record == "" {
@@ -103,7 +104,7 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 		value := entry{mode: fields[0], oid: fields[2]}
 		if staged {
 			value.oid, value.stage = fields[1], fields[2]
-			if value.stage != "0" && isManifestPath(name) {
+			if value.stage != "0" && g.isManifestPath(name) {
 				return nil, fmt.Errorf("unmerged path %q", name)
 			}
 		}
@@ -112,17 +113,17 @@ func inventory(raw string, staged bool) (map[string]entry, error) {
 	return entries, nil
 }
 
-func isManifestPath(name string) bool {
+func (g gitReader) isManifestPath(name string) bool {
 	base := path.Base(name)
-	return base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
+	return (g.miseLock && name == diff.MiseLockPath) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
 }
 
 // Keep manifests and any entries that can obscure a manifest path on the
 // opposite side. Unrelated file changes are outside snapshot revalidation.
-func retainManifestAncestors(inventory, opposite map[string]entry) {
+func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry) {
 	ancestors := make(map[string]bool)
 	for name := range opposite {
-		if !isManifestPath(name) {
+		if !g.isManifestPath(name) {
 			continue
 		}
 		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
@@ -130,7 +131,7 @@ func retainManifestAncestors(inventory, opposite map[string]entry) {
 		}
 	}
 	maps.DeleteFunc(inventory, func(name string, _ entry) bool {
-		return !isManifestPath(name) && !ancestors[name]
+		return !g.isManifestPath(name) && !ancestors[name]
 	})
 }
 
@@ -167,7 +168,7 @@ func (g gitReader) capture() (gitSnapshot, error) {
 	if err != nil {
 		return snapshot, err
 	}
-	snapshot.after, err = inventory(index, true)
+	snapshot.after, err = g.inventory(index, true)
 	if err != nil {
 		return snapshot, err
 	}
@@ -190,8 +191,8 @@ func (g gitReader) capture() (gitSnapshot, error) {
 			delete(snapshot.after, name)
 		}
 	}
-	retainManifestAncestors(snapshot.before, snapshot.after)
-	retainManifestAncestors(snapshot.after, snapshot.before)
+	g.retainManifestAncestors(snapshot.before, snapshot.after)
+	g.retainManifestAncestors(snapshot.after, snapshot.before)
 	for _, name := range slices.Sorted(maps.Keys(snapshot.after)) {
 		if snapshot.after[name].stage != "0" {
 			return snapshot, fmt.Errorf("unmerged path %q", name)

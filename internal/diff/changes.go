@@ -49,6 +49,7 @@ type ComparisonIssue struct {
 }
 
 type Result struct {
+	MiseLock     *LockComparison
 	Requirements []RequirementChange
 
 	// ComparisonIssues lists paths where declaration correspondence or
@@ -69,6 +70,7 @@ func validatePath(name string) error {
 // Options selects additional declarations to compare. The zero value uses the defaults.
 type Options struct {
 	MiseMinVersion bool
+	MiseLock       bool
 }
 
 // Compare reads manifests on demand in the supplied changed-path order.
@@ -91,6 +93,18 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	matches, err := matchManifestMoves(reader, before, after, changed)
 	if err != nil {
 		return Result{}, err
+	}
+	var lock *LockComparison
+	if opts.MiseLock {
+		lock = &LockComparison{Status: "available"}
+		_, hadLock := before[MiseLockPath]
+		_, hasLock := after[MiseLockPath]
+		if !hadLock && !hasLock {
+			lock.Status = "unavailable"
+		}
+		if slices.Contains(changed, MiseLockPath) && !slices.Contains(changed, miseConfigPath) {
+			changed = append(slices.Clone(changed), miseConfigPath)
+		}
 	}
 	result := []RequirementChange{}
 	for _, name := range changed {
@@ -136,6 +150,13 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 			delete(afterManifest.versions, miseMinimum)
 			issues[name] = append(issues[name], ComparisonIssue{"unsupportedMiseMinVersion", "Cannot compare min_version because it is not a string."})
 		}
+		if lock != nil && name == miseConfigPath && lock.Status != "unavailable" {
+			if fileBlocked {
+				lock.Status = "incomplete"
+			} else if err := lock.compare(reader, before, after, beforeManifest.versions, afterManifest.versions, issues); err != nil {
+				return Result{}, err
+			}
+		}
 		if fileBlocked {
 			continue
 		}
@@ -143,6 +164,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	}
 	return Result{
 		Requirements:     result,
+		MiseLock:         lock,
 		ComparisonIssues: issues,
 	}, nil
 }

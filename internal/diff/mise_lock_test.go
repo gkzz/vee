@@ -1,0 +1,73 @@
+package diff
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestMiseLockMatching(t *testing.T) {
+	const config = ".config/mise/config.toml"
+	const lock = ".config/mise/mise.lock"
+	const valid = "lockfile_version=1\n[[tools.node]]\nversion='22.1.0'\nbackend='core:node'\nspecifiers=['22','22.1']"
+	for _, tc := range []struct {
+		name, left, right, status string
+		grouped, plain            int
+	}{
+		{"request only", valid, valid, "available", 1, 0},
+		{"no locks", "", "", "unavailable", 0, 1},
+		{"missing file", valid, "", "incomplete", 0, 1},
+		{"missing key", valid, strings.ReplaceAll(valid, "tools.node", "tools.other"), "incomplete", 0, 1},
+		{"different backend", valid, strings.ReplaceAll(valid, "core:node", "other:node"), "incomplete", 0, 1},
+		{"different request", valid, strings.ReplaceAll(valid, "'22.1'", "'22.10'"), "incomplete", 0, 1},
+		{"bad format", valid, "lockfile_version=2", "incomplete", 0, 1},
+		{"malformed", valid, "[bad", "incomplete", 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inventory := func(v, l string) Inventory {
+				files := Inventory{config: {ID: "tools.node='" + v + "'", Regular: true}}
+				if l != "" {
+					files[lock] = Entry{ID: l, Regular: true}
+				}
+				return files
+			}
+			a, b := inventory("22", tc.left), inventory("22.1", tc.right)
+			for _, pair := range [][2]Inventory{{a, b}, {b, a}} {
+				r, err := (Options{MiseLock: true}).Compare(pair[0], pair[1], []string{config, lock}, func(id string) (string, error) { return id, nil })
+				if err != nil || r.MiseLock == nil || r.MiseLock.Status != tc.status || len(r.MiseLock.Updates) != tc.grouped || len(r.Requirements) != tc.plain || (len(r.ComparisonIssues) > 0) != (tc.status == "incomplete") {
+					t.Fatalf("comparison: %+v lock: %+v err: %v", r, r.MiseLock, err)
+				}
+			}
+		})
+	}
+}
+
+func TestMiseLockOnlyAndReverse(t *testing.T) {
+	const cfg = "tools.node='22'"
+	const lock = "lockfile_version=1\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22']\nversion="
+	for _, pair := range [][2]string{{"22.13.0", "22.14.0"}, {"22.14.0", "22.13.0"}} {
+		inventory := func(version string) Inventory {
+			return Inventory{miseConfigPath: {cfg, true}, MiseLockPath: {lock + "'" + version + "'", true}}
+		}
+		for _, enabled := range []bool{false, true} {
+			result, err := (Options{MiseLock: enabled}).Compare(inventory(pair[0]), inventory(pair[1]), []string{MiseLockPath}, func(id string) (string, error) {
+				if !enabled {
+					t.Fatal("default comparison read lock data")
+				}
+				return id, nil
+			})
+			if err != nil || len(result.Requirements) != 0 || len(result.ComparisonIssues) != 0 {
+				t.Fatal(result, err)
+			}
+			if !enabled {
+				if result.MiseLock != nil {
+					t.Fatal(result)
+				}
+				continue
+			}
+			want := ToolUpdate{"node", "22", "22", pair[0], pair[1]}
+			if result.MiseLock == nil || len(result.MiseLock.Updates) != 1 || result.MiseLock.Updates[0] != want {
+				t.Fatalf("want %+v, got %+v", want, result.MiseLock)
+			}
+		}
+	}
+}

@@ -15,7 +15,7 @@ import (
 // IsMisePath matches Git paths without applying mise configuration discovery.
 func IsMisePath(name string) bool {
 	base := path.Base(name)
-	return base == "mise.toml" || base == ".mise.toml" || name == ".config/mise/config.toml"
+	return base == "mise.toml" || base == ".mise.toml" || name == miseConfigPath
 }
 
 var miseMinimum = dependency{"minimum", "mise"}
