@@ -17,6 +17,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 	if err != nil {
 		return Changes{}, err
 	}
+	g.miseLock = options.MiseLock
 	a, err := g.commitID(left)
 	if err != nil {
 		return Changes{}, err
@@ -40,8 +41,8 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 	if err != nil {
 		return Changes{}, err
 	}
-	retainManifestAncestors(before, after)
-	retainManifestAncestors(after, before)
+	g.retainManifestAncestors(before, after)
+	g.retainManifestAncestors(after, before)
 	paths := maps.Clone(before)
 	maps.Copy(paths, after)
 	var changed []string
@@ -58,7 +59,7 @@ func (g gitReader) tree(id string) (map[string]entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	return inventory(raw, false)
+	return g.inventory(raw, false)
 }
 
 // Resolve exact branch names without allowing Git revision expressions or tags.

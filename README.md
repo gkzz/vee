@@ -43,9 +43,19 @@ vee diff origin/main...HEAD --mise-min-version --json
 
 A change to `min_version` appears as `minimum:mise`. JSON stays at v1. Update older versions of `vee show` and any readers that check declaration types before enabling the option. They may reject the new `minimum` type.
 
-For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
+For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. By default, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
-When `vee diff` or `vee show` prints `No dependency changes.`, the comparison found no changes to the declarations vee checks. Dependencies outside that scope may still have changed. For example, a lockfile update alone produces this message.
+Use [`--mise-lock`](docs/specs/mise-lock.md) to compare `.config/mise/config.toml` with its sibling `mise.lock`. vee supports `lockfile_version = 1`. When either file changes, other formats, including version 4 in [this repository](.config/mise/mise.lock), make the comparison incomplete.
+
+This mode counts a tool once when its request, locked version or both change. It uses JSON v2 with `--json`. Read grouped updates from `miseLock.updates` and other changes from `changes`.
+
+```sh
+vee diff --staged --mise-lock
+vee diff origin/main...HEAD --mise-lock --json > report.json
+vee show report.json
+```
+
+When `vee diff` or `vee show` prints `No dependency changes.`, the comparison found no changes to the declarations vee checks. Dependencies outside that scope may still have changed. By default, a lockfile update alone produces this message.
 
 | Exit | Meaning |
 | --- | --- |
@@ -57,7 +67,7 @@ With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` a
 
 ## Read a saved report
 
-[`vee show`](docs/specs/show.md) displays a saved JSON v1 report as text. You can read a CI artifact outside the repository without Git or network access.
+[`vee show`](docs/specs/show.md) displays a saved JSON v1 or v2 report as text. You can read a CI artifact outside the repository without Git or network access.
 
 ```sh
 vee show report.json
@@ -72,7 +82,7 @@ In CI, save the original exit status from `vee diff`. Displaying a report cannot
 
 Text remains the default, even in a pipe. Replace `--format json` with `--json` and remove `--format text`.
 
-[Discussion #120](https://github.com/gkzz/vee/discussions/120) resets the pre-release JSON v1 contract. Check for `schemaVersion` instead of `schema_version`. Both versions use the number 1. Update scripts to read `manager` (`gomod` or `npm`), `packageFile` and `depName`. Each present side has a `depType` and a `value`. A missing side is null.
+[Discussion #120](https://github.com/gkzz/vee/discussions/120) resets the pre-release JSON v1 contract. Check for `schemaVersion` instead of `schema_version`. Both pre-release formats used the number 1. Update scripts to read `manager` (`gomod` or `npm`), `packageFile` and `depName`. Each present side has a `depType` and a `value`. A missing side is null.
 
 Use `changeType` for additions, removals and modifications. Filter on `versionChange` for direction. This example runs `jq` only if vee completes the comparison. It finds downgrades even when the dependency type changes.
 

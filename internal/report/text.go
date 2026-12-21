@@ -25,16 +25,29 @@ func (report Report) Text() string {
 	if incomplete {
 		out.WriteString("Comparison incomplete\n")
 	}
-	rows := report.Changes
+	var updates []ToolUpdate
+	if report.MiseLock != nil {
+		updates = report.MiseLock.Updates
+	}
+	toolCount := len(updates)
 	path := ""
-	for _, row := range rows {
-		if path != row.PackageFile {
+	heading := func(file string) {
+		if path != file {
 			if out.Len() > 0 {
 				out.WriteByte('\n')
 			}
-			path = row.PackageFile
+			path = file
 			fmt.Fprintln(&out, QuoteText(path))
 		}
+	}
+	// Merge the two ordered lists for display without changing the JSON rows.
+	for _, row := range report.Changes {
+		for len(updates) > 0 && updates[0].precedes(row) {
+			heading(groupedConfig)
+			updates[0].writeText(&out)
+			updates = updates[1:]
+		}
+		heading(row.PackageFile)
 		marker, versions := diffVersions(row)
 		name := QuoteText(row.DepName)
 		if typ := row.DisplayType(); typ != "require" {
@@ -45,18 +58,39 @@ func (report Report) Text() string {
 		}
 		fmt.Fprintf(&out, "  %s %s  %s\n", marker, name, versions)
 	}
+	for _, update := range updates {
+		heading(groupedConfig)
+		update.writeText(&out)
+	}
+	if report.MiseLock != nil && report.MiseLock.Status == "unavailable" {
+		if out.Len() > 0 {
+			out.WriteByte('\n')
+		}
+		out.WriteString("Mise lock data unavailable.\n")
+	}
 	if incomplete {
 		return out.String()
 	}
-	switch len(rows) {
-	case 0:
-		return "No dependency changes.\n"
-	case 1:
-		out.WriteString("\n1 changed requirement\n")
-	default:
-		fmt.Fprintf(&out, "\n%d changed requirements\n", len(rows))
+	var totals []string
+	if toolCount > 0 {
+		totals = append(totals, countLabel(toolCount, "tool update"))
+	}
+	if len(report.Changes) > 0 {
+		totals = append(totals, countLabel(len(report.Changes), "changed requirement"))
+	}
+	if len(totals) == 0 {
+		out.WriteString("No dependency changes.\n")
+	} else {
+		fmt.Fprintf(&out, "\n%s\n", strings.Join(totals, ", "))
 	}
 	return out.String()
+}
+
+func countLabel(count int, label string) string {
+	if count != 1 {
+		label += "s"
+	}
+	return strconv.Itoa(count) + " " + label
 }
 
 func versionText(value string) string {
@@ -73,11 +107,15 @@ func diffVersions(row Change) (string, string) {
 	case ChangeRemoved:
 		return "-", versionText(row.Before.Value)
 	}
-	if *row.VersionChange == VersionUnchanged {
-		return "=", versionText(row.Before.Value) + " (version unchanged)"
+	return versionPair(row.Before.Value, row.After.Value, *row.VersionChange)
+}
+
+func versionPair(before, after string, change VersionChange) (string, string) {
+	if change == VersionUnchanged {
+		return "=", versionText(before) + " (version unchanged)"
 	}
-	pair := versionText(row.Before.Value) + " → " + versionText(row.After.Value)
-	switch *row.VersionChange {
+	pair := versionText(before) + " → " + versionText(after)
+	switch change {
 	case VersionUpgrade:
 		return "↑", pair
 	case VersionDowngrade:

@@ -23,6 +23,17 @@ func Build(changes diff.Result) report.Report {
 		Changes:       make([]report.Change, 0, len(changes.Requirements)),
 		Diagnostics:   []report.Diagnostic{},
 	}
+	if lock := changes.MiseLock; lock != nil {
+		result.SchemaVersion = 2
+		result.MiseLock = &report.MiseLock{Path: diff.MiseLockPath, Status: lock.Status, Updates: make([]report.ToolUpdate, 0, len(lock.Updates))}
+		for _, u := range lock.Updates {
+			result.MiseLock.Updates = append(result.MiseLock.Updates, report.ToolUpdate{
+				Name: u.Name, RequestedBefore: u.RequestedBefore, RequestedAfter: u.RequestedAfter,
+				LockedBefore: u.LockedBefore, LockedAfter: u.LockedAfter,
+				VersionChange: classifyVersions("mise", u.RequestedBefore, u.RequestedAfter),
+			})
+		}
+	}
 	for _, row := range changes.Requirements {
 		c := report.Change{Manager: row.Manager(), PackageFile: row.Path, DepName: row.Module}
 		if row.BeforeType != "" {
@@ -65,11 +76,14 @@ func Build(changes diff.Result) report.Report {
 var exactTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func classifyVersionChange(row diff.RequirementChange) report.VersionChange {
-	if row.Before == row.After {
+	return classifyVersions(row.Manager(), row.Before, row.After)
+}
+
+func classifyVersions(manager, before, after string) report.VersionChange {
+	if before == after {
 		return report.VersionUnchanged
 	}
-	before, after := row.Before, row.After
-	switch row.Manager() {
+	switch manager {
 	case "npm", "mise":
 		if !exactTriple.MatchString(before) || !exactTriple.MatchString(after) {
 			return report.VersionUnknown

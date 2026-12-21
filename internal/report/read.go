@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// ReadJSON checks one saved JSON v1 report before exposing it to Text.
+// ReadJSON checks one saved JSON report before exposing it to Text.
 // Keep names case-sensitive and distinguish missing fields from explicit nulls.
 func ReadJSON(data []byte) (Report, error) {
 	if !utf8.Valid(data) || !json.Valid(data) {
@@ -29,10 +29,14 @@ func ReadJSON(data []byte) (Report, error) {
 	}
 	err = object(d, first, fields{
 		"schemaVersion": func(v json.Token) error {
-			if v != json.Number("1") {
-				return errors.New("expected schema version 1")
+			switch v {
+			case json.Number("1"):
+				r.SchemaVersion = 1
+			case json.Number("2"):
+				r.SchemaVersion = 2
+			default:
+				return errors.New("expected schema version 1 or 2")
 			}
-			r.SchemaVersion = 1
 			return nil
 		},
 		"complete": func(v json.Token) error {
@@ -51,6 +55,11 @@ func ReadJSON(data []byte) (Report, error) {
 	}
 	if r.Complete != (len(r.Diagnostics) == 0) {
 		return Report{}, errors.New("complete conflicts with diagnostics")
+	}
+	if r.SchemaVersion == 2 {
+		if err := r.readMiseLock(data); err != nil {
+			return Report{}, err
+		}
 	}
 	return r, nil
 }

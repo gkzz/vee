@@ -13,7 +13,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Add --mise-lock to group requested and locked mise versions (JSON v2 with --json)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -27,6 +27,11 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var options diff.Options
 	for _, arg := range args {
 		switch arg {
+		case "--mise-lock":
+			if options.MiseLock {
+				return invalid("duplicate --mise-lock option")
+			}
+			options.MiseLock = true
 		case "--mise-min-version":
 			if options.MiseMinVersion {
 				return invalid("duplicate --mise-min-version option")

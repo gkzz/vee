@@ -15,6 +15,7 @@ type Report struct {
 	Complete      bool         `json:"complete"`
 	Changes       []Change     `json:"changes"`
 	Diagnostics   []Diagnostic `json:"diagnostics"`
+	MiseLock      *MiseLock    `json:"miseLock,omitempty"`
 }
 
 type Declaration struct {
@@ -76,6 +77,15 @@ func (report Report) ValidateEncoding() error {
 		for _, side := range []*Declaration{row.Before, row.After} {
 			if side != nil && !utf8.ValidString(side.Value) {
 				return fmt.Errorf("invalid UTF-8 in dependency version in %q", row.PackageFile)
+			}
+		}
+	}
+	if report.MiseLock != nil {
+		for _, u := range report.MiseLock.Updates {
+			for _, value := range []string{u.Name, u.RequestedBefore, u.RequestedAfter, u.LockedBefore, u.LockedAfter} {
+				if !utf8.ValidString(value) {
+					return fmt.Errorf("invalid UTF-8 in mise tool update")
+				}
 			}
 		}
 	}
