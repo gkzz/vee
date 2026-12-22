@@ -32,6 +32,12 @@ Run the full suite and static checks using the [development workflow](developmen
 
 [Discussion #163](https://github.com/gkzz/vee/discussions/163) requires a real lock-only Renovate PR before declaring the trial successful. None of these replays meets that condition. [dotfiles #89](https://github.com/gkzz/dotfiles/pull/89) disabled scheduled lock maintenance. Keep the existing pins and release policy during validation.
 
+### Renovate trial in vee
+
+The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It builds vee from the base commit, runs `vee diff "$range" --mise-min-version --mise-lock --json` and replays the saved report with `vee show`.
+
+Compare the displayed changes with the PR diff. Check both `changes` and `miseLock.updates` when reading JSON v2 directly. Record the diff and replay exit codes separately, including any confirmed updates in incomplete reports.
+
 ### Historical replay with format 4 support
 
 A local build at `6b988e2` compared the full vee revisions and isolated copies of the external mise files at their original paths. Each comparison used `--mise-lock --json` with and without `--mise-min-version`. Staged and revision JSON matched byte for byte. Each report had `schemaVersion: 2` and `complete: true`. Offline `vee show` reproduced the revision text, diagnostics and exit status 0.
