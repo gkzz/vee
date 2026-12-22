@@ -43,23 +43,24 @@ url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/5
 	for _, tc := range []struct {
 		name, tool, before, after, oldLock, newLock string
 		status                                      string
-		count, exit                                 int
+		lockedBefore, lockedAfter                   string
+		exit                                        int
 		oldFormat, newFormat                        int
 	}{
-		{"joint", "maestro", "cli-2.8.0", "cli-2.11.0", oldMaestro, maestro, "available", 1, 0, 1, 1},
-		{"lock only", "node", "22", "22", entry("node", "22", "22.13.0"), node, "available", 1, 0, 1, 1},
-		{"ambiguous", "node", "22", "22", entry("node", "22", "22.13.0"), node + entry("node", "22", "22.15.0"), "incomplete", 0, 1, 1, 1},
-		{"unrelated", "maestro", "cli-2.8.0", "cli-2.11.0", oldMaestro, maestro + node, "available", 1, 0, 1, 1},
-		{"unchanged versions", "node", "22", "22", node, node + maestro, "available", 0, 0, 1, 1},
-		{"request only", "node", "22", "22.14", nodeRequests, nodeRequests, "available", 1, 0, 4, 4},
-		{"format only", "node", "22", "22", node, node, "available", 0, 0, 1, 4},
-		{"empty options", "node", "22", "22", node, node + "options={}\n", "available", 0, 0, 4, 4},
-		{"provenance only", "node", "22", "22", node, node + "[tools.node.\"platforms.linux-x64\"]\nchecksum_source='mise-versions'\n", "available", 0, 0, 4, 4},
-		{"unsupported format", "node", "22", "22", node, node, "incomplete", 0, 1, 4, 5},
-		{"bad options", "node", "22", "22", node, node + "options=[]\n", "incomplete", 0, 1, 1, 1},
-		{"backend change", "node", "22", "22", node, strings.Replace(node, "core:node", "other:node", 1), "incomplete", 0, 1, 4, 4},
-		{"format 4 lock only", "node", "22", "22", entry("node", "22", "22.13.0"), node, "available", 1, 0, 4, 4},
-		{"format 1 to 4 version update", "node", "22", "22.14", entry("node", "22", "22.13.0"), entry("node", "22.14", "22.14.0"), "available", 1, 0, 1, 4},
+		{"joint", "maestro", "cli-2.8.0", "cli-2.11.0", oldMaestro, maestro, "available", "cli-2.8.0", "cli-2.11.0", 0, 1, 1},
+		{"lock only", "node", "22", "22", entry("node", "22", "22.13.0"), node, "available", "22.13.0", "22.14.0", 0, 1, 1},
+		{"ambiguous", "node", "22", "22", entry("node", "22", "22.13.0"), node + entry("node", "22", "22.15.0"), "incomplete", "", "", 1, 1, 1},
+		{"unrelated", "maestro", "cli-2.8.0", "cli-2.11.0", oldMaestro, maestro + node, "available", "cli-2.8.0", "cli-2.11.0", 0, 1, 1},
+		{"unchanged versions", "node", "22", "22", node, node + maestro, "available", "", "", 0, 1, 1},
+		{"request only", "node", "22", "22.14", nodeRequests, nodeRequests, "available", "22.14.0", "22.14.0", 0, 4, 4},
+		{"format only", "node", "22", "22", node, node, "available", "", "", 0, 1, 4},
+		{"empty options", "node", "22", "22", node, node + "options={}\n", "available", "", "", 0, 4, 4},
+		{"provenance only", "node", "22", "22", node, node + "[tools.node.\"platforms.linux-x64\"]\nchecksum_source='mise-versions'\n", "available", "", "", 0, 4, 4},
+		{"unsupported format", "node", "22", "22", node, node, "incomplete", "", "", 1, 4, 5},
+		{"bad options", "node", "22", "22", node, node + "options=[]\n", "incomplete", "", "", 1, 1, 1},
+		{"backend change", "node", "22", "22", node, strings.Replace(node, "core:node", "other:node", 1), "incomplete", "", "", 1, 4, 4},
+		{"format 4 lock only", "node", "22", "22", entry("node", "22", "22.13.0"), node, "available", "22.13.0", "22.14.0", 0, 4, 4},
+		{"format 1 to 4 version update", "node", "22", "22.14", entry("node", "22", "22.13.0"), entry("node", "22.14", "22.14.0"), "available", "22.13.0", "22.14.0", 0, 1, 4},
 	} {
 		runCase := func(t *testing.T) {
 			initTestRepository(t)
@@ -102,18 +103,19 @@ url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/5
 						Updates      []struct{ Name, RequestedBefore, RequestedAfter, LockedBefore, LockedAfter string }
 					}
 				}
-				if err := json.Unmarshal([]byte(data), &got); err != nil || stderr != "" || got.SchemaVersion != 2 || got.Complete != (tc.exit == 0) || len(got.Changes) != 0 || got.MiseLock.Path != lock || got.MiseLock.Status != tc.status || len(got.MiseLock.Updates) != tc.count {
+				wantCount := 0
+				if tc.lockedBefore != "" {
+					wantCount = 1
+				}
+				if err := json.Unmarshal([]byte(data), &got); err != nil || stderr != "" || got.SchemaVersion != 2 || got.Complete != (tc.exit == 0) || len(got.Changes) != 0 || got.MiseLock.Path != lock || got.MiseLock.Status != tc.status || len(got.MiseLock.Updates) != wantCount {
 					t.Fatal(data, stderr, err)
 				}
-				if tc.count == 1 {
+				if wantCount == 1 {
 					u := got.MiseLock.Updates[0]
-					if tc.tool == "maestro" && (u.LockedBefore != tc.before || u.LockedAfter != tc.after) {
-						t.Fatal(data)
+					if u.LockedBefore != tc.lockedBefore || u.LockedAfter != tc.lockedAfter {
+						t.Fatalf("%s: locked %q → %q, want %q → %q", target, u.LockedBefore, u.LockedAfter, tc.lockedBefore, tc.lockedAfter)
 					}
-					if tc.oldLock == tc.newLock && (u.LockedBefore != "22.14.0" || u.LockedAfter != "22.14.0") {
-						t.Fatal(data)
-					}
-					if u.Name != tc.tool || u.RequestedBefore != tc.before || u.RequestedAfter != tc.after || (tc.oldLock != tc.newLock && u.LockedBefore == u.LockedAfter) || !strings.Contains(text, "1 tool update") || !strings.Contains(text, "requested") || !strings.Contains(text, "locked") {
+					if u.Name != tc.tool || u.RequestedBefore != tc.before || u.RequestedAfter != tc.after || !strings.Contains(text, "1 tool update") || !strings.Contains(text, "requested") || !strings.Contains(text, "locked") {
 						t.Fatal(data, text)
 					}
 				}
@@ -143,6 +145,7 @@ url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/5
 		t.Run(tc.name+"/forward", runCase)
 		tc.before, tc.after = tc.after, tc.before
 		tc.oldLock, tc.newLock = tc.newLock, tc.oldLock
+		tc.lockedBefore, tc.lockedAfter = tc.lockedAfter, tc.lockedBefore
 		tc.oldFormat, tc.newFormat = tc.newFormat, tc.oldFormat
 		t.Run(tc.name+"/reverse", runCase)
 	}
