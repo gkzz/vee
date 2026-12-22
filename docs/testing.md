@@ -64,11 +64,15 @@ A separate clone of vee at `29b7911` simulated the textlint update from [Dashboa
 
 A local build of vee at `0acf2a2` replayed [Renovate PR #25](https://github.com/gkzz/vee/pull/25/files) from `0017da6` to `e2d35d4`. The PR changed `min_version` and the setup action. The unchanged `.config/mise/mise.lock` used format 4. For each option set, staged and revision comparisons produced identical JSON. Reading each saved report with `vee show` returned the same exit status as `vee diff`.
 
-| Options in addition to `--json` | Confirmed changes | Exit status |
-| --- | --- | --- |
-| None | None | 0 |
-| `--mise-min-version` | `minimum:mise` from 2026.11.12 to 2026.11.14 | 0 |
-| `--mise-lock` | None | 1 |
-| `--mise-min-version --mise-lock` | `minimum:mise` from 2026.11.12 to 2026.11.14 | 1 |
+| Options in addition to `--json` | `schemaVersion` | `complete` | Confirmed changes | Exit status |
+| --- | --- | --- | --- | ---: |
+| None | 1 | `true` | None | 0 |
+| `--mise-min-version` | 1 | `true` | `minimum:mise` from 2026.11.12 to 2026.11.14 | 0 |
+| `--mise-lock` | 2 | `false` | None | 1 |
+| `--mise-min-version --mise-lock` | 2 | `false` | `minimum:mise` from 2026.11.12 to 2026.11.14 | 1 |
 
-Both runs with `--mise-lock` reported an incomplete comparison. The config change triggered a check of the paired lockfile, and this build supported only format 1.
+Both reports with `--mise-lock` included the `miseLockIncomplete` diagnostic. The config change triggered a check of the paired lockfile, and this build supported only format 1.
+
+These results provide a baseline for format 4 support and the Renovate trial described in [Discussion #163](https://github.com/gkzz/vee/discussions/163).
+
+PR #25 changed `min_version`, the CI pin and distribution checksums. It left tool requests and locked versions unchanged. This replay cannot verify request matching, lock-only detection, joint update counts, ambiguous matches or artifact option matching.
