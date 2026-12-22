@@ -1,6 +1,6 @@
 # Group requested and locked mise versions
 
-**Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524).
+**Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524) and [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
 Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without it, keep declaration comparisons and JSON v1 unchanged.
 
@@ -8,7 +8,11 @@ Use `--mise-lock` once before or after the target in either [diff mode](cli.md).
 
 Check the fixed pair `.config/mise/config.toml` and `.config/mise/mise.lock` when either changes. Read both sides from the same Git snapshots, including unchanged files. Apply staged limits and revalidation to the lockfile too. Do not discover configurations, resolve versions or read working tree files.
 
-Use the [mise tool rules](mise.md#tool-tables) to extract requests. Only group tools declared on both sides. For each snapshot, match the decoded tool key in lockfile format 1. Require exactly one entry whose `specifiers` array contains the exact requested string. Require a string locked version and the same backend on both sides. Ignore unrelated entries. Never infer dependency relationships.
+Use the [mise tool rules](mise.md#tool-tables) to extract requests. Only group tools declared on both sides. For each snapshot, accept lockfile format 1 or 4 independently. Other formats make the comparison incomplete. Match the decoded tool key exactly. Require exactly one entry whose `specifiers` array contains the exact requested string. Require a string locked version and the same backend on both sides. Ignore unrelated entries. Never infer dependency relationships.
+
+For each candidate matching the key and request, accept absent options or an empty TOML `options` table. Nonempty tables and all other values make that tool match incomplete, even if another candidate has no options. This tightens format 1 matching, which ignored options in earlier builds. Keep confirmed declarations and other groups, explain the gap, omit the total and exit 1.
+
+A format transition or provenance change alone counts as zero updates. A simultaneous version change still counts once.
 
 | Evidence | Result |
 | --- | --- |

@@ -35,7 +35,12 @@ func readLock(r manifestReader, entry Entry) (lockTools, error) {
 		return nil, err
 	}
 	var doc map[string]any
-	if !utf8.ValidString(raw) || toml.Unmarshal([]byte(raw), &doc) != nil || doc["lockfile_version"] != int64(1) {
+	if !utf8.ValidString(raw) || toml.Unmarshal([]byte(raw), &doc) != nil {
+		return nil, nil
+	}
+	switch doc["lockfile_version"] {
+	case int64(1), int64(4):
+	default:
 		return nil, nil
 	}
 	tools, _ := doc["tools"].(map[string]any)
@@ -66,6 +71,12 @@ func (tools lockTools) match(name, request string) (lockedTool, string) {
 		}
 		if !matches {
 			continue
+		}
+		if rawOptions, present := entry["options"]; present {
+			options, ok := rawOptions.(map[string]any)
+			if !ok || len(options) != 0 {
+				return lockedTool{}, "unsupported lock entry options"
+			}
 		}
 		if found.backend != "" {
 			return lockedTool{}, "multiple matching lock entries"

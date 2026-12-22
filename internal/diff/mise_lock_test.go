@@ -9,11 +9,22 @@ func TestMiseLockMatching(t *testing.T) {
 	const config = ".config/mise/config.toml"
 	const lock = ".config/mise/mise.lock"
 	const valid = "lockfile_version=1\n[[tools.node]]\nversion='22.1.0'\nbackend='core:node'\nspecifiers=['22','22.1']"
+	v4 := strings.Replace(valid, "version=1", "version=4", 1)
+	const other = "\n[[tools.node]]\nbackend='core:node'\nversion='20.1.0'\nspecifiers=['20']\noptions={flavor='custom'}"
 	for _, tc := range []struct {
 		name, left, right, status string
 		grouped, plain            int
 	}{
 		{"request only", valid, valid, "available", 1, 0},
+		{"transition with request change", valid, v4, "available", 1, 0},
+		{"empty options", v4, v4 + "\n[tools.node.options]", "available", 1, 0},
+		{"unrelated options", v4, v4 + other, "available", 1, 0},
+		{"format 1 options", valid, valid + "\noptions={flavor='custom'}", "incomplete", 0, 1},
+		{"format 1 malformed options", valid, valid + "\noptions=[]", "incomplete", 0, 1},
+		{"format 4 options", v4, v4 + "\noptions={flavor='custom'}", "incomplete", 0, 1},
+		{"format 4 malformed options", v4, v4 + "\noptions=false", "incomplete", 0, 1},
+		{"another candidate with options", v4, v4 + "\n[[tools.node]]\nbackend='core:node'\nversion='22.1.1'\nspecifiers=['22.1']\noptions={flavor='custom'}", "incomplete", 0, 1},
+		{"unsupported format", valid, strings.Replace(valid, "version=1", "version=5", 1), "incomplete", 0, 1},
 		{"no locks", "", "", "unavailable", 0, 1},
 		{"missing file", valid, "", "incomplete", 0, 1},
 		{"missing key", valid, strings.ReplaceAll(valid, "tools.node", "tools.other"), "incomplete", 0, 1},
