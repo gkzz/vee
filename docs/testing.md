@@ -21,6 +21,33 @@ Keep tests independent of network services. Use temporary Git repositories and l
 
 Run the full suite and static checks using the [development workflow](development.md). Use `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to verify offline operation when dependencies are cached.
 
+## Mise validation
+
+| Question | Evidence | Status |
+| --- | --- | --- |
+| Does the CLI follow the [matching rules](specs/mise-lock.md)? | [Synthetic matches](../internal/diff/mise_lock_test.go) and [temporary Git repositories](../internal/cli/mise_lock_test.go) | Includes a lock-only change from 22.13.0 to 22.14.0 with request `22`. |
+| Does it handle real files? | Historical comparisons below | Limited to the listed paths and snapshots. |
+| Does it help reviewers? | Live Renovate reviews | Pending. Record missed, extra and duplicate updates, diagnostics, time spent, replay consistency and direct JSON use. |
+| Do the results extend to other workflows? | Independent public repositories | Pending. Check layout, pins, options and update policy before comparing results. |
+
+[Discussion #163](https://github.com/gkzz/vee/discussions/163) requires a real lock-only Renovate PR before declaring the trial successful. None of these replays meets that condition. [dotfiles #89](https://github.com/gkzz/dotfiles/pull/89) disabled scheduled lock maintenance. Keep the existing pins and release policy during validation.
+
+### Historical replay with format 4 support
+
+A local build at `6b988e2` compared the full vee revisions and isolated copies of the external mise files at their original paths. Each comparison used `--mise-lock --json` with and without `--mise-min-version`. Staged and revision JSON matched byte for byte. Each report had `schemaVersion: 2` and `complete: true`. Offline `vee show` reproduced the revision text, diagnostics and exit status 0.
+
+| PR and snapshots | Expected from the diff | Observed |
+| --- | --- | --- |
+| [vee #9](https://github.com/gkzz/vee/pull/9/files) · `4e1e232` to `29ade84` | Go added to the config and lockfile | One added requirement at 1.26.0, no duplicate group |
+| [vee #25](https://github.com/gkzz/vee/pull/25/files) · `0017da6` to `e2d35d4` | Only `min_version` changed in the config | No update without the extra flag. With it, one change from 2026.11.12 to 2026.11.14. |
+| [maestro-playground #18](https://github.com/gkzz/maestro-playground/pull/18/files) · `2fe2e48` to `f4f78b6` | Request and format 1 lock changed together | One Maestro group from `cli-2.8.0` to `cli-2.11.0`. Ordering was `unknown`. |
+| [dotfiles #118](https://github.com/gkzz/dotfiles/pull/118/files) · `c941f78` to `798d03c` | Codex pin and root lock changed together | One request from 0.172.0 to 0.175.0. No group. |
+| [dotfiles #121](https://github.com/gkzz/dotfiles/pull/121/files) · `26289aa` to `349b16f` | CLI requirement changed, root lock unchanged | Only the extra flag showed 2026.11.14 to 2026.12.1. |
+
+The first three examples use `.config/mise/config.toml` and `.config/mise/mise.lock`. Both dotfiles examples use root `mise.toml` and `mise.lock`. Their lock status was `unavailable` because grouping covers only the fixed pair. These checks exclude CI and local CLI distribution, including the checksums in `mise.env`.
+
+Without `--mise-lock`, JSON v1 for both vee examples matched the output of `0acf2a2` with and without `--mise-min-version`. For Maestro, reading only `changes` would miss the update in `miseLock.updates`.
+
 ## npm comparison trials
 
 For [Discussion #117](https://github.com/gkzz/vee/discussions/117), a local Linux amd64 build used Go 1.26.0 and Git 2.56.1. Temporary repositories replayed the relevant files from dotfiles PRs. Staged and revision comparisons produced matching text and JSON reports. Each exited 0 with a complete comparison.
