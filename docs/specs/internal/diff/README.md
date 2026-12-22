@@ -1,6 +1,6 @@
 # Diff package
 
-[Opt-in mise lock comparison](../../mise-lock.md) — Match requested and locked versions by tool key, specifier and backend.
+[Opt-in mise lock comparison](../../mise-lock.md) — Match requested and locked versions by tool key, specifier, options and backend.
 
 `diff` matches captured manifests and compares Go, npm and mise declarations. The zero value of `diff.Options` compares mise tools alone for mise files. Set `MiseMinVersion` to include the [minimum required version](../../mise.md#minimum-required-mise-version). Both modes return a `diff.Result`. It uses local input supplied by [`staged`](../staged/README.md) and does not call Git or external services.
 
