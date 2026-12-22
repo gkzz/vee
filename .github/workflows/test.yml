@@ -86,8 +86,8 @@ jobs:
           echo "Git changes for $range"
           git diff --stat "$range"
           diff_status=0
-          "$RUNNER_TEMP/vee" diff "$range" --json > "$report" || diff_status=$?
-          echo "vee diff --json exited with $diff_status"
+          "$RUNNER_TEMP/vee" diff "$range" --mise-min-version --mise-lock --json > "$report" || diff_status=$?
+          echo "vee diff --mise-min-version --mise-lock --json exited with $diff_status"
 
           # Incomplete comparisons still produce a report worth displaying.
           if [[ ! -s "$report" ]]; then
