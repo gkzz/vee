@@ -59,3 +59,16 @@ For [Discussion #117](https://github.com/gkzz/vee/discussions/117), a local Linu
 | [dotfiles #104](https://github.com/gkzz/dotfiles/pull/104/files) | `79466bb` to `dcdbff6` | No declaration changes. The pnpm override did not change `package.json`. |
 
 A separate clone of vee at `29b7911` simulated the textlint update from [Dashboard #8](https://github.com/gkzz/vee/issues/8). Both modes reported the same upgrade in `devDependencies`. A live Renovate PR review remains open.
+
+## Renovate mise comparison trial
+
+A local build of vee at `0acf2a2` replayed [Renovate PR #25](https://github.com/gkzz/vee/pull/25/files) from `0017da6` to `e2d35d4`. The PR changed `min_version` and the setup action. The unchanged `.config/mise/mise.lock` used format 4. For each option set, staged and revision comparisons produced identical JSON. Reading each saved report with `vee show` returned the same exit status as `vee diff`.
+
+| Options in addition to `--json` | Confirmed changes | Exit status |
+| --- | --- | --- |
+| None | None | 0 |
+| `--mise-min-version` | `minimum:mise` from 2026.11.12 to 2026.11.14 | 0 |
+| `--mise-lock` | None | 1 |
+| `--mise-min-version --mise-lock` | `minimum:mise` from 2026.11.12 to 2026.11.14 | 1 |
+
+Both runs with `--mise-lock` reported an incomplete comparison. The config change triggered a check of the paired lockfile, and this build supported only format 1.
