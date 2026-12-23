@@ -48,19 +48,39 @@ The [expanded CLI tests](../internal/cli/mise_expanded_test.go) compare the writ
 
 The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It builds vee from the base commit, runs `vee diff "$range" --mise-min-version --mise-lock --json` and replays the saved report with `vee show`.
 
-The [local composite action](../.github/actions/vee-diff/action.yml) accepts a trusted binary path and the two commit IDs. The workflow enables both optional mise flags. The caller must supply a trusted binary. The action checks that the path is absolute and points to an executable file.
+The [local composite action](../.github/actions/vee-diff/action.yml) runs on Linux. The workflow supplies a trusted binary, both commit IDs and both optional mise flags. The caller controls checkout, permissions, triggers and failure policy.
+
+### Choosing the vee executable
+
+The [#192 trial](https://github.com/gkzz/vee/issues/192) adds a source build and PR event defaults. The repository workflow keeps the explicit inputs described in [ADR 0016](adr/0016-vee-diff-action.md).
+
+| Invocation | Source of the executable |
+| --- | --- |
+| Explicit `vee-path` | The caller supplies an absolute path to a trusted executable file. Invalid paths fail before comparison. |
+| Local action without `vee-path` | The action builds from the checkout containing `./.github/actions/vee-diff`. Check out a trusted base revision before invoking the local action. |
+| External action without `vee-path` | The action builds from the vee repository that the runner fetched for the action. Pin that revision to a reviewed commit. |
+
+Keep the action code itself trusted in every mode. Never load a local action from an untrusted PR checkout. Module and package checks catch layout errors but cannot establish trust.
+
+With an explicit path the script skips Go entirely. The runner still needs to resolve the action itself. The composite declares no nested actions. These checks do not measure runner network traffic.
+
+For a source build, put a compatible Go toolchain on PATH. The action disables automatic toolchain selection and ignores Go workspaces. A cold module cache can require network access. The action builds a temporary CLI and removes it on exit.
+
+### Choosing the comparison range
+
+Supply both `base-sha` and `head-sha` or omit both on a `pull_request` event to use its base and head. A single SHA or missing event endpoints fail before comparison. Fetch both commits and enough history for a unique merge base. The action does not perform a checkout.
 
 The action exposes the raw exit codes as `diff-status` and `show-status`. [`vee show`](specs/show.md#output-and-acceptance-checks) exits 1 after displaying a valid incomplete report. It also exits 1 on invalid input or a write error. When both codes are 1, callers cannot tell whether replay succeeded. Do not infer report validity or completeness from exit codes alone.
 
-If the Git summary fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
+If the Git summary or CLI build fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
 
-Run the offline adapter tests from the repository root on Linux with Bash, Git and PyYAML for the system Python 3 interpreter. On Ubuntu, the package is `python3-yaml`.
+Run the offline adapter tests from the repository root on Linux with Bash, Git, Go, cached Go modules and PyYAML for the system Python 3 interpreter. On Ubuntu, the package is `python3-yaml`.
 
 ```sh
 /usr/bin/python3 .github/actions/vee-diff/test.py
 ```
 
-The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
+The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
 
 Compare the displayed changes with the PR diff. Check both `changes` and `miseLock.updates` when reading JSON v2 directly. Record the diff and replay exit codes separately, including any confirmed updates in incomplete reports.
 
@@ -90,7 +110,7 @@ For [Discussion #117](https://github.com/gkzz/vee/discussions/117), a local Linu
 | [dotfiles #103](https://github.com/gkzz/dotfiles/pull/103/files) | `a33602f` to `d0b9eb7` | One textlint-rule-preset-ja-technical-writing upgrade from 12.0.2 to 12.1.0 |
 | [dotfiles #104](https://github.com/gkzz/dotfiles/pull/104/files) | `79466bb` to `dcdbff6` | No declaration changes. The pnpm override did not change `package.json`. |
 
-A separate clone of vee at `29b7911` simulated the textlint update from [Dashboard #8](https://github.com/gkzz/vee/issues/8). Both modes reported the same upgrade in `devDependencies`. A live Renovate PR review remains open.
+A separate clone of vee at `29b7911` simulated the textlint update from [Dashboard #8](https://github.com/gkzz/vee/issues/8). Both modes reported the same upgrade in `devDependencies`. The [live trial on #191](https://github.com/gkzz/vee/actions/runs/51371734588/job/158718125173) later reported the same textlint upgrade.
 
 ## Renovate mise comparison trial
 

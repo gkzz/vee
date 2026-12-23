@@ -1,15 +1,18 @@
 name: Compare and replay dependency changes
-description: Run a trusted vee binary against two local commits on Linux
+description: Compare two local commits on Linux with a supplied or source-built vee CLI
 inputs:
   vee-path:
-    description: Absolute path to the trusted vee binary
-    required: true
+    description: Absolute path to a trusted vee executable. Omit to build the action source with Go.
+    required: false
+    default: ''
   base-sha:
-    description: Base commit SHA
-    required: true
+    description: Base commit SHA. Omit both SHAs to use the pull_request event.
+    required: false
+    default: ''
   head-sha:
-    description: Head commit SHA
-    required: true
+    description: Head commit SHA. Omit both SHAs to use the pull_request event.
+    required: false
+    default: ''
   mise-min-version:
     description: Compare the minimum required mise version
     default: 'false'
@@ -18,7 +21,7 @@ inputs:
     default: 'false'
 outputs:
   diff-status:
-    description: Exit code from vee diff or skipped if Git fails first
+    description: Exit code from vee diff or skipped if Git or the build fails first
     value: ${{ steps.compare.outputs.diff-status }}
   show-status:
     description: Raw vee show exit code (1 for incomplete reports or errors), or skipped without a report
@@ -32,6 +35,8 @@ runs:
         VEE_PATH: ${{ inputs.vee-path }}
         BASE_SHA: ${{ inputs.base-sha }}
         HEAD_SHA: ${{ inputs.head-sha }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         MISE_MIN_VERSION: ${{ inputs.mise-min-version }}
         MISE_LOCK: ${{ inputs.mise-lock }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

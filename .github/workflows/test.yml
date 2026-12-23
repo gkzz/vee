@@ -39,7 +39,7 @@ jobs:
         run: make install-go-apply
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
-        run: /usr/bin/python3 .github/actions/vee-diff/test.py
+        run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'

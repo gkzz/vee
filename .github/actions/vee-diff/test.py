@@ -50,6 +50,8 @@ class Wiring(unittest.TestCase):
 
         action = yaml.safe_load((ACTION / "action.yml").read_text())
         self.assertEqual(action["inputs"].keys(), inputs.keys())
+        for name in ("vee-path", "base-sha", "head-sha"):
+            self.assertIs(action["inputs"][name]["required"], False)
         for name in ("mise-lock", "mise-min-version"):
             self.assertEqual(action["inputs"][name]["default"], "false")
         self.assertEqual(action["runs"]["using"], "composite")
@@ -58,6 +60,9 @@ class Wiring(unittest.TestCase):
         self.assertEqual(compare["shell"], "bash")
         self.assertEqual(compare["run"], 'bash "$GITHUB_ACTION_PATH/run.sh"')
         self.assertTrue((ACTION / "run.sh").is_file())
+        for side in ("base", "head"):
+            self.assertEqual(compare["env"]["PR_" + side.upper() + "_SHA"],
+                             "${{ github.event.pull_request." + side + ".sha }}")
         for name in inputs:
             env = name.upper().replace("-", "_")
             self.assertEqual(compare["env"][env], "${{ inputs." + name + " }}")
@@ -108,11 +113,11 @@ esac
 """)
         binary.chmod(0o700)
 
-    def invoke(self, report, diff, show):
+    def invoke(self, report, diff, show, timeout=10):
         return subprocess.run(
             ["bash", ACTION / "run.sh"], cwd=self.repo,
             env=dict(self.env, REPORT=report, DIFF=str(diff), SHOW=str(show)),
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout,
         )
 
     def check_case(self, report, diff, show, flags):
@@ -137,7 +142,89 @@ esac
             for value in json.loads(report).get("changes", []):
                 self.assertIn(str(value), guarded)
         self.assertEqual(log.count(lines[-1]), 1)
-        self.assertFalse(list(self.repo.glob("vee-report.*")))
+        self.assertFalse(list(self.repo.glob("vee-diff.*")))
+
+    def test_pr_endpoints(self):
+        self.env.update(GITHUB_EVENT_NAME="pull_request",
+                        PR_BASE_SHA=self.env["BASE_SHA"], PR_HEAD_SHA=self.env["HEAD_SHA"],
+                        BASE_SHA="", HEAD_SHA="")
+        result = self.invoke("{}", 0, 0)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((self.repo / "calls").read_text().splitlines()[1],
+                         self.env["PR_BASE_SHA"] + "..." + self.env["PR_HEAD_SHA"])
+
+    def test_explicit_inputs_skip_go_and_override_event(self):
+        go = self.repo / "go"
+        go.write_text("#!/bin/sh\ntouch called-go\nexit 1\n")
+        go.chmod(0o700)
+        self.env.update(PATH=str(self.repo) + os.pathsep + self.env["PATH"],
+                        GITHUB_EVENT_NAME="pull_request", PR_BASE_SHA="bad", PR_HEAD_SHA="bad")
+        self.check_case("{}", 0, 0, ["--mise-min-version", "--mise-lock"])
+        self.assertFalse((self.repo / "called-go").exists())
+
+    def test_reject_partial_or_unavailable_endpoints(self):
+        base, head = self.env["BASE_SHA"], self.env["HEAD_SHA"]
+        self.env.update(PR_BASE_SHA=base, PR_HEAD_SHA=head)
+        for event, left, right in [("push", "", ""), ("pull_request", base, ""),
+                                   ("pull_request", "", head)]:
+            with self.subTest(event=event, left=left, right=right):
+                self.env.update(GITHUB_EVENT_NAME=event, BASE_SHA=left, HEAD_SHA=right)
+                result = self.invoke("{}", 0, 0)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((self.repo / "calls").exists())
+
+    def test_build_from_action_source(self):
+        # A caller workspace must not redirect the build or supply the CLI.
+        (self.repo / "go.work").write_text("invalid workspace\n")
+        (self.repo / "go.mod").write_text("module example.org/caller\n")
+        cache, modules = subprocess.check_output(
+            ["go", "env", "GOCACHE", "GOMODCACHE"], cwd=ACTION, text=True,
+        ).splitlines()
+        self.env.update(VEE_PATH="", GITHUB_ACTION_PATH=str(ACTION),
+                        GOCACHE=cache, GOMODCACHE=modules, GOPROXY="off", GOSUMDB="off",
+                        GOWORK=str(self.repo / "go.work"), MISE_MIN_VERSION="false", MISE_LOCK="false")
+        result = self.invoke("", 0, 0, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("No dependency changes.", result.stdout)
+        self.assertEqual((self.repo / "outputs").read_text().splitlines(),
+                         ["diff-status=0", "show-status=0"])
+        self.assertFalse(list(self.repo.glob("vee-diff.*")))
+
+    def test_build_failure_skips_comparison(self):
+        go = self.repo / "go"
+        go.write_text("""#!/bin/sh
+case "$1" in
+  list) echo 'github.com/gkzz/vee github.com/gkzz/vee/cmd/vee main' ;;
+  build) echo '::warning::build failed' >&2; exit 1 ;;
+  *) exit 2 ;;
+esac
+""")
+        go.chmod(0o700)
+        self.env.update(VEE_PATH="", GITHUB_ACTION_PATH=str(ACTION),
+                        PATH=str(self.repo) + os.pathsep + self.env["PATH"])
+        result = self.invoke("", 0, 0)
+        self.assertNotEqual(result.returncode, 0)
+        lines = result.stdout.splitlines()
+        self.assertIn("::warning::build failed", lines[1:-1])
+        self.assertEqual(lines[-1], "::" + lines[0].split("::")[-1] + "::")
+        self.assertEqual((self.repo / "outputs").read_text().splitlines(),
+                         ["diff-status=skipped", "show-status=skipped"])
+        self.assertFalse(list(self.repo.glob("vee-diff.*")))
+
+    def test_reject_wrong_action_source(self):
+        root = self.repo / "other source"
+        action = root / ".github/actions/vee-diff"
+        action.mkdir(parents=True)
+        (root / "go.mod").write_text("module example.org/other\n")
+        (root / "cmd/vee").mkdir(parents=True)
+        (root / "cmd/vee/main.go").write_text("package main\nfunc main() {}\n")
+        self.env.update(VEE_PATH="", GITHUB_ACTION_PATH=str(action), GOPROXY="off")
+        result = self.invoke("", 0, 0)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected vee source", result.stdout)
+        self.assertEqual((self.repo / "outputs").read_text().splitlines(),
+                         ["diff-status=skipped", "show-status=skipped"])
+        self.assertFalse(list(self.repo.glob("vee-diff.*")))
 
     def test_outcomes(self):
         for report, diff, show in [
