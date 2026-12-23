@@ -1,0 +1,154 @@
+"""Exercise the Renovate adapter without a runner or network access."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+ACTION = Path(__file__).resolve().parent
+WORKFLOW = ACTION.parents[1] / "workflows/test.yml"
+
+
+class Wiring(unittest.TestCase):
+    def test_caller_and_action(self):
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        job = workflow["jobs"]["vee-diff"]
+        self.assertIs(job["continue-on-error"], True)
+        calls = [step for step in job["steps"]
+                 if step.get("uses") == "./.github/actions/vee-diff"]
+        self.assertEqual(len(calls), 1)
+        inputs = {
+            "base-sha": "${{ github.event.pull_request.base.sha }}",
+            "head-sha": "${{ github.event.pull_request.head.sha }}",
+            "vee-path": "${{ runner.temp }}/vee",
+            "mise-lock": "true",
+            "mise-min-version": "true",
+        }
+        self.assertEqual(calls[0].get("with"), inputs)
+        for step in job["steps"]:
+            self.assertNotIn("git diff --stat", step.get("run", ""))
+
+        action = yaml.safe_load((ACTION / "action.yml").read_text())
+        self.assertEqual(action["inputs"].keys(), inputs.keys())
+        for name in ("mise-lock", "mise-min-version"):
+            self.assertEqual(action["inputs"][name]["default"], "false")
+        self.assertEqual(action["runs"]["using"], "composite")
+        compare, = action["runs"]["steps"]
+        self.assertEqual(compare["id"], "compare")
+        self.assertEqual(compare["shell"], "bash")
+        self.assertEqual(compare["run"], 'bash "$GITHUB_ACTION_PATH/run.sh"')
+        self.assertTrue((ACTION / "run.sh").is_file())
+        for name in inputs:
+            env = name.upper().replace("-", "_")
+            self.assertEqual(compare["env"][env], "${{ inputs." + name + " }}")
+        for name in ("diff-status", "show-status"):
+            output = action["outputs"].get(name, {})
+            self.assertEqual(output.get("value"), "${{ steps.compare.outputs." + name + " }}")
+
+
+class Adapter(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        self.env = dict(PATH=os.environ["PATH"], HOME=tmp.name,
+                        GIT_CONFIG_NOSYSTEM="1", RUNNER_TEMP=tmp.name,
+                        GITHUB_OUTPUT=str(self.repo / "outputs"),
+                        VEE_PATH=str(self.repo / "trusted vee"),
+                        MISE_LOCK="true", MISE_MIN_VERSION="true")
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.repo,
+                                           env=self.env, text=True).strip()
+
+        git("init", "-q")
+        git("config", "user.name", "Trial")
+        git("config", "user.email", "trial@example.invalid")
+        git("commit", "--allow-empty", "-qm", "base")
+        self.env["BASE_SHA"] = git("rev-parse", "HEAD")
+        (self.repo / "::warning::filename").write_text("change\n")
+        git("add", ".")
+        git("commit", "-qm", "update")
+        self.env["HEAD_SHA"] = git("rev-parse", "HEAD")
+        binary = Path(self.env["VEE_PATH"])
+        binary.write_text("""#!/usr/bin/env bash
+set -eu
+printf '%s\\n' "$@" >> calls
+case "$1" in
+  diff) printf '%s' "$REPORT"; exit "$DIFF" ;;
+  show) [[ $# == 2 && $(cat "$2") == "$REPORT" ]] || exit 99
+        printf '%s' '::notice::confirmed'; exit "$SHOW" ;;
+  *) exit 98 ;;
+esac
+""")
+        binary.chmod(0o700)
+
+    def invoke(self, report, diff, show):
+        return subprocess.run(
+            ["bash", ACTION / "run.sh"], cwd=self.repo,
+            env=dict(self.env, REPORT=report, DIFF=str(diff), SHOW=str(show)),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10,
+        )
+
+    def check_case(self, report, diff, show, flags):
+        result = self.invoke(report, diff, show)
+        log = result.stdout
+        self.assertEqual(result.returncode, int(bool(diff or show or not report)), log)
+        args = (self.repo / "calls").read_text().splitlines()
+        expected = ["diff", self.env["BASE_SHA"] + "..." + self.env["HEAD_SHA"], *flags, "--json"]
+        if report:
+            expected += ["show", args[-1]]
+            self.assertIn("::notice::confirmed", log)
+        self.assertEqual(args, expected)
+        self.assertEqual(set((self.repo / "outputs").read_text().splitlines()),
+                         {f"diff-status={diff}", f"show-status={show if report else 'skipped'}"})
+        lines = log.splitlines()
+        self.assertRegex(lines[0], r"^::stop-commands::[a-f0-9-]+$")
+        self.assertEqual(lines[-1], "::" + lines[0].split("::")[-1] + "::")
+        self.assertIn("::warning::filename", log)
+        self.assertEqual(log.count(lines[-1]), 1)
+        self.assertFalse(list(self.repo.glob("vee-report.*")))
+        (self.repo / "calls").unlink()
+        (self.repo / "outputs").unlink()
+
+    def test_outcomes(self):
+        for report, diff, show in [
+            ('{"complete":true,"changes":[1]}', 0, 0),
+            ('{"complete":true,"changes":[]}', 0, 0),
+            ('{"complete":false,"changes":[1]}', 1, 0),
+            ('{"complete":false,"changes":[1]}', 1, 1),
+            ('invalid', 0, 2), ('', 0, 0), ('', 2, 0),
+        ]:
+            with self.subTest(report=report, diff=diff, show=show):
+                self.check_case(report, diff, show, ["--mise-min-version", "--mise-lock"])
+
+    def test_independent_options(self):
+        self.env.update(MISE_LOCK="false")
+        self.check_case("{}", 0, 0, ["--mise-min-version"])
+        self.env.update(MISE_LOCK="true", MISE_MIN_VERSION="false")
+        self.check_case("{}", 0, 0, ["--mise-lock"])
+
+    def test_missing_commit(self):
+        self.env["HEAD_SHA"] = "0" * 40
+        result = self.invoke("{}", 0, 0)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.repo / "calls").exists())
+        self.assertEqual((self.repo / "outputs").read_text().splitlines(),
+                         ["diff-status=skipped", "show-status=skipped"])
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[-1], "::" + lines[0].split("::")[-1] + "::")
+
+    def test_reject_unknown_option(self):
+        self.env.update(MISE_LOCK="--other-option")
+        self.assertNotEqual(self.invoke("{}", 0, 0).returncode, 0)
+        self.assertFalse((self.repo / "calls").exists())
+
+    def test_defaults(self):
+        self.env.update(MISE_LOCK="false", MISE_MIN_VERSION="false")
+        self.check_case("{}", 0, 0, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -37,6 +37,9 @@ jobs:
         run: mise trust .config/mise/config.toml
       - name: Install Go and dependencies
         run: make install-go-apply
+      - name: Test the vee-diff adapter offline
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 .github/actions/vee-diff/test.py
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
@@ -70,31 +73,10 @@ jobs:
       - name: Build vee
         run: mise exec go -- go build -o "$RUNNER_TEMP/vee" ./cmd/vee
       - name: Compare changed files with the saved dependency report
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          range="$BASE_SHA...$HEAD_SHA"
-          report="$RUNNER_TEMP/report.json"
-
-          # Treat filenames and dependency values as data in the Actions log.
-          token=$(cat /proc/sys/kernel/random/uuid)
-          echo "::stop-commands::$token"
-          trap 'echo "::$token::"' EXIT
-
-          echo "Git changes for $range"
-          git diff --stat "$range"
-          diff_status=0
-          "$RUNNER_TEMP/vee" diff "$range" --mise-min-version --mise-lock --json > "$report" || diff_status=$?
-          echo "vee diff --mise-min-version --mise-lock --json exited with $diff_status"
-
-          # Incomplete comparisons still produce a report worth displaying.
-          if [[ ! -s "$report" ]]; then
-            echo "No JSON report to display." >&2
-            exit 1
-          fi
-          show_status=0
-          "$RUNNER_TEMP/vee" show "$report" || show_status=$?
-          echo "vee show exited with $show_status"
-          exit "$((diff_status || show_status))"
+        uses: ./.github/actions/vee-diff
+        with:
+          base-sha: ${{ github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          vee-path: ${{ runner.temp }}/vee
+          mise-min-version: 'true'
+          mise-lock: 'true'

@@ -1,0 +1,37 @@
+name: Compare and replay dependency changes
+description: Run a trusted vee binary against two local commits on Linux
+inputs:
+  vee-path:
+    description: Absolute path to the trusted vee binary
+    required: true
+  base-sha:
+    description: Base commit SHA
+    required: true
+  head-sha:
+    description: Head commit SHA
+    required: true
+  mise-min-version:
+    description: Compare the minimum required mise version
+    default: 'false'
+  mise-lock:
+    description: Compare the fixed mise lockfile pair
+    default: 'false'
+outputs:
+  diff-status:
+    description: Exit code from vee diff or skipped if Git fails first
+    value: ${{ steps.compare.outputs.diff-status }}
+  show-status:
+    description: Exit code from vee show or skipped when no report is available
+    value: ${{ steps.compare.outputs.show-status }}
+runs:
+  using: composite
+  steps:
+    - id: compare
+      shell: bash
+      env:
+        VEE_PATH: ${{ inputs.vee-path }}
+        BASE_SHA: ${{ inputs.base-sha }}
+        HEAD_SHA: ${{ inputs.head-sha }}
+        MISE_MIN_VERSION: ${{ inputs.mise-min-version }}
+        MISE_LOCK: ${{ inputs.mise-lock }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

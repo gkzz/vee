@@ -48,6 +48,16 @@ Bring the encoding and reader results back for specification review before imple
 
 The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It builds vee from the base commit, runs `vee diff "$range" --mise-min-version --mise-lock --json` and replays the saved report with `vee show`.
 
+The [local composite action](../.github/actions/vee-diff/action.yml) accepts a trusted binary path and the two commit IDs. The workflow enables both optional mise flags. The action exposes `diff-status` and `show-status` separately. If the Git summary fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
+
+Run the offline adapter tests from the repository root on Linux with Bash, Git and PyYAML for the system Python 3 interpreter. On Ubuntu, the package is `python3-yaml`.
+
+```sh
+/usr/bin/python3 .github/actions/vee-diff/test.py
+```
+
+The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
+
 Compare the displayed changes with the PR diff. Check both `changes` and `miseLock.updates` when reading JSON v2 directly. Record the diff and replay exit codes separately, including any confirmed updates in incomplete reports.
 
 ### Historical replay with format 4 support
