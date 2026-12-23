@@ -1,0 +1,29 @@
+name: Classify PR
+
+on:
+  workflow_run:
+    workflows: [PR label trigger]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    if: vars.PR_LABELER_ACTIVE_FROM != '' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # workflow_run uses the default branch revision, never the triggering PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          ACTIVE_FROM: ${{ vars.PR_LABELER_ACTIVE_FROM }}
+        with:
+          script: |
+            const label = require('./.github/scripts/label-pr.cjs')
+            await label({ github, context, core, activation: process.env.ACTIVE_FROM })

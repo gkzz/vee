@@ -130,3 +130,31 @@ Both reports with `--mise-lock` included the `miseLockIncomplete` diagnostic. Th
 These results provide a baseline for format 4 support and the Renovate trial described in [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
 PR #25 changed `min_version`, the CI pin and distribution checksums. It left tool requests and locked versions unchanged. This replay cannot verify request matching, lock-only detection, joint update counts, ambiguous matches or artifact option matching.
+
+## PR labeler
+
+[ADR 0018](adr/0018-release-labels.md) separates automatic classification from release inclusion. Before rollout, create the `release: exclude` label and check that the category labels exist. Record a UTC activation instant in [#115](https://github.com/gkzz/vee/issues/115) and set the repository variable `PR_LABELER_ACTIVE_FROM` to that value in `YYYY-MM-DDTHH:mm:ssZ` format. Leave it unset to disable writes. Keep the original instant when resuming.
+
+The trigger runs on PR creation, reopening and pushes. The writer checks the trigger and one current same-repository PR. A PR created at the activation instant qualifies. An older PR stays outside automation. The writer uses the branch name alone.
+
+| Branch prefix | Category |
+| --- | --- |
+| `renovate/`, `chore/deps/`, `build/deps/` | Dependencies |
+| `feat/`, `feature/` | Feature |
+| `fix/` | Bug |
+| `docs/` | Documentation |
+| `refactor/` | Refactoring |
+| `test/` | Testing |
+| `ci/` | CI |
+| Other `chore/` branches | Maintenance |
+
+Use manual review for unmatched branches. A prefix cannot identify a mixed or sensitive change by its contents. Maintainers can set a category or apply the exclusion before the next run. Check for conflicts after concurrent edits.
+
+Run the offline checks from the repository root with Node.js and Python with PyYAML.
+
+```sh
+node --test .github/scripts/label-pr.test.cjs
+/usr/bin/python3 .github/scripts/test_label_workflows.py
+```
+
+On GitHub, verify the trigger association, the trusted checkout and the resulting labels on a new same-repository PR. Repeat the run and confirm that existing labels remain intact. Check a legacy PR and a fork for skipped writes.
