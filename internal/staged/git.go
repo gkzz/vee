@@ -135,7 +135,33 @@ func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry)
 	})
 }
 
-func (g gitReader) capture() (gitSnapshot, error) {
+// Resolve scope before filtering lock paths or checking unmerged entries.
+// Revalidation uses the resolved options and checks the immutable HEAD ID.
+func (g *gitReader) loadSettings(before map[string]entry, apply ApplySettings) error {
+	const file = ".veerc.json"
+	e, ok := before[file]
+	if !ok {
+		for name := range before {
+			if strings.HasPrefix(name, file+"/") {
+				return fmt.Errorf("%s must be a regular file", file)
+			}
+		}
+		return nil
+	}
+	if !e.regular() {
+		return fmt.Errorf("%s must be a regular file", file)
+	}
+	raw, err := g.readBlob(e.oid)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", file, err)
+	}
+	if err := apply(&g.options, raw); err != nil {
+		return fmt.Errorf("invalid %s: %w", file, err)
+	}
+	return nil
+}
+
+func (g *gitReader) capture(apply ApplySettings) (gitSnapshot, error) {
 	var snapshot gitSnapshot
 	head, err := g.read("rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
@@ -161,6 +187,11 @@ func (g gitReader) capture() (gitSnapshot, error) {
 		snapshot.head = strings.TrimSpace(head)
 		snapshot.before, err = g.tree(snapshot.head)
 		if err != nil {
+			return snapshot, err
+		}
+	}
+	if apply != nil {
+		if err := g.loadSettings(snapshot.before, apply); err != nil {
 			return snapshot, err
 		}
 	}

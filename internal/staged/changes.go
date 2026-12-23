@@ -16,28 +16,31 @@ type Changes struct {
 	snapshot gitSnapshot
 }
 
-func ReadChanges(ctx context.Context, options diff.Options) (Changes, error) {
+// ApplySettings validates a baseline blob and fills in options omitted by the caller.
+type ApplySettings func(*diff.Options, string) error
+
+func ReadChanges(ctx context.Context, options diff.Options, apply ApplySettings) (Changes, error) {
 	reader, err := newGitReader(ctx, stagedBudget())
 	if err != nil {
 		return Changes{}, err
 	}
 	reader.options = options
 	reader.phase = "capture"
-	snapshot, err := reader.capture()
+	snapshot, err := reader.capture(apply)
 	if err != nil {
 		return Changes{}, err
 	}
 	reader.phase = "comparison"
-	return compareSnapshot(reader, snapshot, options)
+	return compareSnapshot(reader, snapshot)
 }
 
-func compareSnapshot(reader gitReader, snapshot gitSnapshot, options diff.Options) (Changes, error) {
+func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
 	changes := Changes{
 		reader:   reader,
 		snapshot: snapshot,
 	}
 	var err error
-	changes.Result, err = options.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
+	changes.Result, err = reader.options.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
 	return changes, err
 }
 
@@ -55,7 +58,7 @@ func (changes Changes) RevalidationIssue() string {
 		return ""
 	}
 	changes.reader.phase = "revalidation"
-	current, err := changes.reader.capture()
+	current, err := changes.reader.capture(nil)
 	switch {
 	case err != nil:
 		return "snapshot_revalidation_failed: " + err.Error()

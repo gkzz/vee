@@ -26,7 +26,7 @@ func fakeGit(t *testing.T, script string) {
 
 func TestDiscoveryStderrLimit(t *testing.T) {
 	fakeGit(t, "dd if=/dev/zero bs=65537 count=1 >&2 2>/dev/null; echo /")
-	_, err := ReadChanges(t.Context(), diff.Options{})
+	_, err := ReadChanges(t.Context(), diff.Options{}, nil)
 	if err == nil || !strings.Contains(err.Error(), "stderr") {
 		t.Fatalf("expected stderr overflow during discovery, got %v", err)
 	}
@@ -76,7 +76,7 @@ func TestRevalidationSharesBudget(t *testing.T) {
  esac`)
 	b := stagedBudget()
 	g := gitReader{ctx: t.Context(), budget: b, phase: "capture"}
-	snap, err := g.capture()
+	snap, err := g.capture(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestResourceFailureSkipsFallback(t *testing.T) {
 	b := stagedBudget()
 	b.stdout = 1
 	g := gitReader{ctx: t.Context(), budget: b, phase: "capture"}
-	_, err := g.capture()
+	_, err := g.capture(nil)
 	calls, _ := os.ReadFile("calls")
 	if err == nil || !strings.Contains(err.Error(), "stdout") || string(calls) != "rev-parse\n" {
 		t.Fatalf("%v calls %q", err, calls)
@@ -118,7 +118,7 @@ func TestStoppedGit(t *testing.T) {
  exit 0`)
 		g := gitReader{ctx: t.Context(), budget: stagedBudget(), phase: "capture"}
 		start := time.Now()
-		_, err := g.capture()
+		_, err := g.capture(nil)
 		calls, readErr := os.ReadFile("calls")
 		if readErr != nil || string(calls) != "rev-parse\n" || !errors.Is(err, exec.ErrWaitDelay) || time.Since(start) > 1500*time.Millisecond {
 			t.Fatalf("after %s: %v, calls %q (read error %v)", time.Since(start), err, calls, readErr)

@@ -69,14 +69,14 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var err error
 	source := "staged"
 	if target == "--staged" {
-		changes, err = staged.ReadChanges(ctx, options)
+		changes, err = staged.ReadChanges(ctx, options, applySettings)
 	} else {
 		a, b, ok := strings.Cut(target, "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
 			return invalid("invalid revision range, expected A...B")
 		}
 		source = "committed"
-		changes, err = staged.ReadRevisionChanges(ctx, a, b, options)
+		changes, err = staged.ReadRevisionChanges(ctx, a, b, options, applySettings)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, report.QuoteText(err.Error()))
