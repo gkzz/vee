@@ -101,3 +101,15 @@ done`)
 		})
 	}
 }
+
+func TestRepositoryIgnoresInheritedIndex(t *testing.T) {
+	index := filepath.Join(t.TempDir(), "external.index")
+	t.Setenv("GIT_INDEX_FILE", index)
+	repo := testAddedRepository(t)
+	if _, err := os.Stat(index); !os.IsNotExist(err) {
+		t.Fatalf("unexpected external index: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(repo, ".git", "index")); err != nil {
+		t.Fatal(err)
+	}
+}

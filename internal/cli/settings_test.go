@@ -82,6 +82,8 @@ func TestSettingsBaseline(t *testing.T) {
 			writeFile(t, ".veerc.json", []byte("invalid left"))
 			testGit(t, "add", ".veerc.json")
 			commit()
+			check("HEAD...target", 1)
+			check("HEAD...target", 2, "--config", "--mise-lock")
 			for _, work := range []string{"invalid work", "{}"} {
 				writeFile(t, ".veerc.json", []byte(work))
 				if got := check("HEAD...target", tc.version, "--config"); got != staged {

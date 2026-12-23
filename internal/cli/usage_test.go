@@ -27,6 +27,7 @@ func TestDispatchWithoutGit(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
+		{"diff", "--config", "HEAD...HEAD", "--config"},
 		{"diff", "--config", "--staged", "--config"}, {"diff", "--config=true", "--staged"},
 		{"diff", "--no-config", "--staged"}, {"diff", "--config", "--staged", "--mise-lock", "--mise-lock-expanded"},
 		{"diff", "--config", ".veerc.json", "--staged"},
