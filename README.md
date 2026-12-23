@@ -98,6 +98,18 @@ vee diff --staged --config --mise-lock --json
 
 A missing file or `{}` uses the defaults. With `--config`, an empty file, malformed JSON, unknown or duplicate keys, nulls, incorrect types or read failures stop comparison with exit 1 and no report. Explicit feature flags still require valid settings. Only regular Git blobs up to 1 MiB qualify. The staged 8 MiB combined limit includes the settings blob. Revision settings use a separate budget.
 
+### Check a proposed settings file
+
+A comparison uses the baseline settings, so it can succeed even if the target introduces an invalid file. To check a committed candidate before merging, check it out and run the following command.
+
+```sh
+vee diff HEAD...HEAD --config --json
+```
+
+The commit is its own merge base. This checks the committed settings and normally reports zero changes. It ignores staged and unstaged edits. A missing file also passes. Check the exit status and stderr for settings or Git errors. Run the usual PR comparison separately to review dependency changes.
+
+If invalid baseline settings block a repair, omit `--config` and select the intended scope explicitly. For example, use `vee diff --staged --mise-min-version --mise-lock-expanded` for both features. Check the repair commit as above. The original range still uses the old baseline until its merge base changes.
+
 ## Read a saved report
 
 Use [`vee show`](docs/specs/show.md) to read a saved JSON report offline from a file or standard input.
