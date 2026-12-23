@@ -23,7 +23,7 @@ Every key is optional. The example lists all allowed keys and nesting levels. Ea
 
 ## Precedence and examples
 
-Explicit CLI options override project settings per feature. Built-in defaults apply last. Accept `--config` once before or after the target. It takes no path or value. Other explicit flags still apply. Reject duplicates, assigned flag values and both lock flags with the existing usage error before Git access.
+Explicit CLI options override project settings per feature. Use the built-in default for a feature only when neither the CLI nor the project settings specify a value for it. Accept `--config` once before or after the target. It takes no path or value. Other explicit flags still apply. Reject duplicates, assigned flag values and both lock flags with the existing usage error before Git access.
 
 | Baseline | Command | Effective comparison | JSON |
 | --- | --- | --- | --- |
