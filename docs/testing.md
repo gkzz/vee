@@ -48,7 +48,11 @@ Bring the encoding and reader results back for specification review before imple
 
 The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It builds vee from the base commit, runs `vee diff "$range" --mise-min-version --mise-lock --json` and replays the saved report with `vee show`.
 
-The [local composite action](../.github/actions/vee-diff/action.yml) accepts a trusted binary path and the two commit IDs. The workflow enables both optional mise flags. The action exposes `diff-status` and `show-status` separately. If the Git summary fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
+The [local composite action](../.github/actions/vee-diff/action.yml) accepts a trusted binary path and the two commit IDs. The workflow enables both optional mise flags. The caller must supply a trusted binary. The action checks that the path is absolute and points to an executable file.
+
+The action exposes the raw exit codes as `diff-status` and `show-status`. [`vee show`](specs/show.md#output-and-acceptance-checks) exits 1 after displaying a valid incomplete report. It also exits 1 on invalid input or a write error. When both codes are 1, callers cannot tell whether replay succeeded. Do not infer report validity or completeness from exit codes alone.
+
+If the Git summary fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
 
 Run the offline adapter tests from the repository root on Linux with Bash, Git and PyYAML for the system Python 3 interpreter. On Ubuntu, the package is `python3-yaml`.
 

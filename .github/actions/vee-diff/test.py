@@ -12,6 +12,23 @@ WORKFLOW = ACTION.parents[1] / "workflows/test.yml"
 
 
 class Wiring(unittest.TestCase):
+    def test_trial_policy(self):
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        job = workflow["jobs"]["vee-diff"]
+        permissions = job.get("permissions", workflow.get("permissions"))
+        self.assertEqual(permissions, {"contents": "read"})
+        self.assertEqual(" ".join(job["if"].split()), (
+            "github.event_name == 'pull_request' && "
+            "github.event.pull_request.user.login == 'renovate[bot]' && "
+            "github.event.pull_request.head.repo.full_name == github.repository"
+        ))
+        checkout, = [step for step in job["steps"]
+                     if step.get("uses", "").startswith("actions/checkout@")]
+        options = checkout["with"]
+        self.assertEqual(options["ref"], "${{ github.event.pull_request.base.sha }}")
+        self.assertEqual(options["fetch-depth"], 0)
+        self.assertIs(options["persist-credentials"], False)
+
     def test_caller_and_action(self):
         workflow = yaml.safe_load(WORKFLOW.read_text())
         job = workflow["jobs"]["vee-diff"]
@@ -79,7 +96,8 @@ printf '%s\\n' "$@" >> calls
 case "$1" in
   diff) printf '%s' "$REPORT"; exit "$DIFF" ;;
   show) [[ $# == 2 && $(cat "$2") == "$REPORT" ]] || exit 99
-        printf '%s' '::notice::confirmed'; exit "$SHOW" ;;
+        if [[ $REPORT != invalid ]]; then printf '%s' '::notice::confirmed'; fi
+        exit "$SHOW" ;;
   *) exit 98 ;;
 esac
 """)
@@ -100,7 +118,7 @@ esac
         expected = ["diff", self.env["BASE_SHA"] + "..." + self.env["HEAD_SHA"], *flags, "--json"]
         if report:
             expected += ["show", args[-1]]
-            self.assertIn("::notice::confirmed", log)
+            self.assertEqual("::notice::confirmed" in log, report != "invalid")
         self.assertEqual(args, expected)
         self.assertEqual(set((self.repo / "outputs").read_text().splitlines()),
                          {f"diff-status={diff}", f"show-status={show if report else 'skipped'}"})
@@ -118,8 +136,12 @@ esac
             ('{"complete":true,"changes":[1]}', 0, 0),
             ('{"complete":true,"changes":[]}', 0, 0),
             ('{"complete":false,"changes":[1]}', 1, 0),
+            # Raw statuses cannot distinguish these two replay outcomes.
             ('{"complete":false,"changes":[1]}', 1, 1),
-            ('invalid', 0, 2), ('', 0, 0), ('', 2, 0),
+            ('invalid', 1, 1),
+            ('invalid', 0, 1),
+            ('invalid', 0, 2),  # Synthetic argument error.
+            ('', 0, 0), ('', 2, 0),
         ]:
             with self.subTest(report=report, diff=diff, show=show):
                 self.check_case(report, diff, show, ["--mise-min-version", "--mise-lock"])
@@ -139,6 +161,14 @@ esac
                          ["diff-status=skipped", "show-status=skipped"])
         lines = result.stdout.splitlines()
         self.assertEqual(lines[-1], "::" + lines[0].split("::")[-1] + "::")
+
+    def test_reject_directory_before_comparison(self):
+        self.env["VEE_PATH"] = str(self.repo)
+        result = self.invoke("{}", 0, 0)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("executable file", result.stdout)
+        self.assertNotIn("Git changes", result.stdout)
+        self.assertFalse((self.repo / "outputs").exists())
 
     def test_reject_unknown_option(self):
         self.env.update(MISE_LOCK="--other-option")

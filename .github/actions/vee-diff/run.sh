@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ $VEE_PATH == /* && -x $VEE_PATH ]] || { echo "Expected an absolute path to vee." >&2; exit 1; }
+if [[ $VEE_PATH != /* || ! -f $VEE_PATH || ! -x $VEE_PATH ]]; then
+  echo "Expected an absolute path to a vee executable file." >&2
+  exit 1
+fi
 for sha in "$BASE_SHA" "$HEAD_SHA"; do
   [[ $sha =~ ^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$ ]] || { echo "Invalid commit SHA." >&2; exit 1; }
 done

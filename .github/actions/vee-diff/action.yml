@@ -21,7 +21,7 @@ outputs:
     description: Exit code from vee diff or skipped if Git fails first
     value: ${{ steps.compare.outputs.diff-status }}
   show-status:
-    description: Exit code from vee show or skipped when no report is available
+    description: Raw vee show exit code (1 for incomplete reports or errors), or skipped without a report
     value: ${{ steps.compare.outputs.show-status }}
 runs:
   using: composite
