@@ -31,6 +31,10 @@ Track two questions separately in each review.
 
 Project settings are specified in [Discussion #185](https://github.com/gkzz/vee/discussions/185). The [contract](specs/project-settings.md) requires `--config`. It selects HEAD for staged comparisons and the merge base for revision comparisons. Revisit automatic selection only after dogfooding shows recurring local and CI differences, missed opt-in flags or cases where shared scripts fall short. Measure consumer migration costs first.
 
+[The implementation](https://github.com/gkzz/vee/pull/188) merged into the main branch after [specification approval](https://github.com/gkzz/vee/pull/187). [Candidate checks](../README.md#check-a-proposed-settings-file) use the existing CLI. Track real validation failures in [#186](https://github.com/gkzz/vee/issues/186).
+
+The [discovery experiment](https://github.com/gkzz/vee/pull/189) found no evidence of a recurring missed update. Keep the current pairs. Revisit [discovery](https://github.com/gkzz/vee/issues/182) after a missed review and [workspace association](https://github.com/gkzz/vee/issues/183) when known pairs cannot explain a shared lock.
+
 ### Comparison and report compatibility
 
 Verify [root-level mise grouping](https://github.com/gkzz/vee/discussions/168) under the scope rules in [#170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901), JSON v3 in [#176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) and the `--mise-lock-expanded` option in [#178](https://github.com/gkzz/vee/discussions/178). Check two configurations updating the same tool, partial failures and archived v1/v2 replay.
