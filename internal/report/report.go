@@ -118,6 +118,9 @@ func (report Report) ValidateEncoding() error {
 // JSON encodes the report with a trailing newline. Call [Report.ValidateEncoding]
 // first because encoding/json silently replaces invalid UTF-8 with U+FFFD.
 func (report Report) JSON() (string, error) {
+	if report.SchemaVersion == 3 && report.MisePairs == nil {
+		report.MisePairs = []MisePair{}
+	}
 	data, err := json.Marshal(report)
 	return string(data) + "\n", err
 }

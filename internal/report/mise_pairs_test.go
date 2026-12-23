@@ -151,3 +151,22 @@ func TestMinimumBeforeGroupedMiseTool(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyReportMisePairsByVersion(t *testing.T) {
+	for _, version := range []int{1, 2, 3} {
+		r := Report{SchemaVersion: version, Complete: true, Changes: []Change{}, Diagnostics: []Diagnostic{}}
+		if version == 2 {
+			r.MiseLock = &MiseLock{Path: ".config/mise/mise.lock", Status: "unavailable", Updates: []ToolUpdate{}}
+		}
+		data, err := r.JSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if version < 3 && strings.Contains(data, `"misePairs"`) {
+			t.Errorf("unexpected misePairs in v%d: %s", version, data)
+		}
+		if _, err := ReadJSON([]byte(data)); err != nil {
+			t.Errorf("v%d: %v: %s", version, err, data)
+		}
+	}
+}
