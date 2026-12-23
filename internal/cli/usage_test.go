@@ -10,7 +10,7 @@ import (
 func TestDispatchWithoutGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	installGitWrapper(t, "touch called; exit 99")
-	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n  show  Display a saved JSON v1 or v2 report\n"
+	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n  show  Display a saved JSON v1, v2 or v3 report\n"
 	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Add --mise-lock to group requested and locked mise versions (JSON v2 with --json).\n"
 	for _, tc := range []struct {
 		args []string

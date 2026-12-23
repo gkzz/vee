@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"iter"
 	"maps"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 )
@@ -34,19 +35,14 @@ func ReadJSON(data []byte) (Report, error) {
 				r.SchemaVersion = 1
 			case json.Number("2"):
 				r.SchemaVersion = 2
+			case json.Number("3"):
+				r.SchemaVersion = 3
 			default:
-				return errors.New("expected schema version 1 or 2")
+				return errors.New("expected schema version 1, 2 or 3")
 			}
 			return nil
 		},
-		"complete": func(v json.Token) error {
-			var ok bool
-			r.Complete, ok = v.(bool)
-			if !ok {
-				return errors.New("expected boolean")
-			}
-			return nil
-		},
+		"complete":    boolField(&r.Complete),
 		"changes":     array(d, &r.Changes, readChange),
 		"diagnostics": array(d, &r.Diagnostics, readDiagnostic),
 	})
@@ -56,10 +52,14 @@ func ReadJSON(data []byte) (Report, error) {
 	if r.Complete != (len(r.Diagnostics) == 0) {
 		return Report{}, errors.New("complete conflicts with diagnostics")
 	}
-	if r.SchemaVersion == 2 {
-		if err := r.readMiseLock(data); err != nil {
-			return Report{}, err
-		}
+	switch r.SchemaVersion {
+	case 2:
+		err = r.readMiseLock(data)
+	case 3:
+		err = r.readMisePairs(data)
+	}
+	if err != nil {
+		return Report{}, err
 	}
 	return r, nil
 }
@@ -193,6 +193,17 @@ func declaration(d *json.Decoder, side **Declaration) field {
 type field func(json.Token) error
 type fields map[string]field
 
+func boolField(dest *bool) field {
+	return func(v json.Token) error {
+		b, ok := v.(bool)
+		if !ok {
+			return errors.New("expected boolean")
+		}
+		*dest = b
+		return nil
+	}
+}
+
 func textField[T ~string](dest *T) field {
 	return func(v json.Token) error {
 		s, ok := v.(string)
@@ -228,7 +239,7 @@ func array[T any](d *json.Decoder, dest *[]T, read func(*json.Decoder, json.Toke
 
 // Each field is required. Also visit unknown values so duplicate keys
 // cannot pass unnoticed inside an extension object or array.
-func object(d *json.Decoder, first json.Token, required fields) error {
+func object(d *json.Decoder, first json.Token, required fields, forbidden ...string) error {
 	if first != json.Delim('{') {
 		return errors.New("expected object")
 	}
@@ -239,6 +250,9 @@ func object(d *json.Decoder, first json.Token, required fields) error {
 			return err
 		}
 		name := key.(string) // json.Valid guarantees an object key here.
+		if slices.Contains(forbidden, name) {
+			return fmt.Errorf("unexpected %s", name)
+		}
 		if seen[name] {
 			return errors.New("duplicate JSON key")
 		}

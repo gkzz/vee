@@ -12,12 +12,12 @@ Run `vee show report.json` or `vee show - < report.json` to display plain text w
 
 ## Validation
 
-Check the entire [JSON v1 report](staged-diff.md#json-v1) or [grouped JSON v2 report](mise-lock.md#saved-reports-and-acceptance-checks) before writing to stdout.
+Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 report](mise-lock.md#saved-reports-and-acceptance-checks) or [JSON v3 report](mise-lock.md#json-v3) before writing to stdout.
 
-- Require one UTF-8 JSON object with `schemaVersion` 1 or 2. Allow trailing whitespace. Reject duplicate keys at any depth, missing required fields, wrong types and extra data.
+- Require one UTF-8 JSON object with `schemaVersion` 1, 2 or 3. Allow trailing whitespace. Reject duplicate keys at any depth, missing required fields, wrong types and extra data.
 - Reject unpaired UTF-16 surrogate escapes before decoding. Preserve valid pairs and literal backslashes.
 - Check managers, declaration types, change labels and required nulls. Accept [mise minimum requirements](mise.md#minimum-required-mise-version) alongside existing v1 reports. Keep empty version strings. Require `complete` to be true exactly when the diagnostics array is empty.
-- Ignore extra fields and accept new diagnostic codes. Preserve order and recorded classifications. Never interpret diagnostic messages or repeat the comparison.
+- Ignore unknown fields and accept new diagnostic codes. In v3, reject the legacy `miseLock` field alongside `misePairs`. Preserve order and recorded classifications. Never interpret diagnostic messages or repeat the comparison.
 - Escape control characters in displayed data. Never open paths inside the report, access Git or the network, or write to `GITHUB_STEP_SUMMARY`.
 
 ## Output and acceptance checks

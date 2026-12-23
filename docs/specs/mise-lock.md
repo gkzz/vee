@@ -30,7 +30,7 @@ Test the Maestro joint update, Node lock-only update, ambiguous match and unrela
 
 ## Root-level grouping
 
-**Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. Implementation and verification remain open. The exact flag and report encoding still need agreement.
+**Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. The expanded writer and exact flag remain open. See the [JSON v3 contract](#json-v3).
 
 Keep existing invocations unchanged. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
 
@@ -50,8 +50,20 @@ Identify updates by configuration path and tool key. Count a joint request and l
 - If only one snapshot has a lockfile or a changed lockfile has no corresponding configuration, mark the comparison incomplete.
 - For any incomplete comparison, identify the affected paths, preserve confirmed changes and groups across all pairs, omit the report total and exit 1.
 
-Keep JSON v1 and v2 behavior unchanged. Any new representation must preserve both paths, distinguish updates across pairs, preserve partial results and diagnostics, support offline replay with `vee show` and let older readers explicitly reject unsupported reports. This decision does not select a new schema version.
+### JSON v3
 
-Test both diff modes in both directions. Cover empty results, lock-only changes, moves, ambiguity, missing locks and partial failures. Check paths, counts, diagnostics and exit codes against offline replay without a checkout or project settings. Check archived reports and direct JSON consumers for silent omissions. Apply the [compatibility criteria](../testing.md#multi-pair-report-compatibility) before choosing an encoding. Use formats 1 and 4 for successful grouping. Expect incomplete comparisons for [dotfiles #118 and #121](../testing.md#historical-replay-with-format-4-support) because their lockfiles lack version metadata.
+**Approved** in [Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767). Ship [offline replay](show.md) before enabling expanded output. Existing commands keep JSON v1 and v2 behavior. Direct consumers must check the version before counting.
+
+Use `schemaVersion: 3` for expanded JSON, independent of the lockfile format. Keep `complete`, `changes` and `diagnostics`. Replace `miseLock` with a required `misePairs` array. Use an empty array when no pair is affected. Sort entries by `lockPath`, each entry's `configPaths` lexically and its `updates` by tool name.
+
+- Each affected lock path has one entry. Use the path combinations above. With one configuration, set `status` to `available` for a confirmed pair or `unavailable` if both snapshots lack the lock. Unavailable pairs have no groups.
+- Use `incomplete` for a missing lock on one side or a failed match. Keep confirmed updates. Every incomplete pair needs a diagnostic identifying an affected path. A diagnostic about `min_version` alone cannot explain a failed tool comparison. When replaying an incomplete pair with no updates, show the lock path and all recorded configuration paths.
+- For an orphan lock use no configuration paths. For ambiguous root configurations list both paths. Both cases require incomplete status and no updates. For moves keep confirmed declarations and identify the old and new paths separately in diagnostics.
+
+Each update has a tool `name` and two objects, `requested` and `locked`. Each object has string fields `before` and `after` and a boolean `changed`. Set it to true exactly when the strings differ. Omit unchanged tools. Count a request-only, lock-only or joint update once per configuration and tool. Keep grouped tools out of ordinary changes. Do not infer version ordering.
+
+Reject duplicate paths or groups, invalid path combinations, double counting and inconsistent flags, statuses, diagnostics or completeness. Keep diagnostics from unrelated managers. Verify replay of two independent Node updates and a partial failure that preserves one update and omits the total.
+
+Test both diff modes in both directions. Cover empty results, lock-only changes, moves, ambiguity, missing locks and partial failures. Check paths, counts, diagnostics and exit codes against offline replay without a checkout or project settings. Check archived reports and direct JSON consumers for silent omissions. Check the [compatibility criteria](../testing.md#multi-pair-report-compatibility) with old and new readers. Use formats 1 and 4 for successful grouping. Expect incomplete comparisons for [dotfiles #118 and #121](../testing.md#historical-replay-with-format-4-support) because their lockfiles lack version metadata.
 
 Keep external validation read-only and leave Renovate policies unchanged. The trial in #163 remains independent. This extension excludes support for unversioned lockfiles, nested pair discovery, local overrides and distribution checksums.

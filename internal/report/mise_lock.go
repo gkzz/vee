@@ -111,13 +111,6 @@ func lockPair(before, after string) string {
 	return versionText(before) + " → " + versionText(after)
 }
 
-func (u ToolUpdate) precedes(row Change) bool {
-	if row.PackageFile != groupedConfig {
-		return groupedConfig < row.PackageFile
-	}
-	return u.Name < row.DepName
-}
-
 func (u ToolUpdate) writeText(out *strings.Builder) {
 	var request string
 	if u.VersionChange == VersionUnchanged {

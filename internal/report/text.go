@@ -25,11 +25,7 @@ func (report Report) Text() string {
 	if incomplete {
 		out.WriteString("Comparison incomplete\n")
 	}
-	var updates []ToolUpdate
-	if report.MiseLock != nil {
-		updates = report.MiseLock.Updates
-	}
-	toolCount := len(updates)
+	toolCount := 0
 	path := ""
 	heading := func(file string) {
 		if path != file {
@@ -38,15 +34,16 @@ func (report Report) Text() string {
 			}
 			path = file
 			fmt.Fprintln(&out, QuoteText(path))
+			for _, pair := range report.MisePairs {
+				if len(pair.ConfigPaths) == 1 && pair.ConfigPaths[0] == file && len(pair.Updates) > 0 {
+					fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(pair.LockPath))
+				}
+			}
 		}
 	}
-	// Merge the two ordered lists for display without changing the JSON rows.
-	for _, row := range report.Changes {
-		for len(updates) > 0 && updates[0].precedes(row) {
-			heading(groupedConfig)
-			updates[0].writeText(&out)
-			updates = updates[1:]
-		}
+	// Merge each ordered group with ordinary changes without copying rows.
+	rows := report.Changes
+	writeRow := func(row Change) {
 		heading(row.PackageFile)
 		marker, versions := diffVersions(row)
 		name := QuoteText(row.DepName)
@@ -58,9 +55,45 @@ func (report Report) Text() string {
 		}
 		fmt.Fprintf(&out, "  %s %s  %s\n", marker, name, versions)
 	}
-	for _, update := range updates {
-		heading(groupedConfig)
-		update.writeText(&out)
+	beforeTool := func(file, name string) {
+		for len(rows) > 0 {
+			row := rows[0]
+			if row.PackageFile > file || row.PackageFile == file && row.DepName > name {
+				break
+			}
+			writeRow(row)
+			rows = rows[1:]
+		}
+		heading(file)
+		toolCount++
+	}
+	if report.MiseLock != nil {
+		for _, update := range report.MiseLock.Updates {
+			beforeTool(groupedConfig, update.Name)
+			update.writeText(&out)
+		}
+	}
+	for _, pair := range report.MisePairs {
+		for _, update := range pair.Updates {
+			beforeTool(pair.ConfigPaths[0], update.Name)
+			fmt.Fprintf(&out, "  tools:%s\n    requested  %s\n    locked     %s\n",
+				QuoteText(update.Name), lockPair(update.Requested.Before, update.Requested.After), lockPair(update.Locked.Before, update.Locked.After))
+		}
+	}
+	for _, row := range rows {
+		writeRow(row)
+	}
+	for _, pair := range report.MisePairs {
+		if pair.Status == "incomplete" && len(pair.Updates) == 0 {
+			fmt.Fprintf(&out, "Incomplete mise comparison for %s", QuoteText(pair.LockPath))
+			if len(pair.ConfigPaths) > 0 {
+				fmt.Fprintf(&out, " (%s)", QuoteText(strings.Join(pair.ConfigPaths, ", ")))
+			}
+			out.WriteString(".\n")
+		}
+		if pair.Status == "unavailable" {
+			fmt.Fprintf(&out, "Mise lock data unavailable for %s.\n", QuoteText(pair.LockPath))
+		}
 	}
 	if report.MiseLock != nil && report.MiseLock.Status == "unavailable" {
 		if out.Len() > 0 {

@@ -16,6 +16,7 @@ type Report struct {
 	Changes       []Change     `json:"changes"`
 	Diagnostics   []Diagnostic `json:"diagnostics"`
 	MiseLock      *MiseLock    `json:"miseLock,omitempty"`
+	MisePairs     []MisePair   `json:"misePairs,omitzero"`
 }
 
 type Declaration struct {
@@ -89,6 +90,23 @@ func (report Report) ValidateEncoding() error {
 			}
 		}
 	}
+	for _, pair := range report.MisePairs {
+		if !utf8.ValidString(pair.LockPath) {
+			return fmt.Errorf("invalid UTF-8 in mise lock path")
+		}
+		for _, path := range pair.ConfigPaths {
+			if !utf8.ValidString(path) {
+				return fmt.Errorf("invalid UTF-8 in mise configuration path")
+			}
+		}
+		for _, u := range pair.Updates {
+			for _, value := range []string{u.Name, u.Requested.Before, u.Requested.After, u.Locked.Before, u.Locked.After} {
+				if !utf8.ValidString(value) {
+					return fmt.Errorf("invalid UTF-8 in mise tool update")
+				}
+			}
+		}
+	}
 	for _, issue := range report.Diagnostics {
 		if !utf8.ValidString(issue.PackageFile) {
 			return fmt.Errorf("invalid UTF-8 in manifest path %q", issue.PackageFile)
@@ -100,6 +118,9 @@ func (report Report) ValidateEncoding() error {
 // JSON encodes the report with a trailing newline. Call [Report.ValidateEncoding]
 // first because encoding/json silently replaces invalid UTF-8 with U+FFFD.
 func (report Report) JSON() (string, error) {
+	if report.SchemaVersion == 3 && report.MisePairs == nil {
+		report.MisePairs = []MisePair{}
+	}
 	data, err := json.Marshal(report)
 	return string(data) + "\n", err
 }
