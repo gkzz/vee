@@ -17,6 +17,7 @@ import (
 
 type gitReader struct {
 	options diff.Options
+	resolve ResolveOptions
 	ctx     context.Context
 	dir     string
 	index   string
@@ -135,7 +136,7 @@ func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry)
 	})
 }
 
-func (g gitReader) capture() (gitSnapshot, error) {
+func (g *gitReader) capture() (gitSnapshot, error) {
 	var snapshot gitSnapshot
 	head, err := g.read("rev-parse", "--verify", "HEAD^{commit}")
 	if err != nil {
@@ -159,7 +160,7 @@ func (g gitReader) capture() (gitSnapshot, error) {
 		}
 	} else {
 		snapshot.head = strings.TrimSpace(head)
-		snapshot.before, err = g.tree(snapshot.head)
+		snapshot.before, err = g.baseline(snapshot.head)
 		if err != nil {
 			return snapshot, err
 		}

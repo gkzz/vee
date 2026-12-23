@@ -26,7 +26,7 @@ func fakeGit(t *testing.T, script string) {
 
 func TestDiscoveryStderrLimit(t *testing.T) {
 	fakeGit(t, "dd if=/dev/zero bs=65537 count=1 >&2 2>/dev/null; echo /")
-	_, err := ReadChanges(t.Context(), diff.Options{})
+	_, err := ReadChanges(t.Context(), diff.Options{}, nil)
 	if err == nil || !strings.Contains(err.Error(), "stderr") {
 		t.Fatalf("expected stderr overflow during discovery, got %v", err)
 	}

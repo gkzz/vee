@@ -4,18 +4,39 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func initTestRepository(t *testing.T) string {
+// Git hooks can export paths to the caller's repository and index.
+// Clear them before setup, including for commands invoked through Run.
+func isolateTestGit(t *testing.T) {
 	t.Helper()
-	repo := t.TempDir()
-	t.Chdir(repo)
-	// An inherited GIT_CONFIG can redirect git config writes outside the repository.
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if !strings.HasPrefix(key, "GIT_") {
+			continue
+		}
+		t.Setenv(key, "") // Restore the inherited value at cleanup.
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_NO_LAZY_FETCH", "1")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "file") // History fixtures clone local repositories.
 	t.Setenv("GIT_AUTHOR_NAME", "vee")
 	t.Setenv("GIT_AUTHOR_EMAIL", "vee@example.invalid")
 	t.Setenv("GIT_COMMITTER_NAME", "vee")
 	t.Setenv("GIT_COMMITTER_EMAIL", "vee@example.invalid")
+}
+
+func initTestRepository(t *testing.T) string {
+	t.Helper()
+	isolateTestGit(t)
+	repo := t.TempDir()
+	t.Chdir(repo)
 	testGit(t, "init", "-q")
 	return repo
 }

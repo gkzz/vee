@@ -16,28 +16,33 @@ type Changes struct {
 	snapshot gitSnapshot
 }
 
-func ReadChanges(ctx context.Context, options diff.Options) (Changes, error) {
+// ResolveOptions returns the effective scope for both snapshots from CLI
+// options and the baseline blob. A nil resolver skips project settings.
+type ResolveOptions func(diff.Options, string) (diff.Options, error)
+
+func ReadChanges(ctx context.Context, options diff.Options, resolve ResolveOptions) (Changes, error) {
 	reader, err := newGitReader(ctx, stagedBudget())
 	if err != nil {
 		return Changes{}, err
 	}
 	reader.options = options
+	reader.resolve = resolve
 	reader.phase = "capture"
 	snapshot, err := reader.capture()
 	if err != nil {
 		return Changes{}, err
 	}
 	reader.phase = "comparison"
-	return compareSnapshot(reader, snapshot, options)
+	return compareSnapshot(reader, snapshot)
 }
 
-func compareSnapshot(reader gitReader, snapshot gitSnapshot, options diff.Options) (Changes, error) {
+func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
 	changes := Changes{
 		reader:   reader,
 		snapshot: snapshot,
 	}
 	var err error
-	changes.Result, err = options.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
+	changes.Result, err = reader.options.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
 	return changes, err
 }
 
@@ -54,6 +59,8 @@ func (changes Changes) RevalidationIssue() string {
 	if changes.snapshot.committed {
 		return ""
 	}
+	// The HEAD identity covers the immutable settings blob.
+	changes.reader.resolve = nil
 	changes.reader.phase = "revalidation"
 	current, err := changes.reader.capture()
 	switch {
