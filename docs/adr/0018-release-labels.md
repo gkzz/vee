@@ -18,7 +18,7 @@ Removing a category alone allows the next eligible run to restore it. Defer titl
 
 ## First release boundary
 
-Use [`archive/review-engine-v1`](https://github.com/gkzz/vee/releases/tag/archive%2Freview-engine-v1) as the exclusive lower bound for the [manual review in #115](https://github.com/gkzz/vee/issues/115). The tag marks the final snapshot of the old review engine at `05e33daf21ec39822a5c29083a8fb98aac8a483b`. Skip that commit and its ancestors when assigning historical release labels and generating the changelog.
+Use [`archive/review-engine-v1`](https://github.com/gkzz/vee/tree/05e33daf21ec39822a5c29083a8fb98aac8a483b) as the exclusive lower bound for the [manual review in #115](https://github.com/gkzz/vee/issues/115). The tag marks the final snapshot of the old review engine at `05e33daf21ec39822a5c29083a8fb98aac8a483b`. Skip that commit and its ancestors when assigning historical release labels and generating the changelog.
 
 Start with [#108](https://github.com/gkzz/vee/pull/108), the next commit. Include the removal as a breaking change to explain the migration to deterministic diffs. This Git boundary does not set the activation time for automatic labeling.
 
