@@ -45,11 +45,7 @@ A change to `min_version` appears as `minimum:mise`. JSON stays at v1. Update ol
 
 For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. By default, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
-Use [`--mise-lock`](docs/specs/mise-lock.md) to compare `.config/mise/config.toml` with its sibling `mise.lock`. When either file changes, vee checks each snapshot for lockfile format 1 or 4. Other formats make the comparison incomplete. In both formats, matching entries must omit `options` or use an empty table. Earlier builds ignored options in format 1.
-
-This mode counts a tool once when its request, locked version or both change. It uses JSON v2 with `--json`. Read grouped updates from `miseLock.updates` and other changes from `changes`.
-
-The expanded mise scope in [Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) will use JSON v3 when explicitly selected with `--json`, including empty results. `vee diff` still writes JSON v1 or v2. The expanded-scope CLI option is not yet available.
+Use [`--mise-lock`](docs/specs/mise-lock.md) to compare requested and locked versions in `.config/mise/`. Add `--json` to change only the output format.
 
 ```sh
 vee diff --staged --mise-lock
@@ -69,14 +65,12 @@ With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` a
 
 ## Read a saved report
 
-[`vee show`](docs/specs/show.md) displays a saved JSON v1, v2 or v3 report as text. You can read a CI artifact outside the repository without Git or network access.
+Use [`vee show`](docs/specs/show.md) to read a saved JSON report offline from a file or standard input.
 
 ```sh
 vee show report.json
 vee show - < report.json
 ```
-
-Both inputs have a 32 MiB limit. Use `-` to read standard input. An incomplete report prints confirmed changes on stdout and diagnostics on stderr, then exits with 1. An invalid report exits with 1 and leaves stdout empty.
 
 In CI, save the original exit status from `vee diff`. Displaying a report cannot recover that status.
 
