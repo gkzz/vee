@@ -21,6 +21,18 @@ Keep tests independent of network services. Use temporary Git repositories and l
 
 Run the full suite and static checks using the [development workflow](development.md). Use `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to verify offline operation when dependencies are cached.
 
+## Multi-pair report compatibility
+
+[Discussion #172](https://github.com/gkzz/vee/discussions/172#discussioncomment-20646142) sets the evidence needed before choosing an encoding for [root-level grouping](specs/mise-lock.md#root-level-grouping). Prefer an additive v2 design only if existing readers identify and count every confirmed update and distinguish incomplete pairs from unchanged ones. Otherwise use a distinct version that older readers explicitly reject.
+
+The [reader experiment](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645853) moved the only update into an unknown optional field. The v2 reader reported no changes. This rules out storing required updates solely in that field. Other additive designs still need testing.
+
+1. Update Node in two independent mise pairs. Expect both configuration and lockfile paths and two updates. Then fail one pair. Expect the other update, a diagnostic identifying the affected paths, incomplete status, no total and exit 1.
+2. Compare both encodings with direct JSON consumers, CI scripts and offline `vee show`. Replay archived v1 and v2 reports unchanged. Check that a future job summary could display the same confirmed changes and gaps.
+3. Test identity and counting assumptions against pnpm workspaces, catalogs and shared resolutions, plus direct and indirect Go requirements and Go workspaces. Separate extraction and matching gaps from representation limits. These examples leave product scope unchanged.
+
+Bring the encoding and reader results back for specification review before implementation. No schema number follows from the lockfile format. The Renovate trial continues independently.
+
 ## Mise validation
 
 | Question | Evidence | Status |
