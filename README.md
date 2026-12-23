@@ -65,7 +65,7 @@ With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` a
 
 ## Use project settings
 
-Only `vee diff --config` reads [project settings](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034). Without the flag, vee skips lookup and validation. With it, this root `.veerc.json` selects the same scope as `--mise-min-version --mise-lock-expanded`.
+Only `vee diff --config` reads [project settings](docs/specs/project-settings.md). Without the flag, vee skips lookup and validation. With it, this root `.veerc.json` selects the same scope as `--mise-min-version --mise-lock-expanded`.
 
 ```json
 {

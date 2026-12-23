@@ -16,9 +16,13 @@ func TestRepositoryPreservesExternalGitConfig(t *testing.T) {
 			config := filepath.Join(t.TempDir(), "external.gitconfig")
 			const original = "[user]\n\tname = Original\n\temail = original@example.invalid\n"
 			writeFile(t, config, []byte(original))
-			t.Setenv("GIT_CONFIG_GLOBAL", config)
-			t.Setenv("GIT_CONFIG", config)
+			// Inject only the fixture config after isolateTestGit clears inherited Git variables.
+			t.Setenv("EXTERNAL_CONFIG", config)
+			installGitWrapper(t, `export GIT_CONFIG_GLOBAL="$EXTERNAL_CONFIG" GIT_CONFIG="$EXTERNAL_CONFIG"`)
 			tc.setup(t)
+			if got := strings.TrimSpace(string(revisionGitOutput(t, "config", "--get", "user.name"))); got != "Original" {
+				t.Fatalf("external Git config not active: user.name = %q", got)
+			}
 			got, err := os.ReadFile(config)
 			if err != nil {
 				t.Fatal(err)
