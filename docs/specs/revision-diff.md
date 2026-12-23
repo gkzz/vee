@@ -2,7 +2,7 @@
 
 **Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
 
-Run `vee diff A...B [--json] [--mise-min-version] [--mise-lock|--mise-lock-expanded]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Text is the default. The [CLI conventions](cli.md) also allow `--json` before the range. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status. [Mise lock grouping](mise-lock.md) opts into JSON v2 or v3 according to the selected scope.
+Run `vee diff A...B [--json] [--mise-min-version] [--mise-lock|--mise-lock-expanded]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Add `--config` to apply settings from that merge base to both snapshots. Without it, comparison behavior stays unchanged. Text is the default. The [CLI conventions](cli.md) also allow `--json` before the range. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status, and the [project settings contract](project-settings.md). [Mise lock grouping](mise-lock.md) opts into JSON v2 or v3 according to the selected scope.
 
 The report covers Go `require` entries in `go.mod`, [npm declarations in package.json](package-json.md), and the approved [mise declarations](mise.md).
 
