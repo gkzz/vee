@@ -13,7 +13,7 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | [0013](0013-mise.md) | Compare supported mise tool declarations from local Git snapshots. | [mise contract](../specs/mise.md) and [lock comparison](../specs/mise-lock.md) | [#119](https://github.com/gkzz/vee/discussions/119) |
 | [0014](0014-report-consumers.md) | Separate dependency comparison from report consumers. | [Report contract](../specs/staged-diff.md#json-output) and [saved report replay](../specs/show.md). The job summary contract remains open. | [#123](https://github.com/gkzz/vee/discussions/123) |
 | [0015](0015-go-package-layout.md) | Keep a flat Go package layout for comparison and reporting. | [Current package contracts](../specs/internal/README.md) | [#126](https://github.com/gkzz/vee/discussions/126) |
-| [0016](0016-vee-diff-action.md) | Keep workflow policy with callers of the vee-diff composite action. | [Local action and checks](../testing.md#renovate-trial-in-vee). Distribution remains open. | [#173](https://github.com/gkzz/vee/discussions/173) |
+| [0016](0016-vee-diff-action.md) | Keep workflow policy with callers of the vee-diff composite action. | [Action inputs and checks](../testing.md#renovate-trial-in-vee). Release distribution remains open. | [#173](https://github.com/gkzz/vee/discussions/173), [#194](https://github.com/gkzz/vee/discussions/194) |
 | [0017](0017-project-settings.md) | Require explicit opt-in for project settings. | [Project settings](../specs/project-settings.md) | [Discussion #185](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034) |
 
 ## Superseded decisions
