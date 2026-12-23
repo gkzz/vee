@@ -12,12 +12,13 @@ import (
 )
 
 // ReadRevisionChanges compares the unique merge base with the right commit.
-func ReadRevisionChanges(ctx context.Context, left, right string, options diff.Options) (Changes, error) {
+func ReadRevisionChanges(ctx context.Context, left, right string, options diff.Options, resolve ResolveOptions) (Changes, error) {
 	g, err := newGitReader(ctx, nil)
 	if err != nil {
 		return Changes{}, err
 	}
 	g.options = options
+	g.resolve = resolve
 	a, err := g.commitID(left)
 	if err != nil {
 		return Changes{}, err
@@ -33,7 +34,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 	if err != nil {
 		return Changes{}, err
 	}
-	before, err := g.tree(base)
+	before, err := g.baseline(base)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -51,7 +52,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 			changed = append(changed, name)
 		}
 	}
-	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed}, options)
+	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed})
 }
 
 func (g gitReader) tree(id string) (map[string]entry, error) {

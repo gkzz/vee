@@ -28,7 +28,7 @@ func (g gitReader) check(operation string) error {
 		return fmt.Errorf("%s: %s: %w", g.phase, operation, err)
 	}
 	if !time.Now().Before(g.budget.deadline) {
-		return fmt.Errorf("%s: %s: staged comparison exceeded 10s: %w", g.phase, operation, context.DeadlineExceeded)
+		return fmt.Errorf("%s: %s: Git read budget exceeded 10s: %w", g.phase, operation, context.DeadlineExceeded)
 	}
 	return nil
 }
