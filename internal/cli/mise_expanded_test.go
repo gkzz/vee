@@ -35,12 +35,16 @@ func TestMiseExpanded(t *testing.T) {
 		return map[string]string{rootConfig: "min_version='" + version + "'\n" + nodeCfg, rootLock: lock(4, entry("node", "22", "22.14.0", ""))}
 	}
 
+	type nodeLock struct {
+		config, lock, before, after string
+	}
 	cases := []struct {
 		name            string
 		before, after   map[string]string
 		wantChanges     int
 		wantStatuses    []string
 		wantUpdates     []int
+		wantNodeLocks   []nodeLock
 		wantDiagnostics []report.Diagnostic
 		wantText        []string
 		move            bool
@@ -58,6 +62,10 @@ func TestMiseExpanded(t *testing.T) {
 				rootConfig: nodeCfg, rootLock: lock(1, entry("node", "22", "22.15.0", "")),
 			},
 			wantStatuses: []string{"available", "available"}, wantUpdates: []int{1, 1},
+			wantNodeLocks: []nodeLock{
+				{fixedConfig, fixedLock, "22.13.0", "22.14.0"},
+				{rootConfig, rootLock, "22.14.0", "22.15.0"},
+			},
 			wantText: []string{"2 tool updates", "22.13.0", "22.14.0", "22.15.0"},
 		},
 		{
@@ -221,6 +229,23 @@ func TestMiseExpanded(t *testing.T) {
 							if u.Name != "node" || !u.Locked.Changed || u.Requested.Changed {
 								t.Errorf("expected lock-only node update: %+v", u)
 							}
+						}
+					}
+					for i, want := range tc.wantNodeLocks {
+						if reverse {
+							want.before, want.after = want.after, want.before
+						}
+						pair := got.MisePairs[i]
+						if pair.LockPath != want.lock || !slices.Equal(pair.ConfigPaths, []string{want.config}) {
+							t.Errorf("%s: got %v and %s, want %s and %s", target, pair.ConfigPaths, pair.LockPath, want.config, want.lock)
+						}
+						update := report.PairUpdate{
+							Name:      "node",
+							Requested: report.PairVersions{Before: "22", After: "22"},
+							Locked:    report.PairVersions{Before: want.before, After: want.after, Changed: true},
+						}
+						if !slices.Equal(pair.Updates, []report.PairUpdate{update}) {
+							t.Errorf("%s %s: got %+v, want %+v", target, want.lock, pair.Updates, update)
 						}
 					}
 					for _, part := range tc.wantText {
