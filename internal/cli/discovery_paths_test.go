@@ -26,8 +26,6 @@ func TestDiscoveryLayouts(t *testing.T) {
 		{"additional", []string{".config/mise.toml", ".mise/config.toml", "mise/config.toml"}, []string{".config/mise.lock", ".mise/mise.lock", "mise/mise.lock"}, []string{".config/mise.toml -> .config/mise.lock", "ORPHAN .mise/mise.lock", "ORPHAN mise/mise.lock"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-			t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 			dir := initTestRepository(t)
 			write := func(name, body string) {
 				if err := os.MkdirAll(filepath.Dir(name), 0700); err != nil {

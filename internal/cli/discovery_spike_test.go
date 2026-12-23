@@ -45,6 +45,9 @@ func TestDiscoverySpikePrototype(t *testing.T) {
 			for _, measurement := range results {
 				t.Logf("RESULT workload=%q strategy=%s median=%s git_calls=%d files=%d blobs=%d alloc_bytes=%d pairs=%q", workload.name, measurement.strategy, measurement.elapsed, measurement.gitCalls, measurement.files, measurement.blobs, measurement.allocBytes, strings.Join(measurement.pairs, ";"))
 			}
+			if got, want := results[1].pairs, results[2].pairs; !slices.Equal(got, want) {
+				t.Errorf("changed-paths and full-inventory disagree: changed-paths=%q full-inventory=%q", got, want)
+			}
 			if workload.name == "single changed lockfile" {
 				want := ".config/mise/config.toml -> .config/mise/mise.lock"
 				for _, measurement := range results {
@@ -71,7 +74,37 @@ func TestDiscoverySpikePrototype(t *testing.T) {
 					}
 				}
 			}
+			if workload.name == "many manifests with few changes" {
+				want := []string{
+					"packages/pkg-0000/mise.toml -> packages/pkg-0000/mise.lock",
+					"packages/pkg-1499/mise.toml -> packages/pkg-1499/mise.lock",
+				}
+				for _, measurement := range results[1:] {
+					if !slices.Equal(measurement.pairs, want) {
+						t.Errorf("%s returned unexpected Sparse candidates: got=%q want=%q", measurement.strategy, measurement.pairs, want)
+					}
+				}
+			}
 		})
+	}
+}
+
+func TestMakeDiscoveryRepositoryIgnoresGitIndexEnvironment(t *testing.T) {
+	indexRepo := testAddedRepository(t)
+	indexFile := path.Join(indexRepo, ".git", "index")
+	before, err := os.ReadFile(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("GIT_INDEX_FILE", indexFile)
+	makeDiscoveryRepository(t, discoveryWorkload{name: "index isolation", changes: []string{".config/mise/mise.lock"}})
+	after, err := os.ReadFile(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(after, before) {
+		t.Fatal("discovery fixture changed the caller's Git index")
 	}
 }
 
@@ -97,16 +130,11 @@ type discoveryMeasurement struct {
 
 func makeDiscoveryRepository(t *testing.T, workload discoveryWorkload) discoveryRepo {
 	t.Helper()
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_NO_LAZY_FETCH", "1")
-	t.Setenv("GIT_ALLOW_PROTOCOL", "")
+	isolateTestGit(t)
 	dir := t.TempDir()
 	callGit := func(args ...string) string {
 		t.Helper()
 		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null"}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=vee", "GIT_AUTHOR_EMAIL=vee@example.invalid", "GIT_COMMITTER_NAME=vee", "GIT_COMMITTER_EMAIL=vee@example.invalid")
-		cmd.Env = append(cmd.Env, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
