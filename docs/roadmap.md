@@ -2,7 +2,7 @@
 
 [Discussion #169](https://github.com/gkzz/vee/discussions/169#discussioncomment-20645229) sets priorities based on what reviewers see in real dependency updates. [Issue #114](https://github.com/gkzz/vee/issues/114) keeps vee on v0.0.x and release work on hold during the trial. The candidates below are optional. Revisit the hold using the trial results.
 
-Keep comparison local, deterministic and usable without configuration under [ADR 0010](adr/0010-deterministic-dependency-diffs.md). Preserve JSON v1 and v2 behavior and offline replay with [`vee show`](specs/show.md) without a checkout or project settings.
+Keep comparison local, deterministic and usable without project settings under [ADR 0010](adr/0010-deterministic-dependency-diffs.md). Preserve JSON v1 and v2 behavior and offline replay with [`vee show`](specs/show.md) without a checkout or project settings.
 
 ## Current support
 
@@ -10,7 +10,7 @@ Both diff modes compare [Go requirements](specs/staged-diff.md), [npm declaratio
 
 ## Now
 
-Review real updates, work on root-level mise grouping and study settings needs in parallel.
+Review real updates, support accepted project settings with explicit `--config`, and study file discovery separately.
 
 ### Review real updates
 
@@ -26,10 +26,10 @@ Record dotfiles and vee PRs in [#114](https://github.com/gkzz/vee/issues/114). I
 
 Track two questions separately in each review.
 
-- Do different local and CI options change the review outcome for the same snapshots? Revisit [project settings](https://github.com/gkzz/vee/discussions/124) if discrepancies recur.
+- Do different local and CI options change the review outcome for the same snapshots?
 - Does a downstream consumer require a fixed JSON version? Check whether the workflow can already select it.
 
-If we revisit settings, test a PR that changes both settings and a lockfile. Could the proposed settings hide the update? Try one baseline for both snapshots. Leave the file name, source and precedence open.
+Project settings are specified in [Discussion #185](https://github.com/gkzz/vee/discussions/185). The [contract](specs/project-settings.md) requires `--config`. It selects HEAD for staged comparisons and the merge base for revision comparisons. Revisit automatic selection only after dogfooding shows recurring local and CI differences, missed opt-in flags or cases where shared scripts fall short. Measure consumer migration costs first.
 
 ### Comparison and report compatibility
 

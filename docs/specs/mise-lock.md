@@ -2,11 +2,11 @@
 
 **Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524) and [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
-Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without either lock option, keep declaration comparisons and JSON v1 unchanged.
+Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without any lock comparison, keep declaration comparisons and JSON v1 unchanged.
 
 ## Scope and matching
 
-Check the fixed pair `.config/mise/config.toml` and `.config/mise/mise.lock` when either changes. Read both sides from the same Git snapshots, including unchanged files. Apply staged limits and revalidation to the lockfile too. Do not discover configurations, resolve versions or read working tree files.
+Check the fixed pair `.config/mise/config.toml` and `.config/mise/mise.lock` when either changes. Both the fixed and expanded scopes include this pair. Read both sides from the same Git snapshots, including unchanged files. Apply staged limits and revalidation to the lockfile too. Do not discover configurations, resolve versions or read working tree files.
 
 Use the [mise tool rules](mise.md#tool-tables) to extract requests. Only group tools declared on both sides. For each snapshot, accept lockfile format 1 or 4 independently. Other formats make the comparison incomplete. Match the decoded tool key exactly. Require exactly one entry whose `specifiers` array contains the exact requested string. Require a string locked version and the same backend on both sides. Ignore unrelated entries. Never infer dependency relationships.
 
@@ -32,9 +32,9 @@ Test the Maestro joint update, Node lock-only update, ambiguous match and unrela
 
 **Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. [Discussion #178](https://github.com/gkzz/vee/discussions/178) approved `--mise-lock-expanded`. See the [JSON v3 contract](#json-v3).
 
-Keep existing invocations unchanged. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
+Keep existing invocations unchanged unless they pass `--config`. That option can enable expanded scope from the baseline settings. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
 
-Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. With `--json`, use v1 without either lock flag, v2 with `--mise-lock` and v3 with `--mise-lock-expanded`, including empty results.
+Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. With `--json`, use v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope, including empty results. `--config` selects the version from the effective scope. See [project settings](project-settings.md).
 
 Reject both lock flags together in either order before accessing Git. Follow the [CLI conventions](cli.md) for repeated flags and explicit boolean values. Return exit code 2, empty stdout and one usage message on stderr for invalid arguments. List the supported pairs in `vee diff --help`. Treat future scope changes as separate compatibility decisions.
 

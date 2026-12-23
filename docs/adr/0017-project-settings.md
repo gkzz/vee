@@ -1,6 +1,6 @@
-# Draft ADR. Support optional project settings from immutable Git snapshots
+# ADR 0017. Require explicit opt-in for project settings
 
-**Proposed** in [Discussion #185](https://github.com/gkzz/vee/discussions/185). This review copy belongs on the draft branch. Record an accepted decision in the ADR index only after agreement.
+Status — **Accepted**. See [Discussion #185](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034).
 
 ## Context and drivers
 
@@ -17,9 +17,9 @@ Reviewers need to reproduce a scope, trust that a PR cannot hide its lock update
 | Automatic with opt-out | Short default and a way to keep caller control | Existing consumers still need an audit before enabling the file |
 | Shared script or workflow | Preserve the current contract | Local runs outside the wrapper can diverge |
 
-## Proposed decision
+## Decision
 
-Try automatic selection with a general opt-out. A caller can request only declarations or select explicit flags without inheriting repository defaults. Without that control, no existing flag can disable both configured features. Keep explicit opt-in as the alternative if migration costs outweigh convenience.
+Require an explicit request to read project settings. Existing invocations keep their scope even when a repository adds a file. An opt-out would only protect callers that changed their scripts. The [reader experiment](../specs/project-settings.md#reader-experiment) shows how a script can miss a lock update. Even a reader that checks the version cannot tell whether v1 includes `min_version` from that number alone.
 
 Use the [snapshot contract](../specs/git-snapshot.md). Read HEAD for the index and the unique merge base for revisions. The working tree changes independently of those objects. Reading the index or target would let the reviewed changes disable their own checks. A baseline can still contain invalid data. It has no authority to execute commands, fetch objects or alter a checkout.
 
@@ -27,6 +27,8 @@ The snapshot reader owns bounded Git access and file type checks. The CLI owns t
 
 ## Consequences and deferred decisions
 
-The [draft contract](project-settings.md) preserves existing report shapes. It changes implicit scope in configured repositories. Review automation before committing a file. In particular, an action that omits a flag can inherit a new default. Decide how callers of [ADR 0016](../adr/0016-vee-diff-action.md) should control scope before rollout. This proposal changes no workflow.
+The [settings contract](../specs/project-settings.md) leaves the [local action](0016-vee-diff-action.md) unchanged. It never requests project settings. A false input still omits its feature flag and cannot enable the feature through a repository default.
+
+During [#114](https://github.com/gkzz/vee/issues/114), record missed opt-ins, repeated differences between local and CI reviews, and cases where a shared script falls short. Assess consumer migration costs before revisiting automatic settings or `--no-config`.
 
 The current planner already visits known counterparts on lock-only edits. No reverse index or discovery engine is needed. Treat new paths as a separate compatibility decision. A future manager may reuse feature objects but must own its own defaults and matching rules. Leave editor checks, migrations and typo suggestions to [#186](https://github.com/gkzz/vee/issues/186).

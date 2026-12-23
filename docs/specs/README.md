@@ -7,6 +7,7 @@ These specifications describe the local dependency comparison contract. For the 
 | Behavior | Specification |
 | --- | --- |
 | Command arguments, help, output and exit codes | [CLI conventions](cli.md) |
+| Optional comparison settings and precedence | [Project settings](project-settings.md) |
 | Group requested and locked mise versions | [Mise lock comparison](mise-lock.md) |
 | Display a saved JSON v1, v2 or v3 report | [Show](show.md) |
 | Git snapshot capture, revalidation and manifest correspondence | [Git snapshot](git-snapshot.md) |

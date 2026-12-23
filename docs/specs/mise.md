@@ -4,7 +4,7 @@
 
 Both diff modes compare requested versions in the top-level `[tools]` table. By default, exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
 
-To group requested and locked versions, use [the opt-in lock comparison](mise-lock.md). The default comparison excludes lockfiles.
+To include top-level `min_version` or locked versions, enable [project settings](project-settings.md) with `--config`. Without that opt-in, the top-level `min_version` and lockfiles stay excluded unless their existing CLI flags are supplied.
 
 ## Tool tables
 
@@ -33,7 +33,7 @@ Use `minimum:mise` in text. Keep JSON v1 with manager `mise`, name `mise` and ty
 
 If either side has a non-string `min_version`, omit that entry on both sides. Report `unsupportedMiseMinVersion` once per path without echoing the value. Keep comparable tool changes, mark the report incomplete and exit 1. Existing file-level errors still apply.
 
-Check additions, increases, decreases and removals in both modes with and without each option. Verify the default exclusions, text escaping, JSON nulls and [saved report playback](show.md) from files and stdin. Update strict readers before opting in. Older readers may reject `minimum` even though the schema version stays at 1.
+Check additions, increases, decreases and removals in both modes with and without each CLI option and with `--config`. Verify the default exclusions, text escaping, JSON nulls and [saved report playback](show.md) from files and stdin. Update strict readers before opting in. Older readers may reject `minimum` even though the schema version stays at 1.
 
 ## How vee compares entries
 
