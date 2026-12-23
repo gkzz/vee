@@ -32,7 +32,7 @@ package.json
 1 changed requirement
 ```
 
-vee also compares strings and [tool tables](docs/specs/mise.md#tool-tables) in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. For tool tables, vee compares the requested `version` and ignores changes to `minimum_release_age`. The `version` string is required. The optional `minimum_release_age` must also be a string. By default, vee ignores the top-level `min_version`.
+vee also compares strings and [tool tables](docs/specs/mise.md#tool-tables) in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. For tool tables, vee compares the requested `version` and ignores changes to `minimum_release_age`. The `version` string is required. The optional `minimum_release_age` must also be a string. Without settings or flags, vee ignores the top-level `min_version`.
 
 To compare the [minimum required mise version](docs/specs/mise.md#minimum-required-mise-version), add `--mise-min-version` to either diff mode.
 
@@ -41,9 +41,9 @@ vee diff --staged --mise-min-version
 vee diff origin/main...HEAD --mise-min-version --json
 ```
 
-A change to `min_version` appears as `minimum:mise`. JSON stays at v1. Update older versions of `vee show` and any readers that check declaration types before enabling the option. They may reject the new `minimum` type.
+A change to `min_version` appears as `minimum:mise`. Without lock comparison, JSON stays at v1. Update older versions of `vee show` and any readers that check declaration types before enabling the option. They may reject the new `minimum` type.
 
-For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. By default, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
+For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. Without settings or flags, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
 Use `--mise-lock` for `.config/mise/` or [`--mise-lock-expanded`](docs/specs/mise-lock.md#root-level-grouping) to include the root pair. Add `--json` to change only the output format.
 
@@ -53,7 +53,7 @@ vee diff origin/main...HEAD --mise-lock --json > report.json
 vee show report.json
 ```
 
-When `vee diff` or `vee show` prints `No dependency changes.`, the comparison found no changes to the declarations vee checks. Dependencies outside that scope may still have changed. By default, a lockfile update alone produces this message.
+When `vee diff` or `vee show` prints `No dependency changes.`, the comparison found no changes to the declarations vee checks. Dependencies outside that scope may still have changed. With declaration-only scope, a lockfile update alone produces this message.
 
 | Exit | Meaning |
 | --- | --- |
@@ -62,6 +62,35 @@ When `vee diff` or `vee show` prints `No dependency changes.`, the comparison fo
 | 2 | Invalid arguments |
 
 With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` and `diagnostics` before using `changes`. An incomplete report keeps confirmed changes. A failure can leave stdout empty.
+
+## Try project settings on this draft branch
+
+[Discussion #185](https://github.com/gkzz/vee/discussions/185) proposes optional defaults. The following root `.veerc.json` selects the same scope as `--mise-min-version --mise-lock-expanded`.
+
+```json
+{
+  "managers": {
+    "mise": {
+      "minVersion": { "enabled": true },
+      "lockfile": { "enabled": true }
+    }
+  }
+}
+```
+
+Staged comparisons read HEAD. Revision comparisons read the merge base. Both sides use that one file. Adding the file in a PR has no effect until it reaches the baseline. Preview the scope with explicit flags. Removing it or turning off a feature in the target leaves the current review unchanged.
+
+Omit either feature or use false to leave it off. Flags override defaults per feature. For example, `--mise-lock` keeps the configured `min_version` check and selects only the fixed pair. Use `--no-config` to skip all project defaults.
+
+```sh
+vee diff --staged
+vee diff origin/main...HEAD --json
+vee diff --no-config --staged --json
+```
+
+**Check consumers before committing settings.** A bare JSON command can switch from v1 to v3. Check the schema and completeness. Counting only `changes` misses grouped updates in `miseLock.updates` or `misePairs[].updates`. Upgrade older readers or use the bypass with your existing flags. Saved reports replay without project settings.
+
+Only a regular Git blob up to 1 MiB is valid. Unknown or duplicate keys, null, incorrect types, malformed JSON or read failures stop comparison with exit 1 and no report. No settings file is required.
 
 ## Read a saved report
 

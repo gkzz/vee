@@ -15,6 +15,14 @@ import (
 // TestMiseExpanded runs the approved root-level grouping cases through real Git
 // snapshots, both diff modes, and offline replay.
 func TestMiseExpanded(t *testing.T) {
+	testMiseExpanded(t, false)
+}
+
+func TestMiseExpandedWithSettings(t *testing.T) {
+	testMiseExpanded(t, true)
+}
+
+func testMiseExpanded(t *testing.T, withSettings bool) {
 	entry := func(name, request, version, extra string) string {
 		return fmt.Sprintf("[[tools.%s]]\nbackend=%q\nspecifiers=[%q]\nversion=%q\n%s", name, "core:"+name, request, version, extra)
 	}
@@ -26,7 +34,9 @@ func TestMiseExpanded(t *testing.T) {
 	const rootConfig = "mise.toml"
 	const rootLock = "mise.lock"
 	const dotConfig = ".mise.toml"
+	const projectConfig = ".veerc.json"
 	const nodeCfg = "[tools]\nnode = '22'\n"
+	const lockOnlySettings = `{"managers":{"mise":{"lockfile":{"enabled":true}}}}`
 
 	lockIssue := func(message string) []report.Diagnostic {
 		return []report.Diagnostic{{PackageFile: rootLock, Code: "miseLockIncomplete", Message: message}}
@@ -153,6 +163,13 @@ func TestMiseExpanded(t *testing.T) {
 			}
 			t.Run(tc.name+"/"+direction, func(t *testing.T) {
 				initTestRepository(t)
+				if withSettings {
+					settings := lockOnlySettings
+					if tc.minimum {
+						settings = enabledSettings
+					}
+					writeFile(t, projectConfig, []byte(settings))
+				}
 				stage := func(files map[string]string) {
 					t.Helper()
 					for path, contents := range files {
@@ -189,9 +206,9 @@ func TestMiseExpanded(t *testing.T) {
 				if len(diagnostics) > 0 {
 					wantExit = 1
 				}
-				run := func(args ...string) (string, string) {
+				run := func(minimum bool, args ...string) (string, string) {
 					t.Helper()
-					if tc.minimum {
+					if minimum {
 						args = append(args, "--mise-min-version")
 					}
 					var out, diag bytes.Buffer
@@ -202,8 +219,20 @@ func TestMiseExpanded(t *testing.T) {
 				}
 				check := func(target string) string {
 					t.Helper()
-					text, diag := run("diff", target, "--mise-lock-expanded")
-					data, stderr := run("diff", "--mise-lock-expanded", target, "--json")
+					explicit := []string{"diff", target, "--mise-lock-expanded"}
+					if withSettings {
+						explicit = append(explicit, "--no-config")
+					}
+					text, diag := run(tc.minimum, explicit...)
+					data, stderr := run(tc.minimum, append(explicit, "--json")...)
+					if withSettings {
+						if out, errOut := run(false, "diff", target); out != text || errOut != diag {
+							t.Errorf("settings text mismatch: %q %q vs %q %q", out, errOut, text, diag)
+						}
+						if out, errOut := run(false, "diff", target, "--json"); out != data || errOut != stderr {
+							t.Errorf("settings JSON mismatch: %q %q vs %q %q", out, errOut, data, stderr)
+						}
+					}
 					got, err := report.ReadJSON([]byte(data))
 					if err != nil || stderr != "" || got.SchemaVersion != 3 || got.Complete != (wantExit == 0) ||
 						len(got.MisePairs) != len(tc.wantStatuses) || len(got.Changes) != tc.wantChanges || len(got.Diagnostics) != len(diagnostics) {

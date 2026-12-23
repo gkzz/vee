@@ -11,7 +11,7 @@ func TestDispatchWithoutGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	installGitWrapper(t, "touch called; exit 99")
 	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n  show  Display a saved JSON v1, v2 or v3 report\n"
-	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Text is the default. Add --json for JSON (v1 without a lock option).\n"
+	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Read .veerc.json from HEAD or the merge base. Use --no-config to ignore it.\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 without lock comparison).\n"
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -27,6 +27,7 @@ func TestDispatchWithoutGit(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
+		{"diff", "--no-config", "--staged", "--no-config"}, {"diff", "--no-config=true", "--staged"},
 		{"diff", "--mise-lock-expanded", "--staged", "--mise-lock"},
 		{"diff", "--mise-lock", "HEAD...HEAD", "--mise-lock-expanded"},
 		{"diff", "--mise-lock-expanded", "--staged", "--mise-lock-expanded"},
