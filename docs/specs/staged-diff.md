@@ -19,7 +19,7 @@ Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes, i
 
 ## JSON output
 
-The [opt-in mise lock comparison](mise-lock.md) uses JSON v2 in both diff modes.
+The [opt-in mise lock comparison](mise-lock.md) uses JSON v2 with `--mise-lock` and JSON v3 with `--mise-lock-expanded` in both diff modes.
 
 ### JSON v1
 

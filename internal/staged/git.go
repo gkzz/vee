@@ -16,12 +16,12 @@ import (
 )
 
 type gitReader struct {
-	miseLock bool
-	ctx      context.Context
-	dir      string
-	index    string
-	budget   *readBudget
-	phase    string
+	options diff.Options
+	ctx     context.Context
+	dir     string
+	index   string
+	budget  *readBudget
+	phase   string
 }
 
 func newGitReader(ctx context.Context, budget *readBudget) (gitReader, error) {
@@ -115,7 +115,7 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 
 func (g gitReader) isManifestPath(name string) bool {
 	base := path.Base(name)
-	return (g.miseLock && name == diff.MiseLockPath) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
+	return g.options.IsMiseLockPath(name) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
 }
 
 // Keep manifests and any entries that can obscure a manifest path on the

@@ -281,3 +281,14 @@ specifiers=[%q]
 	commitRevision(t, "after")
 	check(base + "...HEAD")
 }
+
+func TestExpandedRootLockRevalidation(t *testing.T) {
+	testAddedRepository(t)
+	writeFile(t, "mise.lock", []byte("lockfile_version=4\n"))
+	installGitWrapper(t, `for arg do
+ if [ "$arg" = cat-file ]; then
+   "$REAL_GIT" -c core.hooksPath=/dev/null add mise.lock || exit 1
+ fi
+done`)
+	checkRevisionDiff(t, []string{"diff", "--staged", "--mise-lock-expanded"}, 1, "", "snapshot_changed_during_review")
+}

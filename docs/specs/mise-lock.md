@@ -2,7 +2,7 @@
 
 **Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524) and [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
-Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without it, keep declaration comparisons and JSON v1 unchanged.
+Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without either lock option, keep declaration comparisons and JSON v1 unchanged.
 
 ## Scope and matching
 
@@ -30,9 +30,13 @@ Test the Maestro joint update, Node lock-only update, ambiguous match and unrela
 
 ## Root-level grouping
 
-**Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. The expanded writer and exact flag remain open. See the [JSON v3 contract](#json-v3).
+**Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. [Discussion #178](https://github.com/gkzz/vee/discussions/178) approved `--mise-lock-expanded`. See the [JSON v3 contract](#json-v3).
 
 Keep existing invocations unchanged. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
+
+Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. With `--json`, use v1 without either lock flag, v2 with `--mise-lock` and v3 with `--mise-lock-expanded`, including empty results.
+
+Reject both lock flags together in either order before accessing Git. Follow the [CLI conventions](cli.md) for repeated flags and explicit boolean values. Return exit code 2, empty stdout and one usage message on stderr for invalid arguments. List the supported pairs in `vee diff --help`. Treat future scope changes as separate compatibility decisions.
 
 Compare each affected pair independently. Apply the [matching rules](#scope-and-matching) to each pair.
 

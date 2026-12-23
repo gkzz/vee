@@ -13,7 +13,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Add --mise-lock to group requested and locked mise versions (JSON v2 with --json)."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Text is the default. Add --json for JSON (v1 without a lock option)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -32,6 +32,11 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				return invalid("duplicate --mise-lock option")
 			}
 			options.MiseLock = true
+		case "--mise-lock-expanded":
+			if options.MiseLockExpanded {
+				return invalid("duplicate --mise-lock-expanded option")
+			}
+			options.MiseLockExpanded = true
 		case "--mise-min-version":
 			if options.MiseMinVersion {
 				return invalid("duplicate --mise-min-version option")
@@ -53,6 +58,9 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 			target = arg
 		}
+	}
+	if options.MiseLock && options.MiseLockExpanded {
+		return invalid("--mise-lock and --mise-lock-expanded are mutually exclusive")
 	}
 	if target == "" {
 		return invalid("expected --staged or A...B")
