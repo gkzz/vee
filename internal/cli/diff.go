@@ -13,7 +13,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Read .veerc.json from HEAD or the merge base. Use --no-config to ignore it.\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 without lock comparison)."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 without lock comparison)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -23,15 +23,16 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, diffUsage, reason)
 	}
 	var target string
-	var asJSON, noConfig bool
+	var asJSON bool
+	var resolve staged.ResolveOptions
 	var options diff.Options
 	for _, arg := range args {
 		switch arg {
-		case "--no-config":
-			if noConfig {
-				return invalid("duplicate --no-config option")
+		case "--config":
+			if resolve != nil {
+				return invalid("duplicate --config option")
 			}
-			noConfig = true
+			resolve = resolveSettings
 		case "--mise-lock":
 			if options.MiseLock {
 				return invalid("duplicate --mise-lock option")
@@ -69,10 +70,6 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	if target == "" {
 		return invalid("expected --staged or A...B")
-	}
-	resolve := resolveSettings
-	if noConfig {
-		resolve = nil
 	}
 	var changes staged.Changes
 	var err error

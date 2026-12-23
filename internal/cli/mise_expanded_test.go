@@ -220,16 +220,13 @@ func testMiseExpanded(t *testing.T, withSettings bool) {
 				check := func(target string) string {
 					t.Helper()
 					explicit := []string{"diff", target, "--mise-lock-expanded"}
-					if withSettings {
-						explicit = append(explicit, "--no-config")
-					}
 					text, diag := run(tc.minimum, explicit...)
 					data, stderr := run(tc.minimum, append(explicit, "--json")...)
 					if withSettings {
-						if out, errOut := run(false, "diff", target); out != text || errOut != diag {
+						if out, errOut := run(false, "diff", "--config", target); out != text || errOut != diag {
 							t.Errorf("settings text mismatch: %q %q vs %q %q", out, errOut, text, diag)
 						}
-						if out, errOut := run(false, "diff", target, "--json"); out != data || errOut != stderr {
+						if out, errOut := run(false, "diff", "--config", target, "--json"); out != data || errOut != stderr {
 							t.Errorf("settings JSON mismatch: %q %q vs %q %q", out, errOut, data, stderr)
 						}
 					}

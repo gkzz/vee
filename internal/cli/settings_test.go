@@ -61,18 +61,19 @@ func TestSettingsBaseline(t *testing.T) {
 				if version == 3 && (len(r.MisePairs) != 1 || len(r.MisePairs[0].Updates) != 1 || !r.MisePairs[0].Updates[0].Locked.Changed) {
 					t.Fatal(out.String())
 				}
-				wantMin := minimum != "2025.1.0" && (tc.name == "minimum only" || slices.Contains(flags, "--mise-min-version"))
+				wantMin := minimum != "2025.1.0" && (tc.name == "minimum only" && slices.Contains(flags, "--config") || slices.Contains(flags, "--mise-min-version"))
 				if (len(r.Changes) == 1) != wantMin || len(r.Changes) > 1 {
 					t.Fatal(out.String())
 				}
 				return out.String()
 			}
-			staged := check("--staged", tc.version)
-			if tc.name == "minimum only" && staged != check("--staged", 1, "--no-config", "--mise-min-version") {
+			check("--staged", 1)
+			staged := check("--staged", tc.version, "--config")
+			if tc.name == "minimum only" && staged != check("--staged", 1, "--mise-min-version") {
 				t.Fatal("minimum differs from explicit CLI")
 			}
-			check("--staged", 2, "--mise-lock")
-			check("--staged", 3, "--mise-lock-expanded", "--mise-min-version")
+			check("--staged", 2, "--config", "--mise-lock")
+			check("--staged", 3, "--config", "--mise-lock-expanded", "--mise-min-version")
 			commit()
 			testGit(t, "branch", "target")
 			stage(tc.after, "22.2.0", minimum)
@@ -83,7 +84,7 @@ func TestSettingsBaseline(t *testing.T) {
 			commit()
 			for _, work := range []string{"invalid work", "{}"} {
 				writeFile(t, ".veerc.json", []byte(work))
-				if got := check("HEAD...target", tc.version); got != staged {
+				if got := check("HEAD...target", tc.version, "--config"); got != staged {
 					t.Fatalf("revision %s staged %s", got, staged)
 				}
 			}
@@ -108,11 +109,13 @@ func TestInvalidSettings(t *testing.T) {
 }
 
 func TestSettingsReadFailure(t *testing.T) {
-	for _, kind := range []string{"typo", "directory", "symlink", "missing blob"} {
+	for _, kind := range []string{"typo", "empty", "directory", "symlink", "missing blob"} {
 		t.Run(kind, func(t *testing.T) {
 			initTestRepository(t)
 			const file = ".veerc.json"
 			switch kind {
+			case "empty":
+				writeFile(t, file, nil)
 			case "directory":
 				if err := os.Mkdir(file, 0700); err != nil {
 					t.Fatal(err)
@@ -136,7 +139,11 @@ func TestSettingsReadFailure(t *testing.T) {
 			}
 			for _, target := range []string{"--staged", "HEAD...HEAD"} {
 				var out, diag bytes.Buffer
-				code := Run(t.Context(), []string{"diff", target, "--json"}, &out, &diag)
+				if code := Run(t.Context(), []string{"diff", target, "--json"}, &out, &diag); code != 0 || diag.Len() != 0 || out.Len() == 0 {
+					t.Fatalf("without opt-in: %d %s %s", code, out.String(), diag.String())
+				}
+				out.Reset()
+				code := Run(t.Context(), []string{"diff", "--config", target, "--mise-lock-expanded", "--mise-min-version", "--json"}, &out, &diag)
 				if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), file) {
 					t.Fatalf("%d %s %s", code, out.String(), diag.String())
 				}
@@ -169,7 +176,7 @@ func TestSettingsHiddenPair(t *testing.T) {
 			testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "before")
 			stage(tc.request, tc.locked, tc.format)
 			var out, diag bytes.Buffer
-			code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)
+			code := Run(t.Context(), []string{"diff", "--staged", "--config", "--json"}, &out, &diag)
 			r, err := report.ReadJSON(out.Bytes())
 			if err != nil || diag.Len() != 0 || r.SchemaVersion != 3 || len(r.MisePairs) != 1 {
 				t.Fatalf("%s %s %v", out.String(), diag.String(), err)
@@ -188,7 +195,7 @@ func TestSettingsHiddenPair(t *testing.T) {
 	}
 }
 
-func TestSettingsLimitAndOptOut(t *testing.T) {
+func TestSettingsLimitAndOptIn(t *testing.T) {
 	for _, size := range []int{1 << 20, 1<<20 + 1} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {
 			initTestRepository(t)
@@ -200,14 +207,14 @@ func TestSettingsLimitAndOptOut(t *testing.T) {
 			}
 			t.Chdir("sub")
 			for _, target := range []string{"--staged", "HEAD...HEAD"} {
-				for _, skip := range []bool{false, true} {
+				for _, optIn := range []bool{false, true} {
 					args := []string{"diff", target, "--json"}
-					if skip {
-						args = append(args, "--no-config")
+					if optIn {
+						args = append(args, "--config")
 					}
 					var out, diag bytes.Buffer
 					code := Run(t.Context(), args, &out, &diag)
-					if size > 1<<20 && !skip {
+					if size > 1<<20 && optIn {
 						if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ".veerc.json") || !strings.Contains(diag.String(), "limit") {
 							t.Fatalf("%v %d %s %s", args, code, out.String(), diag.String())
 						}
@@ -215,7 +222,7 @@ func TestSettingsLimitAndOptOut(t *testing.T) {
 					}
 					r, err := report.ReadJSON(out.Bytes())
 					want := 3
-					if skip {
+					if !optIn {
 						want = 1
 					}
 					if code != 0 || err != nil || int(r.SchemaVersion) != want || diag.Len() != 0 {

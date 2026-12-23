@@ -63,9 +63,9 @@ When `vee diff` or `vee show` prints `No dependency changes.`, the comparison fo
 
 With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` and `diagnostics` before using `changes`. An incomplete report keeps confirmed changes. A failure can leave stdout empty.
 
-## Try project settings on this draft branch
+## Use project settings
 
-[Discussion #185](https://github.com/gkzz/vee/discussions/185) proposes optional defaults. The following root `.veerc.json` selects the same scope as `--mise-min-version --mise-lock-expanded`.
+Only `vee diff --config` reads [project settings](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034). Without the flag, vee skips lookup and validation. With it, this root `.veerc.json` selects the same scope as `--mise-min-version --mise-lock-expanded`.
 
 ```json
 {
@@ -80,17 +80,23 @@ With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` a
 
 Staged comparisons read HEAD. Revision comparisons read the merge base. Both sides use that one file. Adding the file in a PR has no effect until it reaches the baseline. Preview the scope with explicit flags. Removing it or turning off a feature in the target leaves the current review unchanged.
 
-Omit either feature or use false to leave it off. Flags override defaults per feature. For example, `--mise-lock` keeps the configured `min_version` check and selects only the fixed pair. Use `--no-config` to skip all project defaults.
+Omit either feature or use false to leave it off. Flags override defaults per feature. For example, `--mise-lock` keeps the configured `min_version` check and selects only the fixed pair.
 
 ```sh
-vee diff --staged
-vee diff origin/main...HEAD --json
-vee diff --no-config --staged --json
+# Existing declaration-only comparison (v1)
+vee diff --staged --json
+
+# With the example above, include minimum and expanded locks (v3)
+vee diff --staged --config --json
+vee diff --config origin/main...HEAD --json
+
+# Keep the configured minimum and choose only the fixed pair (v2)
+vee diff --staged --config --mise-lock --json
 ```
 
-**Check consumers before committing settings.** A bare JSON command can switch from v1 to v3. Check the schema and completeness. Counting only `changes` misses grouped updates in `miseLock.updates` or `misePairs[].updates`. Upgrade older readers or use the bypass with your existing flags. Saved reports replay without project settings.
+**Before adding `--config` to scripts**, check the reader and the comparison scope. Enabling only `minVersion` can add rows even in v1. Counting only `changes` misses grouped updates in `miseLock.updates` or `misePairs[].updates`. Check the exit status, `schemaVersion` and `complete` before counting. For display, use `vee show` with a reader that supports all three versions.
 
-Only a regular Git blob up to 1 MiB is valid. Unknown or duplicate keys, null, incorrect types, malformed JSON or read failures stop comparison with exit 1 and no report. No settings file is required.
+A missing file or `{}` uses the defaults. With `--config`, an empty file, malformed JSON, unknown or duplicate keys, nulls, incorrect types or read failures stop comparison with exit 1 and no report. Explicit feature flags still require valid settings. Only regular Git blobs up to 1 MiB qualify. The staged 8 MiB combined limit includes the settings blob. Revision settings use a separate budget.
 
 ## Read a saved report
 
