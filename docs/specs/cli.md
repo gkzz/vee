@@ -6,6 +6,7 @@ These rules apply to the root and each command level. [Discussion #128](https://
 
 ## Arguments and help
 
+- Only `diff` accepts `--config` to read [project settings](project-settings.md). It follows the boolean option rules below.
 - Allow options before and after positional arguments. In a repository with a commit, `vee diff HEAD...HEAD --json` and `vee diff --json HEAD...HEAD` must produce the same JSON report.
 - Reject repeated options unless the command documents support for repetition. Boolean options take no explicit value. Accept `--json` and reject `-json`, `--json=true`, `--json=false` and duplicate `--json` flags.
 - Accept `-h` or `--help` as the only argument at the requested level. Root help lists available commands. Each command, including a nested command, provides its own help.
