@@ -4,7 +4,9 @@
 
 Both diff modes compare requested versions in the top-level `[tools]` table. By default, exclude the top-level `min_version`, which specifies the oldest supported version of mise itself.
 
-To include top-level `min_version` or locked versions, enable [project settings](project-settings.md) with `--config`. Without that opt-in, the top-level `min_version` and lockfiles stay excluded unless their existing CLI flags are supplied.
+Use `--mise-min-version` to include `min_version`. Use `--mise-lock` or `--mise-lock-expanded` to compare [locked versions](mise-lock.md).
+
+Under the approved [project settings contract](project-settings.md), `--config` requests settings from the baseline. A missing file or an empty object enables neither feature. Set `minVersion.enabled` or `lockfile.enabled` to true under `managers.mise` to enable the corresponding comparison. Explicit CLI flags take precedence.
 
 ## Tool tables
 
