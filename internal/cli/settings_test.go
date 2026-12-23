@@ -235,3 +235,37 @@ func TestSettingsLimitAndOptIn(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingsIgnoreNestedFiles(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		root    string
+		version int
+	}{
+		{"nested only", "", 1},
+		{"root and nested", enabledSettings, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			initTestRepository(t)
+			files := map[string]string{"sub/.veerc.json": "invalid"}
+			if tc.root != "" {
+				files[".veerc.json"] = tc.root
+			}
+			stageFiles(t, files)
+			commitRevision(t, "baseline")
+			for _, dir := range []string{".", "sub"} {
+				t.Run(dir, func(t *testing.T) {
+					t.Chdir(dir)
+					for _, target := range []string{"--staged", "HEAD...HEAD"} {
+						var out, diag bytes.Buffer
+						code := Run(t.Context(), []string{"diff", target, "--config", "--json"}, &out, &diag)
+						r, err := report.ReadJSON(out.Bytes())
+						if code != 0 || diag.Len() != 0 || err != nil || !r.Complete || int(r.SchemaVersion) != tc.version {
+							t.Fatalf("%s: want v%d, got exit %d stdout %s stderr %s error %v", target, tc.version, code, out.String(), diag.String(), err)
+						}
+					}
+				})
+			}
+		})
+	}
+}
