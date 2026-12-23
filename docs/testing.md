@@ -52,7 +52,7 @@ The [local composite action](../.github/actions/vee-diff/action.yml) runs on Lin
 
 ### Choosing the vee executable
 
-The [#192 trial](https://github.com/gkzz/vee/issues/192) adds a source build and PR event defaults. The repository workflow keeps the explicit inputs described in [ADR 0016](adr/0016-vee-diff-action.md).
+[ADR 0016](adr/0016-vee-diff-action.md) allows callers to choose the executable and comparison range independently. Both modes work with `contents: read` alone. Neither requires a personal access token or GitHub App credentials.
 
 | Invocation | Source of the executable |
 | --- | --- |
@@ -68,7 +68,7 @@ For a source build, put a compatible Go toolchain on PATH. The action disables a
 
 ### Choosing the comparison range
 
-Supply both `base-sha` and `head-sha` or omit both on a `pull_request` event to use its base and head. A single SHA or missing event endpoints fail before comparison. Fetch both commits and enough history for a unique merge base. The action does not perform a checkout.
+Supply both `base-sha` and `head-sha` or omit both on a `pull_request` event to use its base and head. Explicit inputs take precedence over event values. Other events require both inputs. A single SHA or missing event endpoints fail before comparison. Fetch both commits and enough history for a unique merge base. The action does not perform a checkout.
 
 The action exposes the raw exit codes as `diff-status` and `show-status`. [`vee show`](specs/show.md#output-and-acceptance-checks) exits 1 after displaying a valid incomplete report. It also exits 1 on invalid input or a write error. When both codes are 1, callers cannot tell whether replay succeeded. Do not infer report validity or completeness from exit codes alone.
 
@@ -81,6 +81,8 @@ Run the offline adapter tests from the repository root on Linux with Bash, Git, 
 ```
 
 The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
+
+For [#192](https://github.com/gkzz/vee/issues/192), verify the pinned external action on a hosted runner with only `contents: read`. Compare the same commits with a supplied binary and a source build from the same revision. Check that the reports match even when the caller has its own Go module. Verify that missing history produces a useful error and that successful replay preserves a comparison failure.
 
 Compare the displayed changes with the PR diff. Check both `changes` and `miseLock.updates` when reading JSON v2 directly. Record the diff and replay exit codes separately, including any confirmed updates in incomplete reports.
 
