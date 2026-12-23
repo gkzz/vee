@@ -49,6 +49,8 @@ Use [`--mise-lock`](docs/specs/mise-lock.md) to compare `.config/mise/config.tom
 
 This mode counts a tool once when its request, locked version or both change. It uses JSON v2 with `--json`. Read grouped updates from `miseLock.updates` and other changes from `changes`.
 
+The expanded mise scope in [Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) will use JSON v3 when explicitly selected with `--json`, including empty results. `vee diff` still writes JSON v1 or v2. The expanded-scope CLI option is not yet available.
+
 ```sh
 vee diff --staged --mise-lock
 vee diff origin/main...HEAD --mise-lock --json > report.json
@@ -67,7 +69,7 @@ With [JSON version 1](docs/specs/staged-diff.md#json-output), check `complete` a
 
 ## Read a saved report
 
-[`vee show`](docs/specs/show.md) displays a saved JSON v1 or v2 report as text. You can read a CI artifact outside the repository without Git or network access.
+[`vee show`](docs/specs/show.md) displays a saved JSON v1, v2 or v3 report as text. You can read a CI artifact outside the repository without Git or network access.
 
 ```sh
 vee show report.json

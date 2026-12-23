@@ -64,7 +64,7 @@ func TestReadJSONRejectsInvalidReports(t *testing.T) {
 		"wrong minimum name":            valid(`{"manager":"mise","packageFile":"mise.toml","depName":"go","before":null,"after":{"depType":"minimum","value":"1"},"changeType":"added","versionChange":null}`),
 		"minimum to tool":               valid(`{"manager":"mise","packageFile":"mise.toml","depName":"mise","before":{"depType":"minimum","value":"1"},"after":{"depType":"tools","value":"2"},"changeType":"modified","versionChange":"unknown"}`),
 		"not object":                    []byte(`[]`),
-		"unknown schema":                replace(empty, `"schemaVersion":1`, `"schemaVersion":3`),
+		"unknown schema":                replace(empty, `"schemaVersion":1`, `"schemaVersion":4`),
 		"missing field":                 replace(empty, `,"diagnostics":[]`, ``),
 		"wrong case key":                replace(empty, `"schemaVersion"`, `"SchemaVersion"`),
 		"null changes":                  replace(empty, `"changes":[]`, `"changes":null`),

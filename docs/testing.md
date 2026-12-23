@@ -23,15 +23,15 @@ Run the full suite and static checks using the [development workflow](developmen
 
 ## Multi-pair report compatibility
 
-[Discussion #172](https://github.com/gkzz/vee/discussions/172#discussioncomment-20646142) sets the evidence needed before choosing an encoding for [root-level grouping](specs/mise-lock.md#root-level-grouping). Prefer an additive v2 design only if existing readers identify and count every confirmed update and distinguish incomplete pairs from unchanged ones. Otherwise use a distinct version that older readers explicitly reject.
+[Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) approved JSON v3 for expanded [root-level grouping](specs/mise-lock.md#root-level-grouping). Keep v1/v2 behavior and replay intact. Reader support must ship before the expanded writer. The CLI option spelling remains open.
 
-The [reader experiment](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645853) moved the only update into an unknown optional field. The v2 reader reported no changes. This rules out storing required updates solely in that field. Other additive designs still need testing.
+The [compatibility checks](https://github.com/gkzz/vee/discussions/172#discussioncomment-20646679) found a silent undercount in a v2 extension. The [reader experiment](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645853) put the only update in an unknown optional field. The v2 reader reported no changes. The approved contract uses a required `misePairs` array in v3 so older readers can reject the report version.
 
 1. Update Node in two independent mise pairs. Expect both configuration and lockfile paths and two updates. Then fail one pair. Expect the other update, a diagnostic identifying the affected paths, incomplete status, no total and exit 1.
-2. Compare both encodings with direct JSON consumers, CI scripts and offline `vee show`. Replay archived v1 and v2 reports unchanged. Check that a future job summary could display the same confirmed changes and gaps.
+2. Test v3 with direct JSON consumers, CI scripts and offline `vee show`. Replay archived v1 and v2 reports unchanged. Check that a future job summary could display the same confirmed changes and gaps.
 3. Test identity and counting assumptions against pnpm workspaces, catalogs and shared resolutions, plus direct and indirect Go requirements and Go workspaces. Separate extraction and matching gaps from representation limits. These examples leave product scope unchanged.
 
-Bring the encoding and reader results back for specification review before implementation. No schema number follows from the lockfile format. The Renovate trial continues independently.
+Ship the reader first. Enable v3 output only after the acceptance checks pass. No schema number follows from the lockfile format. The Renovate trial continues independently.
 
 ## Mise validation
 

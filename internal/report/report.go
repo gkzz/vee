@@ -16,6 +16,7 @@ type Report struct {
 	Changes       []Change     `json:"changes"`
 	Diagnostics   []Diagnostic `json:"diagnostics"`
 	MiseLock      *MiseLock    `json:"miseLock,omitempty"`
+	MisePairs     []MisePair   `json:"misePairs,omitzero"`
 }
 
 type Declaration struct {
@@ -83,6 +84,23 @@ func (report Report) ValidateEncoding() error {
 	if report.MiseLock != nil {
 		for _, u := range report.MiseLock.Updates {
 			for _, value := range []string{u.Name, u.RequestedBefore, u.RequestedAfter, u.LockedBefore, u.LockedAfter} {
+				if !utf8.ValidString(value) {
+					return fmt.Errorf("invalid UTF-8 in mise tool update")
+				}
+			}
+		}
+	}
+	for _, pair := range report.MisePairs {
+		if !utf8.ValidString(pair.LockPath) {
+			return fmt.Errorf("invalid UTF-8 in mise lock path")
+		}
+		for _, path := range pair.ConfigPaths {
+			if !utf8.ValidString(path) {
+				return fmt.Errorf("invalid UTF-8 in mise configuration path")
+			}
+		}
+		for _, u := range pair.Updates {
+			for _, value := range []string{u.Name, u.Requested.Before, u.Requested.After, u.Locked.Before, u.Locked.After} {
 				if !utf8.ValidString(value) {
 					return fmt.Errorf("invalid UTF-8 in mise tool update")
 				}
