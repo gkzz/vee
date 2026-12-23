@@ -56,3 +56,28 @@ func TestBuildOrdersMiseMinimumBeforeSameNamedTool(t *testing.T) {
 		t.Fatalf("unexpected order: %+v", got.Changes)
 	}
 }
+
+func TestBuildExpandedMise(t *testing.T) {
+	empty := Build(diff.Result{MisePairs: []diff.LockComparison{}})
+	if empty.SchemaVersion != 3 || empty.MisePairs == nil || empty.MiseLock != nil {
+		t.Fatalf("empty expanded report: %+v", empty)
+	}
+	r := Build(diff.Result{MisePairs: []diff.LockComparison{{
+		LockPath: "mise.lock", ConfigPaths: []string{".mise.toml"}, Status: "available",
+		Updates: []diff.ToolUpdate{{
+			Name: "node", RequestedBefore: "22", RequestedAfter: "23", LockedBefore: "22.1", LockedAfter: "23.1",
+		}},
+	}}})
+	json, err := r.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := report.ReadJSON([]byte(json))
+	if err != nil || len(saved.MisePairs) != 1 || len(saved.MisePairs[0].Updates) != 1 {
+		t.Fatal(json, err)
+	}
+	want := report.PairUpdate{Name: "node", Requested: report.PairVersions{Before: "22", After: "23", Changed: true}, Locked: report.PairVersions{Before: "22.1", After: "23.1", Changed: true}}
+	if got := saved.MisePairs[0].Updates[0]; got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}

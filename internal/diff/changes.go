@@ -50,6 +50,7 @@ type ComparisonIssue struct {
 
 type Result struct {
 	MiseLock     *LockComparison
+	MisePairs    []LockComparison // Non-nil for expanded scope, even when no pair changed.
 	Requirements []RequirementChange
 
 	// ComparisonIssues lists paths where declaration correspondence or
@@ -69,8 +70,9 @@ func validatePath(name string) error {
 
 // Options selects additional declarations to compare. The zero value uses the defaults.
 type Options struct {
-	MiseMinVersion bool
-	MiseLock       bool
+	MiseMinVersion   bool
+	MiseLock         bool
+	MiseLockExpanded bool
 }
 
 // Compare reads manifests on demand in the supplied changed-path order.
@@ -94,16 +96,17 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	if err != nil {
 		return Result{}, err
 	}
-	var lock *LockComparison
-	if opts.MiseLock {
-		lock = &LockComparison{Status: "available"}
-		_, hadLock := before[MiseLockPath]
-		_, hasLock := after[MiseLockPath]
-		if !hadLock && !hasLock {
-			lock.Status = "unavailable"
+	locks := opts.planLocks(before, after, changed)
+	byConfig := make(map[string]*LockComparison)
+	for i := range locks {
+		lock := &locks[i]
+		if lock.Status != "available" {
+			continue
 		}
-		if slices.Contains(changed, MiseLockPath) && !slices.Contains(changed, miseConfigPath) {
-			changed = append(slices.Clone(changed), miseConfigPath)
+		config := lock.ConfigPaths[0]
+		byConfig[config] = lock
+		if slices.Contains(changed, lock.LockPath) && !slices.Contains(changed, config) {
+			changed = append(slices.Clip(changed), config)
 		}
 	}
 	result := []RequirementChange{}
@@ -150,7 +153,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 			delete(afterManifest.versions, miseMinimum)
 			issues[name] = append(issues[name], ComparisonIssue{"unsupportedMiseMinVersion", "Cannot compare min_version because it is not a string."})
 		}
-		if lock != nil && name == miseConfigPath && lock.Status != "unavailable" {
+		if lock := byConfig[name]; lock != nil {
 			if fileBlocked {
 				lock.Status = "incomplete"
 			} else if err := lock.compare(reader, before, after, beforeManifest.versions, afterManifest.versions, issues); err != nil {
@@ -162,11 +165,16 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		}
 		result = append(result, compareEntries(name, beforeManifest.versions, afterManifest.versions)...)
 	}
-	return Result{
-		Requirements:     result,
-		MiseLock:         lock,
-		ComparisonIssues: issues,
-	}, nil
+	out := Result{Requirements: result, ComparisonIssues: issues}
+	if opts.MiseLockExpanded {
+		out.MisePairs = locks
+		for _, lock := range locks {
+			lock.reportPairingIssues(before, after, issues)
+		}
+	} else if opts.MiseLock {
+		out.MiseLock = &locks[0]
+	}
+	return out, nil
 }
 
 type dependency struct{ section, name string }

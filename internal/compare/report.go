@@ -23,7 +23,24 @@ func Build(changes diff.Result) report.Report {
 		Changes:       make([]report.Change, 0, len(changes.Requirements)),
 		Diagnostics:   []report.Diagnostic{},
 	}
-	if lock := changes.MiseLock; lock != nil {
+	if changes.MisePairs != nil {
+		result.SchemaVersion = 3
+		result.MisePairs = make([]report.MisePair, 0, len(changes.MisePairs))
+		for _, lock := range changes.MisePairs {
+			pair := report.MisePair{
+				ConfigPaths: lock.ConfigPaths, LockPath: lock.LockPath, Status: lock.Status,
+				Updates: make([]report.PairUpdate, 0, len(lock.Updates)),
+			}
+			for _, u := range lock.Updates {
+				pair.Updates = append(pair.Updates, report.PairUpdate{
+					Name:      u.Name,
+					Requested: pairVersions(u.RequestedBefore, u.RequestedAfter),
+					Locked:    pairVersions(u.LockedBefore, u.LockedAfter),
+				})
+			}
+			result.MisePairs = append(result.MisePairs, pair)
+		}
+	} else if lock := changes.MiseLock; lock != nil {
 		result.SchemaVersion = 2
 		result.MiseLock = &report.MiseLock{Path: diff.MiseLockPath, Status: lock.Status, Updates: make([]report.ToolUpdate, 0, len(lock.Updates))}
 		for _, u := range lock.Updates {
@@ -71,6 +88,10 @@ func Build(changes diff.Result) report.Report {
 		}
 	}
 	return result
+}
+
+func pairVersions(before, after string) report.PairVersions {
+	return report.PairVersions{Before: before, After: after, Changed: before != after}
 }
 
 var exactTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)

@@ -12,13 +12,22 @@ import (
 )
 
 const (
+	rootLockPath   = "mise.lock"
 	miseConfigPath = ".config/mise/config.toml"
 	MiseLockPath   = ".config/mise/mise.lock"
 )
 
+// IsMiseLockPath selects lockfiles for both snapshot capture and revalidation.
+func (opts Options) IsMiseLockPath(name string) bool {
+	return (opts.MiseLock || opts.MiseLockExpanded) && name == MiseLockPath ||
+		opts.MiseLockExpanded && name == rootLockPath
+}
+
 type LockComparison struct {
-	Status  string
-	Updates []ToolUpdate
+	LockPath    string
+	ConfigPaths []string
+	Status      string
+	Updates     []ToolUpdate
 }
 
 type ToolUpdate struct {
@@ -99,10 +108,10 @@ func (tools lockTools) match(name, request string) (lockedTool, string) {
 func (l *LockComparison) compare(r manifestReader, before, after Inventory, old, next map[dependency]string, issues map[string][]ComparisonIssue) error {
 	fail := func(reason string) {
 		l.Status = "incomplete"
-		issues[MiseLockPath] = append(issues[MiseLockPath], ComparisonIssue{"miseLockIncomplete", reason})
+		issues[l.LockPath] = append(issues[l.LockPath], ComparisonIssue{"miseLockIncomplete", reason})
 	}
-	a, hasA := before[MiseLockPath]
-	b, hasB := after[MiseLockPath]
+	a, hasA := before[l.LockPath]
+	b, hasB := after[l.LockPath]
 	if !hasA && !hasB {
 		return nil
 	}
@@ -151,4 +160,81 @@ func (l *LockComparison) compare(r manifestReader, before, after Inventory, old,
 		delete(next, key)
 	}
 	return nil
+}
+
+// Plan comparisons in lock-path order. A lock-only edit needs the unchanged
+// configuration, while a configuration edit needs both recorded locks.
+func (opts Options) planLocks(before, after Inventory, changed []string) []LockComparison {
+	if !opts.MiseLockExpanded && !opts.MiseLock {
+		return nil
+	}
+	locks := make([]LockComparison, 0, 2)
+	add := func(lock string, configs ...string) {
+		lockChanged := slices.Contains(changed, lock)
+		affected := lockChanged
+		paths := []string{}
+		for _, config := range configs {
+			affected = affected || slices.Contains(changed, config)
+			_, had := before[config]
+			_, has := after[config]
+			if had || has || !opts.MiseLockExpanded {
+				paths = append(paths, config)
+			}
+		}
+		if opts.MiseLockExpanded && !affected {
+			return
+		}
+		_, had := before[lock]
+		_, has := after[lock]
+		// A configuration on the opposite side cannot explain a changed
+		// lock. Keep moves and ambiguous configurations distinct.
+		if opts.MiseLockExpanded && lockChanged && len(paths) == 1 {
+			_, oldConfig := before[paths[0]]
+			_, newConfig := after[paths[0]]
+			if (had && !oldConfig) || (has && !newConfig) {
+				paths = []string{}
+			}
+		}
+		status := "available"
+		switch {
+		case len(paths) != 1:
+			status = "incomplete"
+		case !had && !has:
+			status = "unavailable"
+		}
+		locks = append(locks, LockComparison{LockPath: lock, ConfigPaths: paths, Status: status})
+	}
+	add(MiseLockPath, miseConfigPath)
+	if opts.MiseLockExpanded {
+		add(rootLockPath, ".mise.toml", "mise.toml")
+	}
+	return locks
+}
+
+// Report pairing problems separately from declaration errors. A move still
+// has a confirmed removal and addition at the two distinct paths.
+func (l LockComparison) reportPairingIssues(before, after Inventory, issues map[string][]ComparisonIssue) {
+	add := func(path, message string) {
+		issues[path] = append(issues[path], ComparisonIssue{"miseLockIncomplete", message})
+	}
+	switch len(l.ConfigPaths) {
+	case 0:
+		add(l.LockPath, "lockfile has no corresponding configuration")
+	case 2:
+		a, b := l.ConfigPaths[0], l.ConfigPaths[1]
+		both := func(files Inventory) bool {
+			_, hasA := files[a]
+			_, hasB := files[b]
+			return hasA && hasB
+		}
+		if both(before) || both(after) {
+			add(l.LockPath, "ambiguous root configurations")
+			return
+		}
+		if _, ok := before[b]; ok {
+			a, b = b, a
+		}
+		add(a, "configuration moved from this path")
+		add(b, "configuration moved to this path")
+	}
 }

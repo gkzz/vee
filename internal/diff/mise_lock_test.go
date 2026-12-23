@@ -82,3 +82,51 @@ func TestMiseLockOnlyAndReverse(t *testing.T) {
 		}
 	}
 }
+
+func TestExpandedRequestOnly(t *testing.T) {
+	const lock = "lockfile_version=4\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22','22.1']\nversion='22.1.0'"
+	inventory := func(request string) Inventory {
+		return Inventory{
+			".mise.toml":       {"tools.node='" + request + "'", true},
+			"mise.lock":        {lock, true},
+			"nested/mise.lock": {"unrelated", true},
+		}
+	}
+	r, err := (Options{MiseLockExpanded: true}).Compare(inventory("22"), inventory("22.1"), []string{".mise.toml"}, func(id string) (string, error) {
+		if id == "unrelated" {
+			t.Fatal("read nested lock")
+		}
+		return id, nil
+	})
+	if err != nil || len(r.MisePairs) != 1 || len(r.Requirements) != 0 || len(r.ComparisonIssues) != 0 {
+		t.Fatalf("unexpected result %+v, %v", r, err)
+	}
+	want := ToolUpdate{"node", "22", "22.1", "22.1.0", "22.1.0"}
+	if got := r.MisePairs[0].Updates; len(got) != 1 || got[0] != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestExpandedKeepsOtherPairOnFailure(t *testing.T) {
+	const config = "tools.node='22'"
+	const lock = "lockfile_version=4\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22']\nversion="
+	before := Inventory{
+		miseConfigPath: {config, true},
+		MiseLockPath:   {lock + "'22.1'", true},
+		"mise.toml":    {config, true},
+		"mise.lock":    {lock + "'22.1'", true},
+	}
+	after := Inventory{
+		miseConfigPath: {config, true},
+		MiseLockPath:   {lock + "'22.2'", true},
+		"mise.toml":    {config, true},
+	}
+	r, err := (Options{MiseLockExpanded: true}).Compare(before, after, []string{"mise.lock", MiseLockPath}, func(id string) (string, error) { return id, nil })
+	if err != nil || len(r.MisePairs) != 2 || len(r.Requirements) != 0 || len(r.ComparisonIssues["mise.lock"]) != 1 {
+		t.Fatalf("unexpected result %+v, %v", r, err)
+	}
+	fixed, root := r.MisePairs[0], r.MisePairs[1]
+	if fixed.LockPath != MiseLockPath || len(fixed.Updates) != 1 || fixed.Updates[0].LockedAfter != "22.2" || root.Status != "incomplete" || len(root.Updates) != 0 {
+		t.Fatalf("unexpected pairs %+v", r.MisePairs)
+	}
+}

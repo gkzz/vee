@@ -17,7 +17,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 	if err != nil {
 		return Changes{}, err
 	}
-	g.miseLock = options.MiseLock
+	g.options = options
 	a, err := g.commitID(left)
 	if err != nil {
 		return Changes{}, err

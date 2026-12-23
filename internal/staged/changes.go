@@ -21,7 +21,7 @@ func ReadChanges(ctx context.Context, options diff.Options) (Changes, error) {
 	if err != nil {
 		return Changes{}, err
 	}
-	reader.miseLock = options.MiseLock
+	reader.options = options
 	reader.phase = "capture"
 	snapshot, err := reader.capture()
 	if err != nil {

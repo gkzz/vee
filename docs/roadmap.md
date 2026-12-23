@@ -33,7 +33,7 @@ If we revisit settings, test a PR that changes both settings and a lockfile. Cou
 
 ### Comparison and report compatibility
 
-Add [approved root-level mise grouping](https://github.com/gkzz/vee/discussions/168) under the scope rules in [#170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) and the JSON v3 contract in [#176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767). Reader support comes before enabling the writer. The expanded-scope CLI option remains to be specified. Test two configurations updating the same tool, including a partial failure, and replay archived v1/v2 reports.
+Verify [root-level mise grouping](https://github.com/gkzz/vee/discussions/168) under the scope rules in [#170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901), JSON v3 in [#176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) and the `--mise-lock-expanded` option in [#178](https://github.com/gkzz/vee/discussions/178). Check two configurations updating the same tool, partial failures and archived v1/v2 replay.
 
 Keep extraction of ecosystem-specific declarations, matching by identity and version ordering separate within the [existing packages](adr/0015-go-package-layout.md). Distinguish a requested constraint from a resolved version recorded in a lockfile. vee never resolves the graph. Look for repeated rules in fixtures before sharing code.
 

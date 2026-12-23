@@ -13,7 +13,7 @@ vee compares Go, npm and mise declarations in locally available Git snapshots. T
 
 See [ADR 0015](adr/0015-go-package-layout.md) for the layout and the [report dependency check](specs/internal/report/README.md#package-dependencies) for the import rules.
 
-`vee show` reads [JSON v3](specs/mise-lock.md#json-v3). The comparison CLI still writes v1 or v2.
+`vee show` reads [JSON v3](specs/mise-lock.md#json-v3). With `--json`, `vee diff` writes v1 by default, v2 with `--mise-lock` and v3 with `--mise-lock-expanded`.
 
 The comparison reads Git object IDs, does not fetch missing objects and does not change the index or worktree. See the [Git snapshot specification](specs/git-snapshot.md) for capture and manifest correspondence rules.
 
