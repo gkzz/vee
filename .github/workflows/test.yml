@@ -58,7 +58,8 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      # Build the base version of vee and keep history for the merge base.
+      # Use the trusted base revision for both the local action and the vee build.
+      # Keep the full history for the merge base.
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}

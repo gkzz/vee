@@ -1,4 +1,5 @@
 """Exercise the Renovate adapter without a runner or network access."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -96,7 +97,11 @@ printf '%s\\n' "$@" >> calls
 case "$1" in
   diff) printf '%s' "$REPORT"; exit "$DIFF" ;;
   show) [[ $# == 2 && $(cat "$2") == "$REPORT" ]] || exit 99
-        if [[ $REPORT != invalid ]]; then printf '%s' '::notice::confirmed'; fi
+        if [[ $REPORT != invalid ]]; then
+          python3 -c 'import json, sys
+for value in json.load(sys.stdin).get("changes", []):
+    print(value)' < "$2"
+        fi
         exit "$SHOW" ;;
   *) exit 98 ;;
 esac
@@ -111,6 +116,8 @@ esac
         )
 
     def check_case(self, report, diff, show, flags):
+        for name in ("calls", "outputs"):
+            (self.repo / name).unlink(missing_ok=True)
         result = self.invoke(report, diff, show)
         log = result.stdout
         self.assertEqual(result.returncode, int(bool(diff or show or not report)), log)
@@ -118,26 +125,27 @@ esac
         expected = ["diff", self.env["BASE_SHA"] + "..." + self.env["HEAD_SHA"], *flags, "--json"]
         if report:
             expected += ["show", args[-1]]
-            self.assertEqual("::notice::confirmed" in log, report != "invalid")
         self.assertEqual(args, expected)
         self.assertEqual(set((self.repo / "outputs").read_text().splitlines()),
                          {f"diff-status={diff}", f"show-status={show if report else 'skipped'}"})
         lines = log.splitlines()
         self.assertRegex(lines[0], r"^::stop-commands::[a-f0-9-]+$")
         self.assertEqual(lines[-1], "::" + lines[0].split("::")[-1] + "::")
-        self.assertIn("::warning::filename", log)
+        guarded = lines[1:-1]
+        self.assertIn("::warning::filename", "\n".join(guarded))
+        if report and report != "invalid":
+            for value in json.loads(report).get("changes", []):
+                self.assertIn(str(value), guarded)
         self.assertEqual(log.count(lines[-1]), 1)
         self.assertFalse(list(self.repo.glob("vee-report.*")))
-        (self.repo / "calls").unlink()
-        (self.repo / "outputs").unlink()
 
     def test_outcomes(self):
         for report, diff, show in [
-            ('{"complete":true,"changes":[1]}', 0, 0),
+            ('{"complete":true,"changes":["::warning::from-report"]}', 0, 0),
             ('{"complete":true,"changes":[]}', 0, 0),
             ('{"complete":false,"changes":[1]}', 1, 0),
             # Raw statuses cannot distinguish these two replay outcomes.
-            ('{"complete":false,"changes":[1]}', 1, 1),
+            ('{"complete":false,"changes":["::stop-commands::from-report"]}', 1, 1),
             ('invalid', 1, 1),
             ('invalid', 0, 1),
             ('invalid', 0, 2),  # Synthetic argument error.
