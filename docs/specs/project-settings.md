@@ -71,10 +71,10 @@ Preserve [existing pair rules](mise-lock.md), including lock-only updates. Selec
 Existing scripts can keep their commands. To adopt settings, upgrade the writer and reader first. Compare the same staged snapshots before switching a CI check. Use the same flags for text and JSON.
 
 ```sh
-vee diff --staged --json > previous.json
-vee diff --staged --config --json > configured.json
-vee show previous.json
-vee show configured.json
+vee diff --staged --json > previous.json &&
+  vee diff --staged --config --json > configured.json &&
+  vee show previous.json &&
+  vee show configured.json
 ```
 
 Check each exit status before consuming output. On exit 1, replay a nonempty report to see confirmed changes and diagnostics. Stop the check if there is no report. Do not treat an incomplete comparison as a successful count.

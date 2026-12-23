@@ -2,7 +2,7 @@
 
 **Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524) and [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
-Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without any lock comparison, keep declaration comparisons and JSON v1 unchanged.
+Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without lock comparison, use JSON v1. Compare `min_version` when the caller passes `--mise-min-version` or uses `--config` with `minVersion.enabled` set to true in [project settings](project-settings.md).
 
 ## Scope and matching
 
