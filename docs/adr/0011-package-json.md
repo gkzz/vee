@@ -18,10 +18,10 @@ The [approved package.json specification](../specs/package-json.md) is the behav
 
 ## Relationship to ADR 0010
 
-ADR 0011 supersedes ADR 0010 only on manifest scope. Comparisons remain deterministic and local. They do not access the network, resolve dependencies or assess security. Go requirements remain supported. Other package managers and lockfiles remain out of scope.
+ADR 0011 supersedes ADR 0010 only on manifest scope. Comparisons remain deterministic and local. They do not access the network, resolve dependencies or assess security. Go requirements remain supported. This decision excludes npm lockfiles.
 
-[ADR 0013](0013-mise.md) later extended comparison to mise tool declarations. Lockfiles remain out of scope.
+[ADR 0013](0013-mise.md) later extended comparison to mise tool declarations. The [mise lock contract](../specs/mise-lock.md) covers optional grouping of requested and locked versions.
 
 ## Consequences
 
-Reviewers can see direct npm declaration changes in the same report as Go module changes. vee does not show transitive lockfile updates or determine whether a version edit is an upgrade when values are ranges, tags or otherwise outside the exact numeric format. Security and compatibility checks remain separate.
+Reviewers can see direct npm declaration changes in the same report as Go module changes. vee does not show npm transitive lockfile updates or determine whether a version edit is an upgrade when values are ranges, tags or otherwise outside the exact numeric format. Security and compatibility checks remain separate.

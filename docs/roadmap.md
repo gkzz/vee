@@ -20,6 +20,8 @@ Record dotfiles and vee PRs in [#114](https://github.com/gkzz/vee/issues/114). I
 2. Turn discrepancies into sanitized fixtures for both diff modes and offline replay. Check that a declaration-only change and a joint update each count once and a lock-only update remains visible.
 3. Check why a report has no rows. An unchanged supported request and an edit outside coverage can both yield an empty report. Record the distinction against Git during review. An incomplete comparison must keep confirmed changes and diagnostics, omit the total and exit 1.
 
+[ADR 0016](adr/0016-vee-diff-action.md) defines the split for the [local composite action](https://github.com/gkzz/vee/issues/166). Check that replay preserves confirmed changes and that callers can distinguish comparison failure from replay failure.
+
 ### Check demand for shared settings
 
 Track two questions separately in each review.
@@ -31,7 +33,7 @@ If we revisit settings, test a PR that changes both settings and a lockfile. Cou
 
 ### Comparison and report compatibility
 
-In parallel with the trial, address [approved root-level mise grouping](https://github.com/gkzz/vee/discussions/168). Decide the report representation and CLI format selection before implementation. Test two configurations updating the same tool, including a partial failure. Reviewers need both paths and each confirmed update.
+In parallel with the trial, address [approved root-level mise grouping](https://github.com/gkzz/vee/discussions/168). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved explicit scope selection. Apply the [reader checks from #172](testing.md#multi-pair-report-compatibility) before choosing the encoding and implementing the feature. Test two configurations updating the same tool, including a partial failure. Reviewers need both paths and each confirmed update.
 
 Keep JSON v1 and v2 behavior stable. Replay archived reports and test direct JSON consumers. Consider additive fields only if older readers keep the correct counts and meaning. If they could silently lose updates, consider a separate schema version that they can explicitly reject. No particular version is required.
 
@@ -65,7 +67,7 @@ Use a real missed update to choose among these candidates. Require a reproducibl
 
 ## Later
 
-Consider a reusable GitHub Action if several repositories repeat the same setup. Compare maintenance costs with the [local composite action work](https://github.com/gkzz/vee/issues/166). Keep comparison and rendering in the CLI.
+Decide whether to distribute the local action after comparing setup in vee, dotfiles and maestro-playground. Weigh the steps saved against binary setup and pin maintenance.
 
 ### Performance and stability
 

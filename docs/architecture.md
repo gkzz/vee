@@ -15,6 +15,8 @@ See [ADR 0015](adr/0015-go-package-layout.md) for the layout and the [report dep
 
 The comparison reads Git object IDs, does not fetch missing objects and does not change the index or worktree. See the [Git snapshot specification](specs/git-snapshot.md) for capture and manifest correspondence rules.
 
+[ADR 0016](adr/0016-vee-diff-action.md) assigns comparison and replay steps to a planned local composite action. Callers keep control of trusted inputs and workflow policy.
+
 ## Limits
 
-vee compares declarations recorded in `go.mod`, [`package.json`](specs/package-json.md) and supported [mise files](specs/mise.md). It does not resolve dependency graphs, assess vulnerabilities, judge compatibility or decide whether a change should be committed. CI callers provide the commits and Git history needed for comparison. See [ADR 0011](adr/0011-package-json.md) and [ADR 0013](adr/0013-mise.md).
+vee compares declarations recorded in `go.mod`, [`package.json`](specs/package-json.md) and supported [mise files](specs/mise.md). The optional [mise lock comparison](specs/mise-lock.md) also reads locked versions from `.config/mise/mise.lock`. It does not resolve dependency graphs, assess vulnerabilities, judge compatibility or decide whether a change should be committed. CI callers provide the commits and Git history needed for comparison. See [ADR 0011](adr/0011-package-json.md) and [ADR 0013](adr/0013-mise.md).

@@ -27,3 +27,31 @@ Keep additions, removals and unpaired declaration changes in the regular report.
 The opt-in JSON v2 report keeps the [v1 fields](staged-diff.md#json-v1) for ungrouped changes and diagnostics. It adds a required `miseLock` object with `path`, `status` and an `updates` array. Status is `available`, `unavailable` or `incomplete`. Each update records `name`, `requestedBefore`, `requestedAfter`, `lockedBefore`, `lockedAfter` and the requested `versionChange`. Use `unchanged` for a lock-only update. Keep the existing request classification for other updates. Sort by tool name. [Show](show.md) replays the report offline.
 
 Test the Maestro joint update, Node lock-only update, ambiguous match and unrelated lock change from #160 in both modes. Check request-only changes, unchanged values, reversed snapshots, missing data and backend changes. Verify text, JSON, counts, exit codes, default compatibility and offline replay.
+
+## Root-level grouping
+
+**Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. Implementation and verification remain open. The exact flag and report encoding still need agreement.
+
+Keep existing invocations unchanged. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
+
+Compare each affected pair independently. Apply the [matching rules](#scope-and-matching) to each pair.
+
+| Configuration | Lockfile |
+| --- | --- |
+| `.config/mise/config.toml` | `.config/mise/mise.lock` |
+| `mise.toml` | `mise.lock` |
+| `.mise.toml` | `mise.lock` |
+
+When either file changes, read its counterpart from each Git snapshot, even if that counterpart did not change. If both root configurations exist in either snapshot of an affected root pair, report ambiguity. Do not infer precedence or group across file moves.
+
+Identify updates by configuration path and tool key. Count a joint request and lock change once within a pair. Count the same tool changing in two pairs twice.
+
+- If neither snapshot has a lockfile, compare declarations alone.
+- If only one snapshot has a lockfile or a changed lockfile has no corresponding configuration, mark the comparison incomplete.
+- For any incomplete comparison, identify the affected paths, preserve confirmed changes and groups across all pairs, omit the report total and exit 1.
+
+Keep JSON v1 and v2 behavior unchanged. Any new representation must preserve both paths, distinguish updates across pairs, preserve partial results and diagnostics, support offline replay with `vee show` and let older readers explicitly reject unsupported reports. This decision does not select a new schema version.
+
+Test both diff modes in both directions. Cover empty results, lock-only changes, moves, ambiguity, missing locks and partial failures. Check paths, counts, diagnostics and exit codes against offline replay without a checkout or project settings. Check archived reports and direct JSON consumers for silent omissions. Apply the [compatibility criteria](../testing.md#multi-pair-report-compatibility) before choosing an encoding. Use formats 1 and 4 for successful grouping. Expect incomplete comparisons for [dotfiles #118 and #121](../testing.md#historical-replay-with-format-4-support) because their lockfiles lack version metadata.
+
+Keep external validation read-only and leave Renovate policies unchanged. The trial in #163 remains independent. This extension excludes support for unversioned lockfiles, nested pair discovery, local overrides and distribution checksums.
