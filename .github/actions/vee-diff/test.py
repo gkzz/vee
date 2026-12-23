@@ -183,17 +183,27 @@ esac
         self.env.update(VEE_PATH="", GITHUB_ACTION_PATH=str(ACTION),
                         GOCACHE=cache, GOMODCACHE=modules, GOPROXY="off", GOSUMDB="off",
                         GOWORK=str(self.repo / "go.work"), MISE_MIN_VERSION="false", MISE_LOCK="false")
-        result = self.invoke("", 0, 0, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("No dependency changes.", result.stdout)
-        self.assertEqual((self.repo / "outputs").read_text().splitlines(),
-                         ["diff-status=0", "show-status=0"])
-        self.assertFalse(list(self.repo.glob("vee-diff.*")))
+        config = self.repo / "goenv"
+        config.write_text(f"GOFLAGS=-modfile=caller.mod\nGOMODCACHE={modules}\n")
+        original = self.env
+        for overrides in ({}, {"GOOS": "windows", "GOARCH": "arm64"}, {"GOENV": str(config)}):
+            with self.subTest(overrides=overrides):
+                self.env = dict(original, **overrides)
+                if "GOENV" in overrides:
+                    del self.env["GOMODCACHE"]
+                (self.repo / "outputs").unlink(missing_ok=True)
+                result = self.invoke("", 0, 0, timeout=120)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertIn("No dependency changes.", result.stdout)
+                self.assertEqual((self.repo / "outputs").read_text().splitlines(),
+                                 ["diff-status=0", "show-status=0"])
+                self.assertFalse(list(self.repo.glob("vee-diff.*")))
 
     def test_build_failure_skips_comparison(self):
         go = self.repo / "go"
         go.write_text("""#!/bin/sh
 case "$1" in
+  env) if [ "$2" = GOHOSTOS ]; then echo linux; else echo amd64; fi ;;
   list) echo 'github.com/gkzz/vee github.com/gkzz/vee/cmd/vee main' ;;
   build) echo '::warning::build failed' >&2; exit 1 ;;
   *) exit 2 ;;

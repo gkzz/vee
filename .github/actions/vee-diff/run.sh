@@ -45,17 +45,20 @@ if [[ -z $VEE_PATH ]]; then
   (
     # Build the action checkout, independently of the repository under review.
     cd "${GITHUB_ACTION_PATH:?}/../../.."
-    export GOWORK=off GOTOOLCHAIN=local GOFLAGS=''
+    export GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+    GOOS=$(go env GOHOSTOS)
+    GOARCH=$(go env GOHOSTARCH)
+    export GOOS GOARCH
     if [[ ! -f go.mod || ! -d cmd/vee ]]; then
       echo "Missing go.mod or cmd/vee in the action source." >&2
       exit 1
     fi
-    package=$(go list -mod=readonly -buildvcs=false -f '{{.Module.Path}} {{.ImportPath}} {{.Name}}' ./cmd/vee)
+    package=$(go list -buildvcs=false -f '{{.Module.Path}} {{.ImportPath}} {{.Name}}' ./cmd/vee)
     if [[ $package != 'github.com/gkzz/vee github.com/gkzz/vee/cmd/vee main' ]]; then
       echo "Refusing to build unexpected vee source: $package" >&2
       exit 1
     fi
-    go build -mod=readonly -buildvcs=false -o "$VEE_PATH" ./cmd/vee
+    go build -buildvcs=false -o "$VEE_PATH" ./cmd/vee
   )
 fi
 

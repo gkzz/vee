@@ -64,7 +64,7 @@ Keep the action code itself trusted in every mode. Never load a local action fro
 
 With an explicit path the script skips Go entirely. The runner still needs to resolve the action itself. The composite declares no nested actions. These checks do not measure runner network traffic.
 
-For a source build, put a compatible Go toolchain on PATH. The action disables automatic toolchain selection and ignores Go workspaces. A cold module cache can require network access. The action builds a temporary CLI and removes it on exit.
+For a source build, put a compatible Go toolchain on PATH. The action disables automatic toolchain selection and ignores Go workspaces. It sets `GOOS` and `GOARCH` to the host platform and overrides both environment and saved `GOFLAGS` with `-mod=readonly`. Go still uses configured proxies and module caches. A cold module cache can require network access. The action builds a temporary CLI and removes it on exit.
 
 ### Choosing the comparison range
 
