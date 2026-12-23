@@ -24,12 +24,17 @@ func TestDiscoverySpikePrototype(t *testing.T) {
 
 		t.Run(strings.ReplaceAll(workload.name, " ", "_"), func(t *testing.T) {
 			repo := makeDiscoveryRepository(t, workload)
-			results := make([]discoveryMeasurement, 0, 3)
-			for _, strategy := range []string{"known-pairs", "changed-paths", "full-inventory"} {
-				measurements := make([]discoveryMeasurement, 0, 15)
-				for range 15 {
-					measurements = append(measurements, runDiscoveryStrategy(repo, strategy))
+			strategies := []string{"known-pairs", "changed-paths", "full-inventory"}
+			samples := make([][]discoveryMeasurement, len(strategies))
+			// Each strategy runs first, second and third five times.
+			for round := range 15 {
+				for offset := range strategies {
+					i := (round + offset) % len(strategies)
+					samples[i] = append(samples[i], runDiscoveryStrategy(repo, strategies[i]))
 				}
+			}
+			results := make([]discoveryMeasurement, 0, len(strategies))
+			for _, measurements := range samples {
 				slices.SortFunc(measurements, func(a, b discoveryMeasurement) int {
 					if a.elapsed < b.elapsed {
 						return -1
@@ -248,16 +253,7 @@ func runDiscoveryStrategy(repo discoveryRepo, strategy string) discoveryMeasurem
 			}
 		}
 	case "changed-paths":
-		candidates = make(map[string]bool)
-		for _, name := range changed {
-			for _, pair := range conventionPairCandidates(name) {
-				candidates[pair[0]], candidates[pair[1]] = true, true
-			}
-			if path.Base(name) == "mise.toml" || path.Base(name) == ".mise.toml" {
-				candidates[path.Join(path.Dir(name), "mise.toml")] = true
-				candidates[path.Join(path.Dir(name), ".mise.toml")] = true
-			}
-		}
+		candidates = spikeCandidatePaths(changed)
 	case "full-inventory":
 		candidates = make(map[string]bool)
 		inventory := make(map[string]bool)
@@ -271,24 +267,9 @@ func runDiscoveryStrategy(repo discoveryRepo, strategy string) discoveryMeasurem
 				}
 			}
 		}
-		for _, name := range changed {
-			for _, pair := range conventionPairCandidates(name) {
-				if inventory[pair[0]] {
-					candidates[pair[0]] = true
-				}
-				if inventory[pair[1]] {
-					candidates[pair[1]] = true
-				}
-			}
-			if path.Base(name) == "mise.toml" || path.Base(name) == ".mise.toml" {
-				for _, variant := range []string{
-					path.Join(path.Dir(name), "mise.toml"),
-					path.Join(path.Dir(name), ".mise.toml"),
-				} {
-					if inventory[variant] {
-						candidates[variant] = true
-					}
-				}
+		for name := range spikeCandidatePaths(changed) {
+			if inventory[name] {
+				candidates[name] = true
 			}
 		}
 	default:
@@ -359,6 +340,22 @@ func existingSnapshotPaths(repo discoveryRepo, candidates map[string]bool, measu
 	return present
 }
 
+// A manifest edit can affect an unchanged sibling that shares its lock.
+func spikeCandidatePaths(changed []string) map[string]bool {
+	paths := make(map[string]bool)
+	for _, name := range changed {
+		for _, pair := range conventionPairCandidates(name) {
+			paths[pair[0]], paths[pair[1]] = true, true
+			if name != pair[1] {
+				for _, sibling := range conventionPairCandidates(pair[1]) {
+					paths[sibling[0]] = true
+				}
+			}
+		}
+	}
+	return paths
+}
+
 func conventionPairCandidates(changed string) [][2]string {
 	base := path.Base(changed)
 	dir := path.Dir(changed)
@@ -366,7 +363,7 @@ func conventionPairCandidates(changed string) [][2]string {
 		return [][2]string{{changed, ".config/mise/mise.lock"}}
 	}
 	if base == "mise.lock" && dir == ".config/mise" {
-		return [][2]string{{".config/mise/config.toml", changed}}
+		return [][2]string{{".config/mise/config.toml", changed}, {".config/mise/mise.toml", changed}}
 	}
 	if strings.HasSuffix(base, ".toml") && (base == "mise.toml" || base == ".mise.toml" || strings.HasPrefix(base, "mise.")) {
 		if base == ".mise.toml" {

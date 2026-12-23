@@ -29,7 +29,7 @@ The [test-only prototype](../internal/cli/discovery_spike_test.go) uses two loca
 
 ### Discovery only
 
-Each strategy runs 15 times per workload. The table shows the median elapsed sample and its counters. Files count present candidate entries for targeted lookups and all listed entries for full inventory across both snapshots. Bytes are Go TotalAlloc deltas for that sample, excluding Git process memory. Missing candidate queries still take time. The known-pairs model skips out-of-scope nested pairs. Its short times there reflect less coverage.
+The original measurements below ran each strategy 15 times in a row per workload. The updated probe rotates the starting strategy over 15 rounds so each strategy runs in each position five times. The table shows the median elapsed sample and its counters. Files count present candidate entries for targeted lookups and all listed entries for full inventory across both snapshots. Bytes are Go TotalAlloc deltas for that sample, excluding Git process memory. Missing candidate queries still take time. The known-pairs model skips out-of-scope nested pairs. Its short times there reflect less coverage.
 
 | Workload | Model | Median ms | Git calls | Files | Blobs | Allocated bytes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -64,6 +64,8 @@ This control includes revision resolution, parsing, diagnostics and report gener
 ## Independent path and replay checks
 
 [TestDiscoveryLayouts](../internal/cli/discovery_paths_test.go) separates the visible and hidden root layouts. Both strategies found a lock-only update candidate in each layout and two candidates for the independent root and fixed pairs. A changed manifest beside an unchanged second root candidate exposed a bug in the first probe. Checking only the changed manifest could hide ambiguity. Check both known names whenever either side changes. An untracked hidden file did not become a candidate.
+
+Both strategies share candidate generation, so matching results alone can hide omissions. Independent fixtures check that a lock-only edit in `.config/mise/` finds `mise.toml` when `config.toml` is absent. When both exist, editing either manifest or the lock produces an ambiguity in the probe. Production still uses only `config.toml` for this pair.
 
 In a separate synthetic layout, the narrow rule paired `.config/mise.toml` with `.config/mise.lock`. It classified `.mise/mise.lock` and `mise/mise.lock` as orphans next to the respective `config.toml` files. These are limitations of the probe. They do not establish that those configurations are invalid.
 

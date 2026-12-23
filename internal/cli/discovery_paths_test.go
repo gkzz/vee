@@ -14,12 +14,20 @@ func TestDiscoveryLayouts(t *testing.T) {
 	const root = "mise.toml -> mise.lock"
 	const hidden = ".mise.toml -> mise.lock"
 	const fixed = ".config/mise/config.toml -> .config/mise/mise.lock"
+	const config = ".config/mise/config.toml"
+	const alias = ".config/mise/mise.toml"
+	const lock = ".config/mise/mise.lock"
+	const ambiguous = "AMBIGUOUS .config/mise/mise.lock <- .config/mise/config.toml, .config/mise/mise.toml"
 	for _, tc := range []struct {
 		name                     string
 		manifests, changed, want []string
 	}{
 		{"root", []string{"mise.toml"}, []string{"mise.lock"}, []string{root}},
 		{"hidden", []string{".mise.toml"}, []string{"mise.lock"}, []string{hidden}},
+		{"fixed alias lock edit", []string{alias}, []string{lock}, []string{".config/mise/mise.toml -> .config/mise/mise.lock"}},
+		{"fixed ambiguous lock edit", []string{config, alias}, []string{lock}, []string{ambiguous}},
+		{"fixed ambiguous config edit", []string{alias, lock}, []string{config}, []string{ambiguous}},
+		{"fixed ambiguous alias edit", []string{config, lock}, []string{alias}, []string{ambiguous}},
 		{"independent", []string{"mise.toml", ".config/mise/config.toml"}, []string{"mise.lock", ".config/mise/mise.lock"}, []string{fixed, root}},
 		{"ambiguous manifest edit", []string{"mise.toml", ".mise.toml", "mise.lock"}, []string{"mise.toml"}, []string{"AMBIGUOUS mise.lock <- .mise.toml, mise.toml"}},
 		{"orphan", nil, []string{"mise.lock"}, []string{"ORPHAN mise.lock"}},
