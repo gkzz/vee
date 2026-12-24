@@ -7,15 +7,20 @@ import os
 import re
 import subprocess
 import sys
+from itertools import chain
 from pathlib import Path
 
 
 def github(*args, stdin=None):
-    result = subprocess.run(["gh", *args], input=stdin, stdout=subprocess.PIPE,
-                            text=True, check=True)
+    output = subprocess.check_output(["gh", *args], input=stdin, text=True)
     if args[0] == "api" and "--jq" not in args:
-        return json.loads(result.stdout)
-    return result.stdout.strip()
+        return json.loads(output)
+    return output.strip()
+
+
+def tag_exists(gh, api, tag):
+    refs = gh("api", f"{api}/git/matching-refs/tags/{tag}")
+    return any(item["ref"] == f"refs/tags/{tag}" for item in refs)
 
 
 def validate(version):
@@ -39,13 +44,11 @@ def prepare(version, kind, gh=github):
     new = bump(version, kind)
     branch, tag = f"release/{new}", f"v{new}"
     pages = gh("api", f"{api}/pulls?state=open&per_page=100", "--paginate", "--slurp")
-    for page in pages:
-        for pr in page:
-            head = pr["head"]
-            if head["ref"].startswith("release/") and (head["repo"] or {}).get("full_name") == repo:
-                raise ValueError("Review the open release PR first")
-    refs = gh("api", f"{api}/git/matching-refs/tags/{tag}")
-    if any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
+    for pr in chain.from_iterable(pages):
+        head = pr["head"]
+        if head["ref"].startswith("release/") and (head["repo"] or {}).get("full_name") == repo:
+            raise ValueError("Review the open release PR first")
+    if tag_exists(gh, api, tag):
         raise ValueError("Tag already exists")
 
     previous = "archive/review-engine-v1" if version == "0.0.0" else f"v{version}"
@@ -105,10 +108,8 @@ def publish(dist, tag, sha, notes, gh=github):
                   f'.[] | select(.tag_name == "{tag}") | .html_url')
     if existing:
         raise ValueError(f"Inspect existing release or draft: {existing}")
-    refs = gh("api", f"{api}/git/matching-refs/tags/{tag}")
-    ref = f"refs/tags/{tag}"
-    if not any(item["ref"] == ref for item in refs):
-        gh("api", f"{api}/git/refs", "-f", f"ref={ref}", "-f", f"sha={sha}")
+    if not tag_exists(gh, api, tag):
+        gh("api", f"{api}/git/refs", "-f", f"ref=refs/tags/{tag}", "-f", f"sha={sha}")
     # Resolve lightweight and annotated tags. --verify-tag only checks existence.
     if gh("api", f"{api}/commits/tags/{tag}")["sha"] != sha:
         raise ValueError("Tag points to a different commit")
