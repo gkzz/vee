@@ -158,19 +158,26 @@ class PublishTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_merge_only_and_permissions(self):
+    def test_archive_smoke_test_and_publish_permissions(self):
         workflows = Path(__file__).resolve().parents[1] / "workflows"
         workflow = yaml.load((workflows / "release.yml").read_text(), Loader=yaml.BaseLoader)
-        self.assertEqual(workflow["on"], {"pull_request": {"branches": ["main"], "types": ["closed"]}})
+        self.assertIn("workflow_dispatch", workflow["on"])
+        self.assertEqual(workflow["on"]["pull_request"]["types"],
+                         ["opened", "reopened", "synchronize", "closed"])
         self.assertEqual(workflow["permissions"], {})
         jobs = workflow["jobs"]
         self.assertEqual(jobs["archives"]["permissions"], {"contents": "read"})
         self.assertIn("vars.RELEASE_APPROVED_TAG", jobs["archives"]["if"])
         self.assertEqual(jobs["publish"]["needs"], "archives")
+        self.assertIn("github.event.action == 'closed'", jobs["publish"]["if"])
+        steps = jobs["archives"]["steps"]
+        self.assertIn("mise exec go -- make smoke-test-archives", [s.get("run") for s in steps])
+        upload = next(s for s in steps if s.get("id") == "upload")
+        self.assertEqual(upload["if"], "github.event.action == 'closed'")
         self.assertEqual(jobs["publish"]["permissions"], {"contents": "write"})
         self.assertEqual(jobs["comment"]["permissions"], {"pull-requests": "write"})
         for job in ("archives", "publish"):
             checkout = next(step for step in jobs[job]["steps"]
                             if step.get("uses", "").startswith("actions/checkout@"))
-            self.assertEqual(checkout["with"]["ref"], "${{ github.event.pull_request.merge_commit_sha }}")
+            self.assertIn("github.event.pull_request.merge_commit_sha", checkout["with"]["ref"])
             self.assertEqual(checkout["with"]["persist-credentials"], "false")

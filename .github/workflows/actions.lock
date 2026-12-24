@@ -11,8 +11,6 @@ workflows:
     '.github/workflows/label-trigger.yml': []
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
-    '.github/workflows/release-check.yml':
-        - 'actions/checkout@v7.0.1'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'

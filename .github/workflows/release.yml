@@ -2,20 +2,23 @@ name: Release
 
 on:
   pull_request:
-    branches: [main]
-    types: [closed]
+    types: [opened, reopened, synchronize, closed]
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   archives:
     if: >-
-      github.event.pull_request.merged &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release/') &&
-      contains(github.event.pull_request.labels.*.name, 'Type: Release') &&
-      vars.RELEASE_APPROVED_TAG != '' &&
-      vars.RELEASE_APPROVED_TAG == github.event.pull_request.title
+      github.event.action != 'closed' || (
+        github.event.pull_request.merged &&
+        github.base_ref == 'main' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/') &&
+        contains(github.event.pull_request.labels.*.name, 'Type: Release') &&
+        vars.RELEASE_APPROVED_TAG != '' &&
+        vars.RELEASE_APPROVED_TAG == github.event.pull_request.title
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -27,17 +30,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.event.action == 'closed' && github.event.pull_request.merge_commit_sha || github.sha }}
           persist-credentials: false
       - run: python3 .github/scripts/release.py check
+        if: github.event.action == 'closed'
       - uses: ./.github/actions/setup-mise
       - run: mise trust .config/mise/config.toml
       - run: make install-go-apply
-      - name: Build and verify archives
+      - name: Build six archives and smoke-test Linux amd64
         env:
-          VEE_RELEASE_DIR: ${{ runner.temp }}/dist
-        run: mise exec go -- make release-check
+          VEE_RELEASE_DIR: ${{ github.event.action == 'closed' && format('{0}/dist', runner.temp) || '' }}
+        run: mise exec go -- make smoke-test-archives
       - id: upload
+        if: github.event.action == 'closed'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: release-${{ github.run_attempt }}
@@ -46,7 +51,10 @@ jobs:
 
   publish:
     needs: archives
-    if: needs.archives.outputs.artifact != '' && vars.RELEASE_APPROVED_TAG == github.event.pull_request.title
+    if: >-
+      github.event.action == 'closed' && github.event.pull_request.merged &&
+      needs.archives.outputs.artifact != '' &&
+      vars.RELEASE_APPROVED_TAG == github.event.pull_request.title
     concurrency: publish-release
     runs-on: ubuntu-latest
     timeout-minutes: 10
