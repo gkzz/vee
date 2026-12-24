@@ -13,10 +13,15 @@ help:
 	  'make install-apply       Install locked tools and dependencies' \
 	  'make install-docs-apply  Install locked documentation tools and dependencies' \
 	  'make install-go-apply    Install locked Go and download Go modules' \
+	  'make release-pr SEMVER=patch  Open a release PR from remote main' \
 	  'make release-check       Build six archives and smoke-test Linux amd64' \
 	  'make tasks               List available mise tasks' \
 	  'make versions            Show documentation tool versions' \
 	  'make docs-lint           Check English documentation with textlint'
+
+.PHONY: release-pr
+release-pr:
+	bash utils/release/release-pr.sh
 
 .PHONY: release-check
 release-check:
