@@ -103,6 +103,8 @@ A missing file or `{}` uses the defaults. With `--config`, an empty file, malfor
 
 ### Check a proposed settings file
 
+This repository enables both mise features in [its project settings](.veerc.json). On pull requests, the Test workflow checks the proposed merge commit against itself. The separate Renovate comparison keeps its explicit flags and fixed lockfile scope.
+
 A comparison uses the baseline settings, so it can succeed even if the target introduces an invalid file. To check a committed candidate before merging, check it out and run the following command.
 
 ```sh

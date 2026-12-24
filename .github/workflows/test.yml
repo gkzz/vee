@@ -53,6 +53,12 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go test -count=1 ./...
+      - name: Validate committed project settings
+        if: runner.os == 'Linux'
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: mise exec go -- go run ./cmd/vee diff HEAD...HEAD --config --json
       - name: Build six archives and smoke-test Linux amd64
         if: runner.os == 'Linux' && github.event_name != 'push'
         run: mise exec go -- make smoke-test-archives
