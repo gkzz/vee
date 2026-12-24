@@ -46,8 +46,9 @@ smoke_test() (
   ' ../report.json
 )
 
-mkdir "$work/archives"
-cp README.md "$work/"
+mkdir "$work/archives" "$work/source"
+git archive --format=tar "$commit" | tar -xf - -C "$work/source"
+cp "$work/source/README.md" "$work/"
 archives=()
 declare -A targets
 for target in {linux,darwin,windows}_{amd64,arm64}; do
@@ -60,7 +61,9 @@ for target in {linux,darwin,windows}_{amd64,arm64}; do
   archives+=("$archive")
   targets[$archive]=$target
   echo "Building $archive"
-  GOOS="${target%_*}" GOARCH="${target#*_}" go build -mod=readonly -trimpath -o "$work/$bin" ./cmd/vee
+  # The Git archive contains no repository metadata for Go's VCS stamping.
+  GOOS="${target%_*}" GOARCH="${target#*_}" go build -C "$work/source" \
+    -buildvcs=false -mod=readonly -trimpath -o "$work/$bin" ./cmd/vee
   if [[ $archive == *.zip ]]; then
     (cd "$work" && zip -q "archives/$archive" "$bin" README.md)
   else
