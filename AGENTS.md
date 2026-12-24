@@ -4,6 +4,8 @@ Read [README.md](README.md) for the project status and documentation entry point
 
 Use the [development guide](docs/development.md) and [documentation index](docs/README.md).
 
+Use the [vee-release skill](.agents/skills/vee-release/SKILL.md) and [release guide](docs/release.md) for readiness and local release PR creation. Stop after reporting the PR and CI results. A maintainer approves publication by merging the release PR. GitHub Actions handles tagging and publication. Follow the guide for recovery.
+
 - Use the [tdd skill](.agents/skills/tdd/SKILL.md) for features and bug fixes. Also use it to write or update behavioral specifications and review specification and test coverage.
 - Use the [docs-writing skill](.agents/skills/docs-writing/SKILL.md) to write or review repository documentation.
 - Follow the [documentation lifecycle](CONTRIBUTING.md#documentation-lifecycle). Keep proposed specifications and ADRs in GitHub Discussions. Put agreed specifications in `docs/specs/` and accepted ADRs in `docs/adr/`.

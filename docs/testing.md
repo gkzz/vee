@@ -10,15 +10,21 @@ Keep tests independent of network services. Use temporary Git repositories and l
 | Git integration | Real Git behavior with temporary repositories and indexes |
 | CLI integration | Arguments, text and JSON output, diagnostics and exit status |
 
-## Release candidate checks
+## Archive smoke test
 
-Run `make release-check` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum and jq. Cache the Go modules first with `make install-go-apply`. The [release check](../.github/workflows/release-check.yml) resolves HEAD once and extracts that commit with `git archive`. All six builds and the packaged README use this snapshot. Commit local changes before testing them. A manual run checks the selected revision. A PR run checks the merge revision.
+Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds and the packaged README use this snapshot. Commit local changes before testing them.
+
+The [Test workflow](../.github/workflows/test.yml) runs the smoke test on Linux for PRs and manual runs. PR runs check the merge revision. Manual runs check the selected revision. The [Release workflow](../.github/workflows/release.yml) builds and tests the actual merge commit again before publication.
 
 The build must produce exactly six nonempty archives for the checked-out commit. Linux and macOS use tarballs and Windows uses ZIP files, each for amd64 and arm64. The check rejects missing or unexpected names. It generates SHA-256 checksums from the expected files and checks them against the same build. This detects changes after checksum generation. It cannot establish the origin of the files.
 
 Set `VEE_RELEASE_DIR` to a destination directory to export the six verified archives and `checksums.txt`. The destination must not already exist. The check creates it and writes exactly these seven files after all builds and checks pass.
 
 The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. The check removes temporary files and never tags or publishes a release.
+
+## Release automation
+
+Run `make test-release` for offline checks of [release preparation and publication](release.md). The tests use a fake GitHub CLI to check local PR creation, version increments, merge eligibility, stale notes, tag and release conflicts, retries and archive integrity. A maintainer approves publication by merging the release PR. Verify PR creation, artifact transfer and publication separately on GitHub.
 
 ## Cases to cover
 

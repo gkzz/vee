@@ -34,4 +34,8 @@ Recheck the PR and labels immediately before writing. Add only the missing label
 
 The second workflow adds validation work but keeps write access separate from PR execution. [Issue #115](https://github.com/gkzz/vee/issues/115) tracks implementation and verification. Test the exact activation boundary, concurrent edits, exclusions, stale runs and repeated runs. Compare the first preview by PR number with the manual review, including reverted changes.
 
-This decision leaves the [release hold](https://github.com/gkzz/vee/issues/114) in place. Tagging and publication require separate approval.
+This decision leaves the [release hold](https://github.com/gkzz/vee/issues/114) in place. Automatic labeling never authorizes publication.
+
+## Release approval
+
+Under the [release workflow](../release.md#approve-and-publish), a maintainer approves tagging and publication by merging the reviewed release PR. Protect main and restrict merge rights accordingly. The merge event captures the notes and labels for publication. The exclusion label still takes precedence. Resolve any hold before merging.
