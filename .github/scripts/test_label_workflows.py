@@ -31,6 +31,11 @@ class LabelWorkflowTests(unittest.TestCase):
             for step in job.get("steps", []):
                 self.assertFalse(step.get("uses", "").startswith("actions/checkout@"))
 
+    def assert_locked(self, action):
+        lock = yaml.safe_load((WORKFLOWS / "actions.lock").read_text())
+        self.assertIn(action, lock["workflows"][".github/workflows/label-pr.yml"])
+        self.assertRegex(lock["dependencies"][action]["commit"], r"^sha1-[0-9a-f]{40}$")
+
     def test_privileged_workflow_validates_then_labels(self):
         self.assertEqual(
             self.labeler["on"]["workflow_run"]["workflows"],
@@ -50,10 +55,10 @@ class LabelWorkflowTests(unittest.TestCase):
         checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
         self.assertEqual(checkout["with"]["ref"], "${{ github.sha }}")
         self.assertEqual(checkout["with"]["persist-credentials"], "false")
-        self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+        self.assert_locked(checkout["uses"])
 
         labeler = next(step for step in steps if step.get("uses", "").startswith("actions/github-script@"))
-        self.assertRegex(labeler["uses"], r"^actions/github-script@[0-9a-f]{40}$")
+        self.assert_locked(labeler["uses"])
         self.assertIn("require('./.github/scripts/label-pr.cjs')", labeler["with"]["script"])
         self.assertIn("await label(", labeler["with"]["script"])
 
