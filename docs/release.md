@@ -6,7 +6,7 @@ A maintainer approves tagging and publication by merging the release PR into mai
 
 For a readiness check, stop after the following steps. A request to open a release PR authorizes the branch, VERSION commit and PR only. Leave merging, tagging and publication to the maintainer and GitHub Actions.
 
-Install Make, Bash, jq and base64. Sign in to GitHub CLI with write access to gkzz/vee. Check that the repository has the `Type: Release` label. Leave the Actions setting for creating and approving PRs disabled.
+Install Make, Bash, Git and jq. The offline tests also require OpenSSH with SSH signing support. Sign in to GitHub CLI with write access to gkzz/vee. Check that the repository has the `Type: Release` label. Leave the Actions setting for creating and approving PRs disabled.
 
 1. Run `make test-release` offline on Linux with Git and GNU coreutils. Check the GitHub account and repository with `gh auth status` and `gh repo view --json nameWithOwner`.
 2. Check [VERSION on main](https://github.com/gkzz/vee/blob/main/VERSION) and the intended increment. Look for an open release PR, an existing branch or tag, and any unfinished draft. Resolve conflicts before continuing.
@@ -14,9 +14,13 @@ Install Make, Bash, jq and base64. Sign in to GitHub CLI with write access to gk
 
 ## Open a release PR locally
 
+Configure Git with your author identity, a verified GitHub email address and a signing key registered with GitHub. Check that your signer can prompt for a passphrase locally. Git needs HTTPS push access to gkzz/vee. Keep signing credentials on your machine.
+
 Run `make release-pr SEMVER=patch` from the repository root. Choose `patch`, `minor` or `major`. Starting from `0.0.0`, a patch produces `v0.0.1`.
 
-The [local script](../utils/release/release-pr.sh) reads [VERSION](../VERSION) from a snapshot of remote main. It generates notes from the previous tag or [the archive boundary](adr/0018-release-labels.md#first-release-boundary) for the first release. It creates a remote branch such as `release/0.0.1`, updates only VERSION and opens a PR under your GitHub account. Local edits and the current branch stay untouched.
+The [local script](../utils/release/release-pr.sh) reads [VERSION](../VERSION) from a snapshot of remote main. It generates notes from the previous tag or [the archive boundary](adr/0018-release-labels.md#first-release-boundary) for the first release. It uses a temporary Git index to sign a commit that changes only VERSION on that snapshot. It pushes the commit to a new branch such as `release/0.0.1` and opens a PR under your GitHub account. Your branch, index and working files stay untouched.
+
+If signing fails or you cancel it, the script stops before pushing or opening a PR. Check the signer and rerun the same command. On the first push, open the PR’s **Commits** tab and confirm that the VERSION commit shows **Verified** before merging.
 
 Before creating the branch, the script checks the release label and stops if the proposed tag already has a release or draft. After the first release, it also checks that the current version has a published release.
 

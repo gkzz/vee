@@ -31,9 +31,6 @@ case "$1 $2" in
   'api repos/gkzz/vee/commits?sha=main&path=VERSION&per_page=1')
     if [[ -s $RUNNER_TEMP/writes ]]; then echo "${AFTER_TAG_SHA:-$SHA}"
     else echo "${LATEST_VERSION_SHA:-$SHA}"; fi ;;
-  'api repos/gkzz/vee/contents/VERSION?'*)
-    content=$(printf '%s\n' "$CURRENT" | base64 | fold -w 4)
-    jq -n --arg v "$content" '{sha:"blob",content:($v + "\n")}' ;;
   'api repos/gkzz/vee/labels/'*) exit "${LABEL_ERROR:-0}" ;;
   'release view') echo "${DRAFT:-false}" ;;
   'api repos/gkzz/vee/pulls?'*) echo "${OPEN_PR:-}" ;;
@@ -67,29 +64,120 @@ test_script_arguments() {
   done
 }
 
-test_release_preparation() {
+test_release_preparation() (
   local prepare=$1
   local -x SEMVER=patch
+  mkdir caller
+  cd caller
+  git init -q
+  git config user.name tester
+  git config user.email tester@example.org
+  git config gpg.format ssh
+  git config user.signingkey "$PWD/key"
+  git config gpg.ssh.allowedSignersFile "$PWD/allowed"
+  git init -q --bare ../remote
+  git config "url.$RUNNER_TEMP/remote.insteadOf" https://github.com/gkzz/vee.git
+  echo 0.0.0 > VERSION
+  echo original > README.md
+  git add VERSION README.md
+  git commit -qm base
+  SHA=$(git rev-parse HEAD)
+  git push -q ../remote HEAD:main
+  echo local > README.md
+  echo 9.9.9 > VERSION
+  git commit -qm local README.md VERSION
+  local head branch version commit
+  head=$(git rev-parse HEAD)
+  branch=$(git branch --show-current)
+  echo staged > VERSION
+  git add VERSION
+  echo dirty > VERSION
+  ln -s ../writes writes
+
+  TMPDIR="$PWD/VERSION" reject "$prepare"
+  grep -Fq "Cannot prepare VERSION commit" log
+  if grep -Fq "Signing failed" log; then exit 1; fi
+  test -z "$(git --git-dir=../remote branch --list 'release/*')"
+
+  # The configured key does not exist yet.
+  reject "$prepare"
+  grep -Fq "retry make release-pr SEMVER=patch" log
+  test -z "$(git --git-dir=../remote branch --list 'release/*')"
+  ssh-keygen -q -t ed25519 -N '' -f key
+  echo "tester@example.org $(cat key.pub)" > allowed
+
   SEMVER=invalid reject "$prepare"
   REF=refs/tags/v0.0.1 reject "$prepare"
   NOTES='' reject "$prepare"
   LABEL_ERROR=1 reject "$prepare"
-  CURRENT=0.0.1 DRAFT=true reject "$prepare"
   OPEN_PR=123 reject "$prepare"
   EXISTING=draft reject "$prepare"
   EXISTING=published reject "$prepare"
-  CURRENT=01.2.3 reject "$prepare"
 
+  git replace "$SHA" "$head"
+  # Fixed timestamps and Ed25519 signing reproduce the same commit on retry.
+  export GIT_AUTHOR_DATE='2025-01-01T00:00:00Z' GIT_COMMITTER_DATE='2025-01-01T00:00:00Z'
   bash "$prepare"
-  grep -q 'content=MC4wLjEK' writes
+  commit=$(git --git-dir=../remote rev-parse release/0.0.1)
+  [[ $(git --git-dir=../remote show "$commit:README.md") == original ]] ||
+    { echo 'Release inherited the replacement README' >&2; exit 1; }
+  [[ $(git rev-parse "refs/replace/$SHA") == "$head" ]]
   grep -q 'pr create .*--title v0.0.1' writes
+  grep -Fq -- "--label Type: Release --assignee @me" writes
   grep -Fq "<!-- vee-base: $SHA -->" writes
 
-  CURRENT=1.2.3 SEMVER=minor bash "$prepare"
+  reject "$prepare"
+  grep -Fxq 'Branch already exists: release/0.0.1' log
+  grep -Fq '[up to date]' log
+  [[ $(git --git-dir=../remote rev-parse release/0.0.1) == "$commit" ]]
+
+  # A different signed commit must not replace the first one.
+  GIT_COMMITTER_DATE='2025-01-02T00:00:00Z' reject "$prepare"
+  grep -Fxq 'Branch already exists: release/0.0.1' log
+  grep -Fq '[rejected] (stale info)' log
+  [[ $(git --git-dir=../remote rev-parse release/0.0.1) == "$commit" ]]
+  local first=$SHA
+  git clone -q -b main ../remote ../upstream
+  for version in 01.2.3 1.2.3; do
+    echo "$version" > ../upstream/VERSION
+    git -C ../upstream -c user.name=tester -c user.email=tester@example.org commit -qm fixture VERSION
+    git -C ../upstream push -q origin main
+    SHA=$(git -C ../upstream rev-parse HEAD)
+    if [[ $version == 01.2.3 ]]; then reject "$prepare"; fi
+  done
+  DRAFT=true reject "$prepare"
+  git --git-dir=../remote update-ref refs/heads/release/1.3.0 "$SHA"
+  SEMVER=minor reject "$prepare"
+  grep -Fxq 'Branch already exists: release/1.3.0' log
+  [[ $(git --git-dir=../remote rev-parse release/1.3.0) == "$SHA" ]]
+  git --git-dir=../remote update-ref -d refs/heads/release/1.3.0
+
+  local hook=../remote/hooks/pre-receive
+  printf '%s\n' '#!/bin/sh' 'echo "blocked by policy" >&2' 'exit 1' > "$hook"
+  chmod +x "$hook"
+  SEMVER=minor reject "$prepare"
+  grep -Fq 'blocked by policy' log
+  grep -Fq '[remote rejected]' log
+  if grep -Fq 'Branch already exists' log; then exit 1; fi
+  test -z "$(git --git-dir=../remote branch --list release/1.3.0)"
+  rm "$hook"
+
+  SEMVER=minor bash "$prepare"
   grep -q "pr create .*--title v1.3.0" writes
-  CURRENT=1.2.3 SEMVER=major bash "$prepare"
+  SEMVER=major bash "$prepare"
   grep -q "pr create .*--title v2.0.0" writes
-}
+  for version in 1.3.0 2.0.0 0.0.1; do
+    if [[ $version == 0.0.1 ]]; then SHA=$first; fi
+    commit=$(git --git-dir=../remote rev-parse "release/$version")
+    git --git-dir=../remote -c gpg.ssh.allowedSignersFile="$PWD/allowed" verify-commit "$commit"
+    [[ $(git --git-dir=../remote rev-parse "$commit^") == "$SHA" ]]
+    [[ $(git --git-dir=../remote diff --name-only "$SHA" "$commit") == VERSION ]]
+    [[ $(git --git-dir=../remote show "$commit:VERSION") == "$version" ]]
+  done
+  [[ $(git rev-parse HEAD) == "$head" && $(git branch --show-current) == "$branch" ]]
+  [[ $(git show :VERSION) == staged && $(cat VERSION) == dirty ]]
+  [[ $(git show :README.md) == local && $(cat README.md) == local ]]
+)
 
 create_publish_fixture() {
   local publish_source=$1
@@ -204,15 +292,16 @@ main() (
   if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then usage; return 0; fi
   [[ $# == 0 ]] || { usage >&2; return 2; }
 
-  local root=$PWD scripts=$PWD/utils/release base
-  local -x RUNNER_TEMP SHA CURRENT=0.0.0
+  local scripts=$PWD/utils/release base
+  local -x RUNNER_TEMP SHA
   RUNNER_TEMP=$(mktemp -d)
   trap 'rm -rf -- "$RUNNER_TEMP"' EXIT
   cd "$RUNNER_TEMP"
   export PATH="$PWD:$PATH" GITHUB_EVENT_PATH="$PWD/event"
   create_fake_gh
   test_script_arguments "$scripts"/{release-pr,publish-release,smoke-test-archives,test-release}.sh
-  SHA=$(git -C "$root" rev-parse HEAD)
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
   test_release_preparation "$scripts/release-pr.sh"
   create_publish_fixture "$scripts/publish-release.sh"
   local publish=$PWD/trusted.sh
