@@ -37,25 +37,23 @@ class LabelWorkflowTests(unittest.TestCase):
             ["PR label trigger"],
         )
         self.assertEqual(self.labeler["on"]["workflow_run"]["types"], ["completed"])
+        self.assertEqual(self.labeler["permissions"], {})
+        job = self.labeler["jobs"]["label"]
         self.assertEqual(
-            self.labeler["permissions"],
+            job["permissions"],
             {"contents": "read", "pull-requests": "write"},
         )
 
-        steps = [
-            step
-            for job in self.labeler["jobs"].values()
-            for step in job.get("steps", [])
-        ]
-        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-        self.assertEqual(checkout["with"]["ref"], "${{ github.sha }}")
-        self.assertEqual(checkout["with"]["persist-credentials"], "false")
-        self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
-
-        labeler = next(step for step in steps if step.get("uses", "").startswith("actions/github-script@"))
+        steps = job["steps"]
+        self.assertEqual(len(steps), 1)
+        labeler = steps[0]
         self.assertRegex(labeler["uses"], r"^actions/github-script@[0-9a-f]{40}$")
-        self.assertIn("require('./.github/scripts/label-pr.cjs')", labeler["with"]["script"])
-        self.assertIn("await label(", labeler["with"]["script"])
+        script = labeler["with"]["script"]
+        self.assertIn("github.rest.repos.getContent", script)
+        self.assertIn("ref: context.sha", script)
+        self.assertIn("github.rest.issues.addLabels", script)
+        self.assertNotIn("actions/checkout@", str(steps))
+        self.assertNotIn("require('./.github/scripts/label-pr.cjs')", script)
 
 
 if __name__ == "__main__":

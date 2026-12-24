@@ -1,6 +1,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const label = require('./label-pr.cjs')
+const workflow = require('node:fs').readFileSync(__dirname + '/../workflows/label-pr.yml', 'utf8')
+const scriptStart = workflow.indexOf('          script: |\n')
+if (scriptStart < 0) throw new Error('missing inline labeler script')
+const scriptLines = workflow.slice(scriptStart + '          script: |\n'.length).split('\n')
+const script = scriptLines.filter(line => line.startsWith('            ')).map(line => line.slice(12)).join('\n')
+const runScript = new Function('github', 'context', 'core', 'process', 'Buffer', `return (async () => {\n${script}\n})()`)
+const label = f => runScript(f.github, f.context, f.core, { env: { ACTIVE_FROM: f.activation } }, Buffer)
 
 const activation = '2026-12-01T00:00:00Z'
 function fixture(branch = 'feat/example') {
@@ -20,9 +26,14 @@ function fixture(branch = 'feat/example') {
   const repo = { owner: 'example', repo: 'project' }
   const f = {
     activation, run, pr, writes, warnings,
-    context: { repo, payload: { action: 'completed', workflow, workflow_run: run, repository } },
+    context: { repo, sha: 'trusted-sha', payload: { action: 'completed', workflow, workflow_run: run, repository } },
     core: { info() {}, warning(message) { warnings.push(message) } },
     github: { rest: {
+      repos: { async getContent(args) {
+        assert.deepEqual(args, { ...repo, path: '.github/labeler.yml', ref: 'trusted-sha' })
+        const rules = JSON.parse(require('node:fs').readFileSync(__dirname + '/../labeler.yml', 'utf8'))
+        return { data: { type: 'file', encoding: 'base64', content: Buffer.from(JSON.stringify(rules)).toString('base64') } }
+      } },
       pulls: { async get(args) {
         assert.deepEqual(args, { ...repo, pull_number: 42 })
         f.beforeRead?.(++reads, pr)
@@ -40,6 +51,7 @@ function fixture(branch = 'feat/example') {
 
 test('inclusive boundary, specific rules and idempotence', async () => {
   for (const [branch, category] of Object.entries({
+    'chore/deps': 'Dependencies', 'build/deps': 'Dependencies',
     'chore/deps/tool': 'Dependencies', 'build/deps/tool': 'Dependencies',
     'renovate/go': 'Dependencies', 'chore/deps-other': 'Maintenance',
     'feat/a': 'Feature', 'feature/a': 'Feature', 'fix/a': 'Bug',
@@ -69,7 +81,7 @@ test('skip disabled, legacy, stale, untrusted and ambiguous runs', async () => {
     await label(f)
     assert.deepEqual(f.writes, [], String(change))
   }
-  for (const branch of ['security/a', 'breaking/a', 'mixed/a', 'remove/a', 'other/feat/a']) {
+  for (const branch of ['security/a', 'breaking/a', 'mixed/a', 'remove/a', 'other/feat/a', 'build/deps-other', 'feat/', 'FIX/x']) {
     const f = fixture(branch)
     await label(f)
     assert.deepEqual(f.writes, [])

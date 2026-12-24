@@ -104,3 +104,9 @@ done
   done
 )
 smoke_test
+
+# Export only the archives that passed the checks, without rebuilding them.
+if [[ -n ${VEE_RELEASE_DIR:-} ]]; then
+  mkdir -- "$VEE_RELEASE_DIR"
+  cp "$work/archives/"* "$work/checksums.txt" "$VEE_RELEASE_DIR/"
+fi

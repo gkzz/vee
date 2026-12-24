@@ -1,0 +1,181 @@
+name: Release check
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag (e.g. v0.0.1)"
+        required: false
+        type: string
+      publish:
+        description: Publish the checked archives to GitHub Releases (requires tag)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - name: Validate manual tag request
+        if: github.event_name == 'workflow_dispatch' && (inputs.tag != '' || inputs.publish)
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Select main to create a release tag" >&2
+            exit 1
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected a release tag such as v0.0.1" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
+      - name: Build archives and test Linux amd64
+        env:
+          VEE_RELEASE_DIR: ${{ runner.temp }}/dist
+        run: mise exec go -- make release-check
+      - name: Smoke test the Linux amd64 release archive
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/dist"
+          (cd "$dist" && sha256sum --check checksums.txt)
+          mkdir "$RUNNER_TEMP/smoke"
+          tar -xzf "$dist/vee_${GITHUB_SHA}_linux_amd64.tar.gz" -C "$RUNNER_TEMP/smoke" vee
+          "$RUNNER_TEMP/smoke/vee" diff HEAD...HEAD --json |
+            jq -e '.complete == true and .changes == [] and .diagnostics == []'
+      - name: Upload checked archives
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          overwrite: true
+
+  tag:
+    needs: archives
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: release-tag-${{ inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - name: Download checked archives
+        if: inputs.publish
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Verify the release assets before tagging
+        if: inputs.publish
+        run: |
+          set -euo pipefail
+          cd dist
+          files=(vee_"${GITHUB_SHA}"_{linux,darwin}_{amd64,arm64}.tar.gz vee_"${GITHUB_SHA}"_windows_{amd64,arm64}.zip)
+          shopt -s nullglob dotglob
+          assets=(*)
+          [[ ${#assets[@]} == 7 ]]
+          sha256sum "${files[@]}" | diff - checksums.txt
+      - name: Create or verify release tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          ref="refs/tags/$RELEASE_TAG"
+          # An empty result means no tag. API errors must stop the job.
+          refs=$(gh api "$repo/git/matching-refs/tags/$RELEASE_TAG")
+          exists=$(jq --arg ref "$ref" 'any(.[]; .ref == $ref)' <<< "$refs")
+          if [[ "$exists" == false ]]; then
+            # Another writer may have created the same tag after the lookup.
+            gh api -X POST "$repo/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" >/dev/null ||
+              echo "Create failed. Checking whether the tag now exists." >&2
+          fi
+
+          # Resolve both lightweight and annotated tags to their commit.
+          actual=$(gh api "$repo/commits/tags/$RELEASE_TAG" --jq .sha)
+          if [[ "$actual" != "$GITHUB_SHA" ]]; then
+            echo "Tag points to $actual, expected $GITHUB_SHA" >&2
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          printf 'Tag [%s](%s/tree/%s) points to [%s](%s/commit/%s)\n' \
+            "$RELEASE_TAG" "$url" "$RELEASE_TAG" "$GITHUB_SHA" "$url" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish release archives
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          url="$GITHUB_SERVER_URL/$GH_REPO"
+          repo="repos/$GH_REPO"
+          assets=(dist/*)
+          # Listing includes drafts. Only a successful, empty match permits creation.
+          pages=$(gh api --paginate --slurp "$repo/releases?per_page=100")
+          release=$(jq -ce --arg tag "$RELEASE_TAG" '
+            if type != "array" or length == 0 or
+               any(.[]; type != "array" or any(.[]; (.tag_name | type) != "string"))
+            then error("Invalid release list") else . end |
+            [.[][] | select(.tag_name == $tag)] |
+            if length > 1 then error("Multiple releases for this tag") else . end
+          ' <<< "$pages")
+          if [[ "$release" == '[]' ]]; then
+            draft=$(gh api -X POST "$repo/releases" -f tag_name="$RELEASE_TAG" -F draft=true \
+              -f target_commitish="$GITHUB_SHA" -f name="$RELEASE_TAG" \
+              -f body="Built from $url/commit/$GITHUB_SHA")
+          else
+            draft=$(jq -ce '.[0]' <<< "$release")
+          fi
+          id=$(jq -er '.id | numbers' <<< "$draft")
+          endpoint="$repo/releases/$id"
+          check_draft() {
+            jq -e --arg tag "$RELEASE_TAG" --argjson id "$id" --arg phase "$1" --args '
+              .id == $id and .tag_name == $tag and .draft == true and
+              (.assets | type == "array") and
+              (if $phase == "before" then
+                 ([.assets[].name] - $ARGS.positional) == []
+               else
+                 all(.assets[]; .state == "uploaded") and
+                 ([.assets[].name] | sort) == ($ARGS.positional | sort)
+               end)
+            ' "${assets[@]##*/}" >/dev/null || {
+              echo "Unexpected release state or assets $1 upload. Review the draft." >&2
+              return 1
+            }
+          }
+          check_draft before <<< "$draft"
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+
+          # Re-read the original draft and the tag after the transfer.
+          draft=$(gh api "$endpoint")
+          check_draft after <<< "$draft"
+          actual=$(gh api "$repo/commits/tags/$RELEASE_TAG" --jq .sha)
+          if [[ "$actual" != "$GITHUB_SHA" ]]; then
+            echo "Tag changed during upload. Expected $GITHUB_SHA, got $actual" >&2
+            exit 1
+          fi
+          gh api -X PATCH "$endpoint" -F draft=false >/dev/null
+          printf 'Release [%s](%s/releases/tag/%s)\n' \
+            "$RELEASE_TAG" "$url" "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
