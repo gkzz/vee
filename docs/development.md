@@ -6,6 +6,8 @@ Start with [AGENTS.md](../AGENTS.md) and the [specification index](specs/README.
 
 From the repository root, run `git diff --check` for unstaged tracked changes. Run `git diff --cached --check` for staged changes. Review whitespace in new untracked files directly. Check relative links and heading targets, and review examples and technical claims using the [writing guide](writing.md#review-checklist). Report each check with its observed result and any limits.
 
+Use the [lint workflow](../.github/workflows/lint.yml) and [test workflow](../.github/workflows/test.yml) to check the CI commands. For changes to automation, run the relevant [offline adapter tests](testing.md#choosing-the-comparison-range), [PR labeler tests](testing.md#pr-labeler) and [release candidate checks](testing.md#release-candidate-checks).
+
 ## Documentation tooling
 
 Install Make and [mise](https://mise.jdx.dev/). Check the required mise version in the [project config](../.config/mise/config.toml). Review that config, then run these commands from the repository root:
@@ -26,4 +28,4 @@ make docs-lint
 
 ## Go checks
 
-Run `go test ./...` and `go vet ./...` from the repository root. The tests use temporary Git repositories and local fixtures. With the Go dependencies already cached, set `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to prevent dependency and toolchain downloads during the checks.
+Run `gofmt -l cmd internal`, `go test ./...` and `go vet ./...` from the repository root. Expect no filenames from `gofmt`. The tests use temporary Git repositories and local fixtures. With the Go dependencies already cached, set `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to prevent dependency and toolchain downloads during the checks.

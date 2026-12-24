@@ -27,11 +27,11 @@ The check tests archive integrity and reads `GOOS` and `GOARCH` from each extrac
 | Manifest correspondence | Moves, duplicate module identities, ambiguous diagnostics, symlinks and obscured paths. Keep confirmed changes from unrelated manifests when correspondence elsewhere is ambiguous. Fail on malformed changed manifests. |
 | Output | Stable JSON fields, ordering, diagnostic codes, null semantics, empty arrays and exit statuses. |
 
-Run the full suite and static checks using the [development workflow](development.md). Use `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to verify offline operation when dependencies are cached.
+See the [development workflow](development.md#go-checks) for the full suite, static checks and offline settings.
 
 ## Multi-pair report compatibility
 
-[Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) approved JSON v3 for expanded [root-level grouping](specs/mise-lock.md#root-level-grouping). Keep v1/v2 behavior and replay intact. The [v3 reader](https://github.com/gkzz/vee/pull/177) landed first. [Discussion #178](https://github.com/gkzz/vee/discussions/178) approved `--mise-lock-expanded`.
+Check [expanded grouping and JSON v3](specs/mise-lock.md#root-level-grouping) alongside existing v1 and v2 reports.
 
 The [compatibility checks](https://github.com/gkzz/vee/discussions/172#discussioncomment-20646679) found a silent undercount in a v2 extension. The [reader experiment](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645853) put the only update in an unknown optional field. The v2 reader reported no changes. The approved contract uses a required `misePairs` array in v3 so older readers can reject the report version.
 
@@ -43,14 +43,9 @@ The [expanded CLI tests](../internal/cli/mise_expanded_test.go) compare the writ
 
 ## Mise validation
 
-| Question | Evidence | Status |
-| --- | --- | --- |
-| Does the CLI follow the [matching rules](specs/mise-lock.md)? | [Synthetic matches](../internal/diff/mise_lock_test.go) and [temporary Git repositories](../internal/cli/mise_lock_test.go) | Includes a lock-only change from 22.13.0 to 22.14.0 with request `22`. |
-| Does it handle real files? | Historical comparisons below | Limited to the listed paths and snapshots. |
-| Does it help reviewers? | Live Renovate reviews | Pending. Record missed, extra and duplicate updates, diagnostics, time spent, replay consistency and direct JSON use. |
-| Do the results extend to other workflows? | Independent public repositories | Pending. Check layout, pins, options and update policy before comparing results. |
+The maintainer accepted [maestro-playground #91](https://github.com/gkzz/maestro-playground/pull/91) as the lock-only trial in [Discussion #163](https://github.com/gkzz/vee/discussions/163). Both [offline replay](https://github.com/gkzz/vee/issues/202#issuecomment-8019875217) and [hosted replay](https://github.com/gkzz/vee/issues/202#issuecomment-8019875670) counted one Maestro update. The request stayed at `latest`.
 
-[Discussion #163](https://github.com/gkzz/vee/discussions/163) requires a real lock-only Renovate PR before declaring the trial successful. None of these replays meets that condition. [dotfiles #89](https://github.com/gkzz/dotfiles/pull/89) disabled scheduled lock maintenance. Keep the existing pins and release policy during validation.
+The trial temporarily changed the update policy in maestro-playground. It did not measure review time or how often lock-only changes occur under normal policies. See [ongoing reviews](roadmap.md#review-real-updates) for follow-up work.
 
 ### Renovate trial in vee
 
@@ -88,9 +83,9 @@ Run the offline adapter tests from the repository root on Linux with Bash, Git, 
 /usr/bin/python3 .github/actions/vee-diff/test.py
 ```
 
-The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
+The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass.
 
-For [#192](https://github.com/gkzz/vee/issues/192), verify the pinned external action on a hosted runner with only `contents: read`. Compare the same commits with a supplied binary and a source build from the same revision. Check that the reports match even when the caller has its own Go module. Verify that missing history produces a useful error and that successful replay preserves a comparison failure.
+To repeat the [hosted checks from #192](https://github.com/gkzz/vee/issues/192#issuecomment-8017639180), use only `contents: read`. Compare the same commits with a supplied binary and a source build from the same revision. Check that the reports match even when the caller has its own Go module. Verify that missing history produces a useful error and that successful replay preserves a comparison failure.
 
 Compare the displayed changes with the PR diff. Check both `changes` and `miseLock.updates` when reading JSON v2 directly. Record the diff and replay exit codes separately, including any confirmed updates in incomplete reports.
 
@@ -141,13 +136,13 @@ PR #25 changed `min_version`, the CI pin and distribution checksums. It left too
 
 ## PR labeler
 
-[ADR 0018](adr/0018-release-labels.md) separates automatic classification from release inclusion. Before rollout, create the `release: exclude` label and check that the category labels exist. Record a UTC activation instant in [#115](https://github.com/gkzz/vee/issues/115) and set the repository variable `PR_LABELER_ACTIVE_FROM` to that value in `YYYY-MM-DDTHH:mm:ssZ` format. Leave it unset to disable writes. Keep the original instant when resuming.
+[ADR 0018](adr/0018-release-labels.md) separates automatic classification from release inclusion. The [rollout checks](https://github.com/gkzz/vee/issues/115#issuecomment-8019596122) covered a new PR and a repeat run. The labeler uses the `release: exclude` label, the categories below and the repository variable `PR_LABELER_ACTIVE_FROM` in `YYYY-MM-DDTHH:mm:ssZ` format. Unset the variable to disable writes. Keep the original instant when resuming.
 
 The trigger runs on PR creation, reopening and pushes. The writer checks the trigger and one current same-repository PR. A PR created at the activation instant qualifies. An older PR stays outside automation. The writer uses the branch name alone.
 
 | Branch prefix | Category |
 | --- | --- |
-| `renovate/`, `chore/deps/`, `build/deps/` | Dependencies |
+| `renovate/`, `chore/deps` and `build/deps` with or without a slash and topic | Dependencies |
 | `feat/`, `feature/` | Feature |
 | `fix/` | Bug |
 | `docs/` | Documentation |

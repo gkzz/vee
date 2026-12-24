@@ -6,33 +6,23 @@ Keep comparison local, deterministic and usable without project settings under [
 
 ## Current support
 
-Both diff modes compare [Go requirements](specs/staged-diff.md), [npm declarations](specs/package-json.md) and [mise tools](specs/mise.md). The optional [mise lock comparison](specs/mise-lock.md) reads formats 1 and 4. Use `--mise-lock` for the pair under `.config/mise/` or `--mise-lock-expanded` to include [root-level pairs](specs/mise-lock.md#root-level-grouping). A pnpm tool update in mise says nothing about changes in `pnpm-lock.yaml`.
-
-The CLI already reads a root [`.veerc.json`](../README.md#use-project-settings) with `vee diff --config`. The [action](adr/0016-vee-diff-action.md) exposes separate flags for the mise `min_version` field and the fixed lockfile pair.
+See [usage](usage.md) for the current CLI and [comparison contracts](specs/README.md#comparison-contracts) for supported inputs.
 
 ## Now
 
 ### v0.1.0 release review
 
-The trial showed that a reviewer can distinguish a changed request, a changed locked version and a gap in coverage. [Hosted declaration checks](https://github.com/gkzz/vee/issues/192#issuecomment-8017639180) found each requested upgrade once. [Incomplete comparisons](https://github.com/gkzz/vee/issues/114#issuecomment-8017877920) retained confirmed upgrades and diagnostics during replay. The [Maestro trial](https://github.com/gkzz/vee/issues/114#issuecomment-8018960215) counted one locked version change with an unchanged request, both locally and on a hosted runner.
-
-The maintainer accepted [maestro-playground #91](https://github.com/gkzz/maestro-playground/pull/91) for the lock-only check in [Discussion #163](https://github.com/gkzz/vee/discussions/163). The trial temporarily changed the update policy in maestro-playground and left the policies in vee and dotfiles unchanged. Release preparation can proceed. Tagging and publication still require separate approval.
+The [lock-only trial](testing.md#mise-validation) cleared the way for candidate checks. Follow the [release decision](adr/0018-release-labels.md#consequences) before tagging or publishing.
 
 | Remaining work | Evidence for the release decision |
 | --- | --- |
-| [Review release notes](https://github.com/gkzz/vee/issues/115) | Check historical PRs against the retained implementation. Review inclusion separately from automatic labels. |
-| [Test one candidate](https://github.com/gkzz/vee/issues/116) | Build amd64 and arm64 archives for Windows, macOS and Linux from one commit. Run the Linux amd64 archive. |
-| [Verify installation](https://github.com/gkzz/vee/issues/85) | Follow the quickstart outside the checkout. Record the candidate SHA, test, vet and build results, limitations and maintainer approval before tagging. |
+| Finalize release notes | Compare the [initial preview](https://github.com/gkzz/vee/issues/115#issuecomment-8019517528) with the changes present in the candidate. |
+| Check the candidate build | Repeat the [archive checks](testing.md#release-candidate-checks) on the selected commit. The [previous run](https://github.com/gkzz/vee/issues/116#issuecomment-8019581862) tested the PR merge revision. |
+| [Verify installation](https://github.com/gkzz/vee/issues/85) | Follow the [Quick Start](../README.md#quick-start) and test the CLI outside the checkout. Record the candidate SHA, test, vet and build results, and limitations. |
 
 ### Review real updates
 
-Record dotfiles and vee PRs in [#114](https://github.com/gkzz/vee/issues/114). Include the base and head commits, vee version and options so another reviewer can reproduce each result. Record expected and actual changes, review time, unresolved gaps and offline replay results. Note when reviewers had to reopen the diff to explain a report.
-
-1. Compare the [Renovate trial](testing.md#renovate-trial-in-vee) with the actual PR diff. The [historical replays](testing.md#historical-replay-with-format-4-support) include a joint update. Keep the update policies in vee and dotfiles unchanged.
-2. Turn discrepancies into sanitized fixtures for both diff modes and offline replay. Check that a declaration-only change and a joint update each count once and a lock-only update remains visible.
-3. Check why a report has no rows. An unchanged supported request and an edit outside coverage can both yield an empty report. Record the distinction against Git during review. An incomplete comparison must keep confirmed changes and diagnostics, omit the total and exit 1.
-
-[ADR 0016](adr/0016-vee-diff-action.md) defines the split for the [local composite action](https://github.com/gkzz/vee/issues/166). Check that replay preserves confirmed changes and that callers can distinguish comparison failure from replay failure.
+Record ongoing dependency reviews, CI logs and offline replay in [#202](https://github.com/gkzz/vee/issues/202). Keep release work in [#114](https://github.com/gkzz/vee/issues/114). Turn discrepancies into sanitized fixtures for both diff modes and offline replay.
 
 ## Next
 
@@ -41,12 +31,10 @@ Record dotfiles and vee PRs in [#114](https://github.com/gkzz/vee/issues/114). I
 Check whether reviewers can use the same comparison scope locally and in CI and catch an invalid settings change before it becomes the baseline. Start with the next real settings change in [#186](https://github.com/gkzz/vee/issues/186).
 
 1. Compare the same commits using `--config` locally and the current action inputs in CI. Record differences in coverage, JSON version and reported updates. In particular, check whether a root lockfile update is visible in both reports.
-2. Check the proposed settings at the candidate commit separately. Record whether the existing check caught the problem and whether the documented recovery worked.
+2. Run the [candidate settings check](usage.md#check-a-proposed-settings-file). Record whether the existing check caught the problem and whether the documented recovery worked.
 3. If reviewers repeatedly miss changes or need to duplicate settings, bring the examples to [Discussion #185](https://github.com/gkzz/vee/discussions/185) before changing the CLI or action. If the current workflow suffices, use the review findings below to choose another priority.
 
 ### Check demand for shared settings
-
-The [current implementation](https://github.com/gkzz/vee/pull/188) reads settings from HEAD for staged comparisons and the merge base for revision comparisons. A new file in a PR cannot change that review's scope or prove its own validity. Use the [candidate check](../README.md#check-a-proposed-settings-file) to catch errors in the proposed file.
 
 Before revisiting the [explicit opt-in](specs/project-settings.md), check whether shared scripts solve the problem. Identify consumers that require a fixed JSON version and estimate their migration costs.
 
@@ -54,13 +42,13 @@ The [discovery experiment](https://github.com/gkzz/vee/pull/189) found no eviden
 
 ### Comparison and report compatibility
 
-Verify [root-level mise grouping](https://github.com/gkzz/vee/discussions/168) under the scope rules in [#170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901), JSON v3 in [#176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) and the `--mise-lock-expanded` option in [#178](https://github.com/gkzz/vee/discussions/178). Check two configurations updating the same tool, partial failures and archived v1/v2 replay.
+Use the [report compatibility checks](testing.md#multi-pair-report-compatibility) when changing the representation of grouped updates.
 
 Keep extraction of ecosystem-specific declarations, matching by identity and version ordering separate within the [existing packages](adr/0015-go-package-layout.md). Distinguish a requested constraint from a resolved version recorded in a lockfile. vee never resolves the graph. Look for repeated rules in fixtures before sharing code.
 
 ### Other priorities
 
-Fix incorrect comparisons first. Then use the findings in #114 to choose the next improvement.
+Fix incorrect comparisons first. Then use the findings in #202 to choose the next improvement.
 
 | Review finding | Next step |
 | --- | --- |

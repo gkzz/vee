@@ -2,14 +2,8 @@
 
 ## Compare dependency declarations
 
-vee shows how Go, npm and mise dependency declarations changed between local Git snapshots. Developers can inspect staged changes before committing or compare a pull request's commits in CI.
+A developer reviewing a dependency update should be able to tell what the project requested, what a supported lockfile recorded and where the evidence is incomplete.
 
-```sh
-vee diff --staged
-vee diff origin/main...HEAD
-vee diff origin/main...HEAD --json
-```
+vee uses local Git snapshots so reviewers can inspect a change before committing it or review the same commits in CI. A saved report lets another reviewer examine the result without the checkout.
 
-Comparison uses locally available Git history and needs no network access. CI callers provide the target commits and enough history to find their merge base.
-
-The result describes [Go requirements](specs/staged-diff.md), [npm declarations](specs/package-json.md) and [mise tool declarations](specs/mise.md). The optional [mise lock comparison](specs/mise-lock.md) also shows recorded versions. vee does not resolve dependency graphs or assess vulnerability, compatibility or upgrade safety. Integrate other tools when those checks are needed. See [ADR 0010](adr/0010-deterministic-dependency-diffs.md) for the product scope, [ADR 0011](adr/0011-package-json.md) for npm declarations and [ADR 0013](adr/0013-mise.md) for mise tools.
+See [usage examples](usage.md), [product boundaries](non-goals.md) and [the decision to focus on local comparison](adr/0010-deterministic-dependency-diffs.md).
