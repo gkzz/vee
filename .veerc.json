@@ -1,0 +1,8 @@
+{
+  "managers": {
+    "mise": {
+      "minVersion": { "enabled": true },
+      "lockfile": { "enabled": true }
+    }
+  }
+}
