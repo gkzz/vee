@@ -8,10 +8,23 @@ export CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local GOWORK=off
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
+check_target() {
+  local binary=$1 expected=$2 actual
+  if ! actual=$(go version -m -json "$binary" | jq -er '
+    .Settings | from_entries | [(.GOOS // "missing"), (.GOARCH // "missing")] | join("/")
+  '); then
+    echo "Cannot read Go build information from $binary (expected $expected)" >&2
+    exit 1
+  fi
+  if [[ $actual != "$expected" ]]; then
+    echo "Wrong target for $binary: expected $expected, got $actual" >&2
+    exit 1
+  fi
+  echo "Verified $binary: $actual"
+}
+
 smoke_test() (
   cd "$work"
-  mkdir smoke
-  tar -xzf "vee_${commit}_linux_amd64.tar.gz" -C smoke
   # Keep the fixture independent of the caller's index, signing and hooks.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -22,7 +35,7 @@ smoke_test() (
   git -c user.name=vee -c user.email=vee@example.org commit -qm baseline
   sed -i 's/v1.0.0/v1.1.0/' go.mod
   git add go.mod
-  ../smoke/vee diff --staged --json > ../report.json
+  ../linux_amd64/vee diff --staged --json > ../report.json
   jq -es '
     length == 1 and (.[0] |
       .schemaVersion == 1 and .complete == true and .diagnostics == [] and
@@ -33,21 +46,58 @@ smoke_test() (
   ' ../report.json
 )
 
+mkdir "$work/archives"
 cp README.md "$work/"
-for os in linux darwin windows; do
-  for arch in amd64 arm64; do
-    name="vee_${commit}_${os}_${arch}"
-    echo "Building $name"
-    bin=vee
-    if [[ $os == windows ]]; then bin=vee.exe; fi
-    GOOS="$os" GOARCH="$arch" go build -mod=readonly -trimpath -o "$work/$bin" ./cmd/vee
-    if [[ $os == windows ]]; then
-      (cd "$work" && zip -q "$name.zip" "$bin" README.md && unzip -tq "$name.zip")
-    else
-      tar -C "$work" -czf "$work/$name.tar.gz" "$bin" README.md
-      tar -tzf "$work/$name.tar.gz"
+archives=()
+declare -A targets
+for target in {linux,darwin,windows}_{amd64,arm64}; do
+  archive="vee_${commit}_${target}.tar.gz"
+  bin=vee
+  if [[ $target == windows_* ]]; then
+    archive="vee_${commit}_${target}.zip"
+    bin=vee.exe
+  fi
+  archives+=("$archive")
+  targets[$archive]=$target
+  echo "Building $archive"
+  GOOS="${target%_*}" GOARCH="${target#*_}" go build -mod=readonly -trimpath -o "$work/$bin" ./cmd/vee
+  if [[ $archive == *.zip ]]; then
+    (cd "$work" && zip -q "archives/$archive" "$bin" README.md)
+  else
+    tar -czf "$work/archives/$archive" -C "$work" "$bin" README.md
+  fi
+done
+
+(
+  cd "$work/archives"
+  shopt -s dotglob nullglob
+  for file in *; do
+    if [[ -z ${targets[$file]:-} ]]; then
+      echo "Unexpected archive: $file" >&2
+      exit 1
     fi
   done
-done
-(cd "$work" && sha256sum ./*.tar.gz ./*.zip > checksums.txt && sha256sum --check checksums.txt)
+  for archive in "${archives[@]}"; do
+    [[ -f $archive && ! -L $archive ]] || { echo "Missing regular archive: $archive" >&2; exit 1; }
+    [[ -s $archive ]] || { echo "Empty archive: $archive" >&2; exit 1; }
+  done
+  sha256sum "${archives[@]}" > ../checksums.txt
+  sha256sum --check ../checksums.txt
+
+  for archive in "${archives[@]}"; do
+    target=${targets[$archive]}
+    dest="../$target"
+    mkdir "$dest"
+    if [[ $archive == *.zip ]]; then
+      unzip -tq "$archive"
+      unzip -q "$archive" vee.exe -d "$dest"
+      bin=vee.exe
+    else
+      tar -tzf "$archive"
+      tar -xzf "$archive" -C "$dest" vee
+      bin=vee
+    fi
+    check_target "$dest/$bin" "${target%_*}/${target#*_}"
+  done
+)
 smoke_test
