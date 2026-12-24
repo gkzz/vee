@@ -1,5 +1,8 @@
 # vee
 
+[![Lint](https://github.com/gkzz/vee/actions/workflows/lint.yml/badge.svg)](https://github.com/gkzz/vee/actions/workflows/lint.yml)
+[![Test](https://github.com/gkzz/vee/actions/workflows/test.yml/badge.svg)](https://github.com/gkzz/vee/actions/workflows/test.yml)
+
 See what changed in your dependencies.
 
 vee compares Go, npm and mise dependency declarations across local Git snapshots. Use it before committing changes or reviewing a pull request. Comparison requires no network access.
