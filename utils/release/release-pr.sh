@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage: bash utils/release/release-pr.sh [-h|--help]
-  Set SEMVER to patch, minor or major. Requires authenticated gh access.
+  Set SEMVER to patch, minor or major. Requires authenticated gh, Git push access and a Git signing key.
   Creates a release branch and opens a PR against gkzz/vee main.
   Example: make release-pr SEMVER=patch
 USAGE
@@ -51,6 +51,19 @@ generate_notes() {
   printf '<!-- vee-base: %s -->\n%s\n' "$sha" "$notes"
 }
 
+sign_version() (
+  local sha=$1 new=$2 tmp blob tree
+  tmp=$(mktemp -d) || fail "Cannot prepare VERSION commit."
+  trap 'rm -f -- "$tmp/index" "$tmp/index.lock"; rmdir "$tmp"' EXIT
+  export GIT_INDEX_FILE=$tmp/index
+  git read-tree "$sha" || fail "Cannot prepare VERSION commit."
+  blob=$(printf '%s\n' "$new" | git hash-object -w --stdin) || fail "Cannot prepare VERSION commit."
+  git update-index --cacheinfo "100644,$blob,VERSION" || fail "Cannot prepare VERSION commit."
+  tree=$(git write-tree) || fail "Cannot prepare VERSION commit."
+  git commit-tree -S "$tree" -p "$sha" -m "chore(release): v$new" ||
+    fail "Signing failed. Check your Git signer and retry make release-pr SEMVER=$SEMVER."
+)
+
 main() {
   if [[ $# == 1 && ( $1 == -h || $1 == --help ) ]]; then usage; return 0; fi
   [[ $# == 0 ]] || { usage >&2; return 2; }
@@ -59,24 +72,26 @@ main() {
     *) usage >&2; return 2 ;;
   esac
 
-  local repo=gkzz/vee sha blob blob_sha version new tag branch notes content
+  local repo=gkzz/vee sha version new tag branch notes commit
+  local remote=https://github.com/gkzz/vee.git
   local api=repos/$repo
   [[ $(gh repo view --json nameWithOwner --jq .nameWithOwner) == "$repo" ]] || fail "Expected $repo"
   sha=$(gh api "$api/commits/main" --jq .sha)
-  blob=$(gh api "$api/contents/VERSION?ref=$sha")
-  blob_sha=$(jq -er .sha <<< "$blob")
-  version=$(jq -er '.content | gsub("\\s"; "") | @base64d' <<< "$blob")
+  git fetch --no-tags --no-write-fetch-head "$remote" "$sha"
+  version=$(git show "$sha:VERSION")
   new=$(next_version "$version")
   tag=v$new
   branch=release/$new
   check_availability "$api" "$tag"
   notes=$(generate_notes "$repo" "$version" "$tag" "$sha")
 
-  # Create only. Never reuse a branch left by an interrupted run.
-  content=$(printf '%s\n' "$new" | base64)
-  gh api "$api/git/refs" --silent -f ref="refs/heads/$branch" -f sha="$sha"
-  gh api "$api/contents/VERSION" --silent -X PUT -f branch="$branch" -f sha="$blob_sha" \
-    -f message="chore(release): $tag" -f content="$content"
+  commit=$(sign_version "$sha" "$new")
+  # An empty lease requires an absent branch, even for a fast-forward.
+  # Git reports an identical existing tip as up to date, so require creation.
+  local result
+  result=$(git push --porcelain --no-follow-tags --force-with-lease="refs/heads/$branch:" \
+    "$remote" "$commit:refs/heads/$branch")
+  grep -q $'^\*\t' <<< "$result" || fail "Branch already exists: $branch"
   gh pr create --repo "$repo" --base main --head "$branch" --title "$tag" --body "$notes" \
     --label 'Type: Release' --assignee @me
 }
