@@ -25,7 +25,7 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
@@ -38,7 +38,7 @@ jobs:
           VEE_RELEASE_DIR: ${{ runner.temp }}/dist
         run: mise exec go -- make release-check
       - id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: release-${{ github.run_attempt }}
           path: ${{ runner.temp }}/dist/
@@ -55,12 +55,12 @@ jobs:
     outputs:
       url: ${{ steps.release.outputs.url }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           artifact-ids: ${{ needs.archives.outputs.artifact }}
           merge-multiple: true
