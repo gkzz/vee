@@ -18,17 +18,38 @@ The build must produce exactly six nonempty archives for the checked-out commit.
 
 The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. By default, `make release-check` removes temporary files and never tags or publishes a release. Set `VEE_RELEASE_DIR` to a new directory path to keep the verified archives and checksums.
 
+### Reproduce the archives
+
+Use the same commit, Go toolchain and archive tools for both builds. The script uses the commit time in UTC, fixed file modes and numeric tar ownership. It omits gzip timestamps and ZIP extra fields. Compare the six archives and the checksum file on Linux.
+
+```sh
+work=$(mktemp -d)
+VEE_RELEASE_DIR="$work/first" make release-check
+VEE_RELEASE_DIR="$work/second" make release-check
+diff -r "$work/first" "$work/second"
+```
+
 ### Create a release tag and publish archives
 
-After approval, open **Actions → Release check → Run workflow**. Select `main` and enter a tag such as `v0.0.1`. Use three decimal numbers without leading zeros. Leave the tag blank to check any selected revision without creating a tag.
+Review the [candidate](roadmap.md#v010-release-review) and select **Actions → Release check → Run workflow**. Starting a manual run on `main` with a valid tag approves the actions selected for that commit. There is no further approval prompt or environment gate.
 
-After all archive checks pass, the tag job uses `GITHUB_TOKEN` to create a lightweight tag at the checked commit. Repository rules must allow this token to create the tag. Check the tag and commit links in the job summary. A retry accepts an existing lightweight or annotated tag at the same commit. If the commit differs, investigate the conflict. The job never moves or deletes tags. Leave `publish` off to stop after tagging.
+| Branch | `tag` | `publish` | Result after checks pass |
+| --- | --- | --- | --- |
+| Any | Empty | Off (default) | Checks only |
+| `main` | `v0.0.1` | Off | Create or verify the tag |
+| `main` | `v0.0.1` | On | Create or verify the tag, then publish the archives in the same run |
 
-After separate [publication approval](roadmap.md#v010-release-review), select `publish` with the approved tag on `main`. The workflow tests the packaged Linux binary against `HEAD...HEAD` and checks all six SHA-256 digests before transferring the archives. The write job verifies the downloads before tagging.
+PRs only run checks. Use three decimal numbers without leading zeros after the `v`. Publication requires a tag. Any tag request outside `main` fails. Limit workflow dispatch access to trusted maintainers. Repository rules must allow `GITHUB_TOKEN` to create tags and manage releases.
 
-The workflow uploads the six archives and `checksums.txt` to a draft and publishes it. Prepare a draft with [reviewed notes](adr/0018-release-labels.md) first to include them. Otherwise the workflow creates a draft with a link to the commit. A retry replaces matching draft assets only. The workflow stops if it cannot list releases, finds more than one match or sees unexpected assets or a public release.
+The tag job creates a lightweight tag or accepts an existing lightweight or annotated tag at the same commit. A different commit stops the run. Check the tag and commit links in the summary.
 
-Before publication, the workflow checks that the tag still points to the tested commit and that the same draft contains exactly the seven expected files. If a check fails, inspect the tag and draft before retrying.
+To include [reviewed notes](adr/0018-release-labels.md), prepare a draft before dispatching with `publish` on. Otherwise the publish job creates one with a link to the commit. It verifies the downloaded archives and rechecks the tag before writing to the draft.
+
+The workflow computes SHA-256 digests for the six archives and `checksums.txt`. It compares every existing [release asset](https://docs.github.com/en/rest/releases/assets) with the local files before uploading anything. A retry skips matching files and uploads only missing files. It never deletes or overwrites release assets.
+
+The job stops on API errors, ambiguous releases, public releases, unexpected or duplicate names, incomplete uploads and missing, malformed or mismatched digests. Inspect the draft before retrying a failed transfer. If all existing assets match, rerun the failed job to reuse the checked artifact while available.
+
+Before publishing, the job reads the same draft by ID and requires exactly seven uploaded assets with matching digests. It rechecks the release tag and commit. Avoid concurrent changes between these checks and the publication request.
 
 Run `/usr/bin/python3 .github/scripts/test_release_workflow.py` with PyYAML, Bash and jq to test the workflow with a fake GitHub CLI.
 

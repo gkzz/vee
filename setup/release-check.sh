@@ -2,6 +2,8 @@
 set -euo pipefail
 
 commit=$(git rev-parse --verify HEAD)
+SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$commit")
+export SOURCE_DATE_EPOCH TZ=UTC
 printf 'Revision: %s\nRunner: %s\n' "$commit" "$(uname -sm)"
 go version
 export CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local GOWORK=off
@@ -49,6 +51,8 @@ smoke_test() (
 mkdir "$work/archives" "$work/source"
 git archive --format=tar "$commit" | tar -xf - -C "$work/source"
 cp "$work/source/README.md" "$work/"
+chmod 0644 "$work/README.md"
+touch -d "@$SOURCE_DATE_EPOCH" "$work/README.md"
 archives=()
 declare -A targets
 for target in {linux,darwin,windows}_{amd64,arm64}; do
@@ -64,10 +68,13 @@ for target in {linux,darwin,windows}_{amd64,arm64}; do
   # The Git archive contains no repository metadata for Go's VCS stamping.
   GOOS="${target%_*}" GOARCH="${target#*_}" go build -C "$work/source" \
     -buildvcs=false -mod=readonly -trimpath -o "$work/$bin" ./cmd/vee
+  chmod 0755 "$work/$bin"
   if [[ $archive == *.zip ]]; then
-    (cd "$work" && zip -q "archives/$archive" "$bin" README.md)
+    touch -d "@$SOURCE_DATE_EPOCH" "$work/$bin"
+    (cd "$work" && zip -Xq "archives/$archive" "$bin" README.md)
   else
-    tar -czf "$work/archives/$archive" -C "$work" "$bin" README.md
+    tar --format=ustar --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
+      -cf - -C "$work" "$bin" README.md | gzip -n > "$work/archives/$archive"
   fi
 done
 

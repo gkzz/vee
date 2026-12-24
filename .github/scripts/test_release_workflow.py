@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -8,18 +9,38 @@ import yaml
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / "workflows/release.yml"
-JOBS = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["jobs"]
+CONFIG = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
+JOBS = CONFIG["jobs"]
 SHA = "a" * 40
 
 
 class ReleaseTests(unittest.TestCase):
     def test_dispatch_gate(self):
-        job = JOBS["tag"]
-        self.assertEqual(job["needs"], "archives")
-        self.assertEqual(job["permissions"], {"contents": "write"})
-        self.assertIn("github.event_name == 'workflow_dispatch'", job["if"])
-        self.assertIn("github.ref == 'refs/heads/main'", job["if"])
-        self.assertIn("inputs.tag != ''", job["if"])
+        self.assertEqual(CONFIG["permissions"], {"contents": "read"})
+        self.assertEqual(set(CONFIG["on"]), {"pull_request", "workflow_dispatch"})
+        self.assertEqual(CONFIG["on"]["workflow_dispatch"]["inputs"]["publish"]["default"], "false")
+        self.assertEqual(set(JOBS), {"archives", "tag", "publish"})
+        self.assertEqual(JOBS["archives"].get("permissions", CONFIG["permissions"]), {"contents": "read"})
+        gate = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tag != ''"
+        self.assertEqual(JOBS["tag"]["needs"], "archives")
+        self.assertEqual(JOBS["tag"]["if"], gate)
+        self.assertEqual(JOBS["publish"]["needs"], ["archives", "tag"])
+        self.assertEqual(JOBS["publish"]["if"], gate + " && inputs.publish")
+        for name in ("tag", "publish"):
+            job = JOBS[name]
+            self.assertNotIn("environment", job)
+            self.assertEqual(job["permissions"], {"contents": "write"})
+            self.assertEqual(job["concurrency"], {
+                "group": "release-tag-${{ inputs.tag }}", "cancel-in-progress": "false"
+            })
+        steps = JOBS["archives"]["steps"]
+        self.assertEqual(steps[0]["if"], "github.event_name == 'workflow_dispatch' && (inputs.tag != '' || inputs.publish)")
+        self.assertNotIn("commits/tags/", str(steps))
+        self.assertEqual(steps[-1]["if"], "github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag != ''")
+        self.assertEqual(steps[-1]["with"]["name"], JOBS["publish"]["steps"][0]["with"]["name"])
+        self.assertNotIn("git/refs", str(JOBS["publish"]))
+        self.assertNotIn("--clobber", str(JOBS["publish"]))
+        self.assertNotIn("DELETE", str(JOBS["publish"]))
 
     def test_validation(self):
         script = JOBS["archives"]["steps"][0]["run"]
@@ -32,7 +53,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, valid, (tag, ref))
 
     def test_create_and_resolve(self):
-        script = JOBS["tag"]["steps"][-2]["run"]
+        script = JOBS["tag"]["steps"][0]["run"]
         with tempfile.TemporaryDirectory() as tmp:
             gh = Path(tmp) / "gh"
             gh.write_text("""#!/bin/bash
@@ -70,17 +91,32 @@ esac
                         self.assertEqual(summary.read_text(), "")
 
 
-    def test_publish(self):
-        upload = JOBS["archives"]["steps"][-1]
-        self.assertIn("inputs.publish", upload["if"])
-        download, verify, _, publish = JOBS["tag"]["steps"]
-        self.assertEqual(download["with"]["name"], upload["with"]["name"])
-        for step in (download, verify, publish):
-            self.assertEqual(step["if"], "inputs.publish")
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            gh = root / "gh"
-            gh.write_text("""#!/bin/bash
+class PublishTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.calls = self.root / "calls"
+        self.dist = self.root / "dist"
+        self.dist.mkdir()
+        for system in ("linux", "darwin", "windows"):
+            ext = "zip" if system == "windows" else "tar.gz"
+            for arch in ("amd64", "arm64"):
+                name = f"vee_{SHA}_{system}_{arch}.{ext}"
+                (self.dist / name).write_text(name)
+        subprocess.run(["bash", "-ec", "sha256sum vee_*_linux_* vee_*_darwin_* vee_*_windows_* > checksums.txt"],
+                       cwd=self.dist, check=True)
+        self.assets = [
+            dict(name=p.name, state="uploaded", digest="sha256:" + hashlib.sha256(p.read_bytes()).hexdigest())
+            for p in sorted(self.dist.iterdir())
+        ]
+        self.draft = dict(id=42, tag_name="v0.0.1", draft=True, assets=[])
+        self.after = dict(self.draft, assets=self.assets)
+        self.env = dict(PATH=tmp.name + ":/usr/bin", GITHUB_SHA=SHA, RELEASE_TAG="v0.0.1",
+                        GITHUB_SERVER_URL="https://github.com", GH_REPO="o/r", GITHUB_REPOSITORY="o/r",
+                        GITHUB_STEP_SUMMARY=str(self.root / "summary"))
+        gh = self.root / "gh"
+        gh.write_text("""#!/bin/bash
 echo "$*" >> calls
 case "$*" in
   "api --paginate --slurp repos/o/r/releases?per_page=100")
@@ -92,10 +128,16 @@ case "$*" in
       *) echo "[[],[$DRAFT]]" ;;
     esac ;;
   "api -X POST repos/o/r/releases -f tag_name=v0.0.1 -F draft=true "*) echo "$DRAFT" ;;
-  "release upload v0.0.1 "*) [[ $MODE != failure ]] ;;
+  "release upload v0.0.1 "*)
+    if [[ $MODE == failure ]]; then echo "$4" > transferred; exit 1; fi ;;
   "api repos/o/r/commits/tags/v0.0.1 --jq .sha")
-    if [[ $MODE == tag_error ]]; then exit 1; fi
-    if [[ $MODE == moved ]]; then echo other; else echo "$GITHUB_SHA"; fi ;;
+    if [[ $MODE == absent ]]; then exit 1; fi
+    if [[ $MODE == wrong ]]; then echo other; exit 0; fi
+    if grep -q 'api repos/o/r/releases/42' calls; then
+      if [[ $MODE == tag_error ]]; then exit 1; fi
+      if [[ $MODE == moved ]]; then echo other; exit 0; fi
+    fi
+    echo "$GITHUB_SHA" ;;
   "api repos/o/r/releases/42")
     if [[ $MODE == unavailable ]]; then exit 1; fi
     echo "$AFTER" ;;
@@ -103,65 +145,93 @@ case "$*" in
   *) exit 2 ;;
 esac
 """)
-            gh.chmod(0o700)
-            dist = root / "dist"
-            dist.mkdir()
-            for system in ("linux", "darwin", "windows"):
-                ext = "zip" if system == "windows" else "tar.gz"
-                for arch in ("amd64", "arm64"):
-                    (dist / f"vee_{SHA}_{system}_{arch}.{ext}").write_text("fixture")
-            subprocess.run(["bash", "-ec", "sha256sum vee_*_linux_* vee_*_darwin_* vee_*_windows_* > checksums.txt"], cwd=dist, check=True)
-            env = dict(PATH=tmp + ":/usr/bin", GITHUB_SHA=SHA, RELEASE_TAG="v0.0.1",
-                       GITHUB_SERVER_URL="https://github.com", GH_REPO="o/r",
-                       GITHUB_STEP_SUMMARY=str(root / "summary"))
-            subprocess.run(["bash", "-c", verify["run"]], cwd=tmp, env=env, check=True)
-            modes = ("new", "draft", "public", "extra", "failure", "error", "malformed",
-                     "duplicate", "moved", "unavailable", "published", "retagged", "missing",
-                     "added", "replaced", "incomplete", "tag_error", "changed_id")
-            for mode in modes:
-                with self.subTest(mode=mode):
-                    draft = dict(id=42, tag_name="v0.0.1", draft=mode != "public", assets=[])
-                    if mode == "draft":
-                        draft["assets"].append({"name": "checksums.txt"})
-                    if mode == "extra":
-                        draft["assets"].append({"name": "stale.zip"})
-                    assets = [dict(name=p.name, state="uploaded") for p in dist.iterdir()]
-                    after = dict(draft, assets=assets)
-                    if mode == "published":
-                        after["draft"] = False
-                    if mode == "changed_id":
-                        after["id"] = 43
-                    if mode == "retagged":
-                        after["tag_name"] = "v0.0.2"
-                    if mode == "missing":
-                        assets.pop()
-                    if mode == "added":
-                        assets.append(dict(name="unexpected", state="uploaded"))
-                    if mode == "replaced":
-                        assets[0]["name"] = "unexpected"
-                    if mode == "incomplete":
-                        assets[0]["state"] = "starter"
-                    calls = root / "calls"
-                    calls.write_text("")
-                    result = subprocess.run(["bash", "-c", publish["run"]], cwd=tmp,
-                        env=dict(env, MODE=mode, DRAFT=json.dumps(draft), AFTER=json.dumps(after)),
-                        capture_output=True)
-                    success = mode in ("new", "draft")
-                    self.assertEqual(result.returncode == 0, success, result.stderr)
-                    log = calls.read_text()
-                    self.assertEqual("POST" in log, mode == "new")
-                    blocked = mode in ("public", "extra", "error", "malformed", "duplicate")
-                    self.assertEqual("release upload" in log, not blocked)
-                    self.assertEqual("PATCH" in log, success)
-                    if success:
-                        self.assertLess(log.index("release upload"), log.index("api repos/o/r/releases/42"))
-                        self.assertLess(log.index("release upload"), log.index("commits/tags"))
-                        self.assertLess(log.index("commits/tags"), log.index("PATCH"))
-                        for asset in dist.iterdir():
-                            self.assertIn(asset.name, log)
-            next(dist.glob("*.zip")).write_text("corrupt")
-            result = subprocess.run(["bash", "-c", verify["run"]], cwd=tmp, env=env, capture_output=True)
-            self.assertNotEqual(result.returncode, 0)
+        gh.chmod(0o700)
+
+    def run_step(self, step, mode="draft", **data):
+        return subprocess.run(["bash", "-c", step["run"]], cwd=self.root, capture_output=True,
+                              env=dict(self.env, MODE=mode, **data))
+
+    def publish(self, mode="draft", *, success=False, draft=None, after=None):
+        self.calls.write_text("")
+        result = self.run_step(JOBS["publish"]["steps"][-1], mode,
+                               DRAFT=json.dumps(draft or self.draft), AFTER=json.dumps(after or self.after))
+        log = self.calls.read_text()
+        self.assertNotIn("--clobber", log)
+        self.assertNotIn("DELETE", log)
+        self.assertNotIn("git/refs", log)
+        self.assertEqual(log.count("PATCH"), int(success), log)
+        self.assertEqual(log.count("POST"), int(mode == "new"), log)
+        self.assertEqual(result.returncode == 0, success, result.stderr)
+        if success:
+            self.assertLess(log.index("commits/tags"), log.index("releases?"))
+            self.assertLess(log.index("api repos/o/r/releases/42"), log.rindex("commits/tags"))
+            self.assertLess(log.rindex("commits/tags"), log.index("PATCH"))
+            if "release upload" in log:
+                self.assertLess(log.rindex("release upload"), log.index("api repos/o/r/releases/42"))
+        return [path for line in log.splitlines() if line.startswith("release upload ")
+                for path in line.split()[3:]]
+
+    def test_download(self):
+        verify = JOBS["publish"]["steps"][1]
+        self.assertEqual(self.run_step(verify).returncode, 0)
+        next(self.dist.glob("*.zip")).write_text("corrupt")
+        self.assertNotEqual(self.run_step(verify).returncode, 0)
+
+    def test_stop_if_tag_disappears_or_moves_after_tag_job(self):
+        for mode in ("absent", "wrong"):
+            self.assertEqual(self.publish(mode), [])
+            self.assertNotIn("releases?", self.calls.read_text())
+
+    def test_resume(self):
+        paths = ["dist/" + a["name"] for a in self.assets]
+        self.assertCountEqual(self.publish("new", success=True), paths)
+        self.assertCountEqual(self.publish(success=True), paths)
+        self.assertCountEqual(self.publish(success=True, draft=dict(self.draft, assets=self.assets[:3])), paths[3:])
+        self.assertEqual(self.publish(success=True, draft=self.after), [])
+        self.assertNotIn("release upload", self.calls.read_text())
+
+    def test_interrupted_upload(self):
+        self.publish("failure")
+        saved = Path((self.root / "transferred").read_text().strip()).name
+        existing = [a for a in self.assets if a["name"] == saved]
+        self.assertEqual(len(existing), 1)
+        uploaded = self.publish(success=True, draft=dict(self.draft, assets=existing))
+        self.assertCountEqual(uploaded, ["dist/" + a["name"] for a in self.assets if a["name"] != saved])
+
+    def test_lookup_and_publication_errors(self):
+        for mode in ("error", "malformed", "duplicate"):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.publish(mode), [])
+        for mode in ("unavailable", "moved", "tag_error"):
+            with self.subTest(mode=mode):
+                self.assertEqual(len(self.publish(mode)), 7)
+        self.assertEqual(self.publish(draft=dict(self.draft, draft=False)), [])
+        for change in (dict(draft=False), dict(id=43), dict(tag_name="v0.0.2"), dict(assets=self.assets[:-1])):
+            with self.subTest(change=list(change)):
+                self.assertEqual(len(self.publish(after=dict(self.after, **change))), 7)
+
+    def test_reject_invalid_assets_before_and_after_upload(self):
+        manifest, archive, *rest = self.assets
+        self.assertEqual(manifest["name"], "checksums.txt")
+        wrong = "sha256:" + "0" * 64
+        cases = {
+            "checksum mismatch": [dict(manifest, digest=wrong), archive, *rest],
+            "archive mismatch": [manifest, dict(archive, digest=wrong), *rest],
+            "missing digest": [manifest, dict(name=archive["name"], state="uploaded"), *rest],
+            "null digest": [manifest, dict(archive, digest=None), *rest],
+            "invalid digest": [manifest, dict(archive, digest="sha256:xyz"), *rest],
+            "duplicate": [manifest, manifest, *rest],
+            "additional duplicate": [*self.assets, archive],
+            "unexpected": [manifest, dict(archive, name="unexpected"), *rest],
+            "extra": [*self.assets, dict(archive, name="stale.zip")],
+            "incomplete": [manifest, dict(archive, state="starter"), *rest],
+        }
+        for name, assets in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(self.publish(draft=dict(self.draft, assets=assets)), [])
+                self.assertEqual(len(self.publish(after=dict(self.after, assets=assets))), 7)
+        # A conflict must also block uploads of unrelated missing files.
+        self.assertEqual(self.publish(draft=dict(self.draft, assets=[dict(archive, digest=wrong)])), [])
 
 
 if __name__ == "__main__":
