@@ -6,6 +6,12 @@ Start with [AGENTS.md](../AGENTS.md) and the [specification index](specs/README.
 
 From the repository root, run `git diff --check` for unstaged tracked changes. Run `git diff --cached --check` for staged changes. Review whitespace in new untracked files directly. Check relative links and heading targets, and review examples and technical claims using the [writing guide](writing.md#review-checklist). Report each check with its observed result and any limits.
 
+## GitHub Actions lockfile
+
+Use full release tags for external actions. Install the [GitHub CLI extension](https://github.com/github/gh-actions-lock) with `gh extension install github/gh-actions-lock --pin v0.5.1`. After adding a workflow or changing an action, run `gh actions-lock` from the repository root. Review the resolved commits in [actions.lock](../.github/workflows/actions.lock) and commit it with the workflow changes.
+
+Run `gh actions-lock --verify-local` for offline coverage or `gh actions-lock --verify` for the [CI check](../.github/workflows/verify-lockfile.yml) with GitHub access. Review local composite actions separately because the tool cannot follow their steps.
+
 ## Documentation tooling
 
 Install Make and [mise](https://mise.jdx.dev/). Check the required mise version in the [project config](../.config/mise/config.toml). Review that config, then run these commands from the repository root:
