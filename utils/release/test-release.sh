@@ -78,12 +78,14 @@ test_release_preparation() (
   git init -q --bare ../remote
   git config "url.$RUNNER_TEMP/remote.insteadOf" https://github.com/gkzz/vee.git
   echo 0.0.0 > VERSION
-  git add VERSION
+  echo original > README.md
+  git add VERSION README.md
   git commit -qm base
   SHA=$(git rev-parse HEAD)
   git push -q ../remote HEAD:main
-  echo local > VERSION
-  git commit -qm local VERSION
+  echo local > README.md
+  echo 9.9.9 > VERSION
+  git commit -qm local README.md VERSION
   local head branch version commit
   head=$(git rev-parse HEAD)
   branch=$(git branch --show-current)
@@ -112,12 +114,28 @@ test_release_preparation() (
   EXISTING=draft reject "$prepare"
   EXISTING=published reject "$prepare"
 
+  git replace "$SHA" "$head"
+  # Fixed timestamps and Ed25519 signing reproduce the same commit on retry.
+  export GIT_AUTHOR_DATE='2025-01-01T00:00:00Z' GIT_COMMITTER_DATE='2025-01-01T00:00:00Z'
   bash "$prepare"
+  commit=$(git --git-dir=../remote rev-parse release/0.0.1)
+  [[ $(git --git-dir=../remote show "$commit:README.md") == original ]] ||
+    { echo 'Release inherited the replacement README' >&2; exit 1; }
+  [[ $(git rev-parse "refs/replace/$SHA") == "$head" ]]
   grep -q 'pr create .*--title v0.0.1' writes
   grep -Fq -- "--label Type: Release --assignee @me" writes
   grep -Fq "<!-- vee-base: $SHA -->" writes
 
   reject "$prepare"
+  grep -Fxq 'Branch already exists: release/0.0.1' log
+  grep -Fq '[up to date]' log
+  [[ $(git --git-dir=../remote rev-parse release/0.0.1) == "$commit" ]]
+
+  # A different signed commit must not replace the first one.
+  GIT_COMMITTER_DATE='2025-01-02T00:00:00Z' reject "$prepare"
+  grep -Fxq 'Branch already exists: release/0.0.1' log
+  grep -Fq '[rejected] (stale info)' log
+  [[ $(git --git-dir=../remote rev-parse release/0.0.1) == "$commit" ]]
   local first=$SHA
   git clone -q -b main ../remote ../upstream
   for version in 01.2.3 1.2.3; do
@@ -130,8 +148,20 @@ test_release_preparation() (
   DRAFT=true reject "$prepare"
   git --git-dir=../remote update-ref refs/heads/release/1.3.0 "$SHA"
   SEMVER=minor reject "$prepare"
+  grep -Fxq 'Branch already exists: release/1.3.0' log
   [[ $(git --git-dir=../remote rev-parse release/1.3.0) == "$SHA" ]]
   git --git-dir=../remote update-ref -d refs/heads/release/1.3.0
+
+  local hook=../remote/hooks/pre-receive
+  printf '%s\n' '#!/bin/sh' 'echo "blocked by policy" >&2' 'exit 1' > "$hook"
+  chmod +x "$hook"
+  SEMVER=minor reject "$prepare"
+  grep -Fq 'blocked by policy' log
+  grep -Fq '[remote rejected]' log
+  if grep -Fq 'Branch already exists' log; then exit 1; fi
+  test -z "$(git --git-dir=../remote branch --list release/1.3.0)"
+  rm "$hook"
+
   SEMVER=minor bash "$prepare"
   grep -q "pr create .*--title v1.3.0" writes
   SEMVER=major bash "$prepare"
@@ -139,13 +169,14 @@ test_release_preparation() (
   for version in 1.3.0 2.0.0 0.0.1; do
     if [[ $version == 0.0.1 ]]; then SHA=$first; fi
     commit=$(git --git-dir=../remote rev-parse "release/$version")
-    git verify-commit "$commit"
-    [[ $(git rev-parse "$commit^") == "$SHA" ]]
-    [[ $(git diff --name-only "$SHA" "$commit") == VERSION ]]
-    [[ $(git show "$commit:VERSION") == "$version" ]]
+    git --git-dir=../remote -c gpg.ssh.allowedSignersFile="$PWD/allowed" verify-commit "$commit"
+    [[ $(git --git-dir=../remote rev-parse "$commit^") == "$SHA" ]]
+    [[ $(git --git-dir=../remote diff --name-only "$SHA" "$commit") == VERSION ]]
+    [[ $(git --git-dir=../remote show "$commit:VERSION") == "$version" ]]
   done
   [[ $(git rev-parse HEAD) == "$head" && $(git branch --show-current) == "$branch" ]]
   [[ $(git show :VERSION) == staged && $(cat VERSION) == dirty ]]
+  [[ $(git show :README.md) == local && $(cat README.md) == local ]]
 )
 
 create_publish_fixture() {

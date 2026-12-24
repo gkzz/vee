@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Use the actual remote main objects even when the caller has replacement refs.
+export GIT_NO_REPLACE_OBJECTS=1
+
 usage() {
   cat <<'USAGE'
 Usage: bash utils/release/release-pr.sh [-h|--help]
@@ -88,10 +91,22 @@ main() {
   commit=$(sign_version "$sha" "$new")
   # An empty lease requires an absent branch, even for a fast-forward.
   # Git reports an identical existing tip as up to date, so require creation.
-  local result
-  result=$(git push --porcelain --no-follow-tags --force-with-lease="refs/heads/$branch:" \
-    "$remote" "$commit:refs/heads/$branch")
-  grep -q $'^\*\t' <<< "$result" || fail "Branch already exists: $branch"
+  local result status=0 refspec="$commit:refs/heads/$branch"
+  result=$(LC_ALL=C git push --porcelain --no-follow-tags --force-with-lease="refs/heads/$branch:" \
+    "$remote" "$refspec") || status=$?
+  if (( status != 0 )); then
+    [[ -z $result ]] || printf '%s\n' "$result" >&2
+    if grep -Fxq $'!\t'"$refspec"$'\t[rejected] (stale info)' <<< "$result"; then
+      fail "Branch already exists: $branch"
+    fi
+    return "$status"
+  fi
+  if grep -Fxq $'=\t'"$refspec"$'\t[up to date]' <<< "$result"; then
+    printf '%s\n' "$result" >&2
+    fail "Branch already exists: $branch"
+  fi
+  grep -Fxq $'*\t'"$refspec"$'\t[new branch]' <<< "$result" ||
+    fail "Cannot confirm creation of $branch: $result"
   gh pr create --repo "$repo" --base main --head "$branch" --title "$tag" --body "$notes" \
     --label 'Type: Release' --assignee @me
 }
