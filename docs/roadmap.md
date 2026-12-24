@@ -1,6 +1,6 @@
 # Roadmap
 
-[Discussion #169](https://github.com/gkzz/vee/discussions/169#discussioncomment-20645229) sets priorities based on what reviewers see in real dependency updates. [Issue #114](https://github.com/gkzz/vee/issues/114) keeps release work on hold. The version headings below describe planning priorities. They do not set release dates or approve new behavior.
+[Discussion #169](https://github.com/gkzz/vee/discussions/169#discussioncomment-20645229) sets priorities based on what reviewers see in real dependency updates. [Issue #114](https://github.com/gkzz/vee/issues/114) tracks release preparation. The version headings below describe planning priorities. They do not set release dates or approve new behavior.
 
 Keep comparison local, deterministic and usable without project settings under [ADR 0010](adr/0010-deterministic-dependency-diffs.md). Preserve offline replay of JSON v1, v2 and v3 with [`vee show`](specs/show.md) without a checkout or project settings.
 
@@ -16,7 +16,7 @@ The CLI already reads a root [`.veerc.json`](../README.md#use-project-settings) 
 
 The trial showed that a reviewer can distinguish a changed request, a changed locked version and a gap in coverage. [Hosted declaration checks](https://github.com/gkzz/vee/issues/192#issuecomment-8017639180) found each requested upgrade once. [Incomplete comparisons](https://github.com/gkzz/vee/issues/114#issuecomment-8017877920) retained confirmed upgrades and diagnostics during replay. The [Maestro trial](https://github.com/gkzz/vee/issues/114#issuecomment-8018960215) counted one locked version change with an unchanged request, both locally and on a hosted runner.
 
-The next decision is whether to accept the Maestro result for [#114](https://github.com/gkzz/vee/issues/114). It exercises the real Renovate workflow requested in [Discussion #163](https://github.com/gkzz/vee/discussions/163). The issue names vee or dotfiles, and the trial temporarily changed the update policy in a third repository. Record the scope decision before lifting the hold.
+The maintainer accepted [maestro-playground #91](https://github.com/gkzz/maestro-playground/pull/91) for the lock-only check in [Discussion #163](https://github.com/gkzz/vee/discussions/163). The trial temporarily changed the update policy in maestro-playground and left the policies in vee and dotfiles unchanged. Release preparation can proceed. Tagging and publication still require separate approval.
 
 | Remaining work | Evidence for the release decision |
 | --- | --- |
