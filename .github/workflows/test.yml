@@ -37,6 +37,9 @@ jobs:
         run: mise trust .config/mise/config.toml
       - name: Install Go and dependencies
         run: make install-go-apply
+      - name: Test release automation offline
+        if: runner.os == 'Linux'
+        run: make test-release
       - name: Test PR classification offline
         if: runner.os == 'Linux'
         run: |
@@ -50,6 +53,9 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go test -count=1 ./...
+      - name: Build six archives and smoke-test Linux amd64
+        if: runner.os == 'Linux' && github.event_name != 'push'
+        run: mise exec go -- make smoke-test-archives
 
   vee-diff:
     if: >-
