@@ -1,6 +1,8 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
-const workflow = require('node:fs').readFileSync(__dirname + '/../workflows/label-pr.yml', 'utf8')
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+const workflow = readFileSync(new URL('../workflows/label-pr.yml', import.meta.url), 'utf8')
 const scriptStart = workflow.indexOf('          script: |\n')
 if (scriptStart < 0) throw new Error('missing inline labeler script')
 const scriptLines = workflow.slice(scriptStart + '          script: |\n'.length).split('\n')
@@ -31,7 +33,7 @@ function fixture(branch = 'feat/example') {
     github: { rest: {
       repos: { async getContent(args) {
         assert.deepEqual(args, { ...repo, path: '.github/labeler.yml', ref: 'trusted-sha' })
-        const rules = JSON.parse(require('node:fs').readFileSync(__dirname + '/../labeler.yml', 'utf8'))
+        const rules = JSON.parse(readFileSync(new URL('../labeler.yml', import.meta.url), 'utf8'))
         return { data: { type: 'file', encoding: 'base64', content: Buffer.from(JSON.stringify(rules)).toString('base64') } }
       } },
       pulls: { async get(args) {

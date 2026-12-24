@@ -40,7 +40,7 @@ jobs:
       - name: Test PR classification and release workflows offline
         if: runner.os == 'Linux'
         run: |
-          node --test .github/scripts/label-pr.test.cjs
+          node --test .github/scripts/label-pr.test.mjs
           /usr/bin/python3 .github/scripts/test_label_workflows.py
           /usr/bin/python3 .github/scripts/test_release_workflow.py
       - name: Test the vee-diff adapter offline
