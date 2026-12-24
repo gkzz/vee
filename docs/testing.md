@@ -18,6 +18,12 @@ The build must produce exactly six nonempty archives for the checked-out commit.
 
 The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. The check removes temporary files and never tags or publishes a release.
 
+## Release automation
+
+The release PR records the proposed VERSION and the notes for review. Only a merged, same-repository release PR targeting main with the matching title, branch, label and approved tag may publish. Build the merge commit once. Reject unexpected files, changed checksums and conflicting tags before publication. See the [release guide](release.md) for approval and recovery.
+
+Run the offline checks with `/usr/bin/python3 -B -m unittest discover -s .github/scripts -p "test_release*.py"`. They simulate GitHub responses. Hosted checks must confirm permissions, CI approval, artifact transfer and publication.
+
 ## Cases to cover
 
 | Area | Representative cases |

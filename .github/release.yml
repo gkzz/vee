@@ -1,0 +1,20 @@
+changelog:
+  exclude:
+    labels: ['release: exclude', 'Type: Release']
+  categories:
+    - title: Breaking changes
+      labels: ['Type: Breaking Change']
+    - title: Security
+      labels: ['Type: Security']
+    - title: Features
+      labels: ['Type: Feature']
+    - title: Bug fixes
+      labels: ['Type: Bug']
+    - title: Documentation
+      labels: ['Type: Documentation']
+    - title: Dependencies
+      labels: ['Type: Dependencies']
+    - title: Maintenance
+      labels: ['Type: Maintenance', 'Type: Refactoring', 'Type: Testing', 'Type: CI']
+    - title: Other changes
+      labels: ['*']

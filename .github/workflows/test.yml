@@ -42,6 +42,7 @@ jobs:
         run: |
           node --test .github/scripts/label-pr.test.cjs
           /usr/bin/python3 .github/scripts/test_label_workflows.py
+          /usr/bin/python3 -B -m unittest discover -s .github/scripts -p "test_release*.py"
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py

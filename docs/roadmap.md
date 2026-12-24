@@ -14,6 +14,8 @@ The CLI already reads a root [`.veerc.json`](../README.md#use-project-settings) 
 
 ### v0.1.0 release review
 
+Follow the [release PR guide](release.md) for the version decision, review and approval gates in #85 and #114.
+
 The trial showed that a reviewer can distinguish a changed request, a changed locked version and a gap in coverage. [Hosted declaration checks](https://github.com/gkzz/vee/issues/192#issuecomment-8017639180) found each requested upgrade once. [Incomplete comparisons](https://github.com/gkzz/vee/issues/114#issuecomment-8017877920) retained confirmed upgrades and diagnostics during replay. The [Maestro trial](https://github.com/gkzz/vee/issues/114#issuecomment-8018960215) counted one locked version change with an unchanged request, both locally and on a hosted runner.
 
 The maintainer accepted [maestro-playground #91](https://github.com/gkzz/maestro-playground/pull/91) for the lock-only check in [Discussion #163](https://github.com/gkzz/vee/discussions/163). The trial temporarily changed the update policy in maestro-playground and left the policies in vee and dotfiles unchanged. Release preparation can proceed. Tagging and publication still require separate approval.
