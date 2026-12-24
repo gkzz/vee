@@ -103,8 +103,6 @@ A missing file or `{}` uses the defaults. With `--config`, an empty file, malfor
 
 ### Check a proposed settings file
 
-This repository enables both mise features in [its project settings](.veerc.json). On pull requests, the Test workflow checks the proposed merge commit against itself. The separate Renovate comparison keeps its explicit flags and fixed lockfile scope.
-
 A comparison uses the baseline settings, so it can succeed even if the target introduces an invalid file. To check a committed candidate before merging, check it out and run the following command.
 
 ```sh
@@ -112,6 +110,8 @@ vee diff HEAD...HEAD --config --json
 ```
 
 The commit is its own merge base. This checks the committed settings and normally reports zero changes. It ignores staged and unstaged edits. A missing file also passes. Check the exit status and stderr for settings or Git errors. Run the usual PR comparison separately to review dependency changes.
+
+On pull requests, this repository’s [Test workflow](.github/workflows/test.yml) runs the command above with vee built from the proposed merge commit. The [`.veerc.json`](.veerc.json) file enables `min_version` checks and expanded lockfile comparisons. The separate Renovate job uses `--mise-min-version --mise-lock`, so it checks only the lockfile under `.config/mise/`.
 
 If invalid baseline settings block a repair, omit `--config` and select the intended scope explicitly. For example, use `vee diff --staged --mise-min-version --mise-lock-expanded` for both features. Check the repair commit as above. The original range still uses the old baseline until its merge base changes.
 
