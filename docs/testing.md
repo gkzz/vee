@@ -10,6 +10,14 @@ Keep tests independent of network services. Use temporary Git repositories and l
 | Git integration | Real Git behavior with temporary repositories and indexes |
 | CLI integration | Arguments, text and JSON output, diagnostics and exit status |
 
+## Release candidate checks
+
+Run `make release-check` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum and jq. Cache the Go modules first with `make install-go-apply`. The [release check](../.github/workflows/release-check.yml) resolves HEAD once and extracts that commit with `git archive`. All six builds and the packaged README use this snapshot. Commit local changes before testing them. A manual run checks the selected revision. A PR run checks the merge revision.
+
+The build must produce exactly six nonempty archives for the checked-out commit. Linux and macOS use tarballs and Windows uses ZIP files, each for amd64 and arm64. The check rejects missing or unexpected names. It generates SHA-256 checksums from the expected files and checks them against the same build. This detects changes after checksum generation. It cannot establish the origin of the files.
+
+The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. The check removes temporary files and never tags or publishes a release.
+
 ## Cases to cover
 
 | Area | Representative cases |
