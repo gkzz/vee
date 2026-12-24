@@ -2,7 +2,7 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
   extends: [
-    // Apply the shared review and scheduling policy via its explicit preset file.
+    // Apply the shared review and scheduling policy via the default preset.
     "github>gkzz/renovate-config",
     // Track gh-actions-lock versions pinned in workflow install commands.
     "github>gkzz/renovate-config:actions-lock.json5",
