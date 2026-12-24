@@ -13,19 +13,23 @@ help:
 	  'make install-apply       Install locked tools and dependencies' \
 	  'make install-docs-apply  Install locked documentation tools and dependencies' \
 	  'make install-go-apply    Install locked Go and download Go modules' \
-	  'make release-pr SEMVER=patch  Open a release PR from remote main' \
-	  'make release-check       Build six archives and smoke-test Linux amd64' \
+	  'make release-pr SEMVER=patch  Open a PR locally from remote main (patch, minor or major). Merging approves publication.' \
+	  'make test-release        Run offline release tests' \
+	  'make smoke-test-archives Build six archives and smoke-test Linux amd64' \
 	  'make tasks               List available mise tasks' \
 	  'make versions            Show documentation tool versions' \
 	  'make docs-lint           Check English documentation with textlint'
 
-.PHONY: release-pr
+.PHONY: test-release release-pr
+test-release:
+	bash utils/release/test-release.sh
+
 release-pr:
 	bash utils/release/release-pr.sh
 
-.PHONY: release-check
-release-check:
-	bash setup/release-check.sh
+.PHONY: smoke-test-archives
+smoke-test-archives:
+	bash utils/release/smoke-test-archives.sh
 
 install:
 	$(MISE) install --locked --dry-run $(DOCS_TOOLS)
