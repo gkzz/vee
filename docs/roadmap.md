@@ -21,7 +21,7 @@ The maintainer accepted [maestro-playground #91](https://github.com/gkzz/maestro
 | Remaining work | Evidence for the release decision |
 | --- | --- |
 | [Review release notes](https://github.com/gkzz/vee/issues/115) | Check historical PRs against the retained implementation. Review inclusion separately from automatic labels. |
-| [Test one candidate](https://github.com/gkzz/vee/issues/116) | Build and run the same commit on native Windows, macOS and Linux runners. |
+| [Test one candidate](https://github.com/gkzz/vee/issues/116) | Build amd64 and arm64 archives for Windows, macOS and Linux from one commit. Run the Linux amd64 archive. |
 | [Verify installation](https://github.com/gkzz/vee/issues/85) | Follow the quickstart outside the checkout. Record the candidate SHA, test, vet and build results, limitations and maintainer approval before tagging. |
 
 ### Review real updates
