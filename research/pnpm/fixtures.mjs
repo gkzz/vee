@@ -1,0 +1,118 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { compare, render } from './diff.mjs'
+
+// JSON is a YAML subset. Keep expected transitions independent of the traversal.
+const high = '14.0.6', low = '13.0.7'
+function graph(a, b, parent = false) {
+  const roots = {}, snapshots = {}
+  for (const [name, version] of [['package-a', a], ['package-b', b]]) {
+    if (!version) continue
+    roots[name] = '1.0.0'
+    snapshots[name + '@1.0.0'] = {dependencies: {glob: version}}
+    snapshots['glob@' + version] = {}
+  }
+  const dependencies = {}
+  if (parent) {
+    dependencies.textlint = {version: '1.0.0'}
+    snapshots['textlint@1.0.0'] = {dependencies: roots}
+  } else {
+    for (const name in roots) dependencies[name] = {version: '1.0.0'}
+  }
+  return {lockfileVersion: '9.0', importers: {'.': {dependencies}}, snapshots}
+}
+const run = (a,b) => compare(JSON.stringify(a), JSON.stringify(b))
+const directions = r => r.transitive.map(x => x.direction).sort()
+test('replaced parent', () => {
+  const r = run(graph(high,null,true), graph(null,low,true))
+  assert.deepEqual(directions(r), [])
+  assert.deepEqual(r.added.map(p => p.at(-1).name), ['package-b','glob'])
+  assert.deepEqual(r.removed.map(p => p.at(-1).name), ['package-a','glob'])
+})
+test('coexisting versions swap paths', () => {
+  const r = run(graph(high,low), graph(low,high))
+  assert.deepEqual(directions(r), ['downgrade','upgrade'])
+  assert.equal(r.transitive.find(t => t.direction === 'downgrade').paths[0].before[0].name,'package-a')
+})
+test('repeated transitions', () => {
+  const r = run(graph(high,high), graph(low,low))
+  assert.deepEqual(directions(r), ['downgrade'])
+  assert.equal(r.transitive[0].paths.length, 2)
+  assert.equal(r.transitive[0].pathCount, 2)
+  assert.ok(!render(r,'3a').includes('glob'))
+  assert.match(render(r,'3b'), /glob 14\.0\.6 → 13\.0\.7/)
+})
+test('added and removed paths', () => {
+  const a = graph(high), b = graph(high,low)
+  const f = run(a,b), r = run(b,a)
+  assert.deepEqual(f.added, r.removed)
+  assert.equal(f.added.length,2)
+  assert.equal(f.added[1][1].version, low)
+  assert.deepEqual([...directions(f),...directions(r)], [])
+})
+test('unsupported inputs', () => {
+  const a = JSON.stringify(graph(high))
+  for (const b of ['lockfileVersion: 8.0', a+'\n---\n'+a, 'invalid: [',
+    JSON.stringify({...graph(low), importers:{a:{},b:{}}}), JSON.stringify(graph('link:foo'))]) {
+    const r = compare(a,b)
+    assert.ok(r.unsupported.length)
+    assert.match(render(r,'3a'), /unsupported/i)
+    assert.deepEqual(r.removed, [])
+    assert.deepEqual(directions(r), [])
+  }
+})
+test('ambiguous references block direction', () => {
+  const b = graph(low)
+  b.snapshots['package-a@1.0.0'].optionalDependencies = {glob:high}
+  const r = run(graph(high), b)
+  assert.equal(r.ambiguous.length,1)
+  assert.deepEqual(directions(r),[])
+})
+test('unknown direction and SemVer precedence', () => {
+  assert.deepEqual(directions(run(graph('1.0.0+x'),graph('1.0.0+y'))),['unknown'])
+  assert.deepEqual(directions(run(graph('1.0.0-beta.2'),graph('1.0.0-beta.10'))),['upgrade'])
+})
+test('cycle and alias are visible', () => {
+  const b = graph(low)
+  b.snapshots['glob@'+low].dependencies = {'package-a':'1.0.0'}
+  assert.ok(run(graph(high),b).unsupported.length)
+  const r = run(graph(high),graph('other@1.0.0'))
+  assert.ok(r.unsupported.length)
+  assert.deepEqual(directions(r),[])
+})
+test('peer context changes block descendants', () => {
+  function peer(version,context) {
+    const g = graph(version)
+    const ref = '1.0.0(peer@'+context+')'
+    g.importers['.'].dependencies['package-a'].version = ref
+    g.snapshots['package-a@'+ref] = g.snapshots['package-a@1.0.0']
+    delete g.snapshots['package-a@1.0.0']
+    return g
+  }
+  const a = peer(high,'1.0.0')
+  assert.deepEqual(directions(run(a,peer(low,'1.0.0'))),['downgrade'])
+  const r = run(a,peer(low,'2.0.0'))
+  assert.deepEqual(directions(r),[])
+  assert.equal(r.unsupported[0].reason,'resolution context changed')
+})
+test('optional edge and unreachable snapshot', () => {
+  const a = graph(high), b = graph(low)
+  const n = b.snapshots['package-a@1.0.0']
+  n.optionalDependencies = n.dependencies
+  delete n.dependencies
+  b.snapshots['unused@1.0.0'] = {}
+  const r = run(a,b)
+  assert.deepEqual(directions(r),['downgrade'])
+  assert.deepEqual(r.unvisited.after,['unused@1.0.0'])
+})
+test('different importer and duplicate YAML keys', () => {
+  const a = graph(high)
+  assert.equal(run(a,{...a,importers:{app:a.importers['.']}}).status,'unsupported')
+  assert.equal(compare('lockfileVersion: 9.0\nlockfileVersion: 9.0',JSON.stringify(a)).status,'unsupported')
+})
+test('same package, different transitions and no changes', () => {
+  const a = graph(high,high)
+  assert.equal(run(a,graph(low,'12.0.0')).transitive.length,2)
+  assert.equal(run(a,a).status,'compared')
+  assert.deepEqual(directions(run(a,a)),[])
+})
