@@ -11,7 +11,7 @@ function classify(branch) {
   return categories.get(prefix)
 }
 
-module.exports = async function label({ github, context, core, activation }) {
+export default async function label({ github, context, core, activation }) {
   const skip = reason => core.info('Skipping classification: ' + reason)
   const start = Date.parse(activation)
   if (!Number.isFinite(start) || new Date(start).toISOString().replace('.000Z', 'Z') !== activation) {

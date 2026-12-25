@@ -43,7 +43,7 @@ jobs:
       - name: Test PR classification offline
         if: runner.os == 'Linux'
         run: |
-          node --test .github/scripts/label-pr.test.cjs
+          node --test .github/scripts/label-pr.test.mjs
           /usr/bin/python3 .github/scripts/test_label_workflows.py
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
