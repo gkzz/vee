@@ -41,7 +41,11 @@ For a new review, select the PR before inspecting results. Pin both commits and 
 4. Share STAGE=4 JSON. Record whether the reviewer needed a separate lockfile parser.
 5. Verify against Git, settings and CI evidence separately.
 
-Keep raw outputs local. Record concrete decisions, useful follow-ups, misses, unnecessary work and exclusions. Check whether hidden upgrades would have changed the review. Distinguish tracing a version change from discovering a change through added or removed paths. These trials omit path totals and notices from text, so they cannot measure the value of those notices. Start the one-month window with the first new trial.
+When a cycle returns to a direct dependency, the same downgrade can appear as both direct and transitive. For example, changing `A@2 → B → A@2` to `A@1 → B → A@1` reveals the downgrade of A in 3a. Record that overlap. When assessing whether names and versions changed the review, count only transitions first revealed in 3b. If all downgrades overlap, mark that question as not applicable and keep the trial for other observations.
+
+Stages 3a and 3b omit path totals and notices about added or removed paths. Both stages still show direct dependency changes and report coverage gaps with their reasons. These trials cannot measure the value of path-change notices.
+
+Keep raw outputs local. Record concrete decisions, useful follow-ups, misses, unnecessary work and exclusions. Check whether hidden upgrades would have changed the review. Distinguish tracing a version change from discovering a change through added or removed paths. Start the one-month window with the first new trial.
 
 ## Reading the report
 
@@ -59,7 +63,7 @@ Partial reports include confirmed observations. Inspect unsupported, ambiguous a
 
 The table below records the [#218 baseline](https://github.com/gkzz/vee/pull/218). Rerunning the same inputs with closing edges included preserved all transitions and path changes. Each report now has status `compared`, eight cycles per side and no unsupported or ambiguous paths.
 
-The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. All 12 fixture tests in `fixtures.mjs` passed, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215).
+The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. The original #218 calibration passed 12 comparison fixtures, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215). The current suite in `fixtures.mjs` adds checks for cycle handling and staged text output.
 
 | PR | Head | Direct changes | Transitive upgrades | Transitive downgrades | Removed paths |
 | --- | --- | ---: | ---: | ---: | ---: |

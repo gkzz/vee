@@ -83,6 +83,30 @@ test('cycle and alias are visible', () => {
   assert.ok(r.unsupported.length)
   assert.deepEqual(directions(r),[])
 })
+test('a cycle returning to a direct dependency repeats its downgrade in 3b', () => {
+  function loop(version) {
+    return {
+      lockfileVersion:'9.0',
+      importers:{'.':{dependencies:{'package-a':{version}}}},
+      snapshots:{
+        ['package-a@'+version]:{dependencies:{'package-b':'1.0.0'}},
+        'package-b@1.0.0':{dependencies:{'package-a':version}}
+      }
+    }
+  }
+  const r = run(loop('2.0.0'),loop('1.0.0'))
+  assert.equal(r.status,'compared')
+  assert.deepEqual(r.cycles.map(x => [x.side,x.ancestor]),[['before',0],['after',0]])
+  for (const rows of [r.direct,r.transitive]) {
+    assert.deepEqual(rows.map(x => [x.name,x.before,x.after,x.direction]),
+      [['package-a','2.0.0','1.0.0','downgrade']])
+  }
+  const detail = '  ↓ package-a 2.0.0 → 1.0.0'
+  const summary = render(r,'3a')
+  assert.deepEqual(summary.split('\n').filter(line => line.includes('package-a')), [detail])
+  assert.match(summary, /1 downgrade/)
+  assert.equal(render(r,'3b'), summary+'\n'+detail)
+})
 test('matched cycles compare the closing edge and preserve sibling changes', () => {
   function loop(version) {
     const g = graph(version)
