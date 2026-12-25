@@ -12,7 +12,7 @@ Keep tests independent of network services. Use temporary Git repositories and l
 
 ## Archive smoke test
 
-Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds and the packaged README use this snapshot. Commit local changes before testing them.
+Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum, cmp and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds use this snapshot. Each archive includes README.md and LICENSE from the same commit. The check compares each extracted LICENSE byte for byte with the original. Commit local changes before testing them.
 
 The [Test workflow](../.github/workflows/test.yml) runs the smoke test on Linux for PRs and manual runs. PR runs check the merge revision. Manual runs check the selected revision. The [Release workflow](../.github/workflows/release.yml) builds and tests the actual merge commit again before publication.
 

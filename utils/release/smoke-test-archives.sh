@@ -75,13 +75,14 @@ verify_archives() {
       mkdir "$dest"
       if [[ $archive == *.zip ]]; then
         unzip -tq "$archive"
-        unzip -q "$archive" vee.exe -d "$dest"
+        unzip -q "$archive" vee.exe LICENSE -d "$dest"
         bin=vee.exe
       else
         tar -tzf "$archive"
-        tar -xzf "$archive" -C "$dest" vee
+        tar -xzf "$archive" -C "$dest" vee LICENSE
         bin=vee
       fi
+      cmp "$work/source/LICENSE" "$dest/LICENSE"
       check_target "$dest/$bin" "${target%_*}/${target#*_}"
     done
   )
@@ -95,9 +96,9 @@ build_archives() {
 
   mkdir "$work/archives" "$source"
   git archive --format=tar "$commit" | tar -xf - -C "$source"
-  cp "$source/README.md" "$work/"
-  chmod 0644 "$work/README.md"
-  touch -d "@$SOURCE_DATE_EPOCH" "$work/README.md"
+  cp "$source/README.md" "$source/LICENSE" "$work/"
+  chmod 0644 "$work/README.md" "$work/LICENSE"
+  touch -d "@$SOURCE_DATE_EPOCH" "$work/README.md" "$work/LICENSE"
 
   for target in {linux,darwin,windows}_{amd64,arm64}; do
     archive="vee_${commit}_${target}.tar.gz"
@@ -115,10 +116,10 @@ build_archives() {
     chmod 0755 "$work/$bin"
     if [[ $archive == *.zip ]]; then
       touch -d "@$SOURCE_DATE_EPOCH" "$work/$bin"
-      (cd "$work" && zip -Xq "archives/$archive" "$bin" README.md)
+      (cd "$work" && zip -Xq "archives/$archive" "$bin" README.md LICENSE)
     else
       tar --format=ustar --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
-        -cf - -C "$work" "$bin" README.md | gzip -n > "$work/archives/$archive"
+        -cf - -C "$work" "$bin" README.md LICENSE | gzip -n > "$work/archives/$archive"
     fi
   done
 
