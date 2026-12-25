@@ -12,7 +12,10 @@ Use the repository’s pinned Node.js 24.22.3, Git, Bash, make, jq and cmp. Setu
 make -s -C research/pnpm setup test
 repo="$PWD/../dotfiles"
 base=f044e3a48dacce73838e2abc946fd098b759ca02
-for head in 21d8117 012ca93 63940c7; do
+for head in \
+  21d811772407831e4e4f536a4be9ac4eb99a1dfd \
+  012ca93a462ddae9c872b36f9f20d56ed89e758f \
+  63940c7455ae043362179df977761238dc2c3ea4; do
   for stage in 3a 3b 4; do
     make -s -C research/pnpm compare REPO="$repo" BASE="$base" HEAD_SHA="$head" STAGE="$stage"
   done
