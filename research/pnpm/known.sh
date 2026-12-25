@@ -14,7 +14,7 @@ while read -r pr head; do
   jq -e --arg base "$base" --arg head "$head" \
     '.base == $base and .mergeBase == $base and .head == $head' "$file" >/dev/null
   # These snapshot edges are shared by all four pinned lockfiles.
-  # Include the closing reference, which has no resolved id in the report.
+  # Include the closing edge and check which ancestor it revisits.
   jq -e '
     ["textlint-rule-preset-ja-technical-writing@12.1.0",
      "textlint-rule-no-hankaku-kana@2.0.1","textlint-tester@13.4.1",
@@ -30,10 +30,10 @@ while read -r pr head; do
      [$es,$offset,$reflect,$es], [$es,$length,$reflect,$es],
      [$offset,$reflect,$es,$slice,$es], [$offset,$reflect,$es,$trim,$es],
      [$offset,$reflect,$es,$offset], [$offset,$reflect,$es,$length,$reflect]] as $cycles |
-    .status=="partial" and .ambiguous==[] and
-    all(.unsupported[]; .reason=="cycle" and (.refs|length)==1 and
-      all(.path[:-1][]; .id == (.name+"@"+.version))) and
-    ([.unsupported[] | [.side, ((.path[:-1]|map(.id)) + [.path[-1].name+"@"+.refs[0].ref])]]|sort)
+    .status=="compared" and .ambiguous==[] and .unsupported==[] and
+    all(.cycles[]; .ancestor == (.path|map(.id)|index(last)) and
+      all(.path[]; .id == (.name+"@"+.version))) and
+    ([.cycles[] | [.side, (.path|map(.id))]]|sort)
       == ([("before","after") as $side | $cycles[] | [$side, $prefix + .]]|sort)
   ' "$file" >/dev/null || { echo "Unexpected comparison coverage for #$pr" >&2; exit 1; }
   echo "Verified revisions and repeatability for $pr"

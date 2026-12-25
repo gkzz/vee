@@ -37,11 +37,15 @@ For a new review, select the PR before inspecting results. Pin both commits and 
 
 1. Share the PR title and description.
 2. Share current vee output for the same range.
-3. Run compare with STAGE=3a for counts, then STAGE=3b for downgrade details.
+3. Share STAGE=3a for direct changes and transitive counts. Save the answer before revealing downgrade names and versions in STAGE=3b. If the outputs match, record that 3b added no information.
 4. Share STAGE=4 JSON. Record whether the reviewer needed a separate lockfile parser.
 5. Verify against Git, settings and CI evidence separately.
 
-Keep raw outputs local. Record concrete decisions, useful follow-ups, misses, unnecessary work and exclusions. Start the one-month window with the first new trial.
+When a cycle returns to a direct dependency, the same downgrade can appear as both direct and transitive. For example, changing `A@2 → B → A@2` to `A@1 → B → A@1` reveals the downgrade of A in 3a. Record that overlap. When assessing whether names and versions changed the review, count only transitions first revealed in 3b. If all downgrades overlap, mark that question as not applicable and keep the trial for other observations.
+
+Stages 3a and 3b omit path totals and notices about added or removed paths. Both stages still show direct dependency changes and report coverage gaps with their reasons. These trials cannot measure the value of path-change notices.
+
+Keep raw outputs local. Record concrete decisions, useful follow-ups, misses, unnecessary work and exclusions. Check whether hidden upgrades would have changed the review. Distinguish tracing a version change from discovering a change through added or removed paths. Start the one-month window with the first new trial.
 
 ## Reading the report
 
@@ -51,11 +55,15 @@ Only one YAML document, format 9.0 and one importer are supported. Follow depend
 
 Count unique transitive name and version transitions. Added and removed counts include direct paths and descendant paths. These are not package counts. The same snapshot can appear on many paths. A cycle stop counts once per attempted revisit on each side. Stop at depth 100 and reject inputs over 50,000 traversed edges per side. Git output is limited to 16 MiB per command.
 
+Compare the edge that revisits a snapshot on the current path and stop expanding there. JSON records these paths in `cycles`. A matched cycle returning to the same ancestor position on both sides leaves coverage intact. If matched paths close at different ancestors or only one closes, report a gap and skip descendants. An edge absent from the other graph counts as a path addition or removal when its absence is confirmed.
+
 Partial reports include confirmed observations. Inspect unsupported, ambiguous and unvisited in JSON. A zero count applies only to observed paths. Unsupported documents exit with code 2. The experiment excludes package metadata, declaration-only changes, override matching, platform filtering and security analysis.
 
 ## Calibration on December 25, 2026
 
-The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. All 12 fixture tests in `fixtures.mjs` passed, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215).
+The table below records the [#218 baseline](https://github.com/gkzz/vee/pull/218). Rerunning the same inputs with closing edges included preserved all transitions and path changes. Each report now has status `compared`, eight cycles per side and no unsupported or ambiguous paths.
+
+The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. The original #218 calibration passed 12 comparison fixtures, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215). The current suite in `fixtures.mjs` adds checks for cycle handling and staged text output.
 
 | PR | Head | Direct changes | Transitive upgrades | Transitive downgrades | Removed paths |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -63,7 +71,7 @@ The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each s
 | [101](https://github.com/gkzz/dotfiles/pull/101) | 012ca93 | 0 | 1 | 0 | 0 |
 | [104](https://github.com/gkzz/dotfiles/pull/104) | 63940c7 | 0 | 5 | 0 | 3 |
 
-The counts agree with #215. All three reports are partial. Each recorded 16 cycle stops across both snapshots, zero unvisited snapshots and no added or ambiguous paths. A removed path can share its last package with other paths.
+The counts agree with #215. All three baseline reports were partial. Each recorded 16 cycle stops across both snapshots, zero unvisited snapshots and no added or ambiguous paths. A removed path can share its last package with other paths.
 
 - In #100, textlint moved from 15.8.0 to 16.1.4. Its glob dependency fell from 14.0.6 to 13.0.7. Under glob, minimatch fell from 11.0.10 to 10.2.6 and path-scurry from 3.0.0 to 2.0.2. Git confirmed those three paths. We did not independently verify every removed path.
 - In #101, only glob changed, from 14.0.6 to 14.0.9 under textlint.
