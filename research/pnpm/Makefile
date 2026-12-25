@@ -1,6 +1,7 @@
 .PHONY: setup test compare known
 export REPO BASE HEAD_SHA STAGE OUT
 setup:
+	@test ! -L node_modules || { echo "Refusing symlinked node_modules" >&2; exit 1; }
 	@mkdir -p node_modules
 	@for spec in js-yaml@4.3.2 semver@7.8.6; do \
 	  name=$${spec%@*}; path="$(CURDIR)/../../node_modules/.pnpm/$$spec/node_modules/$$name"; \

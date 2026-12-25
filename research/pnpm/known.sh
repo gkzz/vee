@@ -13,6 +13,29 @@ while read -r pr head; do
   done
   jq -e --arg base "$base" --arg head "$head" \
     '.base == $base and .mergeBase == $base and .head == $head' "$file" >/dev/null
+  # These snapshot edges are shared by all four pinned lockfiles.
+  # Include the closing reference, which has no resolved id in the report.
+  jq -e '
+    ["textlint-rule-preset-ja-technical-writing@12.1.0",
+     "textlint-rule-no-hankaku-kana@2.0.1","textlint-tester@13.4.1",
+     "@textlint/textlint-plugin-markdown@13.4.1","@textlint/markdown-to-ast@13.4.1",
+     "traverse@0.6.14","typedarray.prototype.slice@1.0.6"] as $prefix |
+    "es-abstract@1.24.2" as $es |
+    "arraybuffer.prototype.slice@1.0.4" as $slice |
+    "string.prototype.trim@1.2.11" as $trim |
+    "typed-array-byte-offset@1.0.5" as $offset |
+    "typed-array-length@1.0.8" as $length |
+    "reflect.getprototypeof@1.0.10" as $reflect |
+    [[$es,$slice,$es], [$es,$trim,$es],
+     [$es,$offset,$reflect,$es], [$es,$length,$reflect,$es],
+     [$offset,$reflect,$es,$slice,$es], [$offset,$reflect,$es,$trim,$es],
+     [$offset,$reflect,$es,$offset], [$offset,$reflect,$es,$length,$reflect]] as $cycles |
+    .status=="partial" and .ambiguous==[] and
+    all(.unsupported[]; .reason=="cycle" and (.refs|length)==1 and
+      all(.path[:-1][]; .id == (.name+"@"+.version))) and
+    ([.unsupported[] | [.side, ((.path[:-1]|map(.id)) + [.path[-1].name+"@"+.refs[0].ref])]]|sort)
+      == ([("before","after") as $side | $cycles[] | [$side, $prefix + .]]|sort)
+  ' "$file" >/dev/null || { echo "Unexpected comparison coverage for #$pr" >&2; exit 1; }
   echo "Verified revisions and repeatability for $pr"
 done <<'CASES'
 100 21d811772407831e4e4f536a4be9ac4eb99a1dfd
