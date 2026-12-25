@@ -66,6 +66,7 @@ test('ambiguous references block direction', () => {
   b.snapshots['package-a@1.0.0'].optionalDependencies = {glob:high}
   const r = run(graph(high), b)
   assert.equal(r.ambiguous.length,1)
+  assert.match(render(r,'3a'), /Incomplete comparison: ambiguous references/)
   assert.deepEqual(directions(r),[])
 })
 test('unknown direction and SemVer precedence', () => {
@@ -75,10 +76,61 @@ test('unknown direction and SemVer precedence', () => {
 test('cycle and alias are visible', () => {
   const b = graph(low)
   b.snapshots['glob@'+low].dependencies = {'package-a':'1.0.0'}
-  assert.ok(run(graph(high),b).unsupported.length)
+  assert.equal(run(graph(high),b).cycles[0].side,'after')
+  assert.equal(run(graph(high),b).added.length,1)
+  assert.equal(run(b,graph(high)).removed.length,1)
   const r = run(graph(high),graph('other@1.0.0'))
   assert.ok(r.unsupported.length)
   assert.deepEqual(directions(r),[])
+})
+test('matched cycles compare the closing edge and preserve sibling changes', () => {
+  function loop(version) {
+    const g = graph(version)
+    g.snapshots['glob@'+version].dependencies = {glob:version, sibling:version}
+    g.snapshots['sibling@'+version] = {}
+    return g
+  }
+  const r = run(loop(high),loop(low))
+  assert.equal(r.status,'compared')
+  assert.equal(r.cycles.length,2)
+  assert.deepEqual(r.transitive.map(x => [x.name,x.pathCount]),[['glob',2],['sibling',1]])
+  assert.doesNotMatch(render(r,'3a'),/cycle|incomplete|glob/i)
+  assert.match(render(r,'3b'),/glob 14\.0\.6 → 13\.0\.7/)
+})
+test('one-sided cycle compares the edge but blocks descendants in both directions', () => {
+  const a = graph(high), b = graph(high)
+  a.snapshots['glob@'+high].dependencies = {glob:high}
+  b.snapshots['glob@'+high].dependencies = {glob:low}
+  b.snapshots['glob@'+low] = {dependencies:{child:low}}
+  b.snapshots['child@'+low] = {}
+  for (const r of [run(a,b),run(b,a)]) {
+    assert.equal(r.status,'partial')
+    assert.equal(r.transitive.length,1)
+    assert.deepEqual([...r.added,...r.removed],[])
+    for (const stage of ['3a','3b']) assert.match(render(r,stage),/Incomplete comparison.*cycle/)
+  }
+})
+test('path-only changes stay in JSON and zero matches are explicit', () => {
+  const a = graph(high), b = graph(high)
+  delete b.snapshots['package-a@1.0.0'].dependencies
+  const r = run(a,b)
+  assert.equal(JSON.parse(render(r,'4')).removed.length,1)
+  for (const stage of ['3a','3b']) {
+    assert.match(render(r,stage),/No version changes on matched dependency paths/)
+    assert.doesNotMatch(render(r,stage),/added|removed/)
+  }
+})
+test('different cycle targets leave a coverage gap', () => {
+  function loop(target) {
+    const g = graph(high)
+    g.snapshots['glob@'+high].dependencies = {glob:low}
+    g.snapshots['glob@'+low] = {dependencies:{glob:target}}
+    return g
+  }
+  const r = run(loop(high),loop(low))
+  assert.equal(r.status,'partial')
+  assert.deepEqual(r.cycles.map(x => x.ancestor),[1,2])
+  assert.match(render(r,'3b'), /cycle boundary changed/)
 })
 test('peer context changes block descendants', () => {
   function peer(version,context) {

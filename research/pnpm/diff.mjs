@@ -18,6 +18,7 @@ function load(text) {
 
 function walk({doc, importer}, side, report) {
   const paths = new Map(), blocked = new Set(), reached = new Set()
+  const cycles = new Map()
   const snapshots = doc.snapshots === undefined ? {} : doc.snapshots
   if (!isMap(snapshots)) throw Error('invalid snapshots')
   let budget = 50000
@@ -57,20 +58,27 @@ function walk({doc, importer}, side, report) {
         gap(here,'missing or invalid snapshot',refs)
         continue
       }
-      if (path.length >= 100 || path.some(n => n.id === id)) {
-        gap(here,path.length >= 100 ? 'depth limit' : 'cycle',refs)
+      if (path.length >= 100) {
+        gap(here,'depth limit',refs)
         continue
       }
       reached.add(id)
       const version = ref.split('(')[0]
       const next = [...path, {name, version, id, section, context:ref.slice(version.length)}]
-      paths.set(pathKey(next),next)
+      const key = pathKey(next)
+      paths.set(key,next)
+      const ancestor = path.findIndex(n => n.id === id)
+      if (ancestor >= 0) {
+        cycles.set(key,ancestor)
+        report.cycles.push({side,path:next,ancestor})
+        continue
+      }
       visit(snapshots[id],next)
     }
   }
   visit(doc.importers[importer],[])
   report.unvisited[side] = Object.keys(snapshots).filter(k => !reached.has(k)).sort()
-  return {paths, blocked}
+  return {paths, blocked, cycles}
 }
 
 function direction(a,b) {
@@ -82,7 +90,7 @@ function direction(a,b) {
 function compare(before,after) {
   const r = {scope:'Reachable resolved versions only. Excludes declarations, settings, overrides and package metadata.',
     lockfileChanged:before !== after, importer:null, direct:[], transitive:[], added:[], removed:[],
-    ambiguous:[], unsupported:[], unvisited:{}, status:'unsupported'}
+    ambiguous:[], unsupported:[], cycles:[], unvisited:{}, status:'unsupported'}
   let a,b
   try {
     const left = load(before), right = load(after)
@@ -114,6 +122,11 @@ function compare(before,after) {
       blocked.add(key)
       r.unsupported.push({reason:'resolution context changed',before:old,after:next})
       continue
+    }
+    if (a.cycles.get(key) !== b.cycles.get(key)) {
+      // The edge itself is comparable, but expansion diverges below it.
+      blocked.add(key)
+      r.unsupported.push({reason:'cycle boundary changed',before:old,after:next})
     }
     if (from.version === to.version) continue
     const row = {name:from.name,before:from.version,after:to.version,
@@ -152,19 +165,19 @@ function render(r,stage) {
   }
   if (!direct) lines.push('  0 observed changes')
   lines.push('', 'Transitive dependencies')
-  for (const kind of ['upgrade','downgrade','unknown']) {
+  if (!r.transitive.length) lines.push('  No version changes on matched dependency paths.')
+  else for (const kind of ['upgrade','downgrade','unknown']) {
     const count = r.transitive.filter(x => x.direction === kind).length
     if (count || kind !== 'unknown') lines.push('  '+count+' '+(kind === 'unknown' ?
       'unknown direction' : kind)+(count === 1 ? '' : 's'))
   }
   if (stage === '3b') r.transitive.filter(x => x.direction === 'downgrade').forEach(show)
-  const cycles = r.unsupported.filter(x => x.reason === 'cycle').length
-  const unseen = r.unvisited.before.length + r.unvisited.after.length
-  lines.push('', 'Paths (including direct)',
-    '  '+r.added.length+' added, '+r.removed.length+' removed',
-    '  '+r.ambiguous.length+' ambiguous, '+(r.unsupported.length-cycles)+' other unsupported',
-    '  '+cycles+' cycle stops, '+unseen+' unvisited snapshots (both sides)',
-    'Scope: reachable versions only | '+r.status+' | lockfile '+(r.lockfileChanged?'changed':'unchanged'))
+  if (r.status === 'partial') {
+    const reasons = r.unsupported.map(x => x.reason)
+    if (r.ambiguous.length) reasons.push('ambiguous references')
+    lines.push('', 'Incomplete comparison: '+sorted(reasons).join(', '),
+      'Counts cover compared paths only.')
+  }
   return lines.join('\n')
 }
 
