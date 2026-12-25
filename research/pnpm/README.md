@@ -6,7 +6,7 @@
 
 This directory contains the [prototype](diff.mjs), [fixtures](fixtures.mjs), [calibration script](known.sh) and [Makefile](Makefile). The fixtures run without a dotfiles checkout. The historical comparisons require a local clone of `gkzz/dotfiles` with the commits listed in the calibration script.
 
-Use the repository’s pinned Node.js 24.22.3, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2 and semver 7.8.6 packages from the root pnpm store layout under node_modules. It fails if they are absent. No target installs packages or fetches history.
+Use the repository’s pinned Node.js 24.22.3, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2 and semver 7.8.6 packages from the root pnpm store layout under node_modules. Setup fails if a cached package is missing or a local entry points elsewhere. It leaves conflicting entries untouched. No target installs packages or fetches history.
 
 ```sh
 make -s -C research/pnpm setup test
