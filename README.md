@@ -146,3 +146,7 @@ A unique npm section move within one file now counts once. Changes to the Go `//
 The switch to local comparison removed `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous implementation](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
 
 See the [documentation](docs/README.md) and [contributing guide](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
