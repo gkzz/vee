@@ -1,0 +1,69 @@
+# Offline pnpm review experiment
+
+[Discussion #215](https://github.com/gkzz/vee/discussions/215) asks whether a lockfile diff changes a review decision. This directory is disposable. Its report is private to the experiment. Do not pass it to vee show.
+
+## Run from the vee root
+
+These commands require the local prototype files in `research/pnpm/` (`Makefile`, `diff.cjs`, `fixtures.cjs` and `known.sh`). This research note does not include them.
+
+Use Node.js 24, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2 and semver 7.8.6 packages from the root pnpm store layout under node_modules. It fails if they are absent. No target installs packages or fetches history.
+
+```sh
+make -s -C research/pnpm setup test
+repo="$PWD/../dotfiles"
+base=f044e3a48dacce73838e2abc946fd098b759ca02
+for head in \
+  21d811772407831e4e4f536a4be9ac4eb99a1dfd \
+  012ca93a462ddae9c872b36f9f20d56ed89e758f \
+  63940c7455ae043362179df977761238dc2c3ea4; do
+  for stage in 3a 3b 4; do
+    make -s -C research/pnpm compare REPO="$repo" BASE="$base" HEAD_SHA="$head" STAGE="$stage"
+  done
+done
+```
+
+To save all nine outputs and compare each with a second run, use a fresh directory. The script uses full commit IDs and checks key paths against the known examples. It does not treat historical counts as ground truth.
+
+```sh
+out=$(mktemp -d)
+make -s -C research/pnpm known REPO="$PWD/../dotfiles" OUT="$out/results"
+jq '.transitive[] | select(.name=="minimatch")' "$out/results/100.json"
+```
+
+For a new review, select the PR before inspecting results. Pin both commits and use a fresh reviewer session. Save each answer before sharing the next stage.
+
+1. Share the PR title and description.
+2. Share current vee output for the same range.
+3. Run compare with STAGE=3a for counts, then STAGE=3b for downgrade details.
+4. Share STAGE=4 JSON. Record whether the reviewer needed a separate lockfile parser.
+5. Verify against Git, settings and CI evidence separately.
+
+Keep raw outputs local. Record concrete decisions, useful follow-ups, misses, unnecessary work and exclusions. Start the one-month window with the first new trial.
+
+## Reading the report
+
+Git resolves one merge base and reads the root pnpm-lock.yaml there and at the head. Use a repository with complete local history. Missing blobs or revisions stop the command with an error. Git protocols and lazy fetching are disabled.
+
+Only one YAML document, format 9.0 and one importer are supported. Follow dependencies, devDependencies and optionalDependencies as recorded. Package names and exact snapshot keys establish identity. Match ordered names under the same importer. Allow parent version changes. Skip subtrees below conflicting references, changed peer contexts, aliases and missing snapshots. Equal SemVer precedence with different strings gives an unknown direction.
+
+Count unique transitive name and version transitions. Added and removed counts include direct paths and descendant paths. These are not package counts. The same snapshot can appear on many paths. A cycle stop counts once per attempted revisit on each side. Stop at depth 100 and reject inputs over 50,000 traversed edges per side. Git output is limited to 16 MiB per command.
+
+Partial reports include confirmed observations. Inspect unsupported, ambiguous and unvisited in JSON. A zero count applies only to observed paths. Unsupported documents exit with code 2. The experiment excludes package metadata, declaration-only changes, override matching, platform filtering and security analysis.
+
+## Calibration on December 25, 2026
+
+The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. All 12 fixture tests in `fixtures.cjs` passed, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215).
+
+| PR | Head | Direct changes | Transitive upgrades | Transitive downgrades | Removed paths |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [100](https://github.com/gkzz/dotfiles/pull/100) | 21d8117 | 1 | 20 | 3 | 362 |
+| [101](https://github.com/gkzz/dotfiles/pull/101) | 012ca93 | 0 | 1 | 0 | 0 |
+| [104](https://github.com/gkzz/dotfiles/pull/104) | 63940c7 | 0 | 5 | 0 | 3 |
+
+The counts agree with #215. All three reports are partial. Each recorded 16 cycle stops across both snapshots, zero unvisited snapshots and no added or ambiguous paths. A removed path can share its last package with other paths.
+
+- In #100, textlint moved from 15.8.0 to 16.1.4. Its glob dependency fell from 14.0.6 to 13.0.7. Under glob, minimatch fell from 11.0.10 to 10.2.6 and path-scurry from 3.0.0 to 2.0.2. Git confirmed those three paths. We did not independently verify every removed path.
+- In #101, only glob changed, from 14.0.6 to 14.0.9 under textlint.
+- In #104, glob rose from 14.0.6 to 15.0.3. The [workspace settings](https://github.com/gkzz/dotfiles/blob/63940c7455ae043362179df977761238dc2c3ea4/pnpm-workspace.yaml) still targeted `glob@14>minimatch`. That selector no longer covered this path. Stages 3a and 3b showed the same counts. Stage 4 exposed the major upgrade. Checking the selector required a separate file.
+
+These historical checks do not measure review usefulness. The open dotfiles PRs had moved to other heads. We excluded those repeats and [vee #191](https://github.com/gkzz/vee/pull/191), which predates the plan, from the prospective sample. The first new trial and the one-month review date remain open.
