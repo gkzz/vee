@@ -169,7 +169,7 @@ Use manual review for unmatched branches. A prefix cannot identify a mixed or se
 Run the offline checks from the repository root with Node.js and Python with PyYAML.
 
 ```sh
-node --test .github/scripts/label-pr.test.cjs
+node --test .github/scripts/label-pr.test.mjs
 /usr/bin/python3 .github/scripts/test_label_workflows.py
 ```
 
