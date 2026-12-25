@@ -59,7 +59,7 @@ class LabelWorkflowTests(unittest.TestCase):
 
         labeler = next(step for step in steps if step.get("uses", "").startswith("actions/github-script@"))
         self.assert_locked(labeler["uses"])
-        self.assertIn("require('./.github/scripts/label-pr.cjs')", labeler["with"]["script"])
+        self.assertIn("await import(process.env.GITHUB_WORKSPACE + '/.github/scripts/label-pr.mjs')", labeler["with"]["script"])
         self.assertIn("await label(", labeler["with"]["script"])
 
 

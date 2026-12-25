@@ -25,5 +25,5 @@ jobs:
           ACTIVE_FROM: ${{ vars.PR_LABELER_ACTIVE_FROM }}
         with:
           script: |
-            const label = require('./.github/scripts/label-pr.cjs')
+            const { default: label } = await import(process.env.GITHUB_WORKSPACE + '/.github/scripts/label-pr.mjs')
             await label({ github, context, core, activation: process.env.ACTIVE_FROM })

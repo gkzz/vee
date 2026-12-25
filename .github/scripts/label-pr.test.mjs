@@ -1,6 +1,6 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
-const label = require('./label-pr.cjs')
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import label from './label-pr.mjs'
 
 const activation = '2026-12-01T00:00:00Z'
 function fixture(branch = 'feat/example') {
