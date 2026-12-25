@@ -4,9 +4,9 @@
 
 ## Run from the vee root
 
-These commands require the local prototype files in `research/pnpm/` (`Makefile`, `diff.cjs`, `fixtures.cjs` and `known.sh`). This research note does not include them.
+This directory contains the [prototype](diff.mjs), [fixtures](fixtures.mjs), [calibration script](known.sh) and [Makefile](Makefile). The fixtures run without a dotfiles checkout. The historical comparisons require a local clone of `gkzz/dotfiles` with the commits listed in the calibration script.
 
-Use Node.js 24, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2 and semver 7.8.6 packages from the root pnpm store layout under node_modules. It fails if they are absent. No target installs packages or fetches history.
+Use the repository’s pinned Node.js 24.22.3, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2 and semver 7.8.6 packages from the root pnpm store layout under node_modules. Setup fails if a cached package is missing or a local entry points elsewhere. It leaves conflicting entries untouched. No target installs packages or fetches history.
 
 ```sh
 make -s -C research/pnpm setup test
@@ -25,10 +25,13 @@ done
 To save all nine outputs and compare each with a second run, use a fresh directory. The script uses full commit IDs and checks key paths against the known examples. It does not treat historical counts as ground truth.
 
 ```sh
-out=$(mktemp -d)
+mkdir -p research/pnpm/results/calibration
+out=$(mktemp -d "$PWD/research/pnpm/results/calibration/run.XXXXXXXX")
 make -s -C research/pnpm known REPO="$PWD/../dotfiles" OUT="$out/results"
 jq '.transitive[] | select(.name=="minimatch")' "$out/results/100.json"
 ```
+
+Git ignores `research/pnpm/results/`. The script saves only the reports. Keep the input lockfiles, their SHA-256 hashes and the prototype commit alongside each run so you can check the same inputs after a PR rebase. Back up this directory separately.
 
 For a new review, select the PR before inspecting results. Pin both commits and use a fresh reviewer session. Save each answer before sharing the next stage.
 
@@ -52,7 +55,7 @@ Partial reports include confirmed observations. Inspect unsupported, ambiguous a
 
 ## Calibration on December 25, 2026
 
-The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. All 12 fixture tests in `fixtures.cjs` passed, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215).
+The three pinned dotfiles heads in `known.sh` share merge base `f044e3a`. Each stage produced identical bytes on two runs. All 12 fixture tests in `fixtures.mjs` passed, including the five cases in [#215](https://github.com/gkzz/vee/discussions/215).
 
 | PR | Head | Direct changes | Transitive upgrades | Transitive downgrades | Removed paths |
 | --- | --- | ---: | ---: | ---: | ---: |

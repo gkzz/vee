@@ -25,3 +25,6 @@ local/
 
 # Documentation tooling
 node_modules/
+
+# Local pnpm experiment inputs and reports
+/research/pnpm/results/
