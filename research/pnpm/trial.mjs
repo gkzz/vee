@@ -4,11 +4,11 @@ import semver from 'semver'
 
 const namePattern = /^(@[\w.-]+\/)?[\w.-]+$/
 function selectorMatch(selector) {
-  const parts = selector.split('>')
-  const child = parts.pop()
-  if (!namePattern.test(child) || parts.length > 1) return
-  if (!parts.length) return path => path.at(-1).name === child
-  const parent = parts[0]
+  const delimiter = selector.lastIndexOf('>')
+  const child = selector.slice(delimiter+1)
+  if (!namePattern.test(child)) return
+  if (delimiter < 0) return path => path.at(-1).name === child
+  const parent = selector.slice(0,delimiter)
   const split = parent.lastIndexOf('@')
   const name = split > 0 ? parent.slice(0,split) : parent
   const range = split > 0 ? parent.slice(split+1) : null

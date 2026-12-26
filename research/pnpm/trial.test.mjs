@@ -19,6 +19,15 @@ test('a name-only parent matches prereleases without relaxing explicit ranges', 
   assert.deepEqual(impact(prerelease).matches.map(m => m.selector),['tool>lib'])
 })
 
+test('the last delimiter preserves parent comparators and rejects nested selectors', () => {
+  const input = lock.replace(/^overrides:.*$/m,
+    "overrides: { 'tool@>=1.0.0>lib': '2', 'tool@>1.0.0>lib': '3', 'a>tool>lib': '4' }")
+  const {matches,checks,coverage} = impact(input)
+  assert.deepEqual(matches.map(m => m.selector),['tool@>=1.0.0>lib'])
+  assert.deepEqual(checks.map(c => c.selector),['tool@>=1.0.0>lib','tool@>1.0.0>lib'])
+  assert.deepEqual(coverage.unsupportedOverrides.map(c => c.selector),['a>tool>lib'])
+})
+
 test('match only the current immediate parent range', () => {
   assert.deepEqual(impact(lock).matches, [
     {selector:'tool@1>lib', target:'2.0.0', path:['tool@1.0.0','lib@2.0.0']}

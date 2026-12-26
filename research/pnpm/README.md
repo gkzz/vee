@@ -92,7 +92,8 @@ make -s -C research/pnpm impact REPO="$repo" BASE="$base"
 
 Phase 1 reports resolved paths and simple package or parent-range override
 matches from the lockfile. A parent name alone also matches prereleases.
-Only an explicit parent range triggers a version check.
+Only an explicit parent range triggers a version check. In
+`tool@>=1.0.0>lib`, the final `>` separates the parent from the child.
 A matching selector does not prove that an
 override changed the resolution. Check the paths again after the update.
 The target emits private JSON. Never pass this report to vee show.
