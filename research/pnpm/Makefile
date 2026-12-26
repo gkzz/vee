@@ -20,3 +20,11 @@ compare:
 	@node diff.mjs "$$REPO" "$$BASE" "$$HEAD_SHA" "$$STAGE"
 known:
 	@bash known.sh "$$REPO" "$$OUT"
+
+.PHONY: impact trial-test
+export HISTORY
+impact:
+	@node trial.mjs "$@"
+trial-test:
+	@node trial.test.mjs
+test: trial-test

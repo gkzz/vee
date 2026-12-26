@@ -78,3 +78,28 @@ The counts agree with #215. All three baseline reports were partial. Each record
 - In #104, glob rose from 14.0.6 to 15.0.3. The [workspace settings](https://github.com/gkzz/dotfiles/blob/63940c7455ae043362179df977761238dc2c3ea4/pnpm-workspace.yaml) still targeted `glob@14>minimatch`. That selector no longer covered this path. Stages 3a and 3b showed the same counts. Stage 4 exposed the major upgrade. Checking the selector required a separate file.
 
 These historical checks do not measure review usefulness. The open dotfiles PRs had moved to other heads. We excluded those repeats and [vee #191](https://github.com/gkzz/vee/pull/191), which predates the plan, from the prospective sample. The first new trial and the one-month review date remain open.
+
+## Dependency policy trials
+
+[Decision #221](https://github.com/gkzz/vee/discussions/221#discussioncomment-20754808)
+and [issue #222](https://github.com/gkzz/vee/issues/222) cover a separate experiment.
+Run setup first.
+From the repository root, use a local checkout and a pre-update commit.
+
+```sh
+make -s -C research/pnpm impact REPO="$repo" BASE="$base"
+```
+
+Phase 1 reports resolved paths and simple package or parent-range override
+matches from the lockfile. A matching selector does not prove that an
+override changed the resolution. Check the paths again after the update.
+The target emits private JSON. Never pass this report to vee show.
+
+Record a manual review first (A). Save graph evidence (B), then repeat
+with `HISTORY=1` (C). This adds changes to resolved version sets for
+currently reachable packages and changes to lockfile overrides. It reads
+up to 20 first-parent lockfile changes through BASE. Check coverage for
+missing or unsupported snapshots. Commit subjects are evidence only.
+
+Record decisions, reasons, time, false positives and extra work before
+revealing outcomes. Separate known calibration from fresh trials.
