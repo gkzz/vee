@@ -11,10 +11,10 @@ function selectorMatch(selector) {
   const parent = parts[0]
   const split = parent.lastIndexOf('@')
   const name = split > 0 ? parent.slice(0,split) : parent
-  const range = split > 0 ? parent.slice(split+1) : '*'
-  if (!namePattern.test(name) || !range || !semver.validRange(range)) return
+  const range = split > 0 ? parent.slice(split+1) : null
+  if (!namePattern.test(name) || range === '' || (range && !semver.validRange(range))) return
   return path => path.at(-1).name === child && path.at(-2)?.name === name &&
-    semver.satisfies(path.at(-2).version, range)
+    (range === null || semver.satisfies(path.at(-2).version, range))
 }
 
 export function impact(lock) {

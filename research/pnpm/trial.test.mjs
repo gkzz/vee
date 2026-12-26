@@ -13,6 +13,12 @@ snapshots:
     dependencies: {lib: 2.0.0}
   lib@2.0.0: {}
 `
+test('a name-only parent matches prereleases without relaxing explicit ranges', () => {
+  const prerelease = lock.replaceAll('1.0.0','1.0.0-beta.1')
+    .replace('tool@3>lib','tool>lib').replace('tool@1>lib','tool@*>lib')
+  assert.deepEqual(impact(prerelease).matches.map(m => m.selector),['tool>lib'])
+})
+
 test('match only the current immediate parent range', () => {
   assert.deepEqual(impact(lock).matches, [
     {selector:'tool@1>lib', target:'2.0.0', path:['tool@1.0.0','lib@2.0.0']}
