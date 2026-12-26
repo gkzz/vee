@@ -197,7 +197,7 @@ function review(repo,left,right) {
   const read = sha => git(repo,'cat-file','blob',sha+':pnpm-lock.yaml')
   return {base,head,mergeBase,...compare(read(mergeBase),read(head))}
 }
-export { compare, render, review }
+export { compare, render, review, git, load, walk, isMap, sections }
 if (import.meta.main) {
   const [repo,base,head,stage] = process.argv.slice(2)
   try {
