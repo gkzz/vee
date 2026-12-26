@@ -233,3 +233,27 @@ test('impact runs without the policy module or JSON5', t => {
   })
   assert.deepEqual(JSON.parse(output).matches,impact(lock).matches)
 })
+
+test('make policy reads both JSON5 files and emits rows and coverage gaps', t => {
+  const {repo,commit} = fixture(t)
+  commit(lock,'initial')
+  const before = join(repo,'before rules.json5')
+  const after = join(repo,'after rules.json5')
+  writeFileSync(before,config(false))
+  writeFileSync(after,config(true).replace('{packageRules',"{extends:['github>org/preset'],packageRules"))
+  const output = execFileSync('make',['-s','policy'],{
+    cwd:import.meta.dirname,encoding:'utf8',
+    env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
+  })
+  const {rows,gaps} = JSON.parse(output)
+  assert.deepEqual(gaps,['after: unresolved presets'])
+  assert.equal(rows.length,3)
+  const changes = rows.filter(row => row.localChanged.length)
+  assert.deepEqual(changes.map(row => row.type),['minor'])
+  const [minor] = changes
+  assert.equal(minor.before.automerge,false)
+  assert.equal(minor.after.local.automerge,true)
+  assert.deepEqual(minor.localChanged,['automerge'])
+  assert.deepEqual(minor.changed,[])
+  assert.deepEqual(minor.indeterminate,fields)
+})
