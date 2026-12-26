@@ -7,8 +7,16 @@ export GIT_NO_REPLACE_OBJECTS=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=
 repo=$(cd "$REPO" && pwd -P)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-go build -mod=readonly -buildvcs=false -o "$scratch/vee" ../../cmd/vee
-go build -mod=readonly -buildvcs=false -o "$scratch/review" .
+# The merge on main preserves both build inputs from the original run.
+revision=22895d070888fbb0bf48e9abe5a009c9931b0061
+git -C ../.. archive "$revision" -- go.mod go.sum cmd internal research/review |
+  tar -xf - -C "$scratch"
+(
+  cd "$scratch"
+  export GOWORK=off
+  go build -mod=readonly -buildvcs=false -o vee ./cmd/vee
+  go build -mod=readonly -buildvcs=false -o review ./research/review
+)
 cd "$repo"
 tip=e06017cecd1bcbd39df41e4499423a7fc5d638b7
 git log --first-parent --author='renovate\[bot\]' -12 --reverse --format='%H %s' "$tip" > "$scratch/list"
@@ -18,10 +26,16 @@ while read -r head subject; do
   pr=${BASH_REMATCH[1]}
   base=$(git rev-parse "$head^1")
   git diff --no-ext-diff --no-renames --name-only -z "$base" "$head" -- > "$scratch/files"
-  for profile in default expanded; do
+  for profile in default min-version lock-expanded expanded; do
     flags=()
     scope='Go, npm and mise declarations'
-    if [[ "$profile" == expanded ]]; then
+    if [[ "$profile" == min-version ]]; then
+      flags=(--mise-min-version)
+      scope+=", mise minimum"
+    elif [[ "$profile" == lock-expanded ]]; then
+      flags=(--mise-lock-expanded)
+      scope+=", expanded mise locks"
+    elif [[ "$profile" == expanded ]]; then
       flags=(--mise-min-version --mise-lock-expanded)
       scope+=', mise minimum and expanded mise locks'
     fi

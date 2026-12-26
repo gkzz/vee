@@ -23,3 +23,7 @@ examples:
 export REPO
 sample:
 	@bash sample.sh
+
+.PHONY: test-sample
+test-sample:
+	@bash test-sample.sh

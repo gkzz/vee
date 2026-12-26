@@ -37,15 +37,16 @@ Check: outside comparison: pnpm-workspace.yaml
 
 ## Results for views B and C
 
-In [#231](https://github.com/gkzz/vee/issues/231), two agents agreed on
-whether to follow up on all 12 PRs. We found no decision advantage for
-adaptive view C over view B with scope notes. Changing the comparison
-scope changed three levels.
+In [#231](https://github.com/gkzz/vee/issues/231), `--mise-min-version`
+alone exposed three updates without increasing Attention. We replayed
+the same 12 PRs under four scopes.
 
 | Scope | Confirmation | Summary | Attention |
 |---|---:|---:|---:|
 | Default declarations | 4 (33%) | 0 | 8 (67%) |
-| Also compare mise minimum and expanded locks | 1 (8%) | 0 | 11 (92%) |
+| `--mise-min-version` only | 1 (8%) | 3 (25%) | 8 (67%) |
+| `--mise-lock-expanded` only | 1 (8%) | 0 | 11 (92%) |
+| Both flags | 1 (8%) | 0 | 11 (92%) |
 
 ## Default results in merge order
 
@@ -72,11 +73,16 @@ All eight PRs with visible changes also touched a lockfile outside the default
 comparison. This explains the lack of Summary rows. All four stops
 involved edits outside the declared scope.
 
-With both mise options enabled, PRs 115, 121 and 143 each gained one
-confirmed `min_version` change. Ten reports included
-`miseLockIncomplete` (invalid or unsupported lockfile), including those
-three PRs. The diagnostic alone cannot identify the cause. PR 103
-retained the pnpm gap. PR 119 remained outside both comparisons.
+Only PRs 115, 121 and 143 changed levels. Each changed `mise.toml` and
+`mise.env` while leaving `mise.lock` untouched. The `--mise-min-version` flag
+alone produced Summary. Expanded lock comparison checked the paired
+lock and produced Attention even without a lock edit. With both flags,
+Attention still showed the confirmed version change.
+
+Both profiles with expanded locks reported `miseLockIncomplete` ten times.
+[Inspection of the files](https://github.com/gkzz/vee/issues/228) found
+no `lockfile_version` or tool `specifiers`. PR 103 kept the pnpm gap.
+PR 119 remained outside all four comparisons.
 
 ## What the decisions tell us
 
@@ -86,8 +92,22 @@ Each recorded a decision, reason and next check before seeing the diff.
 Both requested release notes for all eight follow-ups. One also requested
 lockfile inspection on all eight across both views.
 
+Two fresh agents repeated the alternating assignment with only
+`--mise-min-version`. Each saw one view per PR before seeing any outcomes.
+
+| Scope | Follow up with B | Follow up with C | Decisions differed |
+|---|---:|---:|---:|
+| Default | 8/12 | 8/12 | 0/12 |
+| Minimum version only | 10/12 | 9/12 | 3/12 |
+
+For PRs 115 and 121, the B reviewer requested a follow-up and the C
+reviewer stopped. For PR 143,
+the decisions reversed. The same agent stopped on all three because the
+version change was clear. The other wanted the rationale for raising
+the version floor. We cannot attribute the difference to the presentation.
+
 The agents proposed checks. We did not measure their necessity, time,
-maintainer behavior or decisions under expanded scope. These merged
+maintainer behavior or decisions with expanded locks. These merged
 updates from one repository cannot establish how common malformed inputs
 are in CI. Keep this replay separate from the prospective
 [#228 pilot](README.md#consecutive-trials).
@@ -101,23 +121,29 @@ are in CI. Keep this replay separate from the prospective
 | Low | High | Guard against incorrect stops |
 | Low | Low | Defer |
 
-Start by checking whether the seven mise lockfile prompts lead to useful
-evidence. Count missed edits as well as changes in decisions.
+Record the target of each follow-up, what it revealed and which checks
+reviewers could skip. Count missed edits as well as changes in decisions.
 
 ## Replay offline
 
 Use a local [dotfiles checkout](https://github.com/gkzz/dotfiles/commit/e06017cecd1bcbd39df41e4499423a7fc5d638b7),
-Bash, Git, jq and Go with cached modules. The original run used vee
-`7dfc1bb` for both binaries. From the vee root run
+Bash, Git, tar, jq and Go with cached modules. The original run used vee
+`7dfc1bb` for both binaries. The replay builds both from a temporary
+archive of main commit `22895d070888fbb0bf48e9abe5a009c9931b0061`.
+Only research/pnpm differs from the original revision. The replay fails
+if the local clone lacks that commit. From the vee root run
 
 ```sh
 make -s -C research/review sample REPO=/path/to/dotfiles > /tmp/review.jsonl
 jq -r '[.profile, (.C // "Unavailable" | split(" ")[0])] | @tsv' /tmp/review.jsonl | sort | uniq -c
+make -s -C research/review test-sample REPO=/path/to/dotfiles
 ```
 
 The script selects the last 12 first-parent commits by renovate[bot]
 through `e06017c`. It compares each with its first parent, includes both
-paths of renames and supplies no manual checks. Each PR produces two JSON
-lines with its commit, profile, input and views B and C. The expanded
-profile adds `--mise-min-version --mise-lock-expanded`. A missing report
-produces an error row. The replay does not regenerate agent decisions.
+paths of renames and supplies no manual checks. Each PR produces four JSON
+lines with its commit, profile, input and views B and C. The profiles are
+`default`, `min-version`, `lock-expanded` and `expanded` (both flags).
+A missing report produces an error row. The replay does not regenerate
+agent decisions. The optional `test-sample` target checks the selected
+commits and counts, then compares two runs byte for byte.
