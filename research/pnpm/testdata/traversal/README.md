@@ -2,16 +2,16 @@
 
 [Issue #250](https://github.com/gkzz/vee/issues/250) records behavior before the [Go migration](https://github.com/gkzz/vee/discussions/248#discussioncomment-20772692). Run the [offline checks](../../../../docs/testing.md#pnpm-research-checks) from the vee root.
 
-The [Go tests](../../summary/baseline_test.go) and [private trial tests](../../fixtures.mjs) compare `base.yaml` with each file below. The base has a self-cycle, a reachable sibling and an unreachable snapshot. The public summary hides counts by default. Private reports keep the path evidence that explains each result.
+The [Go tests](../../summary/baseline_test.go) and [private trial tests](../../fixtures.mjs) compare `pnpm-lock.base.yaml` with each file below. The base has a self-cycle, a reachable sibling and an unreachable snapshot. The public summary hides counts by default. Private reports keep the path evidence that explains each result.
 
 | Head | Public summary | Private comparison |
 | --- | --- | --- |
-| base.yaml | Unchanged | Compared, same cycle on both sides |
-| downgrade.yaml | Compared | One sibling downgrade despite the cycle. The unused snapshot stays outside the comparison. |
-| peer.yaml | Partial | Changed peer context blocks the subtree and its apparent downgrade. |
-| ambiguous.yaml | Partial | Conflicting references block the sibling change. |
-| removed.yaml | Partial | Compared, with one removed cycle edge and one sibling downgrade |
-| unsupported.yaml | Unsupported | Unsupported lockfile version |
+| pnpm-lock.base.yaml | Unchanged | Compared, same cycle on both sides |
+| pnpm-lock.downgrade.yaml | Compared | One sibling downgrade despite the cycle. The unused snapshot stays outside the comparison. |
+| pnpm-lock.peer.yaml | Partial | Changed peer context blocks the subtree and its apparent downgrade. |
+| pnpm-lock.ambiguous.yaml | Partial | Conflicting references block the sibling change. |
+| pnpm-lock.removed.yaml | Partial | Compared, with one removed cycle edge and one sibling downgrade |
+| pnpm-lock.unsupported.yaml | Unsupported | Unsupported lockfile version |
 
 The removed edge illustrates an intentional difference. The public counts cover matched paths only, so an unmatched path leaves a gap. The private trial can report that removal explicitly. Preserve both interpretations when sharing traversal.
 

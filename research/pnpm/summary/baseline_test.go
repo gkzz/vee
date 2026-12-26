@@ -8,7 +8,7 @@ import (
 func TestTraversalBaseline(t *testing.T) {
 	read := func(name string) []byte {
 		t.Helper()
-		data, err := os.ReadFile("../testdata/traversal/" + name + ".yaml")
+		data, err := os.ReadFile("../testdata/traversal/pnpm-lock." + name + ".yaml")
 		if err != nil {
 			t.Fatal(err)
 		}

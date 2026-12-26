@@ -196,7 +196,7 @@ test('same package, different transitions and no changes', () => {
 
 // The public summary tests consume these same lockfiles.
 test('private traversal baseline', () => {
-  const read = name => readFileSync(new URL('./testdata/traversal/' + name + '.yaml', import.meta.url), 'utf8')
+  const read = name => readFileSync(new URL('./testdata/traversal/pnpm-lock.' + name + '.yaml', import.meta.url), 'utf8')
   const before = read('base')
   const check = (name, status) => {
     const r = compare(before, read(name))
