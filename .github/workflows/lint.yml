@@ -28,8 +28,10 @@ jobs:
         run: make install-go-apply
       - name: Install documentation dependencies
         run: make install-apply
+      - name: Install the pnpm research dependencies
+        run: mise exec node pnpm -- make -s -C research/pnpm install-apply
       - name: Test the pnpm policy integration with Node.js and Go
-        run: mise exec node go -- make -s -C research/pnpm setup trial-test
+        run: mise exec node go -- make -s -C research/pnpm test
       - name: Lint documentation
         run: make docs-lint
       - name: Check Go formatting

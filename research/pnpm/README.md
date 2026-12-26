@@ -6,10 +6,14 @@
 
 This directory contains the [prototype](diff.mjs), [fixtures](fixtures.mjs), [calibration script](known.sh) and [Makefile](Makefile). The fixtures run without a dotfiles checkout. The historical comparisons require a local clone of `gkzz/dotfiles` with the commits listed in the calibration script.
 
-Use the repository’s pinned Node.js 24.22.3, Go 1.26, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2, json5 2.2.3 and semver 7.8.6 packages from the root pnpm store layout under node_modules. Setup fails if a cached package is missing or a local entry points elsewhere. It leaves conflicting entries untouched. No target installs packages or fetches history.
+Use the repository’s pinned Node.js, pnpm and Go versions with Git, Bash, make, jq and cmp.
+Run the install step once and repeat it when the [research lockfile](pnpm-lock.yaml) changes.
+It may download packages. It uses only the [research manifest](package.json) and its frozen lockfile.
+It refuses a symlink at `node_modules`. The tests run offline without installing documentation dependencies or fetching history.
 
 ```sh
-make -s -C research/pnpm setup test
+mise exec node pnpm -- make -s -C research/pnpm install-apply
+mise exec node go -- make -s -C research/pnpm test
 repo="$PWD/../dotfiles"
 base=f044e3a48dacce73838e2abc946fd098b759ca02
 for head in \
@@ -83,7 +87,7 @@ These historical checks do not measure review usefulness. The open dotfiles PRs 
 
 [Decision #221](https://github.com/gkzz/vee/discussions/221#discussioncomment-20754808)
 and [issue #222](https://github.com/gkzz/vee/issues/222) cover a separate experiment.
-Run setup first.
+Install the research dependencies first.
 From the repository root, use a local checkout and a pre-update commit.
 
 ```sh
@@ -124,7 +128,7 @@ The trial rejects unpaired surrogates in keys and strings sent to Go.
 The trial rejects non-finite numbers in package rules to avoid converting
 them to null. The evaluator output must fit within 64 MiB.
 
-Run setup again to link cached json5 2.2.3. Review the two local files
+Review the two local files
 manually (A), then run B and repeat with `HISTORY=1` for C.
 
 ```sh
