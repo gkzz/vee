@@ -1,0 +1,13 @@
+{
+  "scope": "Direct npm declarations",
+  "changedFiles": ["package.json"],
+  "report": {
+    "schemaVersion": 1, "complete": true, "diagnostics": [],
+    "changes": [{
+      "manager":"npm", "packageFile":"package.json", "depName":"example",
+      "before":{"depType":"dependencies","value":"1.0.0"},
+      "after":{"depType":"dependencies","value":"1.0.1"},
+      "changeType":"modified", "versionChange":"upgrade"
+    }]
+  }
+}

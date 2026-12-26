@@ -229,3 +229,16 @@ func TestIncompleteCutoffWithTwoPairs(t *testing.T) {
 	e.ChangedFiles = []string{"package.json"}
 	check(t, e, "B", "missing from changedFiles: mise.toml", "missing from changedFiles: .config/mise/mise.lock")
 }
+
+func TestCalibrationControls(t *testing.T) {
+	direct := example(t, "direct")
+	incomplete := example(t, "incomplete")
+	for _, view := range []string{"A", "B", "C"} {
+		check(t, direct, view, "example", "1.0.0", "1.0.1")
+		check(t, incomplete, view, "Comparison incomplete", "go.mod")
+	}
+	check(t, direct, "C", "Summary")
+	if got := check(t, incomplete, "C", "Attention", "goRead"); strings.Contains(got, "No changes") {
+		t.Fatal(got)
+	}
+}

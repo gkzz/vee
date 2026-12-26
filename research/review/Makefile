@@ -18,3 +18,12 @@ examples:
 	    VIEW="$$view" go run . < "$$file"; \
 	  done; \
 	done
+
+.PHONY: sample
+export REPO
+sample:
+	@bash sample.sh
+
+.PHONY: test-sample
+test-sample:
+	@bash test-sample.sh
