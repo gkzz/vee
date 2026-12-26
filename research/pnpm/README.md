@@ -168,33 +168,35 @@ even when the snapshot has no direct dependencies.
 
 ## Experimental CI summary
 
-The non-blocking `vee-pnpm-experimental` job checks the root lockfile on
-same-repository Renovate PRs. The regular vee job still reports
-`package.json` declarations. The two reports have separate scopes.
+The non-blocking `vee-pnpm-experimental` job checks root lockfile coverage
+on same-repository Renovate PRs. The regular vee job still compares
+`package.json` declarations.
 
-Use a trusted base checkout with full history, read-only contents and
-no persisted credentials. Supply mise with locked Node and pnpm. The
-action prepares its own dependencies from the vee lockfile in a temporary
-directory with install scripts disabled. It reads the two Git snapshots
-offline. It never installs packages from the proposed update.
+The action builds a separate [Go module](summary/go.mod) from the trusted
+action revision. Give it Go 1.26, a trusted base checkout with full
+history, read-only contents and no persisted credentials. The build may
+download pinned Go modules. The analyzer only reads local Git objects.
+It never installs packages from the project under review. The action
+suppresses build and parser output, including errors. Only fixed text and
+optional counts reach the job summary.
 
-The summary distinguishes an unchanged lockfile, compared paths, partial
-coverage, unsupported input and failed analysis. A comparison covers
-reachable paths only. Missing files cannot establish zero changes.
-An unchanged lockfile can still have partial coverage. Report both facts.
-Keep `show-counts` off during the staged trials in #215. After the blind
-review, setting it to `'true'` adds direct and transitive version changes
-and transitive downgrades on matched paths. Count a transitive change
-once per package and version pair across all matching paths.
-Keep package names, versions and private JSON out of CI logs and artifacts.
+The Go trial compares one importer in a single pnpm 9.0 document per
+revision. It follows exact snapshot keys, checks peer contexts and cycle
+boundaries, and limits each side to 50,000 edges and 100 levels. It rejects YAML aliases,
+duplicate keys, symlinks and blobs over 16 MiB. Missing
+snapshots and conflicting references leave gaps. An unchanged file can
+still have partial coverage. Missing files cannot establish zero changes.
+Keep `show-counts` off during the blind trials in #215. Setting it to
+`'true'` adds direct and transitive version changes and transitive
+downgrades on matched paths. Count a transitive change once per package
+and version pair. The local JavaScript experiments above keep their
+detailed paths and staged review outputs.
 
-Run `make -s -C research/pnpm setup test` for the fixtures. With a warm
-pnpm store, `make -s -C research/pnpm test-action` also exercises the
-adapter offline against HEAD on both sides. The lint workflow runs this
-check and the summary tests after installing documentation dependencies.
-To check a known update, use the same range as the calibration above.
+From the vee root, populate the Go cache once and run the offline checks.
 
 ```sh
+make -s -C research/pnpm/summary deps
+make -s -C research/pnpm summary-test test-action
 make -s -C research/pnpm summary REPO="$repo" BASE="$base" \
   HEAD_SHA=21d811772407831e4e4f536a4be9ac4eb99a1dfd SHOW_COUNTS=true
 ```

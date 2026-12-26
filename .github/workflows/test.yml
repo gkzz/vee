@@ -48,6 +48,11 @@ jobs:
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
+      - name: Test the experimental Go pnpm adapter
+        if: runner.os == 'Linux'
+        run: |
+          mise exec go -- make -s -C research/pnpm/summary deps
+          mise exec go -- make -s -C research/pnpm summary-test test-action
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
@@ -117,5 +122,6 @@ jobs:
       - name: Install locked trial tools
         run: |
           mise trust .config/mise/config.toml
-          mise install --locked node pnpm
+          mise install --locked go
+          dirname "$(mise which go)" >> "$GITHUB_PATH"
       - uses: ./.github/actions/vee-pnpm-experimental

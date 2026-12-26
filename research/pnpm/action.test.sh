@@ -1,15 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export GITHUB_WORKSPACE GITHUB_ACTION_PATH RUNNER_TEMP GITHUB_STEP_SUMMARY BASE HEAD_SHA SHOW_COUNTS
-GITHUB_WORKSPACE=$(git rev-parse --show-toplevel)
-GITHUB_ACTION_PATH="$GITHUB_WORKSPACE/.github/actions/vee-pnpm-experimental"
+GITHUB_ACTION_PATH="$(git rev-parse --show-toplevel)/.github/actions/vee-pnpm-experimental"
 RUNNER_TEMP=$(mktemp -d)
 trap 'rm -rf "$RUNNER_TEMP"' EXIT
 GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary"
-BASE=$(git rev-parse HEAD)
+GITHUB_WORKSPACE="$RUNNER_TEMP/repo"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q "$GITHUB_WORKSPACE"
+cd "$GITHUB_WORKSPACE"
+commit_lock() {
+  git add pnpm-lock.yaml
+  git -c user.name=Test -c user.email=test@example.org commit -qm fixture
+  git rev-parse HEAD
+}
+printf 'lockfileVersion: "9.0"\nimporters: {.: {}}\n' > pnpm-lock.yaml
+BASE=$(commit_lock)
 HEAD_SHA=$BASE
 SHOW_COUNTS=false
-pnpm() { command pnpm "$@" --offline; }
-export -f pnpm
-bash "$GITHUB_ACTION_PATH/run.sh"
+export GOPROXY=off
+
+# Both successful builds and build failures must keep setup logs private.
+go() { echo 'private module' >&2; command go "$@"; }
+export -f go
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
 grep -Fx 'Root pnpm lockfile unchanged.' "$GITHUB_STEP_SUMMARY"
+
+echo '::warning::private-package: [' > pnpm-lock.yaml
+HEAD_SHA=$(commit_lock)
+if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
+test ! -s "$RUNNER_TEMP/log"
+grep -Fx 'Unsupported pnpm lockfile input.' "$GITHUB_STEP_SUMMARY"
+
+go() { echo 'private module' >&2; return 1; }
+export -f go
+if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
+test ! -s "$RUNNER_TEMP/log"
+if grep -qF 'private' "$GITHUB_STEP_SUMMARY"; then exit 1; fi

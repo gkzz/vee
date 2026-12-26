@@ -17,12 +17,12 @@ setup:
 .PHONY: summary-test summary
 export SHOW_COUNTS
 summary:
-	@node summary.mjs
+	@$(MAKE) -s -C summary run
 
 summary-test:
-	@node summary.test.mjs
+	@$(MAKE) -s -C summary test
 
-test: summary-test
+test:
 	@node setup.test.mjs
 	@node fixtures.mjs
 compare:
