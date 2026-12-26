@@ -257,3 +257,18 @@ test('make policy reads both JSON5 files and emits rows and coverage gaps', t =>
   assert.deepEqual(minor.changed,[])
   assert.deepEqual(minor.indeterminate,fields)
 })
+
+const importerLock = value => "lockfileVersion: '9.0'\nimporters:\n  .: "+value+"\n"
+
+test('only omitted packageRules default to an empty list', () => {
+  assert.equal(policy(lock,'{}','{packageRules:[]}').length,3)
+  assert.throws(() => policy(lock,'{packageRules:null}','{}'), /invalid packageRules/)
+  assert.throws(() => policy(importerLock('{}'),'{}','{packageRules:null}'), /invalid packageRules/)
+})
+
+test('reject a null importer or dependency section but allow omitted sections', () => {
+  assert.deepEqual(policy(importerLock('{}'),'{}','{}'),[])
+  assert.throws(() => policy(importerLock('null'),'{}','{}'), /invalid importer/)
+  for (const key of ['dependencies','devDependencies','optionalDependencies'])
+    assert.throws(() => policy(importerLock('{'+key+': null}'),'{}','{}'), new RegExp('invalid '+key))
+})

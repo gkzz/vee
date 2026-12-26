@@ -161,3 +161,7 @@ unresolved preset yields these comparison fields.
 ```
 
 History supplies context without changing any policy rows.
+
+Omitting `packageRules` or a dependency section means it has no entries.
+The trial rejects explicit `null` for either field or the importer itself,
+even when the snapshot has no direct dependencies.

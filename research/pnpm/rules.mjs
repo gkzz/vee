@@ -10,10 +10,7 @@ function settings(config, values, gaps) {
     if (!['$schema','packageRules','description'].includes(key))
       gaps.add(key === 'extends' ? 'unresolved presets' : 'unsupported option: '+key)
   }
-  const rules = config.packageRules ?? []
-  if (!Array.isArray(rules)) throw Error('invalid packageRules')
-  for (const [i,rule] of rules.entries()) {
-    if (!isMap(rule)) throw Error('invalid rule')
+  for (const [i,rule] of config.packageRules.entries()) {
     let skip = false, unsupported = !matchers.some(key => Object.hasOwn(rule,key))
     for (const key of Object.keys(rule)) {
       if (fields.includes(key) || key === 'description') continue
@@ -45,11 +42,20 @@ function settings(config, values, gaps) {
 
 export function policy(lock, before, after, gaps = new Set()) {
   const {doc,importer} = load(lock)
-  const configs = [before,after].map(text => JSON5.parse(text))
-  if (!configs.every(isMap)) throw Error('expected configuration objects')
+  const root = doc.importers[importer]
+  if (!isMap(root)) throw Error('invalid importer')
+  const configs = [before,after].map(text => {
+    const config = JSON5.parse(text)
+    if (!isMap(config)) throw Error('expected configuration objects')
+    if (!Object.hasOwn(config,'packageRules')) config.packageRules = []
+    if (!Array.isArray(config.packageRules)) throw Error('invalid packageRules')
+    if (!config.packageRules.every(isMap)) throw Error('invalid rule')
+    return config
+  })
   const rows = []
   for (const section of sections) {
-    const deps = doc.importers[importer]?.[section] ?? {}
+    if (!Object.hasOwn(root,section)) continue
+    const deps = root[section]
     if (!isMap(deps)) throw Error('invalid '+section)
     for (const name of Object.keys(deps).sort()) {
       for (const type of ['major','minor','patch']) {
