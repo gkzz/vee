@@ -13,7 +13,16 @@ setup:
 	    ln -s "$$path" "$$local_path" || exit 1; \
 	  fi; \
 	done
-test:
+
+.PHONY: summary-test summary
+export SHOW_COUNTS
+summary:
+	@node summary.mjs
+
+summary-test:
+	@node summary.test.mjs
+
+test: summary-test
 	@node setup.test.mjs
 	@node fixtures.mjs
 compare:
@@ -28,3 +37,7 @@ impact policy:
 trial-test:
 	@node trial.test.mjs
 test: trial-test
+
+.PHONY: test-action
+test-action:
+	@bash action.test.sh

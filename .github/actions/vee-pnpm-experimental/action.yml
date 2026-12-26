@@ -1,0 +1,21 @@
+name: Experimental pnpm comparison
+description: Check root lockfile coverage without exposing private trial data
+inputs:
+  show-counts:
+    description: Reveal matched version counts after the blind review
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Compare pnpm snapshots
+      shell: bash
+      env:
+        BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        SHOW_COUNTS: ${{ inputs.show-counts }}
+      run: |
+        echo '### Experimental pnpm comparison' >> "$GITHUB_STEP_SUMMARY"
+        if ! mise exec node pnpm -- bash "$GITHUB_ACTION_PATH/run.sh"; then
+          echo 'The trial did not finish successfully. Coverage is unknown.' >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+        fi

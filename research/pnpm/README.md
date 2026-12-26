@@ -165,3 +165,33 @@ History supplies context without changing any policy rows.
 Omitting `packageRules` or a dependency section means it has no entries.
 The trial rejects explicit `null` for either field or the importer itself,
 even when the snapshot has no direct dependencies.
+
+## Experimental CI summary
+
+The non-blocking `vee-pnpm-experimental` job checks the root lockfile on
+same-repository Renovate PRs. The regular vee job still reports
+`package.json` declarations. The two reports have separate scopes.
+
+Use a trusted base checkout with full history, read-only contents and
+no persisted credentials. Supply mise with locked Node and pnpm. The
+action prepares its own dependencies from the vee lockfile in a temporary
+directory with install scripts disabled. It reads the two Git snapshots
+offline. It never installs packages from the proposed update.
+
+The summary distinguishes an unchanged lockfile, compared paths, partial
+coverage, unsupported input and failed analysis. A comparison covers
+reachable paths only. Missing files cannot establish zero changes.
+Keep `show-counts` off during the staged trials in #215. After the blind
+review, setting it to `'true'` adds direct and transitive version changes
+and transitive downgrades on matched paths. Keep package names, versions
+and private JSON out of CI logs and artifacts.
+
+Run `make -s -C research/pnpm setup test` for the fixtures. With a warm
+pnpm store, `make -s -C research/pnpm test-action` also exercises the
+adapter offline against HEAD on both sides. To check a known update,
+use the same range as the calibration above.
+
+```sh
+make -s -C research/pnpm summary REPO="$repo" BASE="$base" \
+  HEAD_SHA=21d811772407831e4e4f536a4be9ac4eb99a1dfd SHOW_COUNTS=true
+```
