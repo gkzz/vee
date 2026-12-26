@@ -48,11 +48,11 @@ jobs:
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
-      - name: Test the experimental Go pnpm adapter
+      - name: Test the experimental pnpm adapter and Go policy evaluator
         if: runner.os == 'Linux'
         run: |
           mise exec go -- make -s -C research/pnpm/summary deps
-          mise exec go -- make -s -C research/pnpm summary-test test-action
+          mise exec go -- make -s -C research/pnpm summary-test test-action policy-test
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
