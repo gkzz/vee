@@ -183,9 +183,11 @@ optional counts reach the job summary.
 The Go trial compares one importer in a single pnpm 9.0 document per
 revision. It follows exact snapshot keys, checks peer contexts and cycle
 boundaries, and limits each side to 50,000 edges and 100 levels. It rejects YAML aliases,
-duplicate keys, symlinks and blobs over 16 MiB. Missing
-snapshots and conflicting references leave gaps. An unchanged file can
-still have partial coverage. Missing files cannot establish zero changes.
+empty documents, duplicate keys, symlinks and blobs over 16 MiB. Missing
+snapshots and conflicting references leave gaps. A path present on only one
+side makes the comparison partial. Counts still cover matched paths.
+An unchanged file can still have partial coverage. Missing files cannot
+establish zero changes.
 Keep `show-counts` off during the blind trials in #215. Setting it to
 `'true'` adds direct and transitive version changes and transitive
 downgrades on matched paths. Count a transitive change once per package

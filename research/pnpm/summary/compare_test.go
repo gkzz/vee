@@ -199,6 +199,7 @@ snapshots:
 
 func TestUnsupportedInputLeaksNoSourceOrCounts(t *testing.T) {
 	for _, raw := range []string{
+		"", "---", "---\n# empty\n", "  \n",
 		"::warning::private: [",
 		"lockfileVersion: 9.0\nimporters: {.: {}, other: {}}",
 		"lockfileVersion: 9.0\nimporters: {.: &a {}}\nsnapshots: *a",
@@ -229,5 +230,32 @@ snapshots:
 		if r.transitive != 1 || r.downgrades != 0 || !strings.HasSuffix(summary(r, true), "unknown transitive direction: 1") {
 			t.Errorf("%v: %s", pair, summary(r, true))
 		}
+	}
+}
+
+func TestUnmatchedPathsKeepMatchedChanges(t *testing.T) {
+	lock := func(version, extra string) []byte {
+		return []byte(`lockfileVersion: 9.0
+importers:
+  .: {dependencies: {app: {version: 1.0.0}}}
+snapshots:
+  app@1.0.0:
+    dependencies: {shared: ` + version + extra + `}
+  shared@` + version + `: {}
+  left@1.0.0: {}
+  right@1.0.0: {}
+`)
+	}
+	for _, tc := range []struct{ name, before, after string }{
+		{"added", "", ", left: 1.0.0"},
+		{"removed", ", left: 1.0.0", ""},
+		{"replaced", ", left: 1.0.0", ", right: 1.0.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := compare(lock("2.0.0", tc.before), lock("1.0.0", tc.after))
+			if r.status != "partial" || r.transitive != 1 || r.downgrades != 1 {
+				t.Fatalf("unexpected coverage or counts: %+v", r)
+			}
+		})
 	}
 }

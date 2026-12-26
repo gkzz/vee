@@ -72,7 +72,7 @@ var (
 func snapshot(data []byte, r *result) (string, tree, bool) {
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
-	if d.Decode(&doc) != nil || d.Decode(&yaml.Node{}) != io.EOF {
+	if d.Decode(&doc) != nil || len(doc.Content) != 1 || d.Decode(&yaml.Node{}) != io.EOF {
 		return "", nil, false
 	}
 	value, ok := readNode(doc.Content[0], 0)
@@ -164,9 +164,14 @@ func compare(before, after []byte) result {
 	seen := map[[3]string]bool{}
 	var match func(tree, tree, bool)
 	match = func(old, next tree, direct bool) {
+		// Size catches additions. Missing keys also catch equal-size replacements.
+		if len(old) != len(next) {
+			r.status = "partial"
+		}
 		for name, x := range old {
 			y, found := next[name]
 			if !found {
+				r.status = "partial"
 				continue
 			}
 			if x.context != y.context {
