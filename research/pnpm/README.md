@@ -114,3 +114,54 @@ has never caused problems.
 
 Record decisions, reasons, time, false positives and extra work before
 revealing outcomes. Separate known calibration from fresh trials.
+
+### Phase 2 — Local Renovate rules
+
+Run setup again to link cached json5 2.2.3. Review the two local files
+manually (A), then run B and repeat with `HISTORY=1` for C.
+
+```sh
+make -s -C research/pnpm policy REPO="$repo" BASE="$base" BEFORE=/tmp/current.json5 AFTER=/tmp/proposed.json5
+```
+
+The prototype compares explicit local rules against the same fixed
+snapshot of direct npm dependencies for major, minor and patch updates.
+It accepts positive lists of exact names only. Package names and
+dependency types use case-insensitive matching, including scoped names.
+See Renovate's [package name](https://docs.renovatebot.com/configuration-options/#matchpackagenames)
+and [dependency type](https://docs.renovatebot.com/configuration-options/#matchdeptypes)
+rules. Use exact manager and update type identifiers. Glob patterns,
+negation and regular expressions fall outside this experiment.
+
+Later matching rules take precedence for each explicit setting.
+Each row compares automerge, dashboard approval and grouping in that order.
+
+- `changed` lists differences between two known effective values.
+- `localChanged` compares explicit supported values in `local`, including
+  additions and removals. Missing differs from both `false` and `null`.
+- `indeterminate` lists fields with an unknown value on either side.
+  Subtract its length from three to count comparable fields per row.
+
+An unknown value carries reasons, for example
+`{"unknown":["unresolved presets"]}`. A literal group name of `"unknown"`
+remains a string. Missing settings have no assumed defaults. An unresolved
+preset or a potentially applicable unsupported option can obscure all
+three effective values. Check the row and the report's `gaps` for details.
+Actual Renovate behavior can depend on information outside this snapshot.
+
+For example, changing local automerge from false to true with an
+unresolved preset yields these comparison fields.
+
+```json
+{
+  "changed": [],
+  "localChanged": ["automerge"],
+  "indeterminate": ["automerge", "dependencyDashboardApproval", "groupName"]
+}
+```
+
+History supplies context without changing any policy rows.
+
+Omitting `packageRules` or a dependency section means it has no entries.
+The trial rejects explicit `null` for either field or the importer itself,
+even when the snapshot has no direct dependencies.

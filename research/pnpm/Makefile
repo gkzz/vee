@@ -3,7 +3,7 @@ export REPO BASE HEAD_SHA STAGE OUT
 setup:
 	@test ! -L node_modules || { echo "Refusing symlinked node_modules" >&2; exit 1; }
 	@mkdir -p node_modules
-	@for spec in js-yaml@4.3.2 semver@7.8.6; do \
+	@for spec in js-yaml@4.3.2 semver@7.8.6 json5@2.2.3; do \
 	  name=$${spec%@*}; path="$(CURDIR)/../../node_modules/.pnpm/$$spec/node_modules/$$name"; \
 	  test -d "$$path" || { echo "Missing cached $$spec"; exit 1; }; \
 	  local_path="node_modules/$$name"; \
@@ -21,9 +21,9 @@ compare:
 known:
 	@bash known.sh "$$REPO" "$$OUT"
 
-.PHONY: impact trial-test
-export HISTORY
-impact:
+.PHONY: impact policy trial-test
+export BEFORE AFTER HISTORY
+impact policy:
 	@node trial.mjs "$@"
 trial-test:
 	@node trial.test.mjs
