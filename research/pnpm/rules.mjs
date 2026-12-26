@@ -4,12 +4,17 @@ import { load, isMap, sections } from './diff.mjs'
 const namePattern = /^(@[\w.-]+\/)?[\w.-]+$/
 const fields = ['automerge','dependencyDashboardApproval','groupName']
 const matchers = ['matchManagers','matchPackageNames','matchDepTypes','matchUpdateTypes']
-function settings(config, values, gaps) {
-  const local = {}
+function configGaps(config) {
+  const gaps = new Set()
   for (const key of Object.keys(config)) {
     if (!['$schema','packageRules','description'].includes(key))
       gaps.add(key === 'extends' ? 'unresolved presets' : 'unsupported option: '+key)
   }
+  return gaps
+}
+
+function settings(config, values, gaps) {
+  const local = {}
   for (const [i,rule] of config.packageRules.entries()) {
     let skip = false, unsupported = !matchers.some(key => Object.hasOwn(rule,key))
     for (const key of Object.keys(rule)) {
@@ -52,6 +57,11 @@ export function policy(lock, before, after, gaps = new Set()) {
     if (!config.packageRules.every(isMap)) throw Error('invalid rule')
     return config
   })
+  const globalGaps = configs.map(configGaps)
+  const prefixes = ['before: ','after: ']
+  globalGaps.forEach((reasons,i) => {
+    for (const reason of reasons) gaps.add(prefixes[i]+reason)
+  })
   const rows = []
   for (const section of sections) {
     if (!Object.hasOwn(root,section)) continue
@@ -62,9 +72,9 @@ export function policy(lock, before, after, gaps = new Set()) {
         const values = {matchManagers:'npm',matchPackageNames:name,
           matchDepTypes:section,matchUpdateTypes:type}
         const [a,b] = configs.map((config,i) => {
-          const reasons = new Set()
+          const reasons = new Set(globalGaps[i])
           const result = settings(config,values,reasons)
-          for (const reason of reasons) gaps.add((i ? 'after: ' : 'before: ')+reason)
+          for (const reason of reasons) gaps.add(prefixes[i]+reason)
           return result
         })
         const indeterminate = fields.filter(k => a[k]?.unknown || b[k]?.unknown)

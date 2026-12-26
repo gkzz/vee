@@ -147,6 +147,7 @@ An unknown value carries reasons, for example
 remains a string. Missing settings have no assumed defaults. An unresolved
 preset or a potentially applicable unsupported option can obscure all
 three effective values. Check the row and the report's `gaps` for details.
+Even with no direct dependencies, `gaps` lists unresolved presets and unsupported top-level options.
 Actual Renovate behavior can depend on information outside this snapshot.
 
 For example, changing local automerge from false to true with an

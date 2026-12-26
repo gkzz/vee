@@ -272,3 +272,9 @@ test('reject a null importer or dependency section but allow omitted sections', 
   for (const key of ['dependencies','devDependencies','optionalDependencies'])
     assert.throws(() => policy(importerLock('{'+key+': null}'),'{}','{}'), new RegExp('invalid '+key))
 })
+
+test('configuration gaps remain visible without direct dependencies', () => {
+  const gaps = new Set()
+  assert.deepEqual(policy(importerLock('{}'),'{enabled:false}',"{extends:['config:recommended']}",gaps),[])
+  assert.deepEqual([...gaps],['before: unsupported option: enabled','after: unresolved presets'])
+})
