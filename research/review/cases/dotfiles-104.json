@@ -1,0 +1,5 @@
+{
+  "scope": "Go, npm and mise declarations",
+  "changedFiles": ["pnpm-lock.yaml", "pnpm-workspace.yaml"],
+  "report": {"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}
+}

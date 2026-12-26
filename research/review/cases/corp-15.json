@@ -1,0 +1,10 @@
+{
+  "scope": "Go, npm and mise declarations",
+  "changedFiles": [
+    ".github/actions/publish-worker/action.yml",
+    ".github/actions/publish-worker/preview.mjs",
+    ".github/actions/publish-worker/verify-revision.sh",
+    ".github/workflows/site.yml", "README.md", "mise.toml", "readme.en.md", "tests/worker.sh"
+  ],
+  "report": {"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}
+}
