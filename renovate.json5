@@ -74,6 +74,32 @@
 
   packageRules: [
     {
+      description: "Group non-major dependencies for the pnpm research project",
+      matchManagers: ["npm"],
+      matchFileNames: ["research/pnpm/package.json"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "pnpm research dependencies",
+      groupSlug: "pnpm-research-dependencies",
+    },
+    {
+      description: "Group non-major Go dependencies for the pnpm research project",
+      matchManagers: ["gomod"],
+      matchFileNames: ["research/pnpm/**/go.mod"],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "pnpm research Go dependencies",
+      groupSlug: "pnpm-research-go-dependencies",
+    },
+    {
+      // The root and research modules both use golang.org/x/mod.
+      // Separate their branches even when Renovate updates the same package.
+      description: "Review each pnpm research major update independently",
+      matchManagers: ["npm", "gomod"],
+      matchFileNames: ["research/pnpm/package.json", "research/pnpm/**/go.mod"],
+      matchUpdateTypes: ["major"],
+      groupName: null,
+      additionalBranchPrefix: "pnpm-research-",
+    },
+    {
       // Apply these rules to the mise CLI detected by the regex manager.
       matchManagers: ["custom.regex"],
       matchPackageNames: ["jdx/mise"],
