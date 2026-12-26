@@ -1,0 +1,10 @@
+{
+  "scope": "Go requirements",
+  "changedFiles": ["go.mod"],
+  "report": {
+    "schemaVersion": 1, "complete": false, "changes": [],
+    "diagnostics": [
+      {"packageFile":"go.mod","code":"goRead","message":"Cannot read the requirements."}
+    ]
+  }
+}

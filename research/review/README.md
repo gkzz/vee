@@ -79,16 +79,21 @@ The trial cannot prove that two inputs came from the same commit range.
 
 ## Calibration
 
-The [cases](cases/) are small reconstructions from the linked jobs and
-PR file lists. They illustrate the observations, not archived CI artifacts.
+Four [cases](cases/) reconstruct observations from the linked jobs and
+PR file lists. Two synthetic controls isolate a direct update and a read failure.
 The vee example isolates the npm result in v1.
 
 | Case | C | Reason |
 |---|---|---|
 | [corp #15](https://github.com/gkzz/corp/actions/runs/51891903343/job/160435049433) | Confirmation | Task edits left the compared declarations unchanged. |
+| [Direct update](cases/direct.json) | Summary | One npm declaration changed with no open checks. |
 | [maestro-playground #91](https://github.com/gkzz/maestro-playground/actions/runs/51499694621/job/159155014748) | Summary | The lock changed while the request stayed at `latest`. |
 | [dotfiles #104](https://github.com/gkzz/dotfiles/actions/runs/51798702373/job/160136631564) | Attention | An empty declaration report excludes two changed pnpm files. |
 | [vee #191](https://github.com/gkzz/vee/actions/runs/51808780858/job/160168693580) | Attention | The textlint update remains visible alongside the lockfile gap. |
+| [Incomplete comparison](cases/incomplete.json) | Attention | A read failure leaves the total unknown. |
+
+A fatal failure without a report has no level. See the [12-PR replay](SAMPLE.md)
+for observed frequencies. Keep these controls out of the counts.
 
 ## Consecutive trials
 
