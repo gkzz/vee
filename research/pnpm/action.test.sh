@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export GITHUB_WORKSPACE GITHUB_ACTION_PATH RUNNER_TEMP GITHUB_STEP_SUMMARY BASE HEAD_SHA SHOW_COUNTS
+GITHUB_ACTION_PATH="$(git rev-parse --show-toplevel)/.github/actions/vee-pnpm-experimental"
+RUNNER_TEMP=$(mktemp -d)
+trap 'rm -rf "$RUNNER_TEMP"' EXIT
+GITHUB_STEP_SUMMARY="$RUNNER_TEMP/summary"
+GITHUB_WORKSPACE="$RUNNER_TEMP/repo"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q "$GITHUB_WORKSPACE"
+cd "$GITHUB_WORKSPACE"
+commit_lock() {
+  git add pnpm-lock.yaml
+  git -c user.name=Test -c user.email=test@example.org commit -qm fixture
+  git rev-parse HEAD
+}
+printf 'lockfileVersion: "9.0"\nimporters: {.: {}}\n' > pnpm-lock.yaml
+BASE=$(commit_lock)
+HEAD_SHA=$BASE
+SHOW_COUNTS=false
+export GOPROXY=off
+
+# Both successful builds and build failures must keep setup logs private.
+go() { echo 'private module' >&2; command go "$@"; }
+export -f go
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
+grep -Fx 'Root pnpm lockfile unchanged.' "$GITHUB_STEP_SUMMARY"
+
+cat > pnpm-lock.yaml <<'EOF'
+lockfileVersion: "9.0"
+importers:
+  .:
+    dependencies:
+      left: {specifier: '*', version: 1.0.0}
+      right: {specifier: '*', version: 1.0.0}
+snapshots:
+  left@1.0.0:
+    dependencies: {shared: 2.0.0}
+  right@1.0.0:
+    dependencies: {shared: 2.0.0}
+  shared@2.0.0: {}
+EOF
+BASE=$(commit_lock)
+sed "s/2[.]0[.]0/1.0.0-01/g" pnpm-lock.yaml > updated.yaml
+mv updated.yaml pnpm-lock.yaml
+: > "$GITHUB_STEP_SUMMARY"
+HEAD_SHA=$(commit_lock)
+SHOW_COUNTS=false
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
+blind="Compared reachable paths in the root pnpm lockfile."
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "$blind"
+: > "$GITHUB_STEP_SUMMARY"
+SHOW_COUNTS=true
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
+counts="Version changes on matched paths: 0 direct, 1 transitive, transitive downgrades: 0, unknown transitive direction: 1"
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "$blind"$'\n\n'"$counts"
+
+SHOW_COUNTS=false
+echo '::warning::private-package: [' > pnpm-lock.yaml
+HEAD_SHA=$(commit_lock)
+if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
+test ! -s "$RUNNER_TEMP/log"
+grep -Fx 'Unsupported pnpm lockfile input.' "$GITHUB_STEP_SUMMARY"
+
+go() { echo 'private module' >&2; return 1; }
+export -f go
+if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
+test ! -s "$RUNNER_TEMP/log"
+if grep -qF 'private' "$GITHUB_STEP_SUMMARY"; then exit 1; fi

@@ -13,6 +13,15 @@ setup:
 	    ln -s "$$path" "$$local_path" || exit 1; \
 	  fi; \
 	done
+
+.PHONY: summary-test summary
+export SHOW_COUNTS
+summary:
+	@$(MAKE) -s -C summary run
+
+summary-test:
+	@$(MAKE) -s -C summary test
+
 test:
 	@node setup.test.mjs
 	@node fixtures.mjs
@@ -29,7 +38,7 @@ trial-test: policy-test
 	$(call with_policy,node trial.test.mjs)
 test: trial-test
 
-.PHONY: policy policy-test policy-fmt
+.PHONY: policy-test policy-fmt
 policy trial-test policy-test policy-fmt: export GOTOOLCHAIN := local
 policy trial-test policy-test policy-fmt: export GOWORK := off
 policy trial-test policy-test policy-fmt: export GOPROXY := off
@@ -50,3 +59,7 @@ policy-test:
 
 policy-fmt:
 	cd policy && gofmt -w *.go
+
+.PHONY: test-action
+test-action:
+	@bash action.test.sh
