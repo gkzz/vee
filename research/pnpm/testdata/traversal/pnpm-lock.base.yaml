@@ -1,0 +1,10 @@
+lockfileVersion: '9.0'
+importers:
+  .:
+    dependencies:
+      app: {version: '1.0.0(peer@1.0.0)'}
+snapshots:
+  app@1.0.0(peer@1.0.0):
+    dependencies: {app: '1.0.0(peer@1.0.0)', lib: 2.0.0}
+  lib@2.0.0: {}
+  unused@1.0.0: {}

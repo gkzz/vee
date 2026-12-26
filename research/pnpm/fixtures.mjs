@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { compare, render } from './diff.mjs'
 
 // JSON is a YAML subset. Keep expected transitions independent of the traversal.
@@ -191,4 +192,43 @@ test('same package, different transitions and no changes', () => {
   assert.equal(run(a,graph(low,'12.0.0')).transitive.length,2)
   assert.equal(run(a,a).status,'compared')
   assert.deepEqual(directions(run(a,a)),[])
+})
+
+// The public summary tests consume these same lockfiles.
+test('private traversal baseline', () => {
+  const read = name => readFileSync(new URL('./testdata/traversal/pnpm-lock.' + name + '.yaml', import.meta.url), 'utf8')
+  const before = read('base')
+  const check = (name, status) => {
+    const r = compare(before, read(name))
+    assert.equal(r.status, status, name)
+    assert.equal(r.lockfileChanged, name !== 'base', name)
+    assert.deepEqual(r.direct, [], name)
+    assert.deepEqual(r.added, [], name)
+    assert.equal(r.removed.length, name === 'removed' ? 1 : 0, name)
+    return r
+  }
+  const same = check('base', 'compared')
+  assert.deepEqual(same.transitive, [])
+  assert.deepEqual(same.cycles.map(c => [c.side, c.ancestor]), [['before', 0], ['after', 0]])
+
+  for (const name of ['downgrade', 'removed']) {
+    const r = check(name, 'compared')
+    assert.deepEqual(directions(r), ['downgrade'])
+    const [row] = r.transitive
+    assert.equal(row.pathCount, 1)
+    assert.deepEqual(row.paths[0].before.map(n => n.id), ['app@1.0.0(peer@1.0.0)', 'lib@2.0.0'])
+    assert.deepEqual(row.paths[0].after.map(n => n.id), ['app@1.0.0(peer@1.0.0)', 'lib@1.5.0'])
+    assert.deepEqual(r.unvisited, {before: ['unused@1.0.0'], after: ['unused@3.0.0']})
+    if (name === 'removed') assert.deepEqual(r.removed[0].map(n => n.name), ['app', 'app'])
+  }
+  const peer = check('peer', 'partial')
+  assert.deepEqual(peer.unsupported.map(g => g.reason), ['resolution context changed'])
+  assert.deepEqual(peer.transitive, [])
+  const ambiguous = check('ambiguous', 'partial')
+  assert.deepEqual(ambiguous.unsupported, [])
+  assert.deepEqual(ambiguous.ambiguous.map(g => g.path.map(n => n.name)), [['app', 'lib']])
+  assert.deepEqual(ambiguous.transitive, [])
+  const unsupported = check('unsupported', 'unsupported')
+  assert.deepEqual(unsupported.unsupported.map(g => g.reason), ['expected lockfileVersion 9.0'])
+  assert.deepEqual(unsupported.transitive, [])
 })

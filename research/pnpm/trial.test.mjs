@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { review } from './diff.mjs'
 import { impact } from './trial.mjs'
 import { policy } from './rules.mjs'
 
@@ -127,6 +128,8 @@ test('initial lockfile addition has no previous state', t => {
   const {repo,git,commit} = fixture(t)
   git('commit','--allow-empty','-qm','root')
   commit(lock,'add lockfile')
+  assert.throws(() => review(repo, 'HEAD^', 'HEAD'), error =>
+    error.status === 128 && error.message.includes('pnpm-lock.yaml'))
   const {history} = trial({repo,base:'HEAD',history:true})
   assert.deepEqual(history.entries,[])
   assert.deepEqual(history.gaps,[])
