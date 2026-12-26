@@ -13,6 +13,15 @@ setup:
 	    ln -s "$$path" "$$local_path" || exit 1; \
 	  fi; \
 	done
+
+.PHONY: summary-test summary
+export SHOW_COUNTS
+summary:
+	@$(MAKE) -s -C summary run
+
+summary-test:
+	@$(MAKE) -s -C summary test
+
 test:
 	@node setup.test.mjs
 	@node fixtures.mjs
@@ -28,3 +37,7 @@ impact policy:
 trial-test:
 	@node trial.test.mjs
 test: trial-test
+
+.PHONY: test-action
+test-action:
+	@bash action.test.sh

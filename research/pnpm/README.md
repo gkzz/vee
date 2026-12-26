@@ -165,3 +165,42 @@ History supplies context without changing any policy rows.
 Omitting `packageRules` or a dependency section means it has no entries.
 The trial rejects explicit `null` for either field or the importer itself,
 even when the snapshot has no direct dependencies.
+
+## Experimental CI summary
+
+The non-blocking `vee-pnpm-experimental` job checks root lockfile coverage
+on same-repository Renovate PRs. The regular vee job still compares
+`package.json` declarations.
+
+The action builds a separate [Go module](summary/go.mod) from the trusted
+action revision. Give it Go 1.26, a trusted base checkout with full
+history, read-only contents and no persisted credentials. The build may
+download pinned Go modules. The analyzer only reads local Git objects.
+It never installs packages from the project under review. The action
+suppresses build and parser output, including errors. Only fixed text and
+optional counts reach the job summary.
+
+The Go trial compares one importer in a single pnpm 9.0 document per
+revision. It follows exact snapshot keys, checks peer contexts and cycle
+boundaries, and limits each side to 50,000 edges and 100 levels. It rejects YAML aliases,
+empty documents, duplicate keys, symlinks and blobs over 16 MiB. Missing
+snapshots and conflicting references leave gaps. A path present on only one
+side makes the comparison partial. Counts still cover matched paths.
+An unchanged file can still have partial coverage. Missing files cannot
+establish zero changes.
+Keep `show-counts` off during the blind trials in #215. Setting it to
+`'true'` adds direct and transitive version changes and transitive
+downgrades on matched paths. Count a transitive change once per package
+and version pair. The summary also counts transitive changes with unknown
+direction when either version is invalid or both have equal SemVer precedence.
+The summary omits zero counts for unknown direction. The local JavaScript experiments keep their
+detailed paths and staged review outputs.
+
+From the vee root, populate the Go cache once and run the offline checks.
+
+```sh
+make -s -C research/pnpm/summary deps
+make -s -C research/pnpm summary-test test-action
+make -s -C research/pnpm summary REPO="$repo" BASE="$base" \
+  HEAD_SHA=21d811772407831e4e4f536a4be9ac4eb99a1dfd SHOW_COUNTS=true
+```
