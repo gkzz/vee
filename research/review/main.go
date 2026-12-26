@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -18,14 +19,79 @@ type evidence struct {
 	Checks       []string        `json:"checks"`
 }
 
-// Only flag files we know the selected comparison cannot explain.
+func (e *evidence) decode(in *json.Decoder) error {
+	first, err := in.Token()
+	if err != nil || first != json.Delim('{') {
+		return fmt.Errorf("expected a review object")
+	}
+	// Consume each exact key once. Struct decoding would silently replace evidence.
+	fields := map[string]any{
+		"report": &e.Report, "scope": &e.Scope,
+		"changedFiles": &e.ChangedFiles, "checks": &e.Checks,
+	}
+	for in.More() {
+		key, err := in.Token()
+		if err != nil {
+			return err
+		}
+		name := key.(string)
+		dst, ok := fields[name]
+		if !ok {
+			return fmt.Errorf("unknown or duplicate review field %q", name)
+		}
+		delete(fields, name)
+		if err := in.Decode(dst); err != nil {
+			return err
+		}
+	}
+	if _, err := in.Token(); err != nil {
+		return err
+	}
+	if _, err := in.Token(); err != io.EOF {
+		return fmt.Errorf("expected one review input")
+	}
+	for _, file := range e.ChangedFiles {
+		if !fs.ValidPath(file) || file == "." || strings.TrimSpace(file) == "" ||
+			strings.ContainsAny(file, "\x00\\") || len(file) >= 3 && file[1:3] == ":/" {
+			return fmt.Errorf("invalid changed file %q", file)
+		}
+	}
+	for _, check := range e.Checks {
+		if strings.TrimSpace(check) == "" {
+			return fmt.Errorf("expected a nonblank check")
+		}
+	}
+	return nil
+}
+
+func (e evidence) scope() string {
+	scope := strings.TrimSpace(e.Scope)
+	if scope == "" || strings.EqualFold(scope, "unknown") {
+		return "scope unknown"
+	}
+	return report.QuoteText(scope)
+}
+
 func gaps(e evidence, r report.Report) []string {
 	var notes []string
-	if strings.TrimSpace(e.Scope) == "" {
+	if e.scope() == "scope unknown" {
 		notes = append(notes, "scope unknown")
 	}
 	if e.ChangedFiles == nil {
 		notes = append(notes, "changed files unknown")
+	}
+	listed := make(map[string]bool)
+	for _, file := range e.ChangedFiles {
+		listed[file] = true
+	}
+	requirePath := func(file string) {
+		if e.ChangedFiles != nil && !listed[file] {
+			notes = append(notes, "missing from changedFiles: "+report.QuoteText(file))
+			listed[file] = true // Report a missing path only once.
+		}
+	}
+	for _, change := range r.Changes {
+		requirePath(change.PackageFile)
 	}
 	for _, d := range r.Diagnostics {
 		notes = append(notes, report.QuoteText(d.PackageFile)+" ("+report.QuoteText(d.Code)+")")
@@ -39,9 +105,25 @@ func gaps(e evidence, r report.Report) []string {
 	}
 	if r.MiseLock != nil {
 		addLock(r.MiseLock.Path, r.MiseLock.Status)
+		for _, u := range r.MiseLock.Updates {
+			if u.RequestedBefore != u.RequestedAfter {
+				requirePath(".config/mise/config.toml")
+			}
+			if u.LockedBefore != u.LockedAfter {
+				requirePath(r.MiseLock.Path)
+			}
+		}
 	}
 	for _, pair := range r.MisePairs {
 		addLock(pair.LockPath, pair.Status)
+		for _, u := range pair.Updates {
+			if u.Requested.Changed {
+				requirePath(pair.ConfigPaths[0])
+			}
+			if u.Locked.Changed {
+				requirePath(pair.LockPath)
+			}
+		}
 	}
 	for _, file := range e.ChangedFiles {
 		switch path.Base(file) {
@@ -67,10 +149,7 @@ func render(e evidence, view string) (string, error) {
 		return "", err
 	}
 	var out strings.Builder
-	scope := report.QuoteText(strings.TrimSpace(e.Scope))
-	if scope == "" {
-		scope = "scope unknown"
-	}
+	scope := e.scope()
 	switch view {
 	case "A", "B":
 		out.WriteString(r.Text())
@@ -101,6 +180,9 @@ func render(e evidence, view string) (string, error) {
 		}
 		fmt.Fprintf(&out, "%s — %s\n", level, scope)
 		if count > 3 {
+			if !r.Complete {
+				out.WriteString("Comparison incomplete.\n")
+			}
 			fmt.Fprintf(&out, "Confirmed changes: %d. See view A for details.\n", count)
 		} else if count > 0 {
 			out.WriteString(r.Text())
@@ -120,13 +202,8 @@ func render(e evidence, view string) (string, error) {
 
 func run() error {
 	var e evidence
-	in := json.NewDecoder(os.Stdin)
-	in.DisallowUnknownFields()
-	if err := in.Decode(&e); err != nil {
+	if err := e.decode(json.NewDecoder(os.Stdin)); err != nil {
 		return err
-	}
-	if err := in.Decode(new(any)); err != io.EOF {
-		return fmt.Errorf("expected one review input")
 	}
 	text, err := render(e, os.Getenv("VIEW"))
 	if err != nil {

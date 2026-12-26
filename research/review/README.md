@@ -29,8 +29,16 @@ Supply the original vee JSON object as `report`, a short `scope` from the
 actual invocation, the full list of repository-relative `changedFiles`
 for the same comparison and any outstanding reviewer `checks` as strings.
 Use an empty array for a known empty list. Omit unavailable information.
-A missing scope or file list means unknown coverage. An omitted list of
-checks means the reviewer supplied no extra questions.
+A missing or null scope or file list means unknown coverage. Blank scope
+and the word `unknown` also mean unknown coverage. Omit `checks` if the
+reviewer supplied no extra questions.
+
+Use each wrapper key once, with the exact spelling above. All views reject
+duplicate or unrecognized keys, blank checks and invalid file entries
+before printing any evidence. Use nonblank Git paths with forward slashes,
+without absolute prefixes, empty components, `.`, `..` or NUL. A null
+array element is invalid. An empty `changedFiles` array means the reviewer
+confirmed that no files changed.
 The wrapper belongs to this trial. Keep the source report separate for
 `vee show`. Never use trial exit codes to gate a merge.
 
@@ -52,7 +60,8 @@ Use [saved reports](../../docs/specs/show.md) in v1, v2 or v3. View A
 combines the original text and diagnostics on stdout for the reviewer.
 View C shows a count and points to A above three changes. The cutoff
 is an experimental choice. It does not affect the level.
-A malformed report stops the trial. An incomplete report still renders.
+A malformed report stops the trial. An incomplete report still renders
+with an explicit notice even above the cutoff.
 
 The trial recognizes changed files by basename at any depth. It flags
 `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package-lock.json`, `yarn.lock` and
@@ -63,7 +72,10 @@ a file edit affected dependency resolution.
 The reviewer supplies scope and checks because the report does not
 record every invocation option. Include both paths of a rename. Flag
 other omissions in `checks`, such as a disabled optional comparison.
-Do not supply a partial list as a complete one.
+Do not supply a partial list as a complete one. B and C flag a missing
+manifest for a confirmed declaration change or a missing lock path for a
+confirmed lock change. A lock-only update needs no configuration edit.
+The trial cannot prove that two inputs came from the same commit range.
 
 ## Calibration
 
@@ -80,15 +92,39 @@ The vee example isolates the npm result in v1.
 
 ## Consecutive trials
 
-Choose the repository and starting PR before inspecting outcomes. Log
-every PR from that point, including skips and missing reports. Keep calibration
-separate. Save the base, head, vee revision, flags and input privately.
-Give different reviewers the same evidence with different views when
-possible. Rotate views across reviews. Record repeated exposure.
+Before inspecting outcomes, register the UTC start and prototype revision
+in [#228](https://github.com/gkzz/vee/issues/228). The proposed pilot takes
+the first 12 gkzz/corp PRs opened after that start, including drafts and
+non-dependency changes. Use the first completed Site workflow attempt
+within seven days of each opening. Record a missing observation after
+seven days. Do not substitute another PR.
 
-Before revealing the diff or outcome, record the view, level, elapsed
-review time, findings, next check and reason to stop or continue. Exclude
-setup and waiting time. Afterwards, record missed changes, unnecessary
-checks, false confidence and cases with no benefit. Track level frequency
-and recurring usefulness. If Attention dominates, inspect whether the
-comparison missed evidence or the file criteria flagged irrelevant edits.
+- Count all 12. Distinguish skipped, no report, retrieval failure,
+  invalid input, unverified range, valid incomplete and valid complete.
+  Keep unavailable observations out of the rendering comparison.
+- Save base, head, comparison range, vee revision, flags, JSON and complete
+  changed paths privately. The [action](../../.github/actions/vee-diff/run.sh)
+  removes its temporary JSON. If necessary, replay the same comparison
+  offline with the same vee revision and flags. Label replays and verify
+  text, diagnostics and status against the job before assigning views.
+  Exclude unverifiable replays, hand-built reports, calibration and the
+  corp #16 rehearsal from the primary analysis.
+- Prefer independent reviewers for A, B and C on each PR. Rotate their
+  assignments. With one reviewer, cycle first views A, B, C across usable
+  PRs. Record repeat exposures separately. Give every reviewer the same
+  access to the source evidence and the same command for view A.
+- Before showing outcomes, log the first decision, reason, confirmed
+  facts, open questions and next check. Time the first decision, follow-up
+  checks and source replays separately. Count replays. Exclude setup
+  and waiting time.
+- After revealing the diff and outcome, record the specific missed edits,
+  extra checks and what they uncovered. Count unsupported claims of
+  verification and premature stops separately. Record zero benefit too.
+
+Compare C with B first. Did it save time or checks for the same decision
+without more misses or premature stops? Compare with A as a baseline.
+Report raw counts and denominators by first view and by the first and
+last six PRs. Distinguish recurring value from familiarity. Classify
+Attention reasons as missing comparison coverage, broad file criteria,
+input quality or reviewer questions. Record which checks added evidence.
+A small pilot can justify keeping B or A. It cannot establish safety.

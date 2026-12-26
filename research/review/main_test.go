@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -126,4 +127,105 @@ func TestLongReportKeepsEvidenceAvailable(t *testing.T) {
 	e.Report, _ = json.Marshal(raw)
 	check(t, e, "C", "Attention", "Confirmed changes: 4", "view A")
 	check(t, e, "A", "textlint", "4 changed requirements")
+}
+
+// Run the real entry point, including exit status and both output streams.
+func TestReviewProcess(t *testing.T) {
+	if os.Getenv("VEE_REVIEW_CHILD") == "1" {
+		main()
+		os.Exit(0)
+	}
+	empty := string(example(t, "corp-15").Report)
+	changed := string(example(t, "vee-191").Report)
+	run := func(view, input string, valid bool, want string) {
+		t.Helper()
+		cmd := exec.Command(os.Args[0], "-test.run=^TestReviewProcess$")
+		cmd.Env = append(os.Environ(), "VEE_REVIEW_CHILD=1", "VIEW="+view)
+		cmd.Stdin = strings.NewReader(input)
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if valid {
+			if err != nil || stderr.Len() != 0 || !strings.Contains(string(out), want) {
+				t.Fatalf("%s: %v stdout=%q stderr=%q", input, err, out, stderr.String())
+			}
+		} else if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1 || len(out) != 0 || stderr.Len() == 0 {
+			t.Errorf("%s: %v stdout=%q stderr=%q", input, err, out, stderr.String())
+		}
+	}
+	for _, view := range []string{"A", "B", "C"} {
+		for _, fields := range []string{
+			`"report":` + changed + `,"report":` + empty,
+			`"report":` + empty + `,"changedFiles":["pnpm-lock.yaml"],"changedFiles":[]`,
+			`"report":` + empty + `,"checks":["inspect"],"checks":[]`,
+			`"report":` + empty + `,"Scope":"npm"`,
+			`"report":` + empty + `,"changedFiles":[],"ChangedFiles":[]`,
+		} {
+			run(view, "{"+fields+"}", false, "")
+		}
+	}
+	prefix := `{"report":` + empty + `,"scope":"npm"`
+	for _, invalid := range []string{`null`, `""`, `"  "`, `"../a"`, `"/a"`, `"a//b"`, `"."`, `"a/./b"`, `"a\u0000b"`, `"C:/a"`} {
+		run("C", prefix+`,"changedFiles":[`+invalid+`]}`, false, "")
+	}
+	for _, invalid := range []string{`null`, `" "`} {
+		run("C", prefix+`,"checks":[`+invalid+`]}`, false, "")
+	}
+	run("C", prefix+`,"changedFiles":[]}`, true, "Confirmation")
+	run("C", prefix+`,"changedFiles":null}`, true, "Attention")
+	run("C", prefix+`}`, true, "Attention")
+	run("C", prefix+`} {}`, false, "")
+}
+
+func TestContradictoryPaths(t *testing.T) {
+	for _, tc := range []struct{ name, file, finding string }{
+		{"vee-191", "package.json", "textlint"},
+		{"maestro-91", ".config/mise/mise.lock", "maestro"},
+	} {
+		e := example(t, tc.name)
+		e.ChangedFiles = []string{"README.md"}
+		check(t, e, "B", tc.finding, "missing from changedFiles: "+tc.file)
+		check(t, e, "C", "Attention", tc.finding, "missing from changedFiles: "+tc.file)
+		e.ChangedFiles = []string{}
+		check(t, e, "C", "Attention", tc.file)
+	}
+	e := example(t, "corp-15")
+	e.Scope = " unknown "
+	check(t, e, "C", "Attention", "scope unknown")
+	e.Scope = "npm"
+	e.ChangedFiles = []string{"old/pnpm-lock.yaml", "new/notes.md"}
+	check(t, e, "C", "Attention", "old/pnpm-lock.yaml")
+}
+
+func TestIncompleteCutoffWithTwoPairs(t *testing.T) {
+	e := example(t, "vee-191")
+	e.ChangedFiles = []string{"package.json", "mise.toml", ".config/mise/mise.lock"}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(e.Report, &raw); err != nil {
+		t.Fatal(err)
+	}
+	raw["schemaVersion"] = json.RawMessage("3")
+	raw["complete"] = json.RawMessage("false")
+	raw["diagnostics"] = json.RawMessage(`[
+		{"packageFile":"go.mod","code":"newCode","message":"first diagnostic"},
+		{"packageFile":"a/go.mod","code":"next","message":"second diagnostic"}]`)
+	raw["misePairs"] = json.RawMessage(`[
+		{"lockPath":".config/mise/mise.lock","configPaths":[".config/mise/config.toml"],"status":"available",
+		 "updates":[{"name":"go","requested":{"before":"1","after":"1","changed":false},
+		 "locked":{"before":"1.1","after":"1.2","changed":true}}]},
+		{"lockPath":"mise.lock","configPaths":["mise.toml"],"status":"available",
+		 "updates":[{"name":"node","requested":{"before":"22","after":"22.1","changed":true},
+		 "locked":{"before":"22.1","after":"22.1","changed":false}}]}]`)
+	e.Report, _ = json.Marshal(raw)
+	three := check(t, e, "C", "Comparison incomplete", "newCode", "next", "textlint", "tools:node", "tools:go")
+	if strings.Contains(three, "missing from changedFiles") {
+		t.Fatal(three)
+	}
+	row := strings.Trim(string(raw["changes"]), "[] \n\t")
+	raw["changes"] = json.RawMessage("[" + row + "," + strings.ReplaceAll(row, "textlint", "other") + "]")
+	e.Report, _ = json.Marshal(raw)
+	check(t, e, "C", "Comparison incomplete", "Confirmed changes: 4", "newCode", "next")
+	check(t, e, "A", "first diagnostic", "second diagnostic", "textlint", "other")
+	e.ChangedFiles = []string{"package.json"}
+	check(t, e, "B", "missing from changedFiles: mise.toml", "missing from changedFiles: .config/mise/mise.lock")
 }
