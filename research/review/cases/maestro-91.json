@@ -1,0 +1,14 @@
+{
+  "scope": "Mise declarations and fixed lockfile",
+  "changedFiles": [".config/mise/mise.lock"],
+  "report": {
+    "schemaVersion": 2, "complete": true, "changes": [], "diagnostics": [],
+    "miseLock": {
+      "path":".config/mise/mise.lock", "status":"available",
+      "updates":[{
+        "name":"maestro", "requestedBefore":"latest", "requestedAfter":"latest",
+        "lockedBefore":"cli-2.13.0", "lockedAfter":"cli-2.14.0", "versionChange":"unchanged"
+      }]
+    }
+  }
+}

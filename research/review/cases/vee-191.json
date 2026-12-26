@@ -1,0 +1,13 @@
+{
+  "scope": "Direct npm declarations",
+  "changedFiles": ["package.json", "pnpm-lock.yaml"],
+  "report": {
+    "schemaVersion": 1, "complete": true, "diagnostics": [],
+    "changes": [{
+      "manager":"npm", "packageFile":"package.json", "depName":"textlint",
+      "before":{"depType":"devDependencies","value":"15.8.0"},
+      "after":{"depType":"devDependencies","value":"16.1.4"},
+      "changeType":"modified", "versionChange":"upgrade"
+    }]
+  }
+}
