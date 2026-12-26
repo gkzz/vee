@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { git, load, walk, isMap } from './diff.mjs'
+import { git, load, walk, isMap, researchLockfileSha256 } from './diff.mjs'
 import semver from 'semver'
 
 const namePattern = /^(@[\w.-]+\/)?[\w.-]+$/
@@ -104,7 +104,7 @@ export function trial({repo,base,history,configs}) {
   if (!repo || !base) throw Error('expected REPO and BASE')
   const sha = git(repo,'rev-parse','--verify','--end-of-options',base+'^{commit}').trim()
   const lock = git(repo,'cat-file','blob',sha+':pnpm-lock.yaml')
-  const result = {sha,...impact(lock)}
+  const result = {sha,researchLockfileSha256:researchLockfileSha256(),...impact(lock)}
   if (configs) {
     const { policy } = createRequire(import.meta.url)('./rules.mjs')
     const gaps = new Set()

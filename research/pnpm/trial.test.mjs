@@ -70,6 +70,7 @@ test('group and approval changes survive an unrelated manager rule', () => {
   assert.deepEqual(rows[2].changed, ['dependencyDashboardApproval','groupName'])
 })
 
+import { createHash } from 'node:crypto'
 import { trial } from './trial.mjs'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
@@ -219,19 +220,34 @@ test('unsupported patterns leave an explanation without claiming a match', () =>
   }
 })
 
-test('impact runs without the policy module or JSON5', t => {
+test('private reports identify the research lockfile independently of the reviewed snapshot', t => {
   const {repo,commit} = fixture(t)
   commit(lock,'initial')
+  const prototype = join(repo,'prototype')
+  mkdirSync(prototype)
   for (const file of ['trial.mjs','diff.mjs'])
-    copyFileSync(new URL(file,import.meta.url),join(repo,file))
-  const modules = join(repo,'node_modules')
+    copyFileSync(new URL(file,import.meta.url),join(prototype,file))
+  const modules = join(prototype,'node_modules')
   mkdirSync(modules)
   for (const name of ['semver','js-yaml'])
     symlinkSync(new URL('node_modules/'+name,import.meta.url),join(modules,name),'dir')
-  const output = execFileSync(process.execPath,['trial.mjs','impact'],{
+  const run = (...args) => execFileSync(process.execPath,args,{
     cwd:repo,encoding:'utf8',env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
   })
-  assert.deepEqual(JSON.parse(output).matches,impact(lock).matches)
+  const compare = stage => run('prototype/diff.mjs',repo,'HEAD','HEAD',stage)
+  const reports = []
+  for (const text of [lock, lock + '# research only\n']) {
+    writeFileSync(join(prototype,'pnpm-lock.yaml'),text)
+    const digest = createHash('sha256').update(text).digest('hex')
+    // Phase 1 still runs without the Go evaluator or JSON5.
+    const {researchLockfileSha256,...report} = JSON.parse(run('prototype/trial.mjs','impact'))
+    assert.equal(researchLockfileSha256,digest)
+    assert.deepEqual(report.matches,impact(lock).matches)
+    reports.push(report)
+    assert.equal(JSON.parse(compare('4')).researchLockfileSha256,digest)
+    for (const stage of ['3a','3b']) assert.ok(compare(stage).includes(digest))
+  }
+  assert.deepEqual(reports[0],reports[1])
 })
 
 test('make policy reads both JSON5 files and emits rows and coverage gaps', t => {
@@ -245,7 +261,8 @@ test('make policy reads both JSON5 files and emits rows and coverage gaps', t =>
     cwd:import.meta.dirname,encoding:'utf8',
     env:{PATH:process.env.PATH,HOME:process.env.HOME,GOCACHE:process.env.GOCACHE,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
   })
-  const {rows,gaps} = JSON.parse(output)
+  const {rows,gaps,researchLockfileSha256} = JSON.parse(output)
+  assert.match(researchLockfileSha256,/^[a-f0-9]{64}$/)
   assert.deepEqual(gaps,['after: unresolved presets'])
   assert.equal(rows.length,3)
   const changes = rows.filter(row => row.localChanged.length)
