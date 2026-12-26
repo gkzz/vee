@@ -96,10 +96,18 @@ override changed the resolution. Check the paths again after the update.
 The target emits private JSON. Never pass this report to vee show.
 
 Record a manual review first (A). Save graph evidence (B), then repeat
-with `HISTORY=1` (C). This adds changes to resolved version sets for
-currently reachable packages and changes to lockfile overrides. It reads
-up to 20 first-parent lockfile changes through BASE. Check coverage for
-missing or unsupported snapshots. Commit subjects are evidence only.
+with `HISTORY=1` (C). The trial compares resolved version sets for each
+package reachable at BASE and raw lockfile overrides across up to 20
+first-parent lockfile changes. A path change can leave a version set
+unchanged and go undetected.
+
+`coverage.unsupportedOverrides` lists selectors or targets the trial
+cannot match. They do not block version history for complete graphs.
+`history.boundaries` records root commits and lockfile additions without
+inventing a previous state. Check `history.gaps` for shallow history,
+the commit limit and missing or unsupported snapshots. Interpret the
+evidence yourself. Missing evidence cannot establish that a package
+has never caused problems.
 
 Record decisions, reasons, time, false positives and extra work before
 revealing outcomes. Separate known calibration from fresh trials.
