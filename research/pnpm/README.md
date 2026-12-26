@@ -181,15 +181,18 @@ offline. It never installs packages from the proposed update.
 The summary distinguishes an unchanged lockfile, compared paths, partial
 coverage, unsupported input and failed analysis. A comparison covers
 reachable paths only. Missing files cannot establish zero changes.
+An unchanged lockfile can still have partial coverage. Report both facts.
 Keep `show-counts` off during the staged trials in #215. After the blind
 review, setting it to `'true'` adds direct and transitive version changes
-and transitive downgrades on matched paths. Keep package names, versions
-and private JSON out of CI logs and artifacts.
+and transitive downgrades on matched paths. Count a transitive change
+once per package and version pair across all matching paths.
+Keep package names, versions and private JSON out of CI logs and artifacts.
 
 Run `make -s -C research/pnpm setup test` for the fixtures. With a warm
 pnpm store, `make -s -C research/pnpm test-action` also exercises the
-adapter offline against HEAD on both sides. To check a known update,
-use the same range as the calibration above.
+adapter offline against HEAD on both sides. The lint workflow runs this
+check and the summary tests after installing documentation dependencies.
+To check a known update, use the same range as the calibration above.
 
 ```sh
 make -s -C research/pnpm summary REPO="$repo" BASE="$base" \

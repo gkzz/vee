@@ -28,6 +28,8 @@ jobs:
         run: make install-go-apply
       - name: Install documentation dependencies
         run: make install-apply
+      - name: Test the experimental pnpm summary and adapter offline
+        run: mise exec node pnpm -- make -s -C research/pnpm setup summary-test test-action
       - name: Lint documentation
         run: make docs-lint
       - name: Check Go formatting
