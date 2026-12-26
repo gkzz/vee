@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { readFileSync } from 'node:fs'
-import { policy } from './rules.mjs'
+import { createRequire } from 'node:module'
 import { git, load, walk, isMap } from './diff.mjs'
 import semver from 'semver'
 
@@ -106,6 +106,7 @@ export function trial({repo,base,history,configs}) {
   const lock = git(repo,'cat-file','blob',sha+':pnpm-lock.yaml')
   const result = {sha,...impact(lock)}
   if (configs) {
+    const { policy } = createRequire(import.meta.url)('./rules.mjs')
     const gaps = new Set()
     result.rows = policy(lock,configs[0],configs[1],gaps)
     result.gaps = [...gaps]
