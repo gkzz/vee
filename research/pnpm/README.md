@@ -31,11 +31,36 @@ To save all nine outputs and compare each with a second run, use a fresh directo
 ```sh
 mkdir -p research/pnpm/results/calibration
 out=$(mktemp -d "$PWD/research/pnpm/results/calibration/run.XXXXXXXX")
+git rev-parse --verify HEAD > "$out/prototype-commit"
+cp research/pnpm/pnpm-lock.yaml "$out/research-pnpm-lock.yaml"
 make -s -C research/pnpm known REPO="$PWD/../dotfiles" OUT="$out/results"
 jq '.transitive[] | select(.name=="minimatch")' "$out/results/100.json"
 ```
 
 Git ignores `research/pnpm/results/`. The script saves only the reports. Keep the input lockfiles, their SHA-256 hashes and the prototype commit alongside each run so you can check the same inputs after a PR rebase. Back up this directory separately.
+
+### Verify the research dependencies
+
+For [#222](https://github.com/gkzz/vee/issues/222), keep the prototype commit and the exact bytes of [the research lockfile](pnpm-lock.yaml) with each trial.
+After any lockfile change, repeat the frozen install before collecting results.
+The private JSON reports from `impact`, `policy` and stage 4 contain `researchLockfileSha256`.
+Stages 3a and 3b show the same digest in text. The digest identifies the file beside the prototype.
+The reviewed repository supplies a separate root lockfile at each input commit.
+
+From the vee root, use the run directory from the calibration example above.
+In a new shell, set `out` to that directory first. Compare the two hashes below.
+The saved copy includes any uncommitted changes at the start of the run.
+The file `prototype-commit` identifies the Git revision of the prototype.
+
+```sh
+sha256sum "${out:?Set out to the run directory}/research-pnpm-lock.yaml"
+jq -r '.researchLockfileSha256 // "unknown"' "$out/results/100.json"
+```
+
+Record **unknown** for historical results without this evidence, including the #218 baseline.
+Never fill in a missing value from a later checkout. The Go observation job does not use the Node.js dependencies.
+
+### Review stages
 
 For a new review, select the PR before inspecting results. Pin both commits and use a fresh reviewer session. Save each answer before sharing the next stage.
 

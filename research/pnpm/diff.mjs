@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import yaml from 'js-yaml'
 import semver from 'semver'
 import { execFileSync } from 'node:child_process'
@@ -189,13 +191,18 @@ function git(repo,...args) {
       GIT_NO_LAZY_FETCH:'1',GIT_ALLOW_PROTOCOL:'',GIT_TERMINAL_PROMPT:'0',GIT_OPTIONAL_LOCKS:'0'}
   })
 }
+export function researchLockfileSha256() {
+  const bytes = readFileSync(new URL('./pnpm-lock.yaml',import.meta.url))
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
 function review(repo,left,right) {
   const resolve = rev => git(repo,'rev-parse','--verify','--end-of-options',rev+'^{commit}').trim()
   const base = resolve(left), head = resolve(right)
   const mergeBase = git(repo,'merge-base','--all',base,head).trim()
   if (!/^[0-9a-f]+$/.test(mergeBase)) throw Error('expected one merge base')
   const read = sha => git(repo,'cat-file','blob',sha+':pnpm-lock.yaml')
-  return {base,head,mergeBase,...compare(read(mergeBase),read(head))}
+  return {base,head,mergeBase,researchLockfileSha256:researchLockfileSha256(),...compare(read(mergeBase),read(head))}
 }
 export { compare, render, review, git, load, walk, isMap, sections }
 if (import.meta.main) {
@@ -204,6 +211,7 @@ if (import.meta.main) {
     if (!repo || !base || !head) throw Error('expected repository, base and head')
     const result = review(repo,base,head)
     console.log(render(result,stage))
+    if (stage !== '4') console.log('Research lockfile SHA-256:',result.researchLockfileSha256)
     if (result.status === 'unsupported') process.exitCode = 2
   } catch (e) {
     console.error('Cannot compare local snapshots:',e.message)
