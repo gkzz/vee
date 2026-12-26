@@ -48,11 +48,6 @@ jobs:
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
-      - name: Test the experimental pnpm adapter and Go policy evaluator
-        if: runner.os == 'Linux'
-        run: |
-          mise exec go -- make -s -C research/pnpm/summary deps
-          mise exec go -- make -s -C research/pnpm summary-test test-action policy-test
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
@@ -67,6 +62,30 @@ jobs:
       - name: Build six archives and smoke-test Linux amd64
         if: runner.os == 'Linux' && github.event_name != 'push'
         run: mise exec go -- make smoke-test-archives
+
+  pnpm-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+      - name: Install locked research tools
+        run: |
+          mise trust .config/mise/config.toml
+          mise install --locked node pnpm go
+      - name: Install research dependencies
+        run: |
+          mise exec node pnpm -- make -s -C research/pnpm install-apply
+          mise exec go -- make -s -C research/pnpm/summary deps
+      - name: Run pnpm regression tests offline
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: mise exec node go -- make -s -C research/pnpm test summary-test test-action
 
   vee-diff:
     if: >-

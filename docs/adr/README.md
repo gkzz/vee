@@ -16,6 +16,7 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | [0016](0016-vee-diff-action.md) | Keep workflow policy with callers of the vee-diff composite action. | [Action inputs and checks](../testing.md#renovate-trial-in-vee). Release distribution remains open. | [#173](https://github.com/gkzz/vee/discussions/173), [#194](https://github.com/gkzz/vee/discussions/194) |
 | [0017](0017-project-settings.md) | Require explicit opt-in for project settings. | [Project settings](../specs/project-settings.md) | [Discussion #185](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034) |
 | [0018](0018-release-labels.md) | Separate automatic labeling, PR classification and release inclusion. | [Implementation and manual review](https://github.com/gkzz/vee/issues/115) | [#195](https://github.com/gkzz/vee/discussions/195) |
+| [0019](0019-research-checks.md) | Separate research checks from documentation and product checks. | [Research checks](../testing.md#pnpm-research-checks) | [#237](https://github.com/gkzz/vee/discussions/237) |
 
 ## Superseded decisions
 

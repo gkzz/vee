@@ -174,3 +174,19 @@ node --test .github/scripts/label-pr.test.mjs
 ```
 
 On GitHub, verify the trigger association, the trusted checkout and the resulting labels on a new same-repository PR. Repeat the run and confirm that existing labels remain intact. Check a legacy PR and a fork for skipped writes.
+
+## pnpm research checks
+
+The Linux `pnpm-research` job in [Test](../.github/workflows/test.yml) runs independently of documentation lint and product tests.
+See [ADR 0019](adr/0019-research-checks.md) for the scope of this job.
+With the locked tools available, run these steps from the repository root.
+
+```sh
+mise exec node pnpm -- make -s -C research/pnpm install-apply
+mise exec go -- make -s -C research/pnpm/summary deps
+GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm test summary-test test-action
+```
+
+The first two commands install dependencies. The last runs the regression suite offline.
+The `test` target includes the Go policy checks through `trial-test`.
+The separate Renovate observation job uses the base revision on same-repository Renovate PRs.
