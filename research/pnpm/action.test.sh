@@ -27,6 +27,38 @@ bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
 test ! -s "$RUNNER_TEMP/log"
 grep -Fx 'Root pnpm lockfile unchanged.' "$GITHUB_STEP_SUMMARY"
 
+cat > pnpm-lock.yaml <<'EOF'
+lockfileVersion: "9.0"
+importers:
+  .:
+    dependencies:
+      left: {specifier: '*', version: 1.0.0}
+      right: {specifier: '*', version: 1.0.0}
+snapshots:
+  left@1.0.0:
+    dependencies: {shared: 2.0.0}
+  right@1.0.0:
+    dependencies: {shared: 2.0.0}
+  shared@2.0.0: {}
+EOF
+BASE=$(commit_lock)
+sed "s/2[.]0[.]0/1.0.0-01/g" pnpm-lock.yaml > updated.yaml
+mv updated.yaml pnpm-lock.yaml
+: > "$GITHUB_STEP_SUMMARY"
+HEAD_SHA=$(commit_lock)
+SHOW_COUNTS=false
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
+blind="Compared reachable paths in the root pnpm lockfile."
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "$blind"
+: > "$GITHUB_STEP_SUMMARY"
+SHOW_COUNTS=true
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
+counts="Version changes on matched paths: 0 direct, 1 transitive, transitive downgrades: 0, unknown transitive direction: 1"
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "$blind"$'\n\n'"$counts"
+
+SHOW_COUNTS=false
 echo '::warning::private-package: [' > pnpm-lock.yaml
 HEAD_SHA=$(commit_lock)
 if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi

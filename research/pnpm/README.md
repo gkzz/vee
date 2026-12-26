@@ -189,7 +189,9 @@ still have partial coverage. Missing files cannot establish zero changes.
 Keep `show-counts` off during the blind trials in #215. Setting it to
 `'true'` adds direct and transitive version changes and transitive
 downgrades on matched paths. Count a transitive change once per package
-and version pair. The local JavaScript experiments above keep their
+and version pair. The summary also counts transitive changes with unknown
+direction when either version is invalid or both have equal SemVer precedence.
+The summary omits zero counts for unknown direction. The local JavaScript experiments keep their
 detailed paths and staged review outputs.
 
 From the vee root, populate the Go cache once and run the offline checks.

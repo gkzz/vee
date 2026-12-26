@@ -30,7 +30,11 @@ func summary(r result, counts bool) string {
 	if !counts || !r.changed {
 		return text
 	}
-	return fmt.Sprintf("%s\n\nVersion changes on matched paths: %d direct, %d transitive, transitive downgrades: %d", text, r.direct, r.transitive, r.downgrades)
+	text = fmt.Sprintf("%s\n\nVersion changes on matched paths: %d direct, %d transitive, transitive downgrades: %d", text, r.direct, r.transitive, r.downgrades)
+	if r.unknownDirection > 0 {
+		text += fmt.Sprintf(", unknown transitive direction: %d", r.unknownDirection)
+	}
+	return text
 }
 
 var sha = regexp.MustCompile(`^[0-9a-f]{40}$`)

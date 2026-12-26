@@ -14,6 +14,7 @@ type result struct {
 	status                         string
 	changed                        bool
 	direct, transitive, downgrades int
+	unknownDirection               int
 }
 
 type object map[string]any
@@ -180,7 +181,10 @@ func compare(before, after []byte) result {
 					seen[key] = true
 					r.transitive++
 					from, to := "v"+x.version, "v"+y.version
-					if semver.IsValid(from) && semver.IsValid(to) && semver.Compare(from, to) > 0 {
+					switch order := semver.Compare(from, to); {
+					case !semver.IsValid(from) || !semver.IsValid(to) || order == 0:
+						r.unknownDirection++
+					case order > 0:
 						r.downgrades++
 					}
 				}

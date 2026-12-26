@@ -209,3 +209,25 @@ func TestUnsupportedInputLeaksNoSourceOrCounts(t *testing.T) {
 		}
 	}
 }
+
+func TestUnknownDirection(t *testing.T) {
+	lock := func(version string) []byte {
+		return []byte(strings.ReplaceAll(`lockfileVersion: 9.0
+importers:
+  .: {dependencies: {app: {version: 1.0.0}}}
+snapshots:
+  app@1.0.0: {dependencies: {lib: VERSION}}
+  lib@VERSION: {}
+`, "VERSION", version))
+	}
+	for _, pair := range [][2]string{
+		{"1.0.0+one", "1.0.0+two"},
+		{"1.0.0-01", "2.0.0"},
+		{"2.0.0", "1.0.0-01"},
+	} {
+		r := compare(lock(pair[0]), lock(pair[1]))
+		if r.transitive != 1 || r.downgrades != 0 || !strings.HasSuffix(summary(r, true), "unknown transitive direction: 1") {
+			t.Errorf("%v: %s", pair, summary(r, true))
+		}
+	}
+}
