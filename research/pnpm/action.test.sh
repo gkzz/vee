@@ -65,6 +65,16 @@ if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
 test ! -s "$RUNNER_TEMP/log"
 grep -Fx 'Unsupported pnpm lockfile input.' "$GITHUB_STEP_SUMMARY"
 
+git rm -q pnpm-lock.yaml
+git -c user.name=Test -c user.email=test@example.org commit -qm missing
+HEAD_SHA=$(git rev-parse HEAD)
+: > "$GITHUB_STEP_SUMMARY"
+status=0
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1 || status=$?
+test "$status" = 2
+test ! -s "$RUNNER_TEMP/log"
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "Comparison unavailable. Check local history and both root lockfiles."
+
 go() { echo 'private module' >&2; return 1; }
 export -f go
 if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi

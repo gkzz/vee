@@ -1,6 +1,7 @@
 # Offline pnpm review experiment
 
 [Discussion #215](https://github.com/gkzz/vee/discussions/215) asks whether a lockfile diff changes a review decision. This directory is disposable. Its report is private to the experiment. Do not pass it to vee show.
+See the [migration baseline](testdata/traversal/README.md) for shared fixtures and pinned replay inputs.
 
 ## Run from the vee root
 
