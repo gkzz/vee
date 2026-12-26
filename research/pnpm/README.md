@@ -31,6 +31,8 @@ To save all nine outputs and compare each with a second run, use a fresh directo
 ```sh
 mkdir -p research/pnpm/results/calibration
 out=$(mktemp -d "$PWD/research/pnpm/results/calibration/run.XXXXXXXX")
+git rev-parse --verify HEAD > "$out/prototype-commit"
+cp research/pnpm/pnpm-lock.yaml "$out/research-pnpm-lock.yaml"
 make -s -C research/pnpm known REPO="$PWD/../dotfiles" OUT="$out/results"
 jq '.transitive[] | select(.name=="minimatch")' "$out/results/100.json"
 ```
@@ -45,11 +47,14 @@ The private JSON reports from `impact`, `policy` and stage 4 contain `researchLo
 Stages 3a and 3b show the same digest in text. The digest identifies the file beside the prototype.
 The reviewed repository supplies a separate root lockfile at each input commit.
 
-From the vee root, compare the two hashes below. Use the saved copy if the working tree differed from the recorded commit.
+From the vee root, use the run directory from the calibration example above.
+In a new shell, set `out` to that directory first. Compare the two hashes below.
+The saved copy includes any uncommitted changes at the start of the run.
+The file `prototype-commit` identifies the Git revision of the prototype.
 
 ```sh
-git show "$prototype_commit:research/pnpm/pnpm-lock.yaml" | sha256sum
-jq -r .researchLockfileSha256 "$out/results/100.json"
+sha256sum "${out:?Set out to the run directory}/research-pnpm-lock.yaml"
+jq -r '.researchLockfileSha256 // "unknown"' "$out/results/100.json"
 ```
 
 Record **unknown** for historical results without this evidence, including the #218 baseline.
