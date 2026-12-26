@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { impact } from './trial.mjs'
+import { policy } from './rules.mjs'
 
 const lock = `lockfileVersion: '9.0'
 overrides: { 'tool@1>lib': '2.0.0', 'tool@3>lib': '3.0.0' }
@@ -34,9 +35,44 @@ test('match only the current immediate parent range', () => {
   ])
 })
 
+const config = value => `{packageRules:[{matchManagers:['npm'], matchPackageNames:['tool'],
+  matchDepTypes:['devDependencies'], matchUpdateTypes:['minor'], automerge:${value},},]}`
+test('compare local settings on a fixed graph', () => {
+  const rows = policy(lock, config(false), config(true))
+  assert.equal(rows.length, 3)
+  const minor = rows.find(row => row.type === 'minor')
+  assert.equal(minor.before.automerge, false)
+  assert.equal(minor.after.automerge, true)
+  assert.deepEqual(rows.find(row => row.type === 'major').after.automerge, {unknown:['no explicit setting']})
+})
+
+test('a preset leaves effective values unknown but preserves local evidence', () => {
+  const gaps = new Set()
+  const rows = policy(lock, '{}', config(true).replace('{packageRules',"{extends:['github>example/config'],packageRules"), gaps)
+  const {after, changed} = rows.find(row => row.type === 'minor')
+  assert.deepEqual(after.automerge, {unknown:['unresolved presets']})
+  assert.equal(after.local.automerge, true)
+  assert.deepEqual(changed, [])
+  assert.ok(gaps.has('after: unresolved presets'))
+})
+
+test('a matching unsupported condition cannot grant approval', () => {
+  const rows = policy(lock, '{}', '{packageRules:[{matchCurrentVersion:"<2",automerge:true}]}')
+  assert.deepEqual(rows[0].after.automerge, {unknown:['unsupported conditions in rule 0']})
+})
+
+test('group and approval changes survive an unrelated manager rule', () => {
+  const settings = (group, approval) => JSON.stringify({packageRules:[
+    {matchManagers:['npm'], groupName:group, dependencyDashboardApproval:approval},
+    {matchManagers:['mise'], matchDepNames:['tool'], groupName:'ignore'}
+  ]})
+  const rows = policy(lock, settings(null,false), settings('tools',true))
+  assert.deepEqual(rows[2].changed, ['dependencyDashboardApproval','groupName'])
+})
+
 import { trial } from './trial.mjs'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -119,4 +155,120 @@ test('a shallow boundary is not a root commit', t => {
   assert.ok(history.gaps.includes('shallow history'))
   assert.deepEqual(history.entries,[])
   assert.deepEqual(history.boundaries,[])
+})
+
+test('history leaves policy rows unchanged', t => {
+  const {repo,commit} = fixture(t)
+  commit(lock,'initial')
+  commit(lock.replaceAll('1.0.0','1.1.0'),'update')
+  const opts = {repo,base:'HEAD',configs:[config(false),config(true)]}
+  const baseline = trial(opts)
+  assert.equal(baseline.rows.length,3)
+  assert.deepEqual(trial({...opts,history:true}).rows,baseline.rows)
+})
+
+const rules = (...packageRules) => JSON.stringify({packageRules})
+const all = {matchManagers:['npm']}
+const fields = ['automerge','dependencyDashboardApproval','groupName']
+
+test('mixed-case scoped package and dependency type restrict a broad grant', () => {
+  const multi = lock.replace('      tool:',"      '@org/lint': {version: 1.0.0}\n      tool:")
+  const grant = {...all,automerge:true}
+  const restrict = {matchPackageNames:['@ORG/Lint'],matchDepTypes:['devdependencies'],automerge:false}
+  const rows = policy(multi,rules(grant),rules(grant,restrict))
+  assert.equal(rows.length,6)
+  assert.deepEqual(rows.filter(row => row.changed.length).map(row => row.name),
+    Array(3).fill('@org/lint'))
+  assert.equal(rows[0].after.automerge,false)
+  const broad = policy(multi,rules(grant),rules(grant,{...all,automerge:false}))
+  assert.equal(broad.filter(row => row.changed.includes('automerge')).length,6)
+})
+
+test('explicit additions and removals distinguish false and null from absence', () => {
+  const explicit = rules({...all,automerge:true,dependencyDashboardApproval:false,groupName:null})
+  for (const [a,b] of [['{}',explicit],[explicit,'{}']]) {
+    const [row] = policy(lock,a,b)
+    assert.deepEqual(row.localChanged,fields)
+    assert.deepEqual(row.indeterminate,fields)
+    assert.deepEqual(row.changed,[])
+  }
+})
+
+test('literal unknown group name survives serialization as a known value', () => {
+  const [row] = policy(lock,rules({...all,groupName:null}),rules({...all,groupName:'unknown'}))
+  const result = JSON.parse(JSON.stringify(row))
+  assert.equal(result.after.groupName,'unknown')
+  assert.deepEqual(result.changed,['groupName'])
+  assert.deepEqual(result.localChanged,['groupName'])
+  assert.deepEqual(result.indeterminate,fields.slice(0,2))
+})
+
+test('an unresolved preset keeps local automerge evidence separate', () => {
+  const preset = value => JSON.stringify({extends:['github>org/config'],packageRules:[{...all,automerge:value}]})
+  const [row] = policy(lock,preset(false),preset(true))
+  assert.deepEqual(row.localChanged,['automerge'])
+  assert.deepEqual(row.changed,[])
+  assert.deepEqual(row.indeterminate,fields)
+})
+
+test('unsupported patterns leave an explanation without claiming a match', () => {
+  for (const pattern of ['to*','/tool/','!tool']) {
+    const [row] = policy(lock,'{}',rules({matchPackageNames:[pattern],automerge:true}))
+    assert.deepEqual(row.after.local,{})
+    assert.deepEqual(row.after.automerge,{unknown:['unsupported conditions in rule 0']})
+  }
+})
+
+test('impact runs without the policy module or JSON5', t => {
+  const {repo,commit} = fixture(t)
+  commit(lock,'initial')
+  for (const file of ['trial.mjs','diff.mjs'])
+    copyFileSync(new URL(file,import.meta.url),join(repo,file))
+  const modules = join(repo,'node_modules')
+  mkdirSync(modules)
+  for (const name of ['semver','js-yaml'])
+    symlinkSync(new URL('node_modules/'+name,import.meta.url),join(modules,name),'dir')
+  const output = execFileSync(process.execPath,['trial.mjs','impact'],{
+    cwd:repo,encoding:'utf8',env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
+  })
+  assert.deepEqual(JSON.parse(output).matches,impact(lock).matches)
+})
+
+test('make policy reads both JSON5 files and emits rows and coverage gaps', t => {
+  const {repo,commit} = fixture(t)
+  commit(lock,'initial')
+  const before = join(repo,'before rules.json5')
+  const after = join(repo,'after rules.json5')
+  writeFileSync(before,config(false))
+  writeFileSync(after,config(true).replace('{packageRules',"{extends:['github>org/preset'],packageRules"))
+  const output = execFileSync('make',['-s','policy'],{
+    cwd:import.meta.dirname,encoding:'utf8',
+    env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
+  })
+  const {rows,gaps} = JSON.parse(output)
+  assert.deepEqual(gaps,['after: unresolved presets'])
+  assert.equal(rows.length,3)
+  const changes = rows.filter(row => row.localChanged.length)
+  assert.deepEqual(changes.map(row => row.type),['minor'])
+  const [minor] = changes
+  assert.equal(minor.before.automerge,false)
+  assert.equal(minor.after.local.automerge,true)
+  assert.deepEqual(minor.localChanged,['automerge'])
+  assert.deepEqual(minor.changed,[])
+  assert.deepEqual(minor.indeterminate,fields)
+})
+
+const importerLock = value => "lockfileVersion: '9.0'\nimporters:\n  .: "+value+"\n"
+
+test('only omitted packageRules default to an empty list', () => {
+  assert.equal(policy(lock,'{}','{packageRules:[]}').length,3)
+  assert.throws(() => policy(lock,'{packageRules:null}','{}'), /invalid packageRules/)
+  assert.throws(() => policy(importerLock('{}'),'{}','{packageRules:null}'), /invalid packageRules/)
+})
+
+test('reject a null importer or dependency section but allow omitted sections', () => {
+  assert.deepEqual(policy(importerLock('{}'),'{}','{}'),[])
+  assert.throws(() => policy(importerLock('null'),'{}','{}'), /invalid importer/)
+  for (const key of ['dependencies','devDependencies','optionalDependencies'])
+    assert.throws(() => policy(importerLock('{'+key+': null}'),'{}','{}'), new RegExp('invalid '+key))
 })
