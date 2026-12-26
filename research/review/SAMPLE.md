@@ -1,5 +1,42 @@
 # How often did the review level affect the next step?
 
+| View | What the reviewer sees |
+|---|---|
+| A | Current report text and diagnostics |
+| B | A plus the comparison scope and any open checks |
+| C | Confirmation for no changes, Summary for confirmed changes, or Attention whenever checks remain |
+
+## One input, three views
+
+The [dotfiles #104 fixture](cases/dotfiles-104.json) reconstructs a
+calibration case outside the 12-PR sample. No declarations changed.
+Two pnpm files changed outside the comparison. B and C both name them.
+
+**A**
+
+```text
+No dependency changes.
+```
+
+**B**
+
+```text
+No dependency changes.
+Scope: Go, npm and mise declarations
+Open: outside comparison: pnpm-lock.yaml; outside comparison: pnpm-workspace.yaml
+```
+
+**C**
+
+```text
+Attention — Go, npm and mise declarations
+No changes within the comparison.
+Check: outside comparison: pnpm-lock.yaml
+Check: outside comparison: pnpm-workspace.yaml
+```
+
+## Results for views B and C
+
 In [#231](https://github.com/gkzz/vee/issues/231), two agents agreed on
 whether to follow up on all 12 PRs. We found no decision advantage for
 adaptive view C over view B with scope notes. Changing the comparison
