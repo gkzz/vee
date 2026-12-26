@@ -15,8 +15,11 @@ Use the same Make targets locally and in CI. Install pinned tools and dependenci
 Run the Go policy checks once through the Node.js integration test target.
 
 Keep the [Renovate observation job](../../.github/workflows/test.yml) separate. It reads the trusted base revision and reports on real updates.
-Group minor and patch research updates separately in Renovate and review major updates individually.
-Record the research lockfile revision with trial results.
+
+Two parts of this decision remain open for implementation.
+
+- [#241](https://github.com/gkzz/vee/issues/241) tracks grouping minor and patch research updates separately in Renovate while keeping major updates individual.
+- [#242](https://github.com/gkzz/vee/issues/242) tracks recording the research lockfile revision with trial results.
 
 ## Consequences
 
