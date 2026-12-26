@@ -1,0 +1,72 @@
+import JSON5 from 'json5'
+import { load, isMap, sections } from './diff.mjs'
+
+const namePattern = /^(@[\w.-]+\/)?[\w.-]+$/
+const fields = ['automerge','dependencyDashboardApproval','groupName']
+const matchers = ['matchManagers','matchPackageNames','matchDepTypes','matchUpdateTypes']
+function settings(config, values, gaps) {
+  const local = {}
+  let incomplete = false
+  function unknown(reason) {
+    gaps.add(reason)
+    incomplete = true
+  }
+  for (const key of Object.keys(config)) {
+    if (!['$schema','packageRules','description'].includes(key))
+      unknown(key === 'extends' ? 'unresolved presets' : 'unsupported option: '+key)
+  }
+  const rules = config.packageRules ?? []
+  if (!Array.isArray(rules)) throw Error('invalid packageRules')
+  for (const [i,rule] of rules.entries()) {
+    if (!isMap(rule)) throw Error('invalid rule')
+    let skip = false, unsupported = !matchers.some(key => Object.hasOwn(rule,key))
+    for (const key of Object.keys(rule)) {
+      if (fields.includes(key) || key === 'description') continue
+      const list = rule[key]
+      if (!matchers.includes(key) || !Array.isArray(list) || !list.length ||
+          !list.every(x => typeof x === 'string' && namePattern.test(x))) unsupported = true
+      else if (!list.includes(values[key])) skip = true
+    }
+    if (skip) continue
+    if (unsupported) {
+      unknown('unsupported conditions in rule '+i)
+      continue
+    }
+    for (const key of fields) {
+      if (!Object.hasOwn(rule,key)) continue
+      const value = rule[key]
+      if (key === 'groupName' ? value === null || typeof value === 'string' : typeof value === 'boolean')
+        local[key] = value
+      else unknown('invalid '+key+' in rule '+i)
+    }
+  }
+  const effective = Object.fromEntries(fields.map(key =>
+    [key,!incomplete && Object.hasOwn(local,key) ? local[key] : 'unknown']))
+  return {...effective, local}
+}
+
+export function policy(lock, before, after, gaps = new Set()) {
+  const {doc,importer} = load(lock)
+  const configs = [before,after].map(text => JSON5.parse(text))
+  if (!configs.every(isMap)) throw Error('expected configuration objects')
+  const rows = []
+  for (const section of sections) {
+    const deps = doc.importers[importer]?.[section] ?? {}
+    if (!isMap(deps)) throw Error('invalid '+section)
+    for (const name of Object.keys(deps).sort()) {
+      for (const type of ['major','minor','patch']) {
+        const values = {matchManagers:'npm',matchPackageNames:name,
+          matchDepTypes:section,matchUpdateTypes:type}
+        const [a,b] = configs.map((config,i) => {
+          const reasons = new Set()
+          const result = settings(config,values,reasons)
+          for (const reason of reasons) gaps.add((i ? 'after: ' : 'before: ')+reason)
+          return result
+        })
+        rows.push({name,section,type,before:a,after:b,
+          changed:fields.filter(k => a[k] !== 'unknown' && b[k] !== 'unknown' && a[k] !== b[k])})
+      }
+    }
+  }
+  return rows
+}

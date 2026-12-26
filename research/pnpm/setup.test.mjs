@@ -22,6 +22,7 @@ function fixture(t) {
   const yaml = cache('js-yaml', '4.3.2')
   const other = cache('js-yaml', '5.5.0')
   cache('semver', '7.8.6')
+  cache('json5', '2.2.3')
   const setup = () => spawnSync('make', ['-s', 'setup'], { cwd, encoding: 'utf8' })
   return { root, modules: join(cwd, 'node_modules'), setup, yaml, other }
 }

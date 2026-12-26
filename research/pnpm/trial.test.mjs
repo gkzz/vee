@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { impact } from './trial.mjs'
+import { policy } from './rules.mjs'
 
 const lock = `lockfileVersion: '9.0'
 overrides: { 'tool@1>lib': '2.0.0', 'tool@3>lib': '3.0.0' }
@@ -32,6 +33,41 @@ test('match only the current immediate parent range', () => {
   assert.deepEqual(impact(lock).matches, [
     {selector:'tool@1>lib', target:'2.0.0', path:['tool@1.0.0','lib@2.0.0']}
   ])
+})
+
+const config = value => `{packageRules:[{matchManagers:['npm'], matchPackageNames:['tool'],
+  matchDepTypes:['devDependencies'], matchUpdateTypes:['minor'], automerge:${value},},]}`
+test('compare local settings on a fixed graph', () => {
+  const rows = policy(lock, config(false), config(true))
+  assert.equal(rows.length, 3)
+  const minor = rows.find(row => row.type === 'minor')
+  assert.equal(minor.before.automerge, false)
+  assert.equal(minor.after.automerge, true)
+  assert.equal(rows.find(row => row.type === 'major').after.automerge, 'unknown')
+})
+
+test('a preset leaves effective values unknown but preserves local evidence', () => {
+  const gaps = new Set()
+  const rows = policy(lock, '{}', config(true).replace('{packageRules',"{extends:['github>example/config'],packageRules"), gaps)
+  const {after, changed} = rows.find(row => row.type === 'minor')
+  assert.equal(after.automerge, 'unknown')
+  assert.equal(after.local.automerge, true)
+  assert.deepEqual(changed, [])
+  assert.ok(gaps.has('after: unresolved presets'))
+})
+
+test('a matching unsupported condition cannot grant approval', () => {
+  const rows = policy(lock, '{}', '{packageRules:[{matchCurrentVersion:"<2",automerge:true}]}')
+  assert.equal(rows[0].after.automerge, 'unknown')
+})
+
+test('group and approval changes survive an unrelated manager rule', () => {
+  const settings = (group, approval) => JSON.stringify({packageRules:[
+    {matchManagers:['npm'], groupName:group, dependencyDashboardApproval:approval},
+    {matchManagers:['mise'], matchDepNames:['tool'], groupName:'ignore'}
+  ]})
+  const rows = policy(lock, settings(null,false), settings('tools',true))
+  assert.deepEqual(rows[2].changed, ['dependencyDashboardApproval','groupName'])
 })
 
 import { trial } from './trial.mjs'
@@ -119,4 +155,14 @@ test('a shallow boundary is not a root commit', t => {
   assert.ok(history.gaps.includes('shallow history'))
   assert.deepEqual(history.entries,[])
   assert.deepEqual(history.boundaries,[])
+})
+
+test('history leaves policy rows unchanged', t => {
+  const {repo,commit} = fixture(t)
+  commit(lock,'initial')
+  commit(lock.replaceAll('1.0.0','1.1.0'),'update')
+  const opts = {repo,base:'HEAD',configs:[config(false),config(true)]}
+  const baseline = trial(opts)
+  assert.equal(baseline.rows.length,3)
+  assert.deepEqual(trial({...opts,history:true}).rows,baseline.rows)
 })

@@ -114,3 +114,23 @@ has never caused problems.
 
 Record decisions, reasons, time, false positives and extra work before
 revealing outcomes. Separate known calibration from fresh trials.
+
+### Phase 2 — Local Renovate rules
+
+Run setup again to link cached json5 2.2.3. Review the two local files
+manually (A), then run B and repeat with `HISTORY=1` for C.
+
+```sh
+make -s -C research/pnpm policy REPO="$repo" BASE="$base" BEFORE=/tmp/current.json5 AFTER=/tmp/proposed.json5
+```
+
+The trial treats direct importer entries as npm packages and checks
+hypothetical major, minor and patch updates. It supports exact positive
+lists for `matchManagers`, `matchPackageNames`, `matchDepTypes` and
+`matchUpdateTypes`. Later matching rules override earlier explicit values
+for `automerge`, `dependencyDashboardApproval` and `groupName`.
+
+Compare the two `local` objects for explicit rule changes. Missing values
+remain unknown. Unresolved presets and unsupported options can make the
+effective settings unknown even when local rules differ. The `changed`
+list only compares known values. History adds context to the same rows.

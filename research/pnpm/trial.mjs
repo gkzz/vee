@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
+import { readFileSync } from 'node:fs'
+import { policy } from './rules.mjs'
 import { git, load, walk, isMap } from './diff.mjs'
 import semver from 'semver'
 
@@ -98,11 +100,16 @@ function context(repo, sha, lock) {
   return {entries,gaps,boundaries}
 }
 
-export function trial({repo,base,history}) {
+export function trial({repo,base,history,configs}) {
   if (!repo || !base) throw Error('expected REPO and BASE')
   const sha = git(repo,'rev-parse','--verify','--end-of-options',base+'^{commit}').trim()
   const lock = git(repo,'cat-file','blob',sha+':pnpm-lock.yaml')
   const result = {sha,...impact(lock)}
+  if (configs) {
+    const gaps = new Set()
+    result.rows = policy(lock,configs[0],configs[1],gaps)
+    result.gaps = [...gaps]
+  }
   if (history) {
     try { result.history = context(repo,sha,lock) }
     catch { result.history = {entries:[],boundaries:[],gaps:['history unavailable or incomplete graph']} }
@@ -111,6 +118,8 @@ export function trial({repo,base,history}) {
 }
 
 if (import.meta.main) {
-  const {REPO,BASE,HISTORY} = process.env
-  console.log(JSON.stringify(trial({repo:REPO,base:BASE,history:HISTORY === '1'}),null,2))
+  const {REPO,BASE,HISTORY,BEFORE,AFTER} = process.env
+  const configs = process.argv[2] === "policy"
+    ? [BEFORE,AFTER].map(file => readFileSync(file,"utf8")) : undefined
+  console.log(JSON.stringify(trial({repo:REPO,base:BASE,configs,history:HISTORY === '1'}),null,2))
 }
