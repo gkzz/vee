@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
   copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
-  readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync
+  chmodSync, readlinkSync, rmSync, symlinkSync, writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,18 +14,21 @@ function fixture(t) {
   const cwd = join(root, 'research/pnpm')
   mkdirSync(cwd, { recursive: true })
   copyFileSync(new URL('./Makefile', import.meta.url), join(cwd, 'Makefile'))
-  const cache = (name, version) => {
-    const path = join(root, 'node_modules/.pnpm', name + '@' + version, 'node_modules', name)
-    mkdirSync(path, { recursive: true })
-    return realpathSync(path)
-  }
-  const yaml = cache('js-yaml', '4.3.2')
-  const other = cache('js-yaml', '5.5.0')
-  cache('semver', '7.8.6')
-  cache('json5', '2.2.3')
-  const setup = () => spawnSync('make', ['-s', 'setup'], { cwd, encoding: 'utf8' })
-  return { root, modules: join(cwd, 'node_modules'), setup, yaml, other }
+  const pnpm = join(root, 'pnpm')
+  writeFileSync(pnpm, '#!/bin/sh\nprintf "%s\\n" "$@"\n')
+  chmodSync(pnpm, 0o755)
+  const setup = () => spawnSync('make', ['-s', 'install-apply'], {
+    cwd, encoding: 'utf8', env: { ...process.env, PATH: root + ':' + process.env.PATH }
+  })
+  return { root, modules: join(cwd, 'node_modules'), setup }
 }
+
+test('install uses the frozen research lockfile without a documentation install', t => {
+  const { setup } = fixture(t)
+  const result = setup()
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(result.stdout.trim().split('\n'), ['install', '--frozen-lockfile', '--ignore-scripts'])
+})
 
 for (const dangling of [false, true]) {
   test(`setup refuses a ${dangling ? 'dangling' : 'directory'} symlink at node_modules`, t => {
@@ -48,17 +51,3 @@ for (const dangling of [false, true]) {
     }
   })
 }
-
-test('setup accepts the pinned links and rejects a different cached version without replacing it', t => {
-  const { modules, setup, yaml, other } = fixture(t)
-  const link = join(modules, 'js-yaml')
-  assert.equal(setup().status, 0)
-  assert.equal(setup().status, 0)
-  assert.equal(realpathSync(link), yaml)
-  rmSync(link)
-  symlinkSync(other, link)
-  const result = setup()
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /js-yaml@4\.3\.2/)
-  assert.equal(realpathSync(link), other)
-})
