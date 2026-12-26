@@ -6,7 +6,7 @@
 
 This directory contains the [prototype](diff.mjs), [fixtures](fixtures.mjs), [calibration script](known.sh) and [Makefile](Makefile). The fixtures run without a dotfiles checkout. The historical comparisons require a local clone of `gkzz/dotfiles` with the commits listed in the calibration script.
 
-Use the repository’s pinned Node.js 24.22.3, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2 and semver 7.8.6 packages from the root pnpm store layout under node_modules. Setup fails if a cached package is missing or a local entry points elsewhere. It leaves conflicting entries untouched. No target installs packages or fetches history.
+Use the repository’s pinned Node.js 24.22.3, Go 1.26, Git, Bash, make, jq and cmp. Setup links the cached js-yaml 4.3.2, json5 2.2.3 and semver 7.8.6 packages from the root pnpm store layout under node_modules. Setup fails if a cached package is missing or a local entry points elsewhere. It leaves conflicting entries untouched. No target installs packages or fetches history.
 
 ```sh
 make -s -C research/pnpm setup test
@@ -117,6 +117,13 @@ revealing outcomes. Separate known calibration from fresh trials.
 
 ### Phase 2 — Local Renovate rules
 
+Go 1.26 evaluates local Renovate rules and compares the two configurations.
+Node.js reads JSON5 and supplies the same dependency graph and optional
+Git history as Phase 1. The evaluator runs offline and reads JSON on stdin.
+The trial rejects unpaired surrogates in keys and strings sent to Go.
+The trial rejects non-finite numbers in package rules to avoid converting
+them to null. The evaluator output must fit within 64 MiB.
+
 Run setup again to link cached json5 2.2.3. Review the two local files
 manually (A), then run B and repeat with `HISTORY=1` for C.
 
@@ -147,6 +154,7 @@ An unknown value carries reasons, for example
 remains a string. Missing settings have no assumed defaults. An unresolved
 preset or a potentially applicable unsupported option can obscure all
 three effective values. Check the row and the report's `gaps` for details.
+Even with no direct dependencies, `gaps` lists unresolved presets and unsupported top-level options.
 Actual Renovate behavior can depend on information outside this snapshot.
 
 For example, changing local automerge from false to true with an

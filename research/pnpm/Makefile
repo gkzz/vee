@@ -23,8 +23,30 @@ known:
 
 .PHONY: impact policy trial-test
 export BEFORE AFTER HISTORY
-impact policy:
+impact:
 	@node trial.mjs "$@"
-trial-test:
-	@node trial.test.mjs
+trial-test: policy-test
+	$(call with_policy,node trial.test.mjs)
 test: trial-test
+
+.PHONY: policy policy-test policy-fmt
+policy trial-test policy-test policy-fmt: export GOTOOLCHAIN := local
+policy trial-test policy-test policy-fmt: export GOWORK := off
+policy trial-test policy-test policy-fmt: export GOPROXY := off
+
+define with_policy
+	@set -eu; dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
+	go build -C policy -buildvcs=false -o "$$dir/policy" .; \
+	POLICY_BIN="$$dir/policy" $(1)
+endef
+
+policy:
+	$(call with_policy,node trial.mjs policy)
+
+policy-test:
+	go test -C policy -count=1 ./...
+	go vet -C policy ./...
+	@files=$$(cd policy && gofmt -l *.go) && test -z "$$files"
+
+policy-fmt:
+	cd policy && gofmt -w *.go

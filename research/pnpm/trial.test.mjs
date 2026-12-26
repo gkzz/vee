@@ -243,7 +243,7 @@ test('make policy reads both JSON5 files and emits rows and coverage gaps', t =>
   writeFileSync(after,config(true).replace('{packageRules',"{extends:['github>org/preset'],packageRules"))
   const output = execFileSync('make',['-s','policy'],{
     cwd:import.meta.dirname,encoding:'utf8',
-    env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
+    env:{PATH:process.env.PATH,HOME:process.env.HOME,GOCACHE:process.env.GOCACHE,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
   })
   const {rows,gaps} = JSON.parse(output)
   assert.deepEqual(gaps,['after: unresolved presets'])
@@ -271,4 +271,28 @@ test('reject a null importer or dependency section but allow omitted sections', 
   assert.throws(() => policy(importerLock('null'),'{}','{}'), /invalid importer/)
   for (const key of ['dependencies','devDependencies','optionalDependencies'])
     assert.throws(() => policy(importerLock('{'+key+': null}'),'{}','{}'), new RegExp('invalid '+key))
+})
+
+test('configuration gaps remain visible without direct dependencies', () => {
+  const gaps = new Set()
+  assert.deepEqual(policy(importerLock('{}'),'{enabled:false}',"{extends:['config:recommended']}",gaps),[])
+  assert.deepEqual([...gaps],['before: unsupported option: enabled','after: unresolved presets'])
+})
+
+test('non-finite JSON5 values cannot become explicit null settings', () => {
+  assert.throws(() => policy(lock,'{}',"{packageRules:[{matchManagers:['npm'],groupName:NaN}]}"), /non-finite/)
+})
+
+test('reject unpaired surrogates in rule keys and values before Go decoding', () => {
+  for (const bad of ['\ud800','\ud801','\udc00']) {
+    for (const rule of [{...all,groupName:bad},{...all,[bad]:true}])
+      assert.throws(() => policy(lock,'{}',rules(rule)), /unpaired surrogate/)
+  }
+})
+
+test('preserve valid surrogate pairs in group names', () => {
+  const [row] = policy(lock,rules({...all,groupName:'📦'}),rules({...all,groupName:'🚀'}))
+  assert.equal(row.before.groupName,'📦')
+  assert.equal(row.after.groupName,'🚀')
+  assert.deepEqual(row.changed,['groupName'])
 })
