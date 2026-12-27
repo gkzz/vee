@@ -232,3 +232,42 @@ test('private traversal baseline', () => {
   assert.deepEqual(unsupported.unsupported.map(g => g.reason), ['expected lockfileVersion 9.0'])
   assert.deepEqual(unsupported.transitive, [])
 })
+
+import * as reference from './reference.mjs'
+import * as shared from './lockfile.mjs'
+
+test('Go traversal retains private path and coverage evidence', () => {
+  function evidence(api, text) {
+    const report = {unsupported:[], ambiguous:[], cycles:[], unvisited:{}}
+    const graph = api.walk(api.load(text),'base',report)
+    return {report, ...graph}
+  }
+  for (const name of ['base','peer','ambiguous','removed','downgrade']) {
+    const text = readFileSync(new URL('./testdata/traversal/pnpm-lock.'+name+'.yaml',import.meta.url),'utf8')
+    assert.deepEqual(evidence(shared,text),evidence(reference,text),name)
+  }
+})
+
+test('invalid importer keeps private root diagnostics and unvisited snapshots', () => {
+  const bad = "lockfileVersion: '9.0'\nimporters: {.: null}\nsnapshots: {'lib@1.0.0': {}}\n"
+  const result = compare(bad,JSON.stringify(graph(high)))
+  assert.equal(result.status,'partial')
+  assert.equal(result.importer,'.')
+  assert.deepEqual(result.unsupported,[{side:'before',path:[],reason:'invalid dependency table',refs:[]}])
+  assert.deepEqual(result.unvisited.before,['lib@1.0.0'])
+  assert.deepEqual(result.added,[])
+})
+
+test('private metadata nesting matches the pinned JavaScript parser', () => {
+  for (const depth of [98,99,100,101]) {
+    const text = "lockfileVersion: '9.0'\nimporters: {.: {}}\nmetadata: " +
+      '['.repeat(depth) + 'x' + ']'.repeat(depth)
+    if (depth === 98) {
+      assert.doesNotThrow(() => reference.load(text))
+      assert.equal(compare(text,text).status,'compared')
+    } else {
+      assert.throws(() => reference.load(text),/maxDepth/)
+      assert.equal(compare(text,text).status,'unsupported',String(depth))
+    }
+  }
+})

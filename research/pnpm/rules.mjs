@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import JSON5 from 'json5'
-import { load, isMap, sections } from './diff.mjs'
+import { load, isMap, sections } from './lockfile.mjs'
 
 function config(text) {
   const value = JSON5.parse(text)
@@ -12,7 +12,10 @@ function config(text) {
 }
 
 export function policy(lock, before, after, gaps = new Set()) {
-  const {doc,importer} = load(lock)
+  return compareRules(load(lock),before,after,gaps)
+}
+
+export function compareRules({doc,importer}, before, after, gaps) {
   const root = doc.importers[importer]
   if (!isMap(root)) throw Error('invalid importer')
   const deps = []

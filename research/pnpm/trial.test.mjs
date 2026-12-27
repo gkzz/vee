@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { review } from './diff.mjs'
+import { compare, review } from './diff.mjs'
 import { impact } from './trial.mjs'
 import { policy } from './rules.mjs'
 
@@ -73,7 +73,7 @@ test('group and approval changes survive an unrelated manager rule', () => {
 
 import { createHash } from 'node:crypto'
 import { trial } from './trial.mjs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -157,6 +157,7 @@ test('a shallow boundary is not a root commit', t => {
   writeFileSync(join(repo,'.git','shallow'),git('rev-parse','HEAD'))
   const {history} = trial({repo,base:'HEAD',history:true})
   assert.ok(history.gaps.includes('shallow history'))
+  assert.ok(history.gaps.includes(git('rev-parse','HEAD').trim()+': missing parent'))
   assert.deepEqual(history.entries,[])
   assert.deepEqual(history.boundaries,[])
 })
@@ -228,14 +229,14 @@ test('private reports identify the research lockfile independently of the review
   commit(lock,'initial')
   const prototype = join(repo,'prototype')
   mkdirSync(prototype)
-  for (const file of ['trial.mjs','diff.mjs'])
+  for (const file of ['trial.mjs','diff.mjs','inputs.mjs','lockfile.mjs'])
     copyFileSync(new URL(file,import.meta.url),join(prototype,file))
   const modules = join(prototype,'node_modules')
   mkdirSync(modules)
   for (const name of ['semver','js-yaml'])
     symlinkSync(new URL('node_modules/'+name,import.meta.url),join(modules,name),'dir')
   const run = (...args) => execFileSync(process.execPath,args,{
-    cwd:repo,encoding:'utf8',env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
+    cwd:repo,encoding:'utf8',env:{GRAPH_BIN:process.env.GRAPH_BIN,PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
   })
   const compare = stage => run('prototype/diff.mjs',repo,'HEAD','HEAD',stage)
   const reports = []
@@ -262,7 +263,8 @@ test('make policy reads both JSON5 files and emits rows and coverage gaps', t =>
   writeFileSync(after,config(true).replace('{packageRules',"{extends:['github>org/preset'],packageRules"))
   const output = execFileSync('make',['-s','policy'],{
     cwd:import.meta.dirname,encoding:'utf8',
-    env:{PATH:process.env.PATH,HOME:process.env.HOME,GOCACHE:process.env.GOCACHE,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
+    env:{PATH:process.env.PATH,HOME:process.env.HOME,GOCACHE:process.env.GOCACHE,
+      GOPATH:process.env.GOPATH,GOMODCACHE:process.env.GOMODCACHE,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
   })
   const {rows,gaps,researchLockfileSha256} = JSON.parse(output)
   assert.match(researchLockfileSha256,/^[a-f0-9]{64}$/)
@@ -315,4 +317,49 @@ test('preserve valid surrogate pairs in group names', () => {
   assert.equal(row.before.groupName,'📦')
   assert.equal(row.after.groupName,'🚀')
   assert.deepEqual(row.changed,['groupName'])
+})
+
+test('history reports an empty version list before a package is added', t => {
+  const {repo,commit} = fixture(t)
+  commit(importerLock('{}'),'empty')
+  commit(lock,'add packages')
+  const {history} = trial({repo,base:'HEAD',history:true})
+  assert.deepEqual(history.entries[0].changes[0],{name:'tool',before:[],after:['1.0.0']})
+})
+
+test('private diagnostics distinguish YAML structure from lockfile versions', () => {
+  for (const [extra,reason] of [
+    ['metadata: {a: x, a: y}', 'duplicate YAML key'],
+    ['metadata: &m {}\ncopy: *m', 'unsupported YAML alias'],
+    ['metadata: {[a, b]: x}', 'unsupported YAML mapping key'],
+    ['metadata: '+'['.repeat(101)+'x'+']'.repeat(101), 'YAML nesting limit exceeded']
+  ]) {
+    assert.deepEqual(compare(lock,lock+extra+'\n').unsupported,[{reason}])
+  }
+  assert.deepEqual(compare(lock,lock.replace('9.0','8.0')).unsupported,
+    [{reason:'expected lockfileVersion 9.0'}])
+})
+
+test('a missing graph executable fails the command without a coverage report', t => {
+  const {repo,commit} = fixture(t)
+  commit(lock,'initial')
+  const result = spawnSync(process.execPath,['diff.mjs',repo,'HEAD','HEAD','4'],{
+    cwd:import.meta.dirname,encoding:'utf8',env:{PATH:process.env.PATH,GRAPH_BIN:join(repo,'absent')}
+  })
+  assert.equal(result.status,2)
+  assert.equal(result.stdout,'')
+  assert.match(result.stderr,/Cannot compare local snapshots: .*ENOENT/)
+})
+
+test('history separates deletion from reintroduction', t => {
+  const {repo,commit,git} = fixture(t)
+  commit(lock,'initial')
+  git('rm','-q','pnpm-lock.yaml')
+  git('commit','-qm','delete')
+  const deleted = git('rev-parse','HEAD').trim()
+  commit(lock.replaceAll('1.0.0','1.1.0'),'restore')
+  const {history,sha} = trial({repo,base:'HEAD',history:true})
+  assert.deepEqual(history.entries,[])
+  assert.deepEqual(history.gaps,[deleted+': missing snapshot'])
+  assert.deepEqual(history.boundaries[0],{commit:sha,reason:'lockfile added'})
 })
