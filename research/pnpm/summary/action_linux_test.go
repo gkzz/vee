@@ -90,14 +90,32 @@ func TestActionResearchWorkflow(t *testing.T) {
 			t.Fatalf("missing outcome for %s", target)
 		}
 	}
-	// Simulate a broken Go setup. The writer must hide build output and exit cleanly.
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "mise"), []byte("#!/bin/sh\necho private >&2\nexit 42\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command("bash", "-eo", "pipefail", "-c", writer.Run)
-	cmd.Env = []string{"HOME=" + dir, "PATH=" + dir}
-	if out, err := cmd.CombinedOutput(); err != nil || string(out) != "Summary unavailable.\n" {
-		t.Fatalf("writer failure: %v, output %q", err, out)
+	for _, name := range []string{"missing_mise", "writer_failure", "unwritable_summary"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if name != "missing_mise" {
+				if err := os.WriteFile(filepath.Join(dir, "mise"), []byte("#!/bin/sh\necho private >&2\nexit 42\n"), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := filepath.Join(dir, "summary")
+			if name == "unwritable_summary" {
+				path = dir
+			} else if err := os.WriteFile(path, []byte("existing\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("bash", "-eo", "pipefail", "-c", writer.Run)
+			cmd.Env = []string{"HOME=" + dir, "PATH=" + dir, "GITHUB_STEP_SUMMARY=" + path}
+			if out, err := cmd.CombinedOutput(); err != nil || string(out) != "Summary unavailable.\n" {
+				t.Fatalf("writer failure: %v, output %q", err, out)
+			}
+			if name != "unwritable_summary" {
+				got, err := os.ReadFile(path)
+				const want = "existing\n\n### pnpm research · Regression tests\n\nSummary unavailable. Check the setup and test steps in the pnpm-research log.\n"
+				if err != nil || string(got) != want {
+					t.Fatalf("fallback summary %q, error %v", got, err)
+				}
+			}
+		})
 	}
 }

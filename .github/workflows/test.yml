@@ -105,9 +105,13 @@ jobs:
           GOSUMDB: 'off'
           GOWORK: 'off'
         run: |
-          mise exec go -- go run -mod=readonly -buildvcs=false ./internal/adapter/github/cmd/summary \
-            research "$GRAPH" "$POLICY" "$SUMMARY" "$ACTION" >/dev/null 2>&1 \
-            || echo 'Summary unavailable.' >&2
+          if ! mise exec go -- go run -mod=readonly -buildvcs=false ./internal/adapter/github/cmd/summary \
+            research "$GRAPH" "$POLICY" "$SUMMARY" "$ACTION" >/dev/null 2>&1; then
+            echo 'Summary unavailable.' >&2
+            printf '\n### pnpm research · Regression tests\n\n%s\n' \
+              'Summary unavailable. Check the setup and test steps in the pnpm-research log.' \
+              2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          fi
 
   vee-diff:
     if: >-
