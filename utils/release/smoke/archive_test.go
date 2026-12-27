@@ -13,7 +13,17 @@ import (
 )
 
 func TestVerifiedBinary(t *testing.T) {
-	for _, name := range []string{"vee.tar.gz", "vee.zip"} {
+	for _, archive := range []struct {
+		name       string
+		mode       int64
+		executable bool
+	}{
+		{"vee.tar.gz", 0755, true},
+		{"no-execute.tar.gz", 0644, false},
+		{"group-only.tar.gz", 0654, false},
+		{"vee.zip", 0, true},
+	} {
+		name := archive.name
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			var buf bytes.Buffer
@@ -33,7 +43,7 @@ func TestVerifiedBinary(t *testing.T) {
 			} else {
 				gz := gzip.NewWriter(&buf)
 				w := tar.NewWriter(gz)
-				if err := w.WriteHeader(&tar.Header{Name: "vee", Size: int64(len(payload)), Mode: 0755}); err != nil {
+				if err := w.WriteHeader(&tar.Header{Name: "vee", Size: int64(len(payload)), Mode: archive.mode}); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := w.Write(payload); err != nil {
@@ -55,7 +65,10 @@ func TestVerifiedBinary(t *testing.T) {
 				name, manifest string
 				ok             bool
 			}{
-				{"valid", row, true}, {"missing", "", false}, {"duplicate", row + row, false}, {"wrong", fmt.Sprintf("%064d  %s\n", 0, name), false},
+				{"valid-checksum", row, archive.executable},
+				{"missing", "", false},
+				{"duplicate", row + row, false},
+				{"wrong", fmt.Sprintf("%064d  %s\n", 0, name), false},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					if err := os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(tc.manifest), 0600); err != nil {
@@ -66,7 +79,7 @@ func TestVerifiedBinary(t *testing.T) {
 						t.Fatalf("binary=%q err=%v", got, err)
 					}
 					if !tc.ok && err == nil {
-						t.Fatal("accepted invalid checksums")
+						t.Fatal("accepted invalid archive or checksum")
 					}
 				})
 			}

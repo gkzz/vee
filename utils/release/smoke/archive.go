@@ -79,6 +79,9 @@ func verifiedBinary(path string) ([]byte, error) {
 			if binary != nil || h.Typeflag != tar.TypeReg {
 				return nil, fmt.Errorf("invalid vee entry")
 			}
+			if h.Mode&0100 == 0 {
+				return nil, fmt.Errorf("vee entry lacks owner execute permission")
+			}
 			binary, err = io.ReadAll(tr)
 			if err != nil {
 				return nil, err
