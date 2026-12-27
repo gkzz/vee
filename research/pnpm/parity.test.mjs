@@ -51,3 +51,11 @@ test('historical install failures point to setup without exposing pnpm output', 
     message: 'Historical dependency installation failed. See research/pnpm/testdata/traversal/README.md#migration-parity.'
   })
 })
+
+test('historical dependencies install once from the offline lockfile', () => {
+  const calls = []
+  const dir = '/tmp/historical'
+  installHistoricalDependencies(dir,(...args) => calls.push(args))
+  assert.deepEqual(calls,[['pnpm',['install','--offline','--frozen-lockfile','--ignore-scripts'],
+    {cwd:dir,stdio:'pipe'}]])
+})
