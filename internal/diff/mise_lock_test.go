@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -128,5 +129,25 @@ func TestExpandedKeepsOtherPairOnFailure(t *testing.T) {
 	fixed, root := r.MisePairs[0], r.MisePairs[1]
 	if fixed.LockPath != MiseLockPath || len(fixed.Updates) != 1 || fixed.Updates[0].LockedAfter != "22.2" || root.Status != "incomplete" || len(root.Updates) != 0 {
 		t.Fatalf("unexpected pairs %+v", r.MisePairs)
+	}
+}
+
+func TestSelectedLockOnlyPreservesCallerPaths(t *testing.T) {
+	before, after, changed, dirs, read := benchmarkMiseInventories(2, 2, "lock-only")
+	paths := append(changed, "sentinel", "sentinel")
+	paths[0], paths[1] = paths[1], paths[0]
+	want := slices.Clone(paths)
+	opts := Options{MiseLockExpanded: true, MiseLockDirs: dirs}
+	got, err := opts.Compare(before, after, paths[:2], read)
+	if err != nil || !slices.Equal(paths, want) {
+		t.Fatalf("paths %v, want %v, error %v", paths, want, err)
+	}
+	if len(got.MisePairs) != 2 {
+		t.Fatalf("pairs: %+v", got.MisePairs)
+	}
+	for i, pair := range got.MisePairs {
+		if pair.LockPath != dirs[i]+"/mise.lock" || len(pair.Updates) != 1 {
+			t.Fatalf("pair %d: %+v", i, pair)
+		}
 	}
 }

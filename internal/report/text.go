@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -21,9 +22,22 @@ func QuoteText(value string) string {
 // if any required pointer is nil.
 func (report Report) Text() string {
 	var out strings.Builder
+	if report.SchemaVersion == 4 {
+		paths := make([]string, len(report.MiseLockDirs))
+		for i, path := range report.MiseLockDirs {
+			paths[i] = strconv.Quote(path)
+		}
+		fmt.Fprintf(&out, "Selected mise lock directories: %s\n", strings.Join(paths, ", "))
+	}
 	incomplete := !report.Complete
 	if incomplete {
 		out.WriteString("Comparison incomplete\n")
+	}
+	lockByConfig := make(map[string]string)
+	for _, pair := range report.MisePairs {
+		if len(pair.ConfigPaths) == 1 && len(pair.Updates) > 0 {
+			lockByConfig[pair.ConfigPaths[0]] = pair.LockPath
+		}
 	}
 	toolCount := 0
 	path := ""
@@ -34,10 +48,8 @@ func (report Report) Text() string {
 			}
 			path = file
 			fmt.Fprintln(&out, QuoteText(path))
-			for _, pair := range report.MisePairs {
-				if len(pair.ConfigPaths) == 1 && pair.ConfigPaths[0] == file && len(pair.Updates) > 0 {
-					fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(pair.LockPath))
-				}
+			if lock, ok := lockByConfig[file]; ok {
+				fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(lock))
 			}
 		}
 	}
@@ -73,7 +85,23 @@ func (report Report) Text() string {
 			update.writeText(&out)
 		}
 	}
-	for _, pair := range report.MisePairs {
+	pairs := report.MisePairs
+	if report.SchemaVersion == 4 {
+		pairs = slices.Clone(pairs)
+		slices.SortFunc(pairs, func(a, b MisePair) int {
+			key := func(pair MisePair) string {
+				if len(pair.ConfigPaths) > 0 {
+					return pair.ConfigPaths[0]
+				}
+				return pair.LockPath
+			}
+			if cmp := strings.Compare(key(a), key(b)); cmp != 0 {
+				return cmp
+			}
+			return strings.Compare(a.LockPath, b.LockPath)
+		})
+	}
+	for _, pair := range pairs {
 		for _, update := range pair.Updates {
 			beforeTool(pair.ConfigPaths[0], update.Name)
 			fmt.Fprintf(&out, "  tools:%s\n    requested  %s\n    locked     %s\n",

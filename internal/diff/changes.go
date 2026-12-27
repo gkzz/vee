@@ -49,6 +49,7 @@ type ComparisonIssue struct {
 }
 
 type Result struct {
+	MiseLockDirs []string
 	MiseLock     *LockComparison
 	MisePairs    []LockComparison // Non-nil for expanded scope, even when no pair changed.
 	Requirements []RequirementChange
@@ -73,6 +74,7 @@ type Options struct {
 	MiseMinVersion   bool
 	MiseLock         bool
 	MiseLockExpanded bool
+	MiseLockDirs     []string // Sorted, unique subdirectories selected with expanded scope.
 }
 
 // Compare reads manifests on demand in the supplied changed-path order.
@@ -96,7 +98,25 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	if err != nil {
 		return Result{}, err
 	}
-	locks := opts.planLocks(before, after, changed)
+	// Fixed and root comparisons only need a bounded number of lookups.
+	var index map[string]bool
+	if opts.MiseLockExpanded && len(opts.MiseLockDirs) > 0 {
+		index = make(map[string]bool)
+		for _, name := range changed {
+			if IsMisePath(name) || path.Base(name) == rootLockPath {
+				index[name] = true
+			}
+		}
+	}
+	isChanged := func(name string) bool {
+		if index != nil {
+			return index[name]
+		}
+		return slices.Contains(changed, name)
+	}
+	locks := opts.planLocks(before, after, isChanged)
+	// Detach on the first append, then reuse the private slice's spare capacity.
+	changed = slices.Clip(changed)
 	byConfig := make(map[string]*LockComparison)
 	for i := range locks {
 		lock := &locks[i]
@@ -105,8 +125,11 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		}
 		config := lock.ConfigPaths[0]
 		byConfig[config] = lock
-		if slices.Contains(changed, lock.LockPath) && !slices.Contains(changed, config) {
-			changed = append(slices.Clip(changed), config)
+		if isChanged(lock.LockPath) && !isChanged(config) {
+			changed = append(changed, config)
+			if index != nil {
+				index[config] = true
+			}
 		}
 	}
 	result := []RequirementChange{}
@@ -167,6 +190,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	}
 	out := Result{Requirements: result, ComparisonIssues: issues}
 	if opts.MiseLockExpanded {
+		out.MiseLockDirs = opts.MiseLockDirs
 		out.MisePairs = locks
 		for _, lock := range locks {
 			lock.reportPairingIssues(before, after, issues)

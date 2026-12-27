@@ -19,8 +19,21 @@ const (
 
 // IsMiseLockPath selects lockfiles for both snapshot capture and revalidation.
 func (opts Options) IsMiseLockPath(name string) bool {
-	return (opts.MiseLock || opts.MiseLockExpanded) && name == MiseLockPath ||
-		opts.MiseLockExpanded && name == rootLockPath
+	if name == MiseLockPath {
+		return opts.MiseLock || opts.MiseLockExpanded
+	}
+	if !opts.MiseLockExpanded {
+		return false
+	}
+	if name == rootLockPath {
+		return true
+	}
+	dir, ok := strings.CutSuffix(name, "/mise.lock")
+	if !ok {
+		return false
+	}
+	_, selected := slices.BinarySearch(opts.MiseLockDirs, dir)
+	return selected
 }
 
 type LockComparison struct {
@@ -164,17 +177,17 @@ func (l *LockComparison) compare(r manifestReader, before, after Inventory, old,
 
 // Plan comparisons in lock-path order. A lock-only edit needs the unchanged
 // configuration, while a configuration edit needs both recorded locks.
-func (opts Options) planLocks(before, after Inventory, changed []string) []LockComparison {
+func (opts Options) planLocks(before, after Inventory, isChanged func(string) bool) []LockComparison {
 	if !opts.MiseLockExpanded && !opts.MiseLock {
 		return nil
 	}
 	locks := make([]LockComparison, 0, 2)
 	add := func(lock string, configs ...string) {
-		lockChanged := slices.Contains(changed, lock)
+		lockChanged := isChanged(lock)
 		affected := lockChanged
 		paths := []string{}
 		for _, config := range configs {
-			affected = affected || slices.Contains(changed, config)
+			affected = affected || isChanged(config)
 			_, had := before[config]
 			_, has := after[config]
 			if had || has || !opts.MiseLockExpanded {
@@ -204,9 +217,20 @@ func (opts Options) planLocks(before, after Inventory, changed []string) []LockC
 		}
 		locks = append(locks, LockComparison{LockPath: lock, ConfigPaths: paths, Status: status})
 	}
-	add(MiseLockPath, miseConfigPath)
+	if _, selected := slices.BinarySearch(opts.MiseLockDirs, ".config/mise"); !selected || !opts.MiseLockExpanded {
+		add(MiseLockPath, miseConfigPath)
+	}
 	if opts.MiseLockExpanded {
 		add(rootLockPath, ".mise.toml", "mise.toml")
+		for _, dir := range opts.MiseLockDirs {
+			lock := dir + "/mise.lock"
+			if lock == MiseLockPath {
+				add(lock, dir+"/.mise.toml", miseConfigPath, dir+"/mise.toml")
+			} else {
+				add(lock, dir+"/.mise.toml", dir+"/mise.toml")
+			}
+		}
+		slices.SortFunc(locks, func(a, b LockComparison) int { return strings.Compare(a.LockPath, b.LockPath) })
 	}
 	return locks
 }
@@ -220,6 +244,8 @@ func (l LockComparison) reportPairingIssues(before, after Inventory, issues map[
 	switch len(l.ConfigPaths) {
 	case 0:
 		add(l.LockPath, "lockfile has no corresponding configuration")
+	case 3:
+		add(l.LockPath, "ambiguous mise configurations")
 	case 2:
 		a, b := l.ConfigPaths[0], l.ConfigPaths[1]
 		both := func(files Inventory) bool {
@@ -228,7 +254,11 @@ func (l LockComparison) reportPairingIssues(before, after Inventory, issues map[
 			return hasA && hasB
 		}
 		if both(before) || both(after) {
-			add(l.LockPath, "ambiguous root configurations")
+			if l.LockPath == rootLockPath {
+				add(l.LockPath, "ambiguous root configurations")
+			} else {
+				add(l.LockPath, "ambiguous mise configurations")
+			}
 			return
 		}
 		if _, ok := before[b]; ok {
