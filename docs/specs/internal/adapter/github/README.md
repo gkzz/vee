@@ -12,6 +12,8 @@ See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 
 The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.
 
+If either path rejects the commit IDs, vee executable or mise flags, the action fails before running vee. It reports `skipped` for both `diff-status` and `show-status`.
+
 The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. A caller with only a trusted vee binary can still run the action without Go. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
 
 ## Empty reviews

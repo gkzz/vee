@@ -20,19 +20,20 @@ func main() {
 }
 
 func run() int {
+	skipped := actionrun.Result{DiffStatus: actionrun.Skipped, ShowStatus: actionrun.Skipped}
 	base, head := os.Getenv("BASE_SHA"), os.Getenv("HEAD_SHA")
 	if base == "" && head == "" && os.Getenv("GITHUB_EVENT_NAME") == "pull_request" {
 		base, head = os.Getenv("PR_BASE_SHA"), os.Getenv("PR_HEAD_SHA")
 	}
 	if base == "" || head == "" {
 		fmt.Fprintln(os.Stderr, "Supply both commit SHAs or omit both on a pull_request event.")
-		return 1
+		return finish(skipped, 1)
 	}
 	minimum, lock := os.Getenv("MISE_MIN_VERSION"), os.Getenv("MISE_LOCK")
 	for _, option := range []string{minimum, lock} {
 		if option != "true" && option != "false" {
 			fmt.Fprintln(os.Stderr, "Expected true or false.")
-			return 1
+			return finish(skipped, 1)
 		}
 	}
 
@@ -43,7 +44,7 @@ func run() int {
 	scratch, err := os.MkdirTemp(os.Getenv("RUNNER_TEMP"), "vee-diff.")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return 1
+		return finish(skipped, 1)
 	}
 	defer os.RemoveAll(scratch)
 	var preview previewBuffer
@@ -68,6 +69,10 @@ func run() int {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")
 		}
 	}
+	return finish(result, status)
+}
+
+func finish(result actionrun.Result, status int) int {
 	outputs := fmt.Sprintf("diff-status=%s\nshow-status=%s\n", output(result.DiffStatus), output(result.ShowStatus))
 	if err := github.AppendFile(os.Getenv("GITHUB_OUTPUT"), outputs); err != nil {
 		fmt.Fprintln(os.Stderr, err)

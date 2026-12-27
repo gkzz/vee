@@ -21,10 +21,10 @@ inputs:
     default: 'false'
 outputs:
   diff-status:
-    description: Exit code from vee diff or skipped if Git or the build fails first
+    description: Exit code from vee diff or skipped if the command never started
     value: ${{ steps.compare.outputs.diff-status }}
   show-status:
-    description: Raw vee show exit code (1 for incomplete reports or errors), or skipped without a report
+    description: Raw vee show exit code (1 for incomplete reports or errors), or skipped if the command never started
     value: ${{ steps.compare.outputs.show-status }}
 runs:
   using: composite
