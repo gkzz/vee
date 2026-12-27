@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -61,9 +60,6 @@ func TestStagedManifestLimitIncludesUnchangedManifestDuringMove(t *testing.T) {
 }
 
 func TestStagedStderrLimitDuringRevalidation(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the Git wrapper requires a POSIX shell")
-	}
 	for _, format := range []string{"default", "json"} {
 		t.Run(format, func(t *testing.T) {
 			repo := testRepository(t)

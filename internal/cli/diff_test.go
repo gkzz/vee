@@ -227,15 +227,9 @@ func TestDiffRevalidation(t *testing.T) {
 				writeFile(t, "package.json", []byte(`{"dependencies":{"pkg":"1.0.0"}}`))
 				testGit(t, "add", "package.json")
 			}
-			realGit, err := exec.LookPath("git")
-			if err != nil {
-				t.Fatal(err)
-			}
-			bin := t.TempDir()
-			t.Setenv("REAL_GIT", realGit)
 			t.Setenv("ACTION", action)
 			t.Setenv("MARKER", filepath.Join(repo, "captured"))
-			script := `#!/bin/sh
+			installGitWrapper(t, `
 for arg do
  case "$arg" in
  cat-file)
@@ -250,13 +244,7 @@ for arg do
      "$REAL_GIT" read-tree HEAD || exit 1
    fi ;;
  esac
-done
-exec "$REAL_GIT" "$@"
-`
-			if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0700); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+done`)
 			if strings.HasSuffix(action, "-json") {
 				var out, diag bytes.Buffer
 				code := Run(t.Context(), []string{"diff", "--staged", "--json"}, &out, &diag)

@@ -22,6 +22,18 @@ Set `VEE_RELEASE_DIR` to a destination directory to export the six verified arch
 
 The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. The check removes temporary files and never tags or publishes a release.
 
+### Native runners
+
+Run `make smoke-test-native` from the repository root to build and test the current working tree on your OS and architecture. With Go and Git installed, you can also run `go run -buildvcs=false -mod=readonly ./utils/release/smoke` directly, including on Windows without Make. Cache the modules first for an offline build.
+
+To test a trusted archive instead, put it and `checksums.txt` in the same directory. Run `go run -buildvcs=false -mod=readonly ./utils/release/smoke -dir ./dist -revision <full-commit-sha>` with the directory and commit used to build the archive. The command selects the native archive and checks its SHA-256 before running it. For tarballs, it also checks that the owner can execute the archived binary. Both modes use a temporary Git repository and compare the staged upgrade with offline replay.
+
+The [Native smoke test workflow](../.github/workflows/native-smoke-test.yml) runs every Monday at 06:00 JST, on eligible release PRs and on manual dispatch. It uses the PR merge revision or the selected branch or tag. Ordinary PRs skip these jobs. The workflow has read-only access and does not publish releases.
+
+Linux builds all six archives once. Linux, macOS and Windows each [verify and run](../utils/release/smoke/) the archive for the runner's architecture outside the checkout. Each job checks the checksum and matches the binary’s embedded OS and architecture to the runner before starting it. It verifies the staged Go upgrade and compares offline `vee show` output with the direct comparison. Check the job summaries for the commit, archive SHA-256, compiler and targets that ran. The other targets have build and archive checks only.
+
+Go tests run independently on all three systems. Linux also runs `go vet`. Windows skips `TestRunPreservesConfirmedReplayAndStatuses` and CLI tests that use `installGitWrapper`. These fixtures execute POSIX shell scripts directly. Linux and macOS run them.
+
 ## Release automation
 
 Run `make test-release` for offline checks of [release preparation and publication](release.md). The tests use a fake GitHub CLI to check local PR creation, version increments, merge eligibility, stale notes, tag and release conflicts, retries and archive integrity. A maintainer approves publication by merging the release PR. Verify PR creation, artifact transfer and publication separately on GitHub.

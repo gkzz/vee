@@ -5,11 +5,15 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestRunPreservesConfirmedReplayAndStatuses(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake git and vee commands require direct execution of POSIX shell scripts")
+	}
 	root := t.TempDir()
 	bin := filepath.Join(root, "bin")
 	if err := os.Mkdir(bin, 0700); err != nil {

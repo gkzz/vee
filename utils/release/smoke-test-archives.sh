@@ -25,32 +25,6 @@ check_target() {
   echo "Verified $binary: $actual"
 }
 
-smoke_test() {
-  local work=$1
-  (
-    cd "$work"
-    # Keep the fixture independent of the caller's index, signing and hooks.
-    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-    git init -q fixture
-    cd fixture
-    printf 'module example.org/app\n\ngo 1.26\n\nrequire example.org/lib v1.0.0\n' > go.mod
-    git add go.mod
-    git -c user.name=vee -c user.email=vee@example.org commit -qm baseline
-    sed -i 's/v1.0.0/v1.1.0/' go.mod
-    git add go.mod
-    ../linux_amd64/vee diff --staged --json > ../report.json
-    jq -es '
-      length == 1 and (.[0] |
-        .schemaVersion == 1 and .complete == true and .diagnostics == [] and
-        (.changes | length) == 1 and
-        (.changes[0] | .manager == "gomod" and .packageFile == "go.mod" and
-         .depName == "example.org/lib" and .changeType == "modified" and
-         .versionChange == "upgrade" and .before.value == "v1.0.0" and .after.value == "v1.1.0"))
-    ' ../report.json
-  )
-}
-
 verify_archives() {
   local work=$1 archive target dest bin
   (
@@ -147,12 +121,13 @@ main() (
   trap 'rm -rf -- "$work_dir"' EXIT
 
   build_archives "$commit" "$work_dir"
-  smoke_test "$work_dir"
+  mv "$work_dir/checksums.txt" "$work_dir/archives/"
+  GITHUB_STEP_SUMMARY= go run -C "$work_dir/source" -buildvcs=false -mod=readonly ./utils/release/smoke -dir "$work_dir/archives" -revision "$commit"
 
   # Export only the archives that passed the checks, without rebuilding them.
   if [[ -n ${VEE_RELEASE_DIR:-} ]]; then
     mkdir -- "$VEE_RELEASE_DIR"
-    cp "$work_dir/archives/"* "$work_dir/checksums.txt" "$VEE_RELEASE_DIR/"
+    cp "$work_dir/archives/"* "$VEE_RELEASE_DIR/"
   fi
 )
 

@@ -15,6 +15,7 @@ help:
 	  'make install-go-apply    Install locked Go and download Go modules' \
 	  'make release-pr SEMVER=patch  Open a PR locally from remote main (patch, minor or major). Merging approves publication.' \
 	  'make test-release        Run offline release tests' \
+	  'make smoke-test-native   Smoke-test a local build for this OS and architecture' \
 	  'make smoke-test-archives Build six archives and smoke-test Linux amd64' \
 	  'make tasks               List available mise tasks' \
 	  'make versions            Show documentation tool versions' \
@@ -27,7 +28,10 @@ test-release:
 release-pr:
 	bash utils/release/release-pr.sh
 
-.PHONY: smoke-test-archives
+.PHONY: smoke-test-native smoke-test-archives
+smoke-test-native:
+	go run -buildvcs=false -mod=readonly ./utils/release/smoke
+
 smoke-test-archives:
 	bash utils/release/smoke-test-archives.sh
 
