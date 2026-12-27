@@ -29,7 +29,7 @@ func TestRunPreservesConfirmedReplayAndStatuses(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	var replay bytes.Buffer
 	got, err := Run(context.Background(), Config{
-		BaseSHA: strings.Repeat("a", 40), HeadSHA: strings.Repeat("b", 40), VeePath: cli, TempDir: root,
+		BaseSHA: strings.Repeat("a", 40), HeadSHA: strings.Repeat("b", 40), VeePath: cli, ScratchDir: root,
 		MiseLock: true, MiseMinVersion: true, Replay: &replay,
 	}, &stdout, &stderr)
 	if err != nil {

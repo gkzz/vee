@@ -5,13 +5,15 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/gkzz/vee/internal/report"
 )
 
 // PreviewLimit leaves room for indentation on every line of the summary.
 const PreviewLimit = 128 << 10
 
 // DependencySummary treats repository-controlled text as an indented code block.
-func DependencySummary(replay io.Reader, failed bool) (string, error) {
+func DependencySummary(replay io.Reader, failed bool, saved *report.Report) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(replay, PreviewLimit+1))
 	if err != nil {
 		return "", err
@@ -20,7 +22,9 @@ func DependencySummary(replay io.Reader, failed bool) (string, error) {
 	if len(data) == 0 {
 		return text + "No report to display. Check the vee-diff log for errors.\n", nil
 	}
-	if failed {
+	if note := emptyReviewNote(saved, failed); note != "" {
+		text += note + "\n\n"
+	} else if failed {
 		text += "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics.\n\n"
 	}
 	if len(data) > PreviewLimit {
@@ -30,6 +34,46 @@ func DependencySummary(replay io.Reader, failed bool) (string, error) {
 	body := strings.ToValidUTF8(string(data), "�")
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n")
 	return text + "    " + strings.ReplaceAll(strings.TrimSuffix(body, "\n"), "\n", "\n    ") + "\n", nil
+}
+
+// A grouped lock update can be the only change in a v2 or v3 report.
+func emptyReviewNote(r *report.Report, failed bool) string {
+	if r == nil || len(r.Changes) > 0 {
+		return ""
+	}
+	unavailable := false
+	if r.MiseLock != nil {
+		if len(r.MiseLock.Updates) > 0 {
+			return ""
+		}
+		unavailable = r.MiseLock.Status == "unavailable"
+	}
+	for _, pair := range r.MisePairs {
+		if len(pair.Updates) > 0 {
+			return ""
+		}
+		unavailable = unavailable || pair.Status == "unavailable"
+	}
+	if !r.Complete {
+		return "**Comparison incomplete. No changes confirmed.** Check the vee-diff log for diagnostics before drawing conclusions."
+	}
+	if failed {
+		return ""
+	}
+	text := "**No changes detected in the enabled checks.**\n\n" +
+		"- Go requirements, npm `dependencies` and `devDependencies`, and mise tool requests are in scope.\n"
+	switch r.SchemaVersion {
+	case 1:
+		text += "- This comparison excludes mise lockfiles."
+	case 2:
+		text += "- Only `.config/mise/mise.lock` is in scope for lockfile checks."
+	case 3:
+		text += "- The root `mise.lock` and `.config/mise/mise.lock` are in scope. Nested lockfiles elsewhere are excluded."
+	}
+	if unavailable {
+		text += " Lock data was unavailable for at least one pair."
+	}
+	return text + "\n\nExpected an update? Check the changed files and comparison flags in the vee-diff log."
 }
 
 // PnpmSummary accepts only the fixed public Markdown from the trial.

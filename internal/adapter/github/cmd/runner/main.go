@@ -40,11 +40,17 @@ func run() int {
 	token := rand.Text()
 	fmt.Printf("::stop-commands::%s\n", token)
 	defer fmt.Printf("\n::%s::\n", token)
+	scratch, err := os.MkdirTemp(os.Getenv("RUNNER_TEMP"), "vee-diff.")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer os.RemoveAll(scratch)
 	var preview previewBuffer
 	result, err := actionrun.Run(context.Background(), actionrun.Config{
 		BaseSHA: base, HeadSHA: head, VeePath: os.Getenv("VEE_PATH"),
-		BuildDir: filepath.Join(os.Getenv("GITHUB_ACTION_PATH"), "../../.."),
-		TempDir:  os.Getenv("RUNNER_TEMP"), Replay: &preview,
+		BuildDir:   filepath.Join(os.Getenv("GITHUB_ACTION_PATH"), "../../.."),
+		ScratchDir: scratch, Replay: &preview,
 		MiseMinVersion: minimum == "true", MiseLock: lock == "true",
 	}, os.Stdout, os.Stderr)
 	if err != nil {
@@ -56,6 +62,7 @@ func run() int {
 	}
 	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" && os.Getenv("GITHUB_STEP_SUMMARY") != "" {
 		cmd := exec.Command(path, "diff", strconv.Itoa(status))
+		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+result.ReportPath)
 		cmd.Stdin = bytes.NewReader(preview)
 		if err := cmd.Run(); err != nil {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")

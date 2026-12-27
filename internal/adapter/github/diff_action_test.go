@@ -484,3 +484,18 @@ func boolStatus(value bool) int {
 	}
 	return 0
 }
+
+func TestEmptyReviewUsesSavedReport(t *testing.T) {
+	for _, runner := range []string{"", diffActionRunner} {
+		f := newDiffActionFixture(t)
+		summary := filepath.Join(f.root, "summary")
+		log, status := f.invoke(t, runner, map[string]string{
+			"REPORT": `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`,
+			"DIFF":   "0", "SHOW": "0", "VEE_GITHUB_SUMMARY": diffActionSummary,
+			"GITHUB_STEP_SUMMARY": summary,
+		})
+		if status != 0 || !strings.Contains(readDiffActionFile(t, summary, true), "enabled checks") {
+			t.Fatalf("missing scope note for runner %q: %s", runner, log)
+		}
+	}
+}

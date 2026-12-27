@@ -19,7 +19,7 @@ type Config struct {
 	BaseSHA, HeadSHA string
 	VeePath          string
 	BuildDir         string
-	TempDir          string
+	ScratchDir       string // Private working directory owned and cleaned up by the caller.
 	MiseMinVersion   bool
 	MiseLock         bool
 	Replay           io.Writer // Optional copy of the text printed by vee show.
@@ -31,6 +31,7 @@ const Skipped = -1
 type Result struct {
 	DiffStatus int
 	ShowStatus int
+	ReportPath string
 }
 
 // Run preserves command exit codes separately from orchestration errors.
@@ -50,11 +51,10 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 		}
 	}
 
-	scratch, err := os.MkdirTemp(cfg.TempDir, "vee-diff.")
-	if err != nil {
-		return result, err
+	scratch := cfg.ScratchDir
+	if !filepath.IsAbs(scratch) {
+		return result, errors.New("missing absolute scratch directory")
 	}
-	defer os.RemoveAll(scratch)
 	revisions := cfg.BaseSHA + "..." + cfg.HeadSHA
 	fmt.Fprintln(stdout, "Git changes for", revisions)
 	stat := exec.CommandContext(ctx, "git", "diff", "--stat", revisions, "--")
@@ -85,6 +85,7 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	if err != nil {
 		return result, err
 	}
+	result.ReportPath = report.Name()
 	result.DiffStatus, err = execute(ctx, report, stderr, vee, append(args, "--json")...)
 	closeErr := report.Close()
 	if err != nil || closeErr != nil {

@@ -34,7 +34,7 @@ show_status=skipped
 finish() {
   local status=$?
   if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
-    "$VEE_GITHUB_SUMMARY" diff "$status" < "$replay" || echo 'Summary unavailable.' >&2
+    VEE_REVIEW_REPORT="$report" "$VEE_GITHUB_SUMMARY" diff "$status" < "$replay" || echo 'Summary unavailable.' >&2
   fi
   printf '\n::%s::\n' "$token"
   rm -rf -- "$scratch"
