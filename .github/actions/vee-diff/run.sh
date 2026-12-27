@@ -7,7 +7,7 @@ write_skipped() {
 
 run_runner() {
   local runner=$1 status=0
-  if [[ $runner != /* || ! -f $runner || ! -x $runner ]]; then
+  if [[ $runner != /* || ! -f $runner || ! -s $runner || ! -x $runner ]]; then
     write_skipped
     return 1
   fi
@@ -29,6 +29,7 @@ if [[ -n $VEE_PATH ]]; then
 fi
 
 # Bootstrap from the action checkout without changing the repository under review.
+trap write_skipped EXIT
 scratch=$(mktemp -d "${RUNNER_TEMP:?}/vee-diff.XXXXXXXX")
 export GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 build_runner() {

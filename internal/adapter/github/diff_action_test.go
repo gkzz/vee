@@ -551,16 +551,44 @@ esac
 }
 
 func TestRunnerLaunchFailureSkipsBothCommands(t *testing.T) {
-	for _, kind := range []string{"missing", "bad_interpreter"} {
+	for _, kind := range []string{"missing", "empty_executable", "bad_interpreter"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newDiffActionFixture(t)
 			runner := filepath.Join(f.root, "runner")
-			if kind == "bad_interpreter" {
+			switch kind {
+			case "empty_executable":
+				if err := os.WriteFile(runner, nil, 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "bad_interpreter":
 				writeUnlaunchableScript(t, runner)
 			}
 			_, status := f.invoke(t, runner, nil)
 			if status == 0 {
 				t.Fatal("runner launch failure succeeded")
+			}
+			if got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true); got != "diff-status=skipped\nshow-status=skipped\n" {
+				t.Fatalf("unexpected outputs: %q", got)
+			}
+		})
+	}
+}
+
+func TestScratchCreationFailureSkipsBothCommands(t *testing.T) {
+	for _, tc := range []struct{ name, runner string }{
+		{"source_build", ""},
+		{"prebuilt", ""},
+		{"go_runner", diffActionRunner},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDiffActionFixture(t)
+			env := map[string]string{"RUNNER_TEMP": filepath.Join(f.root, "missing")}
+			if tc.name == "source_build" {
+				env["VEE_PATH"] = ""
+			}
+			_, status := f.invoke(t, tc.runner, env)
+			if status == 0 {
+				t.Fatal("action succeeded without a scratch directory")
 			}
 			if got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true); got != "diff-status=skipped\nshow-status=skipped\n" {
 				t.Fatalf("unexpected outputs: %q", got)

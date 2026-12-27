@@ -14,7 +14,7 @@ The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explici
 
 If either path rejects the commit IDs, vee executable or mise flags, the action fails before running vee. It reports `skipped` for both `diff-status` and `show-status`.
 
-If the internal runner path is invalid or Bash cannot start the runner, both commands are also `skipped`.
+The action rejects a missing or empty internal runner. If the runner cannot start or temporary directory creation fails, the action fails and reports `skipped` for both commands.
 
 After validation, the Go runner reports `skipped` if the operating system cannot start vee. The Bash fallback preserves the shell status for a failed launch, such as 126 or 127. A running CLI can return those same codes, so callers cannot infer a launch failure from the number alone.
 
