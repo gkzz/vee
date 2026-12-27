@@ -24,12 +24,32 @@ fi
 for sha in "$BASE_SHA" "$HEAD_SHA"; do
   [[ $sha =~ ^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$ ]] || { echo "Invalid commit SHA." >&2; exit 1; }
 done
-for option in "$MISE_MIN_VERSION" "$MISE_LOCK"; do
+expanded=${MISE_LOCK_EXPANDED-false}
+dirs=${MISE_LOCK_DIRS-}
+for option in "$MISE_MIN_VERSION" "$MISE_LOCK" "$expanded"; do
   [[ $option == true || $option == false ]] || { echo "Expected true or false." >&2; exit 1; }
 done
+if [[ $expanded == true && $MISE_LOCK == true || $expanded == false && -n $dirs ]]; then
+  echo "Invalid mise lock selection." >&2
+  exit 1
+fi
 flags=()
 if [[ $MISE_MIN_VERSION == true ]]; then flags+=(--mise-min-version); fi
 if [[ $MISE_LOCK == true ]]; then flags+=(--mise-lock); fi
+
+if [[ $expanded == true ]]; then flags+=(--mise-lock-expanded); fi
+while true; do
+  if IFS= read -r dir; then
+    dir=${dir%$'\r'}
+  elif [[ -z $dir ]]; then
+    break
+  fi
+  if [[ -z $dir ]]; then
+    echo "Empty mise lock directory." >&2
+    exit 1
+  fi
+  flags+=(--mise-lock-dir "$dir")
+done < <(printf '%s' "$dirs")
 
 # Filenames and report values are untrusted. Resume commands on a fresh line.
 token=$(cat /proc/sys/kernel/random/uuid)

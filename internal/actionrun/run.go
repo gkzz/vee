@@ -24,6 +24,8 @@ type Config struct {
 	ScratchDir       string // Private working directory owned and cleaned up by the caller.
 	MiseMinVersion   bool
 	MiseLock         bool
+	MiseLockExpanded bool
+	MiseLockDirs     []string
 	Replay           io.Writer // Optional copy of the text printed by vee show.
 }
 
@@ -84,6 +86,12 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	}
 	if cfg.MiseLock {
 		args = append(args, "--mise-lock")
+	}
+	if cfg.MiseLockExpanded {
+		args = append(args, "--mise-lock-expanded")
+	}
+	for _, dir := range cfg.MiseLockDirs {
+		args = append(args, "--mise-lock-dir", dir)
 	}
 	report, err := os.Create(filepath.Join(scratch, "report.json"))
 	if err != nil {
