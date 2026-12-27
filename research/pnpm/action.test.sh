@@ -14,6 +14,8 @@ commit_lock() {
   git -c user.name=Test -c user.email=test@example.org commit -qm fixture
   git rev-parse HEAD
 }
+echo '{}' > package.json
+git add package.json
 printf 'lockfileVersion: "9.0"\nimporters: {.: {}}\n' > pnpm-lock.yaml
 BASE=$(commit_lock)
 HEAD_SHA=$BASE
@@ -25,7 +27,19 @@ go() { echo 'private module' >&2; command go "$@"; }
 export -f go
 bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
 test ! -s "$RUNNER_TEMP/log"
-grep -Fx 'Root pnpm lockfile unchanged.' "$GITHUB_STEP_SUMMARY"
+diff -u <(echo 'Selected pnpm inputs unchanged. Graph coverage complete.') "$GITHUB_STEP_SUMMARY"
+
+# An unchanged root must not hide a new nested pair or expose its name.
+mkdir tests
+cp package.json pnpm-lock.yaml tests/
+git add tests/
+HEAD_SHA=$(commit_lock)
+: > "$GITHUB_STEP_SUMMARY"
+status=0
+bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1 || status=$?
+test "$status" = 2
+test ! -s "$RUNNER_TEMP/log"
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "Selected pnpm inputs changed. Graph coverage unavailable."
 
 cat > pnpm-lock.yaml <<'EOF'
 lockfileVersion: "9.0"
@@ -49,7 +63,7 @@ HEAD_SHA=$(commit_lock)
 SHOW_COUNTS=false
 bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1
 test ! -s "$RUNNER_TEMP/log"
-blind="Compared reachable paths in the root pnpm lockfile."
+blind="Selected pnpm inputs changed. Graph coverage complete."
 test "$(cat "$GITHUB_STEP_SUMMARY")" = "$blind"
 : > "$GITHUB_STEP_SUMMARY"
 SHOW_COUNTS=true
@@ -61,9 +75,10 @@ test "$(cat "$GITHUB_STEP_SUMMARY")" = "$blind"$'\n\n'"$counts"
 SHOW_COUNTS=false
 echo '::warning::private-package: [' > pnpm-lock.yaml
 HEAD_SHA=$(commit_lock)
+: > "$GITHUB_STEP_SUMMARY"
 if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
 test ! -s "$RUNNER_TEMP/log"
-grep -Fx 'Unsupported pnpm lockfile input.' "$GITHUB_STEP_SUMMARY"
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "Selected pnpm inputs changed. Graph coverage unavailable."
 
 git rm -q pnpm-lock.yaml
 git -c user.name=Test -c user.email=test@example.org commit -qm missing
@@ -73,7 +88,7 @@ status=0
 bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1 || status=$?
 test "$status" = 2
 test ! -s "$RUNNER_TEMP/log"
-test "$(cat "$GITHUB_STEP_SUMMARY")" = "Comparison unavailable. Check local history and both root lockfiles."
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "Selected pnpm inputs changed. Graph coverage unavailable."
 
 go() { echo 'private module' >&2; return 1; }
 export -f go

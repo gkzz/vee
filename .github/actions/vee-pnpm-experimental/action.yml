@@ -1,5 +1,5 @@
 name: Experimental pnpm comparison
-description: Check root lockfile coverage without exposing private trial data
+description: Check selected pnpm inputs and graph coverage without exposing private trial data
 inputs:
   show-counts:
     description: Reveal matched version counts after the blind review
@@ -16,6 +16,6 @@ runs:
       run: |
         echo '### Experimental pnpm comparison' >> "$GITHUB_STEP_SUMMARY"
         if ! bash "$GITHUB_ACTION_PATH/run.sh"; then
-          echo 'The trial did not finish successfully. Coverage is unknown.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The trial could not complete the comparison.' >> "$GITHUB_STEP_SUMMARY"
           exit 1
         fi

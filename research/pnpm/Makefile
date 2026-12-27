@@ -5,6 +5,13 @@ install-apply:
 	pnpm install --frozen-lockfile --ignore-scripts
 
 .PHONY: summary-test summary
+.PHONY: root-details
+root-details: export GOWORK := off
+root-details: export GOTOOLCHAIN := local
+root-details: export GOPROXY := off
+root-details:
+	$(call with_graph,"$$GRAPH_BIN" --selected-roots)
+
 export SHOW_COUNTS
 summary:
 	@$(MAKE) -s -C summary run

@@ -29,7 +29,11 @@ func summary(r result, counts bool) string {
 	if !counts || !r.changed {
 		return text
 	}
-	text = fmt.Sprintf("%s\n\nVersion changes on matched paths: %d direct, %d transitive, transitive downgrades: %d", text, r.direct, r.transitive, r.downgrades)
+	return text + "\n\n" + versionCounts(r)
+}
+
+func versionCounts(r result) string {
+	text := fmt.Sprintf("Version changes on matched paths: %d direct, %d transitive, transitive downgrades: %d", r.direct, r.transitive, r.downgrades)
 	if r.unknownDirection > 0 {
 		text += fmt.Sprintf(", unknown transitive direction: %d", r.unknownDirection)
 	}
@@ -57,13 +61,21 @@ func git(ctx context.Context, repo string, limit int64, args ...string) ([]byte,
 	return data, waitErr
 }
 
-func review(ctx context.Context, repo, base, head string) (result, bool) {
+func mergeBase(ctx context.Context, repo, base, head string) string {
 	if repo == "" || !sha.MatchString(base) || !sha.MatchString(head) {
-		return result{}, false
+		return ""
 	}
 	raw, err := git(ctx, repo, 128, "merge-base", "--all", base, head)
 	common := strings.TrimSpace(string(raw))
 	if err != nil || !sha.MatchString(common) {
+		return ""
+	}
+	return common
+}
+
+func review(ctx context.Context, repo, base, head string) (result, bool) {
+	common := mergeBase(ctx, repo, base, head)
+	if common == "" {
 		return result{}, false
 	}
 	read := func(commit string) ([]byte, error) {

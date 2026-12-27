@@ -17,6 +17,10 @@ These specifications describe the local dependency comparison contract. For the 
 
 The implementation entry points are [CLI](../../internal/cli), [Git snapshot handling](../../internal/staged) and [dependency comparison](../../internal/diff). Tests live beside the Go implementation.
 
+## Research experiments
+
+[Selected pnpm roots](pnpm-roots.md) covers the experimental Action and local research tools.
+
 ## Specification lifecycle
 
 Discuss proposals and acceptance criteria in [GitHub Discussions](https://github.com/gkzz/vee/discussions). Move agreed specifications to this directory with **Approved** status and a link to the originating Discussion. Keep proposed ADRs in Discussions. Record accepted decisions in `docs/adr/`. Follow the [TDD workflow](../tdd.md) when behavior changes.

@@ -7,9 +7,19 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"time"
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--selected-roots" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		report := selectedRoots(ctx, os.Getenv("REPO"), os.Getenv("BASE"), os.Getenv("HEAD_SHA"), os.Getenv("SHOW_COUNTS") == "true")
+		cancel()
+		if json.NewEncoder(os.Stdout).Encode(report) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	data, err := io.ReadAll(os.Stdin)
 	if err != nil {
 		os.Exit(1)
