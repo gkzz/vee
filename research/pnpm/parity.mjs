@@ -38,6 +38,11 @@ function publicResult(binary, repo, base, head, status) {
     'public summary or exit status differs from baseline')
 }
 
+export function comparableReport({researchLockfileSha256, ...report}, digest) {
+  check(researchLockfileSha256 === digest,'unexpected research lockfile digest')
+  return report
+}
+
 function privateResult(api, repo, base, head, missing, digest) {
   let report
   try {
@@ -46,8 +51,8 @@ function privateResult(api, repo, base, head, missing, digest) {
     if (missing && error.status === 128 && error.message.includes('pnpm-lock.yaml')) return null
     throw new ParityError('private review failed')
   }
-  check(!missing && report.researchLockfileSha256 === digest,'unexpected report or digest')
-  return report
+  check(!missing,'unexpected report for missing lockfile')
+  return comparableReport(report,digest)
 }
 
 const fixtureNames = ['base','downgrade','peer','ambiguous','removed','unsupported']
@@ -79,17 +84,29 @@ export function checkPublicTests(events, actual, pinned) {
     'expected all six public fixture subtests to pass')
 }
 
+export function installHistoricalDependencies(dir, install = execFileSync) {
+  try {
+    install('pnpm',['install','--offline','--frozen-lockfile','--ignore-scripts'],
+      {cwd:dir,stdio:'pipe'})
+  } catch {
+    throw new ParityError('Historical dependency installation failed. See research/pnpm/testdata/traversal/README.md#migration-parity.')
+  }
+}
+
 async function run(dir) {
   const source = file => git('../..','show',baseline+':research/pnpm/'+file)
   mkdirSync(join(dir,'summary'))
-  for (const file of ['diff.mjs','pnpm-lock.yaml','summary/go.mod','summary/go.sum',
+  for (const file of ['diff.mjs','package.json','pnpm-lock.yaml','summary/go.mod','summary/go.sum',
     'summary/main.go','summary/compare.go','summary/baseline_test.go']) {
     writeFileSync(join(dir,file),source(file))
   }
+  installHistoricalDependencies(dir)
   const old = await import(pathToFileURL(join(dir,'diff.mjs')))
-  const digest = createHash('sha256').update(readFileSync('pnpm-lock.yaml')).digest('hex')
-  check(old.researchLockfileSha256() === digest && researchLockfileSha256() === digest,
-    'research dependency lockfiles differ')
+  const hash = file => createHash('sha256').update(readFileSync(file)).digest('hex')
+  const originalDigest = hash(join(dir,'pnpm-lock.yaml'))
+  const digest = hash('pnpm-lock.yaml')
+  check(old.researchLockfileSha256() === originalDigest && researchLockfileSha256() === digest,
+    'unexpected research lockfile digest')
 
   const before = join(dir,'before'), after = join(dir,'after')
   build(join(dir,'summary'),before)
@@ -120,8 +137,9 @@ async function run(dir) {
     const missing = [common,head].some(sha => !git(repo,'ls-tree',sha,'--','pnpm-lock.yaml'))
     check(missing === (status === 'Unavailable'),'unexpected root lockfile presence')
     for (const bin of [before,after]) publicResult(bin,repo,base,head,status)
-    const args = [repo,base,head,missing,digest]
-    const left = privateResult(old,...args), right = privateResult(current,...args)
+    const args = [repo,base,head,missing]
+    const left = privateResult(old,...args,originalDigest)
+    const right = privateResult(current,...args,digest)
     check(isDeepStrictEqual(left,right),name+' private report differs')
     if (right) {
       for (const stage of ['3a','3b','4']) {
@@ -133,7 +151,7 @@ async function run(dir) {
 }
 
 if (import.meta.main) {
-  // A child directory lets the historical module use the frozen research install.
+  // Keep the historical parser isolated from the current research install.
   const dir = mkdtempSync(join(import.meta.dirname,'.parity-'))
   try {
     await run(dir)

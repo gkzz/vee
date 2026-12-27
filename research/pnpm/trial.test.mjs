@@ -233,8 +233,7 @@ test('private reports identify the research lockfile independently of the review
     copyFileSync(new URL(file,import.meta.url),join(prototype,file))
   const modules = join(prototype,'node_modules')
   mkdirSync(modules)
-  for (const name of ['semver','js-yaml'])
-    symlinkSync(new URL('node_modules/'+name,import.meta.url),join(modules,name),'dir')
+  symlinkSync(new URL('node_modules/semver',import.meta.url),join(modules,'semver'),'dir')
   const run = (...args) => execFileSync(process.execPath,args,{
     cwd:repo,encoding:'utf8',env:{GRAPH_BIN:process.env.GRAPH_BIN,PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
   })

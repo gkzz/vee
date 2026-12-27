@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checkFixture, checkPublicTests, replayRows, repoPath } from './parity.mjs'
+import { installHistoricalDependencies, comparableReport, checkFixture, checkPublicTests, replayRows, repoPath } from './parity.mjs'
 
 const table = readFileSync(new URL('./testdata/traversal/README.md',import.meta.url),'utf8')
 
@@ -34,4 +34,20 @@ test('peer fixture cannot be replaced by another partial comparison', () => {
   const peer = read('peer')
   checkFixture('peer',peer,peer)
   assert.throws(() => checkFixture('peer',read('ambiguous'),peer),/peer fixture differs from baseline/)
+})
+
+test('replay verifies each lockfile digest before comparing report contents', () => {
+  const report = {researchLockfileSha256:'old',status:'partial',paths:['app']}
+  const current = {...report,researchLockfileSha256:'new'}
+  assert.deepEqual(comparableReport(report,'old'),comparableReport(current,'new'))
+  assert.throws(() => comparableReport(report,'new'),/digest/)
+  assert.deepEqual(comparableReport(report,'old'),{status:'partial',paths:['app']})
+  assert.equal(report.researchLockfileSha256,'old')
+})
+
+test('historical install failures point to setup without exposing pnpm output', () => {
+  const fail = () => { throw new Error('private store path') }
+  assert.throws(() => installHistoricalDependencies('private directory',fail), {
+    message: 'Historical dependency installation failed. See research/pnpm/testdata/traversal/README.md#migration-parity.'
+  })
 })
