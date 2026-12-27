@@ -4,6 +4,7 @@
 
 - Compare the supplied commits with the three-dot range and the selected mise flags. Save the JSON report in a temporary directory.
 - Replay every nonempty report, including an incomplete report after a failed comparison. Keep the comparison and replay exit codes separate.
+- On Linux, report signal termination as 128 plus the signal number, matching Bash. Reserve `skipped` for commands that never started.
 - Skip replay if there is no report. Fail the review if either command fails or the report is missing.
 - Leave the full text available for logging. The caller removes its private temporary directory after it finishes reading the report.
 

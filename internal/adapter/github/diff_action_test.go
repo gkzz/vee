@@ -499,3 +499,28 @@ func TestEmptyReviewUsesSavedReport(t *testing.T) {
 		}
 	}
 }
+
+func TestSignalStatuses(t *testing.T) {
+	for _, runner := range []string{diffActionRunner, ""} {
+		for _, tc := range []struct{ command, want string }{
+			{"diff", "diff-status=137\nshow-status=0\n"},
+			{"show", "diff-status=0\nshow-status=143\n"},
+		} {
+			f := newDiffActionFixture(t)
+			const script = `#!/bin/sh
+case "$1" in
+  diff) echo confirmed; if [ "$STOP" = diff ]; then kill -KILL $$; fi ;;
+  show) cat "$2"; if [ "$STOP" = show ]; then kill -TERM $$; fi ;;
+esac
+`
+			if err := os.WriteFile(f.cli, []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			log, status := f.invoke(t, runner, map[string]string{"STOP": tc.command})
+			got := readDiffActionFile(t, filepath.Join(f.root, "outputs"), true)
+			if status != 1 || got != tc.want || !strings.Contains(log, "confirmed") {
+				t.Errorf("runner %q, signal during %s: status %d, outputs %q, log %s", runner, tc.command, status, got, log)
+			}
+		}
+	}
+}
