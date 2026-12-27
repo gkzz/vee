@@ -177,17 +177,17 @@ func (l *LockComparison) compare(r manifestReader, before, after Inventory, old,
 
 // Plan comparisons in lock-path order. A lock-only edit needs the unchanged
 // configuration, while a configuration edit needs both recorded locks.
-func (opts Options) planLocks(before, after Inventory, changed []string) []LockComparison {
+func (opts Options) planLocks(before, after Inventory, isChanged func(string) bool) []LockComparison {
 	if !opts.MiseLockExpanded && !opts.MiseLock {
 		return nil
 	}
 	locks := make([]LockComparison, 0, 2)
 	add := func(lock string, configs ...string) {
-		lockChanged := slices.Contains(changed, lock)
+		lockChanged := isChanged(lock)
 		affected := lockChanged
 		paths := []string{}
 		for _, config := range configs {
-			affected = affected || slices.Contains(changed, config)
+			affected = affected || isChanged(config)
 			_, had := before[config]
 			_, has := after[config]
 			if had || has || !opts.MiseLockExpanded {
