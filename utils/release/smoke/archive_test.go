@@ -1,0 +1,75 @@
+package main
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestVerifiedBinary(t *testing.T) {
+	for _, name := range []string{"vee.tar.gz", "vee.zip"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			var buf bytes.Buffer
+			payload := []byte("test binary")
+			if filepath.Ext(name) == ".zip" {
+				w := zip.NewWriter(&buf)
+				f, err := w.Create("vee.exe")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err = f.Write(payload); err != nil {
+					t.Fatal(err)
+				}
+				if err = w.Close(); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				gz := gzip.NewWriter(&buf)
+				w := tar.NewWriter(gz)
+				if err := w.WriteHeader(&tar.Header{Name: "vee", Size: int64(len(payload)), Mode: 0755}); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := w.Write(payload); err != nil {
+					t.Fatal(err)
+				}
+				if err := w.Close(); err != nil {
+					t.Fatal(err)
+				}
+				if err := gz.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := filepath.Join(dir, name)
+			if err := os.WriteFile(path, buf.Bytes(), 0600); err != nil {
+				t.Fatal(err)
+			}
+			row := fmt.Sprintf("%x  %s\n", sha256.Sum256(buf.Bytes()), name)
+			for _, tc := range []struct {
+				name, manifest string
+				ok             bool
+			}{
+				{"valid", row, true}, {"missing", "", false}, {"duplicate", row + row, false}, {"wrong", fmt.Sprintf("%064d  %s\n", 0, name), false},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					if err := os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(tc.manifest), 0600); err != nil {
+						t.Fatal(err)
+					}
+					got, err := verifiedBinary(path)
+					if tc.ok && (err != nil || !bytes.Equal(got, payload)) {
+						t.Fatalf("binary=%q err=%v", got, err)
+					}
+					if !tc.ok && err == nil {
+						t.Fatal("accepted invalid checksums")
+					}
+				})
+			}
+		})
+	}
+}

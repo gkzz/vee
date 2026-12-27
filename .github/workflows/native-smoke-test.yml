@@ -71,7 +71,6 @@ jobs:
     timeout-minutes: 15
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
-      compiler: ${{ steps.build.outputs.compiler }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -79,13 +78,11 @@ jobs:
       - uses: ./.github/actions/setup-mise
       - run: mise trust .config/mise/config.toml
       - run: make install-go-apply
-      - id: build
+      - name: Build and verify six archives
         env:
           GOTOOLCHAIN: local
           VEE_RELEASE_DIR: ${{ runner.temp }}/dist
-        run: |
-          echo "compiler=$(mise exec go -- go env GOVERSION)" >> "$GITHUB_OUTPUT"
-          mise exec go -- make smoke-test-archives
+        run: mise exec go -- make smoke-test-archives
       - id: upload
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -95,7 +92,7 @@ jobs:
           retention-days: 1
 
   smoke-test:
-    needs: archives
+    needs: [candidate, archives]
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +103,10 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ needs.candidate.outputs.go }}
+          cache: false
       - uses: actions/download-artifact@v8.0.2
         with:
           artifact-ids: ${{ needs.archives.outputs.artifact }}
@@ -113,6 +114,8 @@ jobs:
           path: ${{ runner.temp }}/dist
       - name: Verify native archive and replay staged upgrade
         env:
-          VEE_RELEASE_DIR: ${{ runner.temp }}/dist
-          VEE_BUILD_GO_VERSION: ${{ needs.archives.outputs.compiler }}
-        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} .github/scripts/native_smoke.py
+          GOTOOLCHAIN: local
+          GOWORK: 'off'
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: go run -buildvcs=false -mod=readonly ./utils/release/smoke -dir "${{ runner.temp }}/dist" -revision "${{ github.sha }}"
