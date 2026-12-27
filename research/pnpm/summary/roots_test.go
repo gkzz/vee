@@ -149,3 +149,60 @@ func TestPairGaps(t *testing.T) {
 		}
 	}
 }
+
+func TestFileChangeWithUnreadablePresentInput(t *testing.T) {
+	missing := input{}
+	unreadable := input{present: true, unknown: true}
+	unknownPresence := input{unknown: true}
+	for _, tc := range []struct {
+		name string
+		a, b input
+		want string
+	}{
+		{"added but unreadable", missing, unreadable, "added"},
+		{"removed but unreadable", unreadable, missing, "removed"},
+		{"presence unknown", unknownPresence, input{present: true}, "indeterminate"},
+		{"one content unreadable", input{present: true}, unreadable, "indeterminate"},
+		{"missing and unknown", missing, unknownPresence, "indeterminate"},
+		{"both contents unreadable", unreadable, unreadable, "indeterminate"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := fileChange(tc.a, tc.b); got != tc.want {
+				t.Fatalf("fileChange() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestPairUnreadableInputSkipsGraphComparison(t *testing.T) {
+	file := func(text string) input { return input{data: []byte(text), present: true} }
+	lock := file(historyLock)
+	missing := input{}
+	unreadable := input{present: true, unknown: true}
+	for _, tc := range []struct {
+		name, want string
+		a, b       pair
+	}{
+		{"added but unreadable", "added", pair{manifest: missing, lock: lock}, pair{manifest: unreadable, lock: lock}},
+		{"removed but unreadable", "removed", pair{manifest: unreadable, lock: lock}, pair{manifest: missing, lock: lock}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, _, matched := comparePair("tests", tc.a, tc.b)
+			if matched || p.Manifest != tc.want || p.Coverage != "unavailable" || p.Reason != "unsafe or unreadable input" {
+				t.Fatalf("unexpected result: %+v, matched %v", p, matched)
+			}
+		})
+	}
+}
+
+func TestSelectedRootsOversizedAddedManifest(t *testing.T) {
+	repo := historyRepo(t)
+	base := historyCommit(t, repo, historyLock, "base")
+	writeInput(t, repo, "package.json", strings.Repeat("x", (16<<20)+1))
+	head := snapshot(t, repo)
+	got := selectedRoots(context.Background(), repo, base, head, false)
+	if got.Inputs != "changed" || got.Coverage != "unavailable" || len(got.Pairs) != 1 ||
+		got.Pairs[0].Manifest != "added" || got.Pairs[0].Reason != "unsafe or unreadable input" {
+		t.Fatalf("unexpected result: %+v", got)
+	}
+}

@@ -30,14 +30,14 @@ type input struct {
 
 func fileChange(a, b input) string {
 	switch {
+	case !a.unknown && !a.present && !b.unknown && !b.present:
+		return "absent"
+	case !a.unknown && !a.present && b.present:
+		return "added"
+	case a.present && !b.unknown && !b.present:
+		return "removed"
 	case a.unknown || b.unknown:
 		return "indeterminate"
-	case !a.present && !b.present:
-		return "absent"
-	case !a.present:
-		return "added"
-	case !b.present:
-		return "removed"
 	case !bytes.Equal(a.data, b.data):
 		return "changed"
 	default:
@@ -84,7 +84,7 @@ func readPair(ctx context.Context, repo, rev, root string) pair {
 func comparePair(root string, a, b pair) (pairReport, result, bool) {
 	p := pairReport{Root: root, Manifest: fileChange(a.manifest, b.manifest), Lockfile: fileChange(a.lock, b.lock), Coverage: "unavailable"}
 	switch {
-	case p.Manifest == "indeterminate" || p.Lockfile == "indeterminate":
+	case a.manifest.unknown || a.lock.unknown || b.manifest.unknown || b.lock.unknown:
 		p.Reason = "unsafe or unreadable input"
 	case p.Manifest == p.Lockfile && (p.Manifest == "added" || p.Manifest == "removed"):
 		p.Reason = "pair " + p.Manifest
