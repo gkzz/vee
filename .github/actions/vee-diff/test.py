@@ -38,14 +38,21 @@ class Wiring(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / "run.sh").write_text('exit "$COMPARE_STATUS"\n')
             go = Path(directory) / "go"
-            go.write_text("#!/bin/sh\nexit 1\n")
+            go.write_text("""#!/bin/sh
+echo "private build path" >&2
+echo "::warning::private module"
+exit 42
+""")
             go.chmod(0o700)
             for status in (0, 2):
                 with self.subTest(status=status):
-                    result = subprocess.run(["bash", "-ec", step["run"]], env=dict(
+                    result = subprocess.run(["bash", "-ec", step["run"]],
+                                            capture_output=True, text=True, env=dict(
                         PATH=directory + os.pathsep + os.environ["PATH"],
                         COMPARE_STATUS=str(status), GITHUB_ACTION_PATH=directory))
                     self.assertEqual(result.returncode, status)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(result.stderr, "Summary unavailable.\n")
 
     def test_experimental_failure_summary(self):
         action = ACTION.parent / "vee-pnpm-experimental" / "action.yml"
