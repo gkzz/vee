@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"syscall"
 )
@@ -70,6 +71,8 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 		vee = filepath.Join(scratch, "vee")
 		build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", vee, "./cmd/vee")
 		build.Dir, build.Stdout, build.Stderr = cfg.BuildDir, stdout, stderr
+		build.Env = append(build.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly",
+			"GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
 		if err := build.Run(); err != nil {
 			return result, fmt.Errorf("build vee: %w", err)
 		}

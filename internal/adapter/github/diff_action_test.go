@@ -222,7 +222,15 @@ func TestDiffActionExternalVeePathDoesNotInvokeGo(t *testing.T) {
 	}
 }
 
-func TestDiffActionBuildsTrustedSourceWhenRunnerIsNotProvided(t *testing.T) {
+func TestDiffActionBuildsTrustedSource(t *testing.T) {
+	for name, runner := range map[string]string{"bootstrap": "", "supplied_runner": diffActionRunner} {
+		t.Run(name, func(t *testing.T) {
+			testTrustedSourceBuild(t, runner)
+		})
+	}
+}
+
+func testTrustedSourceBuild(t *testing.T, runner string) {
 	f := newDiffActionFixture(t)
 	cache, err := exec.Command("go", "env", "GOCACHE", "GOMODCACHE").Output()
 	if err != nil {
@@ -240,7 +248,7 @@ func TestDiffActionBuildsTrustedSourceWhenRunnerIsNotProvided(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	log, status := f.invoke(t, "", map[string]string{
+	log, status := f.invoke(t, runner, map[string]string{
 		"VEE_PATH": "", "GOCACHE": paths[0], "GOMODCACHE": paths[1],
 		"GOWORK": filepath.Join(f.root, "go.work"), "GOENV": filepath.Join(f.root, "goenv"),
 		"GOFLAGS": "-modfile=caller.mod", "GOOS": "windows", "GOARCH": "arm64",
