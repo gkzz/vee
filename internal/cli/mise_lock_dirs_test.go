@@ -19,6 +19,12 @@ func TestMiseLockDirectories(t *testing.T) {
 		return fmt.Sprintf("lockfile_version=4\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22']\nversion=%q\n", version)
 	}
 	config := "[tools]\nnode = '22'\n"
+	flutter := func(version string) map[string]string {
+		return map[string]string{
+			".config/flutter/mise.toml": fmt.Sprintf("[tools]\nflutter = %q\n", version),
+			".config/flutter/mise.lock": fmt.Sprintf("lockfile_version=1\n[[tools.flutter]]\nbackend='http:flutter'\nspecifiers=[%q]\nversion=%q\n", version, version),
+		}
+	}
 	cases := []struct {
 		name           string
 		dirs           []string
@@ -28,7 +34,14 @@ func TestMiseLockDirectories(t *testing.T) {
 		wantPairs      []string
 		wantUpdates    []string
 		wantDiagnostic bool
+		jointTool      string
 	}{
+		{
+			name: "Flutter request and lock change together",
+			dirs: []string{".config/flutter"}, before: flutter("3.50.0"), after: flutter("3.50.1"),
+			complete: true, wantPairs: []string{".config/flutter/mise.lock"},
+			wantUpdates: []string{"3.50.0", "3.50.1"}, jointTool: "flutter",
+		},
 		{
 			name: "selected nested lock-only update",
 			dirs: []string{".config/flutter"},
@@ -193,6 +206,31 @@ func TestMiseLockDirectories(t *testing.T) {
 				if !slices.Equal(pairPaths, tc.wantPairs) || !slices.Equal(updateVersions, wantUpdates) ||
 					(tc.wantDiagnostic != (len(got.Diagnostics) > 0)) {
 					t.Fatalf("unexpected pairs or diagnostics: %+v", got)
+				}
+
+				if tc.jointTool != "" {
+					pair := got.MisePairs[0]
+					update := pair.Updates[0]
+					config := tc.dirs[0] + "/mise.toml"
+					if len(got.Changes) != 0 || pair.Status != "available" || !slices.Equal(pair.ConfigPaths, []string{config}) ||
+						update.Name != tc.jointTool || !update.Requested.Changed || !update.Locked.Changed ||
+						update.Requested.Before != wantUpdates[0] || update.Requested.After != wantUpdates[1] {
+						t.Fatalf("unexpected joint update: %+v", got)
+					}
+					for _, want := range []string{config, pair.LockPath, "1 tool update"} {
+						if !strings.Contains(plain.String(), want) {
+							t.Fatalf("missing %q in %q", want, plain.String())
+						}
+					}
+					var legacy, legacyErr bytes.Buffer
+					if code := Run(t.Context(), []string{"diff", target, "--mise-lock-expanded", "--json"}, &legacy, &legacyErr); code != 0 {
+						t.Fatalf("v3 exit %d: %s", code, legacyErr.String())
+					}
+					v3, err := report.ReadJSON(legacy.Bytes())
+					if err != nil || v3.SchemaVersion != 3 || !v3.Complete || len(v3.MisePairs) != 0 || len(v3.Changes) != 1 ||
+						v3.Changes[0].PackageFile != config || v3.Changes[0].DepName != tc.jointTool {
+						t.Fatalf("expected only the declaration in v3: %+v, error %v", v3, err)
+					}
 				}
 
 				t.Run("replay", func(t *testing.T) {
