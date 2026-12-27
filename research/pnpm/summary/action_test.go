@@ -11,7 +11,8 @@ import (
 	"testing"
 )
 
-func TestActionSummary(t *testing.T) {
+func actionFixture(t *testing.T) (string, string) {
+	t.Helper()
 	repo := t.TempDir()
 	actionGit(t, repo, "init", "-q")
 	actionGit(t, repo, "config", "user.name", "Test")
@@ -25,8 +26,11 @@ func TestActionSummary(t *testing.T) {
 	}
 	actionGit(t, repo, "add", ".")
 	actionGit(t, repo, "commit", "-qm", "fixture")
-	commit := actionGit(t, repo, "rev-parse", "HEAD")
+	return repo, actionGit(t, repo, "rev-parse", "HEAD")
+}
 
+func TestActionSummary(t *testing.T) {
+	repo, commit := actionFixture(t)
 	got, status := actionSummary(repo, commit, commit, "false")
 	want := "- No changes to package.json or pnpm-lock.yaml in selected locations.\n- All reachable dependency paths in scope were compared."
 	if status != 0 || got != want {
