@@ -14,6 +14,10 @@ The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explici
 
 If either path rejects the commit IDs, vee executable or mise flags, the action fails before running vee. It reports `skipped` for both `diff-status` and `show-status`.
 
+If the internal runner path is invalid or Bash cannot start the runner, both commands are also `skipped`.
+
+After validation, the Go runner reports `skipped` if the operating system cannot start vee. The Bash fallback preserves the shell status for a failed launch, such as 126 or 127. A running CLI can return those same codes, so callers cannot infer a launch failure from the number alone.
+
 The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. A caller with only a trusted vee binary can still run the action without Go. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
 
 ## Empty reviews

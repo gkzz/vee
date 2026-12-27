@@ -549,3 +549,45 @@ esac
 		}
 	}
 }
+
+func TestRunnerLaunchFailureSkipsBothCommands(t *testing.T) {
+	for _, kind := range []string{"missing", "bad_interpreter"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newDiffActionFixture(t)
+			runner := filepath.Join(f.root, "runner")
+			if kind == "bad_interpreter" {
+				writeUnlaunchableScript(t, runner)
+			}
+			_, status := f.invoke(t, runner, nil)
+			if status == 0 {
+				t.Fatal("runner launch failure succeeded")
+			}
+			if got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true); got != "diff-status=skipped\nshow-status=skipped\n" {
+				t.Fatalf("unexpected outputs: %q", got)
+			}
+		})
+	}
+}
+
+func TestVeeLaunchFailureAfterValidation(t *testing.T) {
+	for _, runner := range []string{diffActionRunner, ""} {
+		f := newDiffActionFixture(t)
+		writeUnlaunchableScript(t, f.cli)
+		log, status := f.invoke(t, runner, nil)
+		got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true)
+		valid := got == "diff-status=skipped\nshow-status=skipped\n"
+		if runner == "" {
+			valid = got == "diff-status=126\nshow-status=skipped\n" || got == "diff-status=127\nshow-status=skipped\n"
+		}
+		if status == 0 || !valid {
+			t.Errorf("runner %q: status %d, outputs %q, log %s", runner, status, got, log)
+		}
+	}
+}
+
+func writeUnlaunchableScript(t *testing.T, path string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte("#!/dev/null/missing-interpreter\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+}

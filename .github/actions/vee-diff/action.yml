@@ -21,10 +21,10 @@ inputs:
     default: 'false'
 outputs:
   diff-status:
-    description: Exit code from vee diff or skipped if the command never started
+    description: vee diff status or skipped if validation or setup fails. Bash preserves launch error codes.
     value: ${{ steps.compare.outputs.diff-status }}
   show-status:
-    description: Raw vee show exit code (1 for incomplete reports or errors), or skipped if the command never started
+    description: vee show status (1 for incomplete reports or errors) or skipped without replay. Bash preserves launch errors.
     value: ${{ steps.compare.outputs.show-status }}
 runs:
   using: composite
