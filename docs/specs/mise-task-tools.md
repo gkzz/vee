@@ -15,7 +15,27 @@ node = { version = "24.24.0", minimum_release_age = "14d" }
 
 Reuse the [tool table rules](mise.md#tool-tables) for literal strings and inline requests. Both scopes compare the declared string and ignore policy-only edits. Require a string `version` and allow only an optional string `minimum_release_age` alongside it. Reject other shapes as unsupported.
 
-For an unsupported request on either side, exclude that identity from both sides. If the tools container has an unsupported shape, exclude that task's tools on both sides. Report `miseTaskToolsUnsupported` with the configuration path and a message identifying the affected task and tool when known. Keep independent confirmed changes. Existing TOML parse errors follow the [mise rules](mise.md).
+## Partial comparisons
+
+Apply these rules only with `--mise-task-tools`. Check both snapshots of each compared file, even when an unsupported value stays unchanged. Combine exclusions from both sides before matching. Never turn a transition to or from an unsupported value into an addition or removal.
+
+| Input on either side | Exclude on both sides | Keep when independently comparable |
+| --- | --- | --- |
+| Unsupported top-level tool array or table | All top-level rows in that file, including `min_version`. Mark its affected lock pair incomplete. | Task updates in that file |
+| Invalid enabled `min_version` | Only the `minimum` row | Tool requests, lock updates and tasks |
+| Unsupported task request | Only that task and tool identity | Other tools in the same task, other tasks and all top-level checks |
+| A task's `tools` value is not a table | All tools in that task | Other tasks, top-level tools, `min_version` and grouped lock updates |
+| Nonregular configuration or unverified absence | All declarations at that path, including tasks | Confirmed changes at other paths |
+
+Keep the [existing diagnostics and fatal errors](mise.md#unsupported-declarations) for top-level and file failures. Malformed TOML still stops comparison with exit 1 and empty stdout. A missing task or absent `tools` key contributes no requests.
+
+Emit `miseTaskToolsUnsupported` once per excluded task request or once for the whole unsupported container. A container error takes precedence over individual requests in that task. Use the configuration path and identify the task and, when known, the tool. Never echo unsupported values. Order task diagnostics by path, task and tool.
+
+### Acceptance cases
+
+- With an unsupported top-level Go array, update Node.js in `test:install` from `24.22.3` to `24.24.0`. Expect one confirmed task change and `unsupportedMiseDeclaration`.
+- Pair a bad task request with a valid change in each independent scope from the table. Repeat with a bad container and an independent grouped lock update.
+- Test both transition directions and unchanged unsupported values in a changed file. For each partial result, check the diagnostic, `complete: false`, confirmed changes, no total and exit 1 in direct output and replay.
 
 ## JSON v5
 
