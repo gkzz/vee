@@ -46,7 +46,7 @@ The [shared parser](../../summary/graph.go) requires the second decode to reach
 the end of the stream. A decoded second document triggers the extra document
 diagnostic. A syntax error during that decode triggers the invalid YAML
 diagnostic. The parser stops at the second document and makes no claim about
-later content. The public summary reports unsupported input with counts on or off.
+later content. The root-only replay reports unsupported input with counts on or off. The [selected-root summary](../../../../docs/specs/pnpm-roots.md) records a graph coverage gap for this pair.
 
 Supporting both graphs would require a decision on role validation,
 boot dependency coverage and how to report changes across graphs.

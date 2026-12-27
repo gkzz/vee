@@ -14,7 +14,6 @@ type result struct {
 }
 
 func compare(before, after []byte) result {
-	r := result{changed: !bytes.Equal(before, after), status: "compared"}
 	left, err := parse(before)
 	if err != nil {
 		return result{status: "unsupported"}
@@ -23,6 +22,13 @@ func compare(before, after []byte) result {
 	if err != nil || left.Importer != right.Importer {
 		return result{status: "unsupported"}
 	}
+	r, _ := compareGraphs(left, right, !bytes.Equal(before, after))
+	return r
+}
+
+func compareGraphs(left, right *graph, changed bool) (result, bool) {
+	matched := false
+	r := result{changed: changed, status: "compared"}
 	seen := map[[3]string]bool{}
 	var match func(tree, tree, bool)
 	match = func(old, next tree, direct bool) {
@@ -40,6 +46,7 @@ func compare(before, after []byte) result {
 				r.status = "partial"
 				continue
 			}
+			matched = true
 			if x.version != y.version {
 				key := [3]string{name, x.version, y.version}
 				if direct {
@@ -68,5 +75,5 @@ func compare(before, after []byte) result {
 		r.status = "partial"
 	}
 	match(left.root, right.root, true)
-	return r
+	return r, matched
 }

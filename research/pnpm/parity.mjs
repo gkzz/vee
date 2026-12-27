@@ -29,8 +29,8 @@ function build(dir, output) {
     {stdio:'pipe'})
 }
 
-function publicResult(binary, repo, base, head, status) {
-  const run = spawnSync(binary,[],{encoding:'utf8',env:{
+function publicResult(binary, repo, base, head, status, args = []) {
+  const run = spawnSync(binary,args,{encoding:'utf8',env:{
     PATH:process.env.PATH,REPO:repo,BASE:base,HEAD_SHA:head,SHOW_COUNTS:'false'
   }})
   const exit = ['Unavailable','Unsupported'].includes(status) ? 2 : 0
@@ -136,7 +136,8 @@ async function run(dir) {
     check(/^[0-9a-f]{40}$/.test(common),'expected a unique merge base')
     const missing = [common,head].some(sha => !git(repo,'ls-tree',sha,'--','pnpm-lock.yaml'))
     check(missing === (status === 'Unavailable'),'unexpected root lockfile presence')
-    for (const bin of [before,after]) publicResult(bin,repo,base,head,status)
+    publicResult(before,repo,base,head,status)
+    publicResult(after,repo,base,head,status,['--root-only'])
     const args = [repo,base,head,missing]
     const left = privateResult(old,...args,originalDigest)
     const right = privateResult(current,...args,digest)

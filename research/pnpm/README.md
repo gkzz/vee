@@ -209,9 +209,18 @@ even when the snapshot has no direct dependencies.
 
 ## Experimental CI summary
 
-The non-blocking `vee-pnpm-experimental` job checks root lockfile coverage
+The non-blocking `vee-pnpm-experimental` job checks [selected package roots](../../docs/specs/pnpm-roots.md)
 on same-repository Renovate PRs. The regular vee job still compares
 `package.json` declarations.
+
+The summary checks the repository root, `tests/` and `.github/actions/publish-worker/`.
+It reports input changes separately from graph coverage. Identical files
+can still have unavailable coverage. The public command exits 2 for
+unavailable coverage. The Action treats a completed report with unavailable
+coverage as a successful run. Setup and execution errors still fail the step.
+The summary never prints directory names or parser errors.
+Use `root-details` with the same arguments as `summary` for private JSON
+with per-directory file states and gap reasons. Keep this output local.
 
 The action builds a separate [Go module](summary/go.mod) from the trusted
 action revision. Give it Go 1.26, a trusted base checkout with full
@@ -221,7 +230,7 @@ It never installs packages from the project under review. The action
 suppresses build and parser output, including errors. Only fixed text and
 optional counts reach the job summary.
 
-The Go trial compares one importer in a single pnpm 9.0 document per
+For each pair the Go trial compares one local importer in a single pnpm 9.0 document per
 revision. It follows exact snapshot keys, checks peer contexts and cycle
 boundaries, and limits each side to 50,000 edges and 100 levels. It rejects YAML aliases,
 empty documents, duplicate keys, symlinks and blobs over 16 MiB. Missing
@@ -232,7 +241,7 @@ establish zero changes.
 Keep `show-counts` off during the blind trials in #215. Setting it to
 `'true'` adds direct and transitive version changes and transitive
 downgrades on matched paths. Count a transitive change once per package
-and version pair. The summary also counts transitive changes with unknown
+and version pair within each root. Sum those counts across roots. The summary also counts transitive changes with unknown
 direction when either version is invalid or both have equal SemVer precedence.
 The summary omits zero counts for unknown direction. The local JavaScript experiments keep their
 detailed paths and staged review outputs.
