@@ -37,8 +37,10 @@ func ReadJSON(data []byte) (Report, error) {
 				r.SchemaVersion = 2
 			case json.Number("3"):
 				r.SchemaVersion = 3
+			case json.Number("4"):
+				r.SchemaVersion = 4
 			default:
-				return errors.New("expected schema version 1, 2 or 3")
+				return errors.New("expected schema version 1, 2, 3 or 4")
 			}
 			return nil
 		},
@@ -56,7 +58,9 @@ func ReadJSON(data []byte) (Report, error) {
 	case 2:
 		err = r.readMiseLock(data)
 	case 3:
-		err = r.readMisePairs(data)
+		err = r.readMisePairs(data, false)
+	case 4:
+		err = r.readMisePairs(data, true)
 	}
 	if err != nil {
 		return Report{}, err

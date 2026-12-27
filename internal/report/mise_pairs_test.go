@@ -153,10 +153,13 @@ func TestMinimumBeforeGroupedMiseTool(t *testing.T) {
 }
 
 func TestEmptyReportMisePairsByVersion(t *testing.T) {
-	for _, version := range []int{1, 2, 3} {
+	for _, version := range []int{1, 2, 3, 4} {
 		r := Report{SchemaVersion: version, Complete: true, Changes: []Change{}, Diagnostics: []Diagnostic{}}
 		if version == 2 {
 			r.MiseLock = &MiseLock{Path: ".config/mise/mise.lock", Status: "unavailable", Updates: []ToolUpdate{}}
+		}
+		if version == 4 {
+			r.MiseLockDirs = []string{".config/flutter"}
 		}
 		data, err := r.JSON()
 		if err != nil {

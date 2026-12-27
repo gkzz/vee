@@ -89,6 +89,7 @@ type gitSnapshot struct {
 	head          string
 	before, after map[string]entry
 	changed       []string
+	missingDirs   []string
 }
 
 func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) {
@@ -117,6 +118,32 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 func (g gitReader) isManifestPath(name string) bool {
 	base := path.Base(name)
 	return g.options.IsMiseLockPath(name) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
+}
+
+// Check directory presence before discarding unrelated tracked files.
+// Revalidation includes the missing selections but not unrelated file contents.
+func (g gitReader) missingMiseDirs(before, after map[string]entry) []string {
+	dirs := g.options.MiseLockDirs
+	if len(dirs) == 0 {
+		return nil
+	}
+	missing := make(map[string]bool, len(dirs))
+	for _, dir := range dirs {
+		missing[dir] = true
+	}
+	for _, files := range []map[string]entry{before, after} {
+		for name := range files {
+			for i := range len(name) {
+				if name[i] == '/' {
+					delete(missing, name[:i])
+				}
+			}
+			if len(missing) == 0 {
+				return nil
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(missing))
 }
 
 // Keep manifests and any entries that can obscure a manifest path on the
@@ -192,6 +219,7 @@ func (g *gitReader) capture() (gitSnapshot, error) {
 			delete(snapshot.after, name)
 		}
 	}
+	snapshot.missingDirs = g.missingMiseDirs(snapshot.before, snapshot.after)
 	g.retainManifestAncestors(snapshot.before, snapshot.after)
 	g.retainManifestAncestors(snapshot.after, snapshot.before)
 	for _, name := range slices.Sorted(maps.Keys(snapshot.after)) {

@@ -101,7 +101,7 @@ func TestShowV3Reports(t *testing.T) {
 		`"after":"22.14.0","changed":true`,
 		`"after":"22.14.0","changed":false`, 1)
 	unsupportedVersion := strings.Replace(v3TwoNodePairs,
-		`"schemaVersion":3`, `"schemaVersion":4`, 1)
+		`"schemaVersion":3`, `"schemaVersion":5`, 1)
 
 	const fixedNode = `.config/mise/config.toml
   lockfile: .config/mise/mise.lock

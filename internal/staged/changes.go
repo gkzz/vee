@@ -43,7 +43,13 @@ func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
 	}
 	var err error
 	changes.Result, err = reader.options.Compare(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob)
-	return changes, err
+	if err != nil {
+		return Changes{}, err
+	}
+	for _, dir := range snapshot.missingDirs {
+		changes.ComparisonIssues[dir] = append(changes.ComparisonIssues[dir], diff.ComparisonIssue{Code: "miseLockDirectoryMissing", Message: "Selected mise directory is absent from both Git snapshots. Check the directory name."})
+	}
+	return changes, nil
 }
 
 func diffInventory(entries map[string]entry) diff.Inventory {

@@ -42,6 +42,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 	if err != nil {
 		return Changes{}, err
 	}
+	missingDirs := g.missingMiseDirs(before, after)
 	g.retainManifestAncestors(before, after)
 	g.retainManifestAncestors(after, before)
 	paths := maps.Clone(before)
@@ -52,7 +53,7 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 			changed = append(changed, name)
 		}
 	}
-	return compareSnapshot(g, gitSnapshot{committed: true, head: base, before: before, after: after, changed: changed})
+	return compareSnapshot(g, gitSnapshot{committed: true, missingDirs: missingDirs, head: base, before: before, after: after, changed: changed})
 }
 
 func (g gitReader) tree(id string) (map[string]entry, error) {

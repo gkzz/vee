@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -13,7 +14,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 without lock comparison)."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 without lock comparison)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -26,7 +27,9 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var asJSON bool
 	var resolve staged.ResolveOptions
 	var options diff.Options
-	for _, arg := range args {
+	for len(args) > 0 {
+		arg := args[0]
+		args = args[1:]
 		switch arg {
 		case "--config":
 			if resolve != nil {
@@ -43,6 +46,16 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				return invalid("duplicate --mise-lock-expanded option")
 			}
 			options.MiseLockExpanded = true
+		case "--mise-lock-dir":
+			if len(args) == 0 {
+				return invalid("--mise-lock-dir requires a directory")
+			}
+			dir := strings.TrimSuffix(args[0], "/")
+			if !report.ValidMiseLockDir(dir) {
+				return invalid("expected a repository-relative mise subdirectory")
+			}
+			options.MiseLockDirs = append(options.MiseLockDirs, dir)
+			args = args[1:]
 		case "--mise-min-version":
 			if options.MiseMinVersion {
 				return invalid("duplicate --mise-min-version option")
@@ -64,6 +77,13 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 			target = arg
 		}
+	}
+	if len(options.MiseLockDirs) > 0 {
+		if !options.MiseLockExpanded {
+			return invalid("--mise-lock-dir requires --mise-lock-expanded")
+		}
+		slices.Sort(options.MiseLockDirs)
+		options.MiseLockDirs = slices.Compact(options.MiseLockDirs)
 	}
 	if options.MiseLock && options.MiseLockExpanded {
 		return invalid("--mise-lock and --mise-lock-expanded are mutually exclusive")

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // MisePair identifies one affected lockfile in a saved v3 report.
@@ -70,15 +72,42 @@ func pairVersions(d *json.Decoder, dest *PairVersions) field {
 	}
 }
 
-func (p MisePair) validPaths() bool {
+// ValidMiseLockDir accepts a canonical repository-relative directory path.
+func ValidMiseLockDir(path string) bool {
+	if path == "." || path == "" || strings.HasPrefix(path, "-") || strings.ContainsAny(path, "\\:") || strings.IndexFunc(path, unicode.IsControl) >= 0 {
+		return false
+	}
+	return fs.ValidPath(path)
+}
+
+func selectedConfigPaths(dir string) []string {
+	return []string{dir + "/.mise.toml", dir + "/mise.toml"}
+}
+
+func containsSorted(values []string, value string) bool {
+	_, found := slices.BinarySearch(values, value)
+	return found
+}
+
+func (p MisePair) validPaths(dirs []string, explicit bool) bool {
 	var allowed []string
 	switch p.LockPath {
 	case ".config/mise/mise.lock":
 		allowed = []string{groupedConfig}
+		if explicit && containsSorted(dirs, ".config/mise") {
+			allowed = append(allowed, selectedConfigPaths(".config/mise")...)
+		}
 	case "mise.lock":
 		allowed = []string{".mise.toml", "mise.toml"}
 	default:
-		return false
+		if !explicit || !strings.HasSuffix(p.LockPath, "/mise.lock") {
+			return false
+		}
+		dir := strings.TrimSuffix(p.LockPath, "/mise.lock")
+		if !containsSorted(dirs, dir) {
+			return false
+		}
+		allowed = selectedConfigPaths(dir)
 	}
 	for i, path := range p.ConfigPaths {
 		if !slices.Contains(allowed, path) || i > 0 && path <= p.ConfigPaths[i-1] {
@@ -89,21 +118,37 @@ func (p MisePair) validPaths() bool {
 }
 
 // Decode only after checking schemaVersion. Earlier schemas ignore misePairs.
-func (r *Report) readMisePairs(data []byte) error {
+func (r *Report) readMisePairs(data []byte, explicit bool) error {
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.UseNumber()
 	first, err := d.Token()
 	if err != nil {
 		return err
 	}
-	if err := object(d, first, fields{"misePairs": array(d, &r.MisePairs, readPair)}, "miseLock"); err != nil {
+	rootFields := fields{"misePairs": array(d, &r.MisePairs, readPair)}
+	if explicit {
+		rootFields["miseLockDirs"] = array(d, &r.MiseLockDirs, func(_ *json.Decoder, v json.Token, path *string) error {
+			return textField(path)(v)
+		})
+	}
+	if err := object(d, first, rootFields, "miseLock"); err != nil {
 		return err
+	}
+	if explicit {
+		if len(r.MiseLockDirs) == 0 {
+			return errors.New("expected nonempty miseLockDirs")
+		}
+		for i, dir := range r.MiseLockDirs {
+			if !ValidMiseLockDir(dir) || i > 0 && dir <= r.MiseLockDirs[i-1] {
+				return errors.New("invalid or unordered mise lock directories")
+			}
+		}
 	}
 	for i, p := range r.MisePairs {
 		if i > 0 && p.LockPath <= r.MisePairs[i-1].LockPath {
 			return errors.New("duplicate or unordered mise lock path")
 		}
-		if !p.validPaths() {
+		if !p.validPaths(r.MiseLockDirs, explicit) {
 			return errors.New("invalid mise pair paths")
 		}
 		switch p.Status {
@@ -148,6 +193,12 @@ func (r Report) checkPairDiagnostics() error {
 	}
 	explained := map[string]bool{}
 	for _, d := range r.Diagnostics {
+		if r.SchemaVersion == 4 && d.Code == "miseLockDirectoryMissing" {
+			if !containsSorted(r.MiseLockDirs, d.PackageFile) {
+				return errors.New("mise lock directory diagnostic without selected directory")
+			}
+			continue
+		}
 		// min_version is compared independently of tool and lock data.
 		if d.Code == "unsupportedMiseMinVersion" {
 			continue

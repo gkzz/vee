@@ -34,7 +34,7 @@ Test the Maestro joint update, Node lock-only update, ambiguous match and unrela
 
 Keep existing invocations unchanged unless they pass `--config`. That option can enable expanded scope from the baseline settings. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
 
-Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. With `--json`, use v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope, including empty results. `--config` selects the version from the effective scope. See [project settings](project-settings.md).
+Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. With `--json`, use v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope without [explicit directories](#explicit-directories), including empty results. `--config` selects the version from the effective scope. See [project settings](project-settings.md).
 
 Reject both lock flags together in either order before accessing Git. Follow the [CLI conventions](cli.md) for repeated flags and explicit boolean values. Return exit code 2, empty stdout and one usage message on stderr for invalid arguments. List the supported pairs in `vee diff --help`. Treat future scope changes as separate compatibility decisions.
 
@@ -58,7 +58,7 @@ Identify updates by configuration path and tool key. Count a joint request and l
 
 **Approved** in [Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767). Ship [offline replay](show.md) before enabling expanded output. Existing commands keep JSON v1 and v2 behavior. Direct consumers must check the version before counting.
 
-Use `schemaVersion: 3` for expanded JSON, independent of the lockfile format. Keep `complete`, `changes` and `diagnostics`. Replace `miseLock` with a required `misePairs` array. Use an empty array when no pair is affected. Sort entries by `lockPath`, each entry's `configPaths` lexically and its `updates` by tool name.
+Use `schemaVersion: 3` for expanded JSON without explicit directories, independent of the lockfile format. Keep `complete`, `changes` and `diagnostics`. Replace `miseLock` with a required `misePairs` array. Use an empty array when no pair is affected. Sort entries by `lockPath`, each entry's `configPaths` lexically and its `updates` by tool name.
 
 - Each affected lock path has one entry. Use the path combinations above. With one configuration, set `status` to `available` for a confirmed pair or `unavailable` if both snapshots lack the lock. Unavailable pairs have no groups.
 - Use `incomplete` for a missing lock on one side or a failed match. Keep confirmed updates. Every incomplete pair needs a diagnostic identifying an affected path. A diagnostic about `min_version` alone cannot explain a failed tool comparison. When replaying an incomplete pair with no updates, show the lock path and all recorded configuration paths.
@@ -71,3 +71,33 @@ Reject duplicate paths or groups, invalid path combinations, double counting and
 Test both diff modes in both directions. Cover empty results, lock-only changes, moves, ambiguity, missing locks and partial failures. Check paths, counts, diagnostics and exit codes against offline replay without a checkout or project settings. Check archived reports and direct JSON consumers for silent omissions. Check the [compatibility criteria](../testing.md#multi-pair-report-compatibility) with old and new readers. Use formats 1 and 4 for successful grouping. Expect incomplete comparisons for [dotfiles #118 and #121](../testing.md#historical-replay-with-format-4-support) because their lockfiles lack version metadata.
 
 Keep external validation read-only and leave Renovate policies unchanged. The trial in #163 remains independent. This extension excludes support for unversioned lockfiles, nested pair discovery, local overrides and distribution checksums.
+
+## Explicit directories
+
+**Approved** in [Discussion #275](https://github.com/gkzz/vee/discussions/275#discussioncomment-20795648).
+[Track implementation and verification](https://github.com/gkzz/vee/issues/276).
+
+In either diff mode, repeat `--mise-lock-dir` alongside `--mise-lock-expanded` to add repository-relative directories to the fixed and root pairs.
+
+```sh
+vee diff main...HEAD --mise-lock-expanded --mise-lock-dir .config/flutter --mise-lock-dir .config/android
+```
+
+Use slash-separated subdirectories. Allow one trailing slash. Reject empty components, absolute paths, dot and parent components, leading hyphens, backslashes, colons and control characters. Deduplicate identical selections. Apply the same selection to both Git snapshots. When either file changes, read both sides of the adjacent pair. Pair `mise.toml` or `.mise.toml` only with `mise.lock` in that directory. Treat competing configurations as ambiguous. Never follow symlinks, run mise, search parent directories or discover directories recursively.
+
+Apply the [existing matching rules](#scope-and-matching) independently. Count each configuration path and tool once, including when both the request and the locked version change. Keep the same tool in different environments separate. If a selected directory is absent from both snapshots, diagnose the possible typo. Preserve confirmed changes on incomplete comparisons, explain the gaps and omit the total.
+
+### Saved scope and acceptance checks
+
+Use JSON v4 whenever callers select directories, even for zero changes. Keep the v3 fields and require a nonempty `miseLockDirs` array of unique, sorted repository-relative directories. Omit trailing slashes. Keep `misePairs` ordered by lock path. Allow nested pairs only for listed directories. If the caller selects `.config/mise`, consider the fixed `config.toml` and adjacent mise configurations together for the same lock. Show the scope in text and preserve it and the diagnostics through [offline replay](show.md). Keep the v1 through v3 contracts unchanged.
+
+Test both diff modes in both directions with formats 1 and 4. Replay from a file and stdin. Check stable ordering, counts, diagnostics and exit codes. Cover missing locks on one or both sides, ambiguity, moves, deletions and partial failures.
+
+| Case | Expected result |
+| --- | --- |
+| Selected pairs unchanged | Complete comparison with visible scope and zero changes |
+| Only an unselected nested lock changes | Keep the selected scope visible and exclude that lock |
+| Node request stays at 22 and the root or selected nested lock changes | One update for either lock alone and two for both |
+| Flutter request and lock change together in [maestro-playground #77](https://github.com/gkzz/maestro-playground/pull/77) | One update from 3.50.0 to 3.50.1 with both values visible |
+
+Verify a real lock-only Renovate update separately from the Node fixtures.

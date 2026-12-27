@@ -49,6 +49,7 @@ type ComparisonIssue struct {
 }
 
 type Result struct {
+	MiseLockDirs []string
 	MiseLock     *LockComparison
 	MisePairs    []LockComparison // Non-nil for expanded scope, even when no pair changed.
 	Requirements []RequirementChange
@@ -73,6 +74,7 @@ type Options struct {
 	MiseMinVersion   bool
 	MiseLock         bool
 	MiseLockExpanded bool
+	MiseLockDirs     []string // Sorted, unique subdirectories selected with expanded scope.
 }
 
 // Compare reads manifests on demand in the supplied changed-path order.
@@ -167,6 +169,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	}
 	out := Result{Requirements: result, ComparisonIssues: issues}
 	if opts.MiseLockExpanded {
+		out.MiseLockDirs = opts.MiseLockDirs
 		out.MisePairs = locks
 		for _, lock := range locks {
 			lock.reportPairingIssues(before, after, issues)

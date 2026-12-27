@@ -25,6 +25,10 @@ func Build(changes diff.Result) report.Report {
 	}
 	if changes.MisePairs != nil {
 		result.SchemaVersion = 3
+		if len(changes.MiseLockDirs) > 0 {
+			result.SchemaVersion = 4
+			result.MiseLockDirs = changes.MiseLockDirs
+		}
 		result.MisePairs = make([]report.MisePair, 0, len(changes.MisePairs))
 		for _, lock := range changes.MisePairs {
 			pair := report.MisePair{

@@ -17,6 +17,7 @@ type Report struct {
 	Diagnostics   []Diagnostic `json:"diagnostics"`
 	MiseLock      *MiseLock    `json:"miseLock,omitempty"`
 	MisePairs     []MisePair   `json:"misePairs,omitzero"`
+	MiseLockDirs  []string     `json:"miseLockDirs,omitzero"`
 }
 
 type Declaration struct {
@@ -107,6 +108,11 @@ func (report Report) ValidateEncoding() error {
 			}
 		}
 	}
+	for _, path := range report.MiseLockDirs {
+		if !utf8.ValidString(path) {
+			return fmt.Errorf("invalid UTF-8 in mise lock directory")
+		}
+	}
 	for _, issue := range report.Diagnostics {
 		if !utf8.ValidString(issue.PackageFile) {
 			return fmt.Errorf("invalid UTF-8 in manifest path %q", issue.PackageFile)
@@ -118,8 +124,11 @@ func (report Report) ValidateEncoding() error {
 // JSON encodes the report with a trailing newline. Call [Report.ValidateEncoding]
 // first because encoding/json silently replaces invalid UTF-8 with U+FFFD.
 func (report Report) JSON() (string, error) {
-	if report.SchemaVersion == 3 && report.MisePairs == nil {
+	if (report.SchemaVersion == 3 || report.SchemaVersion == 4) && report.MisePairs == nil {
 		report.MisePairs = []MisePair{}
+	}
+	if report.SchemaVersion == 4 && report.MiseLockDirs == nil {
+		report.MiseLockDirs = []string{}
 	}
 	data, err := json.Marshal(report)
 	return string(data) + "\n", err

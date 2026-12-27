@@ -48,7 +48,7 @@ A change to `min_version` appears as `minimum:mise`. Without lock comparison, JS
 
 For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. Without settings or flags, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
-Use `--mise-lock` for `.config/mise/` or [`--mise-lock-expanded`](docs/specs/mise-lock.md#root-level-grouping) to include the root pair. Add `--json` to change only the output format.
+Use `--mise-lock` for `.config/mise/` or [`--mise-lock-expanded`](docs/specs/mise-lock.md#root-level-grouping) to include the root pair. Add `--mise-lock-dir .config/flutter` to expanded scope to compare an adjacent mise configuration and lockfile there. Repeat the option for other directories. [Explicit selection](docs/specs/mise-lock.md#explicit-directories) records the scope in JSON v4 even when nothing changes. Add `--json` to change only the output format.
 
 ```sh
 vee diff --staged --mise-lock
@@ -97,7 +97,7 @@ vee diff --config origin/main...HEAD --json
 vee diff --staged --config --mise-lock --json
 ```
 
-**Before adding `--config` to scripts**, check the reader and the comparison scope. Enabling only `minVersion` can add rows even in v1. Counting only `changes` misses grouped updates in `miseLock.updates` or `misePairs[].updates`. Check the exit status, `schemaVersion` and `complete` before counting. For display, use `vee show` with a reader that supports all three versions.
+**Before adding `--config` to scripts**, check the reader and the comparison scope. Enabling only `minVersion` can add rows even in v1. Counting only `changes` misses grouped updates in `miseLock.updates` or `misePairs[].updates`. Check the exit status, `schemaVersion` and `complete` before counting. For display, use `vee show` with a reader that supports the selected report version.
 
 A missing file or `{}` uses the defaults. With `--config`, an empty file, malformed JSON, unknown or duplicate keys, nulls, incorrect types or read failures stop comparison with exit 1 and no report. Explicit feature flags still require valid settings. Only regular Git blobs up to 1 MiB qualify. The staged 8 MiB combined limit includes the settings blob. Revision settings use a separate budget.
 
