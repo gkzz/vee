@@ -14,8 +14,9 @@ runs:
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         SHOW_COUNTS: ${{ inputs.show-counts }}
       run: |
-        echo '### Experimental pnpm comparison' >> "$GITHUB_STEP_SUMMARY"
-        if ! bash "$GITHUB_ACTION_PATH/run.sh" --action; then
-          echo 'The trial could not complete the comparison.' >> "$GITHUB_STEP_SUMMARY"
-          exit 1
-        fi
+        status=0
+        public=$(bash "$GITHUB_ACTION_PATH/run.sh" --action) || status=$?
+        GOWORK=off GOTOOLCHAIN=local go run -C "$GITHUB_ACTION_PATH/../../.." \
+          -mod=readonly -buildvcs=false ./internal/adapter/github/cmd/summary pnpm "$status" <<< "$public" \
+          || echo 'Summary unavailable.' >&2
+        exit "$status"

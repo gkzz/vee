@@ -114,7 +114,16 @@ jobs:
         run: make install-go-apply
       - name: Build vee
         run: mise exec go -- go build -o "$RUNNER_TEMP/vee" ./cmd/vee
+      - name: Build the GitHub summary writer
+        id: summary
+        continue-on-error: true
+        shell: bash
+        run: |
+          mise exec go -- go build -o "$RUNNER_TEMP/vee-summary" ./internal/adapter/github/cmd/summary
+          echo "path=$RUNNER_TEMP/vee-summary" >> "$GITHUB_OUTPUT"
       - name: Compare changed files with the saved dependency report
+        env:
+          VEE_GITHUB_SUMMARY: ${{ steps.summary.outputs.path }}
         uses: ./.github/actions/vee-diff
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}

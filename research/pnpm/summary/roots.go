@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"path"
 	"strings"
 )
@@ -171,9 +170,26 @@ func selectedRoots(ctx context.Context, repo, base, head string, counts bool) ro
 
 func (r rootReport) summary(counts bool) string {
 	if r.Coverage == "none" {
-		return "No applicable pnpm inputs in the selected roots."
+		return "No applicable pnpm input pairs were found in selected locations. No dependency graph comparison was performed."
 	}
-	text := fmt.Sprintf("Selected pnpm inputs %s. Graph coverage %s.", r.Inputs, r.Coverage)
+	inputs := "Could not determine whether selected package.json or pnpm-lock.yaml files changed."
+	switch r.Inputs {
+	case "unchanged":
+		inputs = "No changes to package.json or pnpm-lock.yaml in selected locations."
+	case "changed":
+		inputs = "Changes to package.json or pnpm-lock.yaml in selected locations."
+	}
+	coverage := "Some dependency paths could not be compared."
+	switch r.Coverage {
+	case "unavailable":
+		coverage = "No dependency paths could be compared."
+	case "complete":
+		coverage = "All reachable dependency paths in scope were compared."
+	}
+	text := "- " + inputs + "\n- " + coverage
+	if r.Coverage == "partial" || r.Coverage == "unavailable" {
+		text += "\n\nReview the Git diff for package.json and pnpm-lock.yaml changes."
+	}
 	if counts && r.Coverage != "unavailable" {
 		text += "\n\n" + versionCounts(r.total)
 	}

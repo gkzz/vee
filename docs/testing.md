@@ -90,6 +90,10 @@ The action exposes the raw exit codes as `diff-status` and `show-status`. [`vee 
 
 If the Git summary or CLI build fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
 
+The Renovate workflow builds the [summary writer](../internal/adapter/github/cmd/summary) from the trusted base and passes its path in `VEE_GITHUB_SUMMARY`. Without that path, `vee-diff` keeps the report in the log. The experimental pnpm action runs the same writer on its public output.
+
+For [#268](https://github.com/gkzz/vee/issues/268), check that the job summary shows the replay as literal text. An incomplete comparison must show confirmed changes and point to diagnostics in the log. If replay produces no text, the summary must flag the missing result. Keep the full log and both exit codes even when the summary is unavailable.
+
 Run the offline adapter tests from the repository root on Linux with Bash, Git, Go, cached Go modules and PyYAML for the system Python 3 interpreter. On Ubuntu, the package is `python3-yaml`.
 
 ```sh
