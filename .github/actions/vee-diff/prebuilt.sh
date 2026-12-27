@@ -75,7 +75,9 @@ git diff --stat "$range" --
 
 diff_status=0
 "$VEE_PATH" diff "$range" "${flags[@]}" --json > "$report" || diff_status=$?
-echo "vee diff ${flags[*]} --json exited with $diff_status"
+printf 'vee diff'
+if (( ${#flags[@]} )); then printf ' %q' "${flags[@]}"; fi
+printf ' --json exited with %s\n' "$diff_status"
 
 # An incomplete comparison can still contain confirmed changes.
 if [[ ! -s $report ]]; then

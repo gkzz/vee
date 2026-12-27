@@ -12,7 +12,7 @@ See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 
 The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.
 
-Both paths accept either `mise-lock` or `mise-lock-expanded`. Only expanded mode accepts `mise-lock-dirs`. Pass each line as a separate `--mise-lock-dir` argument in input order. Accept LF or CRLF and an optional final newline. Reject blank lines. Preserve a final bare carriage return for the CLI to reject. The CLI validates and normalizes the paths.
+Both paths accept either `mise-lock` or `mise-lock-expanded`. Only expanded mode accepts `mise-lock-dirs`. Pass each line as a separate `--mise-lock-dir` argument in input order. Quote or escape directory arguments in the comparison log so spaces and control characters cannot obscure their boundaries. Accept LF or CRLF and an optional final newline. Reject blank lines. Preserve a final bare carriage return for the CLI to reject. The CLI validates and normalizes the paths.
 
 If either path rejects the commit IDs, vee executable or mise flags, the action fails before running vee. It reports `skipped` for both `diff-status` and `show-status`.
 

@@ -19,14 +19,22 @@ func TestDiffActionExpandedMiseLockDirectories(t *testing.T) {
 		t.Run(mode.name, func(t *testing.T) {
 			f := newDiffActionFixture(t)
 			first := "apps/web with spaces"
-			second := "services/api[blue]"
-			_, status := f.invoke(t, mode.runner, map[string]string{
+			second := "services/api's[blue]"
+			log, status := f.invoke(t, mode.runner, map[string]string{
 				"MISE_LOCK": "false", "MISE_LOCK_EXPANDED": "true",
 				"MISE_LOCK_DIRS": first + "\r\n" + second + "\r\n",
-				"REPORT":         `{"complete":true,"changes":[]}`, "DIFF": "0", "SHOW": "0",
+				"REPORT":         `{"schemaVersion":4,"complete":true,"changes":[],"diagnostics":[],"miseLockDirs":["apps/web with spaces","services/api's[blue]"],"misePairs":[]}`,
+				"DIFF":           "0", "SHOW": "0",
 			})
 			if status != 0 {
 				t.Fatalf("action failed: %d", status)
+			}
+			wantLog := `--mise-lock-dir $'apps/web with spaces' --mise-lock-dir $'services/api\'s[blue]'`
+			if mode.runner == "" {
+				wantLog = `--mise-lock-dir apps/web\ with\ spaces --mise-lock-dir services/api\'s\[blue\]`
+			}
+			if !strings.Contains(log, wantLog+" --json exited with 0") {
+				t.Fatalf("ambiguous arguments in log: %q", log)
 			}
 			calls := readDiffActionLines(t, filepath.Join(f.root, "calls"))
 			want := []string{
@@ -42,10 +50,13 @@ func TestDiffActionExpandedMiseLockDirectories(t *testing.T) {
 		t.Run(mode.name+"/bare_carriage_return", func(t *testing.T) {
 			f := newDiffActionFixture(t)
 			// The CLI must see the control character so it can reject the path.
-			_, _ = f.invoke(t, mode.runner, map[string]string{
+			log, _ := f.invoke(t, mode.runner, map[string]string{
 				"MISE_LOCK": "false", "MISE_LOCK_EXPANDED": "true",
 				"MISE_LOCK_DIRS": "apps/web\r", "DIFF": "2", "SHOW": "0", "REPORT": "",
 			})
+			if strings.Contains(log, "\r") || !strings.Contains(log, `--mise-lock-dir $'apps/web\r' --json exited with 2`) {
+				t.Fatalf("expected escaped carriage return: %q", log)
+			}
 			calls := readDiffActionFile(t, f.env["CALLS"], true)
 			if !strings.Contains(calls, "--mise-lock-dir\napps/web\r\n--json\n") {
 				t.Fatalf("unexpected arguments %q", calls)
@@ -56,7 +67,8 @@ func TestDiffActionExpandedMiseLockDirectories(t *testing.T) {
 			f := newDiffActionFixture(t)
 			_, status := f.invoke(t, mode.runner, map[string]string{
 				"MISE_LOCK": "false", "MISE_LOCK_EXPANDED": "true", "MISE_LOCK_DIRS": "",
-				"REPORT": `{"complete":true,"changes":[]}`, "DIFF": "0", "SHOW": "0",
+				"REPORT": `{"schemaVersion":3,"complete":true,"changes":[],"diagnostics":[],"misePairs":[]}`,
+				"DIFF":   "0", "SHOW": "0",
 			})
 			if status != 0 {
 				t.Fatalf("action failed: %d", status)
