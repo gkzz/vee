@@ -1,12 +1,19 @@
-.PHONY: deps test fmt run
+.PHONY: deps test unit-test action-test fmt run
 export GOTOOLCHAIN := local
 export GOWORK := off
 
 deps:
 	go mod download go.yaml.in/yaml/v3 golang.org/x/mod
 
-test:
-	GOPROXY=off go test -mod=readonly -count=1 ./...
+test: unit-test action-test
+
+# Prefix Action input, output and workflow tests with TestAction for the
+# Action integration step. The unit-test target runs all remaining tests.
+action-test:
+	GOPROXY=off go test -mod=readonly -count=1 -run '^TestAction' ./...
+
+unit-test:
+	GOPROXY=off go test -mod=readonly -count=1 -skip '^TestAction' ./...
 	GOPROXY=off go vet -mod=readonly ./...
 	@files=$$(gofmt -l *.go) && test -z "$$files"
 

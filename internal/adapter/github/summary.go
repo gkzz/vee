@@ -84,7 +84,7 @@ func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
 
 // PnpmSummary accepts only the fixed public Markdown from the trial.
 func PnpmSummary(public string, failed bool) string {
-	const header = "\n### Experimental pnpm comparison for this PR\n\nThe separate `pnpm-research` job runs regression tests.\n\n"
+	const header = "\n### Experimental pnpm comparison for this PR\n\nThe separate `vee-pnpm-research` job runs regression tests.\n\n"
 	if failed || strings.TrimSpace(public) == "" {
 		return header + "**Comparison failed.** Check the Git diff for changes to `package.json` and `pnpm-lock.yaml`.\n"
 	}

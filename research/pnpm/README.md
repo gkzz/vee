@@ -251,11 +251,11 @@ The summary omits zero counts for unknown direction. The local JavaScript experi
 detailed paths and staged review outputs.
 
 From the vee root, populate the Go cache once and run the offline checks.
-On Linux, `test-action` runs the summary suite, including the Bash step from `action.yml` with a temporary Git workspace. It checks the public summary and exit status for valid and invalid inputs.
+The `summary-test` target includes `summary-unit-test` and `test-action`. On Linux, `test-action` runs the Bash step from `action.yml` with a temporary Git workspace. It checks the public summary and exit status for valid and invalid inputs.
 
 ```sh
 make -s -C research/pnpm/summary deps
-make -s -C research/pnpm summary-test test-action
+make -s -C research/pnpm summary-test
 make -s -C research/pnpm summary REPO="$repo" BASE="$base" \
   HEAD_SHA=21d811772407831e4e4f536a4be9ac4eb99a1dfd SHOW_COUNTS=true
 ```

@@ -70,7 +70,7 @@ esac
                 os.environ, GOPROXY="off", BASE="invalid", HEAD_SHA="invalid",
                 GITHUB_ACTION_PATH=str(action.parent), GITHUB_STEP_SUMMARY=str(summary)))
             self.assertEqual(result.returncode, 1)
-            self.assertIn("pnpm-research", summary.read_text())
+            self.assertIn("vee-pnpm-research", summary.read_text())
             self.assertIn("Check the Git diff", summary.read_text())
 
     def test_trial_policy(self):

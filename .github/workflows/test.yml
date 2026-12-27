@@ -63,7 +63,7 @@ jobs:
         if: runner.os == 'Linux' && github.event_name != 'push'
         run: mise exec go -- make smoke-test-archives
 
-  pnpm-research:
+  vee-pnpm-research:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -81,11 +81,37 @@ jobs:
         run: |
           mise exec node pnpm -- make -s -C research/pnpm install-apply
           mise exec go -- make -s -C research/pnpm/summary deps
-      - name: Run pnpm regression tests offline
+      - name: Graph traversal
+        id: graph
+        run: GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm graph-test
+      - name: Renovate policy
+        id: policy
+        run: GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm trial-test
+      - name: Public summary
+        id: summary
+        run: GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm summary-unit-test
+      - name: Action integration
+        id: action
+        run: GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm test-action
+      - name: Summarize pnpm regression tests
+        if: always()
+        continue-on-error: true
         env:
+          GRAPH: ${{ steps.graph.outcome }}
+          POLICY: ${{ steps.policy.outcome }}
+          SUMMARY: ${{ steps.summary.outcome }}
+          ACTION: ${{ steps.action.outcome }}
           GOPROXY: 'off'
           GOSUMDB: 'off'
-        run: mise exec node go -- make -s -C research/pnpm test summary-test test-action
+          GOWORK: 'off'
+        run: |
+          if ! mise exec go -- go run -mod=readonly -buildvcs=false ./internal/adapter/github/cmd/summary \
+            research "$GRAPH" "$POLICY" "$SUMMARY" "$ACTION" >/dev/null 2>&1; then
+            echo 'Summary unavailable.' >&2
+            printf '\n### pnpm research · Regression tests\n\n%s\n' \
+              'Summary unavailable. Check the setup and test steps in the vee-pnpm-research log.' \
+              2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          fi
 
   vee-diff:
     if: >-

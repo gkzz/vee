@@ -28,3 +28,11 @@ For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), expl
 - For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
 - Show whether the action enabled `--mise-min-version`. Omit this detail if the setting is missing or invalid. The schema version cannot establish this setting.
 - For an incomplete comparison with no confirmed changes, direct reviewers to diagnostics. Never imply a total, an unsupported change or merge safety.
+
+## pnpm research regression summary
+
+For [#243](https://github.com/gkzz/vee/issues/243), report the four offline checks separately from the live Renovate comparison. Show each step outcome and name the failed step to inspect. Report success only when all four checks pass. Distinguish skipped, cancelled and unknown outcomes. If no checks ran, direct reviewers to setup.
+
+Use fixed labels and status text. Never copy logs, dependency names, counts or arbitrary input into this summary. Writing the summary must preserve the job result.
+
+If mise or the Go writer fails, Bash appends a fixed message directing reviewers to the setup and test logs. If the summary file is also unavailable, keep the warning in the job log.

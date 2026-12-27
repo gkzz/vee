@@ -182,16 +182,18 @@ On GitHub, verify the trigger association, the trusted checkout and the resultin
 
 ## pnpm research checks
 
-The Linux `pnpm-research` job in [Test](../.github/workflows/test.yml) runs independently of documentation lint and product tests.
+The Linux `vee-pnpm-research` job in [Test](../.github/workflows/test.yml) runs independently of documentation lint and product tests.
 See [ADR 0019](adr/0019-research-checks.md) for the scope of this job.
 With the locked tools available, run these steps from the repository root.
 
 ```sh
 mise exec node pnpm -- make -s -C research/pnpm install-apply
 mise exec go -- make -s -C research/pnpm/summary deps
-GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm test summary-test test-action
+GOPROXY=off GOSUMDB=off mise exec node go -- make -s -C research/pnpm graph-test trial-test summary-unit-test test-action
 ```
 
 The first two commands install dependencies. The last runs the regression suite offline.
-The `test` target includes the Go policy checks through `trial-test`.
+The job summary shows graph traversal, Renovate policy, public summary and Action integration results. The job stops testing after a failure and marks later checks as not run. The summary step cannot change the test result.
+
+Locally, `test` groups `graph-test` and `trial-test`. The latter includes the Go policy checks. The `summary-test` target groups `summary-unit-test` and `test-action`.
 The separate Renovate observation job uses the base revision on same-repository Renovate PRs.
