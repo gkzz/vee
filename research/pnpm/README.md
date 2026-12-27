@@ -8,7 +8,7 @@ See the [migration baseline](testdata/traversal/README.md) for shared fixtures a
 This directory contains the [prototype](diff.mjs), [fixtures](fixtures.mjs), [calibration script](known.sh) and [Makefile](Makefile). The fixtures run without a dotfiles checkout. The historical comparisons require a local clone of `gkzz/dotfiles` with the commits listed in the calibration script.
 
 Use the repository’s pinned Node.js, pnpm and Go versions with Git, Bash, make, jq and cmp.
-The public summary and private tools share the [Go parser and traversal](summary/graph.go). The private build also reads history. JavaScript formats the private paths and uses node-semver and json5. Tests keep the [previous walker](reference.mjs) as a temporary reference. See [ADR 0020](../../docs/adr/0020-pnpm-traversal.md).
+The public summary and private tools share the [Go parser and traversal](summary/graph.go). The private build also reads history. JavaScript formats private paths and uses node-semver and json5. The offline tests check fixed expectations. Only the [migration replay](testdata/traversal/README.md#migration-parity) loads the historical JavaScript walker from Git. See [ADR 0020](../../docs/adr/0020-pnpm-traversal.md).
 Run the install step once and repeat it when the [research lockfile](pnpm-lock.yaml) changes.
 It may download packages. It uses only the [research manifest](package.json) and its frozen lockfile.
 It refuses a symlink at `node_modules`. The tests run offline without installing documentation dependencies or fetching history.

@@ -54,19 +54,27 @@ a new history boundary.
 For [#252](https://github.com/gkzz/vee/issues/252), compare the current checkout
 with the last implementation before the Go migration, `64809b37e016fbec25648930a05bc5e719778a41`.
 Use the [research setup](../../README.md#run-from-the-vee-root) and place the
-other three clones beside vee. From the vee root, run the local check.
+other three clones beside vee. The replay also needs the historical packages
+in the local pnpm store. If the store lacks them, run
+`make -s -C research/pnpm install-apply` in a separate checkout of the
+pre-migration commit. That setup step may download packages.
+From the current vee root, run the local check.
 
 ```sh
 make -s -C research/pnpm parity
 ```
 
 The [runner](../../parity.mjs) builds both summaries and loads the historical
-JavaScript comparison from local Git. It uses the same research dependencies
-for both versions and checks the lockfile digest. It only reads Git objects
+JavaScript comparison from local Git. It restores the historical dependencies
+offline in a temporary directory using the frozen lockfile. The current
+research install no longer includes js-yaml. The runner checks each private
+report against its own research lockfile digest, then compares the remaining
+fields and their rendered output. It only reads Git objects
 from the other repositories. It prints no private paths, counts or diagnostics.
 
 Both Go implementations must run the same six public fixture tests from the
-pre-migration commit. A skipped or missing test fails the check. The replay
+pre-migration commit. The runner rejects changes to any of the six fixture
+files before comparing that pair. A skipped or missing test fails the check. The replay
 table must list each pinned range once. The runner uses the current checkout
 for vee, regardless of its directory name.
 
