@@ -2,6 +2,13 @@
 set -euo pipefail
 # Compatibility path for callers with only a trusted vee binary and no Go toolchain.
 
+diff_status=skipped
+show_status=skipped
+write_outputs() {
+  printf 'diff-status=%s\nshow-status=%s\n' "$diff_status" "$show_status" >> "$GITHUB_OUTPUT"
+}
+trap write_outputs EXIT
+
 if [[ -z $BASE_SHA && -z $HEAD_SHA && ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
   BASE_SHA=${PR_BASE_SHA:-}
   HEAD_SHA=${PR_HEAD_SHA:-}
@@ -29,8 +36,6 @@ token=$(cat /proc/sys/kernel/random/uuid)
 scratch=$(mktemp -d "$RUNNER_TEMP/vee-diff.XXXXXXXX")
 report="$scratch/report.json"
 replay="$scratch/replay.txt"
-diff_status=skipped
-show_status=skipped
 finish() {
   local status=$?
   if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
@@ -38,7 +43,7 @@ finish() {
   fi
   printf '\n::%s::\n' "$token"
   rm -rf -- "$scratch"
-  printf 'diff-status=%s\nshow-status=%s\n' "$diff_status" "$show_status" >> "$GITHUB_OUTPUT"
+  write_outputs
 }
 trap finish EXIT
 : > "$replay"

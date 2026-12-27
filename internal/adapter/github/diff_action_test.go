@@ -332,23 +332,18 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 	}{{"runner", diffActionRunner}, {"external_vee", ""}}
 	for _, mode := range modes {
 		for _, tc := range []struct {
-			name  string
-			env   map[string]string
-			valid bool
+			name string
+			env  map[string]string
 		}{
 			{"event_endpoints", map[string]string{
 				"BASE_SHA": "", "HEAD_SHA": "", "GITHUB_EVENT_NAME": "pull_request",
 				"PR_BASE_SHA": strings.Repeat("0", 40), "PR_HEAD_SHA": strings.Repeat("1", 40),
 				"REPORT": `{"complete":true,"changes":[]}`, "DIFF": "0", "SHOW": "0",
-			}, true},
+			}},
 			{"explicit_endpoints_override_event", map[string]string{
 				"GITHUB_EVENT_NAME": "pull_request", "PR_BASE_SHA": "bad", "PR_HEAD_SHA": "bad",
 				"REPORT": `{"complete":true,"changes":[]}`, "DIFF": "0", "SHOW": "0",
-			}, true},
-			{"partial_endpoints", map[string]string{"HEAD_SHA": ""}, false},
-			{"missing_non_pr_endpoints", map[string]string{
-				"BASE_SHA": "", "HEAD_SHA": "", "GITHUB_EVENT_NAME": "push",
-			}, false},
+			}},
 		} {
 			t.Run(mode.name+"/"+tc.name, func(t *testing.T) {
 				f := newDiffActionFixture(t)
@@ -356,11 +351,11 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 					tc.env["PR_BASE_SHA"], tc.env["PR_HEAD_SHA"] = f.base, f.head
 				}
 				_, status := f.invoke(t, mode.runner, tc.env)
-				if (status == 0) != tc.valid {
-					t.Fatalf("valid=%t, status=%d", tc.valid, status)
+				if status != 0 {
+					t.Fatalf("status=%d", status)
 				}
 				_, err := os.Stat(filepath.Join(f.root, "calls"))
-				if tc.valid && err != nil || !tc.valid && !os.IsNotExist(err) {
+				if err != nil {
 					t.Fatalf("comparison invocation mismatch: %v", err)
 				}
 			})
@@ -371,6 +366,10 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 		env  map[string]string
 	}{
 		{"missing_head", map[string]string{"HEAD_SHA": ""}},
+		{"missing_non_pr_endpoints", map[string]string{"BASE_SHA": "", "HEAD_SHA": "", "GITHUB_EVENT_NAME": "push"}},
+		{"invalid_event_sha", map[string]string{"BASE_SHA": "", "HEAD_SHA": "", "GITHUB_EVENT_NAME": "pull_request", "PR_BASE_SHA": "bad", "PR_HEAD_SHA": strings.Repeat("1", 40)}},
+		{"invalid_base", map[string]string{"BASE_SHA": "bad"}},
+		{"invalid_head", map[string]string{"HEAD_SHA": "bad"}},
 		{"relative_binary", map[string]string{"VEE_PATH": "vee"}},
 		{"non_executable_binary", map[string]string{"VEE_PATH": "/tmp"}},
 		{"invalid_lock_flag", map[string]string{"MISE_LOCK": "--bad"}},
@@ -385,6 +384,9 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 				}
 				if _, err := os.Stat(filepath.Join(f.root, "calls")); !os.IsNotExist(err) {
 					t.Fatalf("vee CLI was called for invalid input: %v", err)
+				}
+				if got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true); got != "diff-status=skipped\nshow-status=skipped\n" {
+					t.Fatalf("unexpected outputs: %q", got)
 				}
 			})
 		}
@@ -545,5 +547,75 @@ esac
 				t.Errorf("runner %q, signal during %s: status %d, outputs %q, log %s", runner, tc.command, status, got, log)
 			}
 		}
+	}
+}
+
+func TestRunnerLaunchFailureSkipsBothCommands(t *testing.T) {
+	for _, kind := range []string{"missing", "empty_executable", "bad_interpreter"} {
+		t.Run(kind, func(t *testing.T) {
+			f := newDiffActionFixture(t)
+			runner := filepath.Join(f.root, "runner")
+			switch kind {
+			case "empty_executable":
+				if err := os.WriteFile(runner, nil, 0700); err != nil {
+					t.Fatal(err)
+				}
+			case "bad_interpreter":
+				writeUnlaunchableScript(t, runner)
+			}
+			_, status := f.invoke(t, runner, nil)
+			if status == 0 {
+				t.Fatal("runner launch failure succeeded")
+			}
+			if got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true); got != "diff-status=skipped\nshow-status=skipped\n" {
+				t.Fatalf("unexpected outputs: %q", got)
+			}
+		})
+	}
+}
+
+func TestScratchCreationFailureSkipsBothCommands(t *testing.T) {
+	for _, tc := range []struct{ name, runner string }{
+		{"source_build", ""},
+		{"prebuilt", ""},
+		{"go_runner", diffActionRunner},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDiffActionFixture(t)
+			env := map[string]string{"RUNNER_TEMP": filepath.Join(f.root, "missing")}
+			if tc.name == "source_build" {
+				env["VEE_PATH"] = ""
+			}
+			_, status := f.invoke(t, tc.runner, env)
+			if status == 0 {
+				t.Fatal("action succeeded without a scratch directory")
+			}
+			if got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true); got != "diff-status=skipped\nshow-status=skipped\n" {
+				t.Fatalf("unexpected outputs: %q", got)
+			}
+		})
+	}
+}
+
+func TestVeeLaunchFailureAfterValidation(t *testing.T) {
+	for _, runner := range []string{diffActionRunner, ""} {
+		f := newDiffActionFixture(t)
+		writeUnlaunchableScript(t, f.cli)
+		log, status := f.invoke(t, runner, nil)
+		got := readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true)
+		valid := got == "diff-status=skipped\nshow-status=skipped\n"
+		if runner == "" {
+			valid = got == "diff-status=126\nshow-status=skipped\n" || got == "diff-status=127\nshow-status=skipped\n"
+		}
+		if status == 0 || !valid {
+			t.Errorf("runner %q: status %d, outputs %q, log %s", runner, status, got, log)
+		}
+	}
+}
+
+func writeUnlaunchableScript(t *testing.T, path string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte("#!/dev/null/missing-interpreter\n"), 0700); err != nil {
+		t.Fatal(err)
 	}
 }

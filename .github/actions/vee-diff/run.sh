@@ -1,16 +1,35 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+write_skipped() {
+  printf 'diff-status=skipped\nshow-status=skipped\n' >> "$GITHUB_OUTPUT"
+}
+
+run_runner() {
+  local runner=$1 status=0
+  if [[ $runner != /* || ! -f $runner || ! -s $runner || ! -x $runner ]]; then
+    write_skipped
+    return 1
+  fi
+  # The internal runner only returns 0 or 1. Bash reserves 126/127 for launch failures here.
+  "$runner" || status=$?
+  if [[ $status == 126 || $status == 127 ]]; then
+    write_skipped
+  fi
+  return "$status"
+}
+
 # The repository workflow builds both executables from its trusted base.
 if [[ -n ${VEE_ACTION_RUNNER:-} ]]; then
-  [[ $VEE_ACTION_RUNNER == /* && -f $VEE_ACTION_RUNNER && -x $VEE_ACTION_RUNNER ]] || exit 1
-  exec "$VEE_ACTION_RUNNER"
+  run_runner "$VEE_ACTION_RUNNER"
+  exit 0
 fi
 if [[ -n $VEE_PATH ]]; then
   exec bash "$(dirname "${BASH_SOURCE[0]}")/prebuilt.sh"
 fi
 
 # Bootstrap from the action checkout without changing the repository under review.
+trap write_skipped EXIT
 scratch=$(mktemp -d "${RUNNER_TEMP:?}/vee-diff.XXXXXXXX")
 export GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 build_runner() {
@@ -34,9 +53,9 @@ bootstrap_failed() {
   printf '::stop-commands::%s\n' "$token"
   cat "$scratch/build.log"
   printf '\n::%s::\n' "$token"
-  printf 'diff-status=skipped\nshow-status=skipped\n' >> "$GITHUB_OUTPUT"
+  write_skipped
 }
 trap 'bootstrap_failed; rm -rf -- "$scratch"' EXIT
 build_runner > "$scratch/build.log" 2>&1
 trap 'rm -rf -- "$scratch"' EXIT
-"$scratch/runner"
+run_runner "$scratch/runner"
