@@ -66,6 +66,23 @@ The [v1 core](staged-diff.md#json-v1) always covers Go requirements, npm product
 
 Apply the corresponding [lock rules](mise-lock.md) to the lock payload. Reject fields from incompatible modes, null arrays, unknown modes and empty directory selections. The presence of `miseLockDirs` selects v4 directory validation. A task change counts as path evidence for missing-directory checks.
 
+### Diagnostic consistency
+
+For v5 only, apply the following rules. Require `complete` to be true exactly when `diagnostics` is empty. Check codes and paths without parsing messages.
+
+| Condition | Reader decision |
+| --- | --- |
+| `unsupportedMiseMinVersion` with `miseMinVersion: false` | Reject. |
+| `miseLockIncomplete` without a matching incomplete lock | Reject, including when lock checks are off. |
+| `miseLockDirectoryMissing` without a matching selected directory | Reject. |
+| Incomplete lock with only `miseTaskToolsUnsupported` or `unsupportedMiseMinVersion`, or both | Reject even at the same configuration path. |
+| Incomplete lock with a matching lock diagnostic | Accept with or without a task diagnostic. |
+| Available lock with a task diagnostic | Accept and retain confirmed updates. |
+| Task diagnostic below a directory reported missing | Reject. The configuration existed in at least one snapshot. Accept an independent sibling path. |
+| Unknown diagnostic code | Accept in an otherwise valid report. It does not prove file existence. |
+
+Each incomplete lock needs a diagnostic at its lock or configuration path. Use the fixed configuration path `.config/mise/config.toml` in fixed mode and the recorded `configPaths` in expanded mode. An unknown code at a matching path can explain an incomplete lock. Directory, task and `min_version` diagnostics never explain an incomplete lock.
+
 ### Task change example
 
 ```json
@@ -85,9 +102,9 @@ Require a string `task` exactly on mise rows with `taskTools` on every present s
 
 ## Reader and acceptance checks
 
-Apply [show validation and exit codes](show.md) before output. Readers limited to v1–v4 must reject v5. Keep unknown fields and diagnostic codes forward compatible. Render enabled checks even on empty results, including whether vee checked `min_version`, lock mode and selected directories. Show task keys alongside tools and values. Escape control characters.
+Follow the [v5 replay contract](show.md#planned-json-v5-replay). Readers limited to v1–v4 must reject v5. Keep unknown fields and diagnostic codes forward compatible. Render enabled checks even on empty results, including whether vee checked `min_version`, lock mode and selected directories. Show task keys alongside tools and values. Escape control characters.
 
 - Compare both directions in staged and revision modes. Test additions, removals, renames and one tool in two tasks and at top level.
-- Exercise every table row with both values of `miseMinVersion`. Include empty reports, grouped updates and task changes for the same tool.
+- Exercise every lock selection with both values of `miseMinVersion`. Include empty reports, grouped updates and task changes for the same tool.
 - Replay from file and stdin without Git. Match direct text, diagnostics and exit status. Expect exit 0 for complete results and exit 1 without a total for partial results.
 - Reject contradictory scope, malformed task rows and invalid lock payloads with empty stdout, an error on stderr and exit 1. Replay existing v1–v4 fixtures unchanged.

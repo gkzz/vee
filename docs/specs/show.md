@@ -24,6 +24,12 @@ Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 repo
 
 [Discussion #275](https://github.com/gkzz/vee/discussions/275#discussioncomment-20795648) approved a new report version for [selected mise directories](mise-lock.md#explicit-directories). For v4, check the recorded scope before output. Reject missing, duplicate, unordered or unsafe directories and pairs outside the recorded scope. Reject a missing directory if a pair, change or diagnostic proves that a file existed beneath it. Unknown codes and unverified absence do not prove existence. Replay selected directories even when no pair changed. Preserve diagnostics and confirmed changes without consulting Git or project settings. Keep the validation rules for versions 1 through 3 unchanged.
 
+## Planned JSON v5 replay
+
+Current readers reject v5. Once [task comparison](mise-task-tools.md) ships, accept version 5 as a separate case. Keep versions 1 through 4 unchanged. Apply the same input limits, JSON integrity checks and output rules. Check the entire [v5 payload](mise-task-tools.md#json-v5), including scope, task identities and [diagnostics](mise-task-tools.md#diagnostic-consistency), before rendering.
+
+Show enabled checks even for empty results. Preserve task identities, grouped updates and confirmed changes. On incomplete input, replay diagnostics in order and omit the total. For invalid reports, identify the failed check on stderr and leave stdout empty. Both cases exit 1. Match direct output from file and stdin without Git or network access.
+
 ## Output and acceptance checks
 
 Compare both input methods with the original text output for every supported manager and declaration type. Include empty results. Test outside a repository with Git unavailable.
