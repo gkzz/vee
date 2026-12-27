@@ -80,6 +80,7 @@
       matchUpdateTypes: ["minor", "patch"],
       groupName: "pnpm research dependencies",
       groupSlug: "pnpm-research-dependencies",
+      commitMessageSuffix: "(pnpm research)",
     },
     {
       description: "Group non-major Go dependencies for the pnpm research project",
@@ -88,6 +89,7 @@
       matchUpdateTypes: ["minor", "patch"],
       groupName: "pnpm research Go dependencies",
       groupSlug: "pnpm-research-go-dependencies",
+      commitMessageSuffix: "(pnpm research)",
     },
     {
       // The root and research modules both use golang.org/x/mod.
@@ -98,6 +100,7 @@
       matchUpdateTypes: ["major"],
       groupName: null,
       additionalBranchPrefix: "pnpm-research-",
+      commitMessageSuffix: "(pnpm research)",
     },
     {
       // Apply these rules to the mise CLI detected by the regex manager.
