@@ -152,7 +152,7 @@ func historySnapshot(ctx context.Context, repo, rev string) (*graph, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unsupported snapshot at %s", rev)
 	}
-	parsed, err := parse(data)
+	parsed, err := parsePrivate(data)
 	if err != nil || parsed.Partial || parsed.InvalidOverrides {
 		return nil, fmt.Errorf("unsupported snapshot at %s", rev)
 	}

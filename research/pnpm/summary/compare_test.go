@@ -259,3 +259,17 @@ snapshots:
 		})
 	}
 }
+
+func TestPublicImporterAndMetadataLimits(t *testing.T) {
+	bad := []byte("lockfileVersion: '9.0'\nimporters: {.: null}\n")
+	if got := compare(bad, bad).status; got != "unsupported" {
+		t.Fatalf("invalid importer: %s", got)
+	}
+	for depth, want := range map[int]string{99: "compared", 100: "unsupported"} {
+		data := []byte("lockfileVersion: '9.0'\nimporters: {.: {}}\nmetadata: " +
+			strings.Repeat("[", depth) + "x" + strings.Repeat("]", depth))
+		if got := compare(data, data).status; got != want {
+			t.Fatalf("metadata depth %d: got %s, want %s", depth, got, want)
+		}
+	}
+}

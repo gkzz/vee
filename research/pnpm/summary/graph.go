@@ -96,12 +96,24 @@ type step struct {
 }
 
 func parse(data []byte) (*graph, error) {
+	return parseMode(data, false)
+}
+
+func parsePrivate(data []byte) (*graph, error) {
+	return parseMode(data, true)
+}
+
+func parseMode(data []byte, private bool) (*graph, error) {
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if d.Decode(&doc) != nil || len(doc.Content) != 1 || d.Decode(&yaml.Node{}) != io.EOF {
 		return nil, errors.New("invalid YAML document")
 	}
-	value, ok := readNode(doc.Content[0], 0)
+	depth := 0
+	if private {
+		depth = 1
+	}
+	value, ok := readNode(doc.Content[0], depth)
 	root, _ := value.(object)
 	if !ok || root["lockfileVersion"] != "9.0" {
 		return nil, errors.New("expected lockfileVersion 9.0")
@@ -133,6 +145,15 @@ func parse(data []byte) (*graph, error) {
 		g.Importer = name
 		node, ok := raw.(object)
 		if !ok {
+			if private {
+				g.Partial = true
+				g.Steps = append(g.Steps, step{Parent: 0, Reason: "invalid dependency table", Refs: []source{}})
+				for id := range snapshots {
+					g.Unvisited = append(g.Unvisited, id)
+				}
+				slices.Sort(g.Unvisited)
+				return g, nil
+			}
 			return nil, errors.New("invalid importer")
 		}
 		w := walker{graph: g, snapshots: snapshots, ancestors: map[string]int{}, reached: map[string]bool{}, budget: 50000}

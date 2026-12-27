@@ -29,3 +29,14 @@ These are the observations from [Discussion #248](https://github.com/gkzz/vee/di
 | corp | `b390861ad41c7adb891b253e61586a0b351a95f6` | `e7f6736957f0cbe8d94ca2c9c03961df1a452317` | Unsupported |
 | vee | `e0524670d5001eb7b5855cd6c042dbb0ef4813a0` | `fa3ee5b2ca4f9698a343290478dca981fb34759c` | Partial |
 | dotfiles | `ed38bd1b074416dc75c6ad3d55b8ec192fd8b7ec` | `d68b618fd61aaca46477f21d288301984dbd1ea4` | Partial |
+
+## Invalid importers and YAML depth
+
+For a single importer with a scalar value, the public summary reports unsupported
+input. The private comparison records a gap at the root, keeps the unvisited
+snapshots and reports partial coverage. Policy evaluation still requires a map.
+
+The private parser counts the document root as the first level, as the pinned
+JavaScript parser does for nested flow sequences. The public parser keeps its
+existing zero-based depth limit. The separate limit of 100 dependency edges
+per path applies to both tools.

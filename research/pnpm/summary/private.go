@@ -14,7 +14,7 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
-	g, err := parse(data)
+	g, err := parsePrivate(data)
 	enc := json.NewEncoder(os.Stdout)
 	if err != nil {
 		if enc.Encode(map[string]string{"Error": err.Error()}) != nil {
