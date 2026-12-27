@@ -22,7 +22,7 @@ For example, vee checks the Flutter request in `.config/flutter/mise.toml` by de
 vee diff main...HEAD --mise-lock-expanded --mise-lock-dir .config/flutter
 ```
 
-In [vee-diff](../.github/actions/vee-diff/action.yml), set `mise-lock-expanded` to `'true'` and list one directory per line in `mise-lock-dirs`. Nested lockfiles are never discovered recursively.
+In [vee-diff](../.github/actions/vee-diff/action.yml), replace `mise-lock: 'true'` with `mise-lock-expanded: 'true'`. The two lock modes are mutually exclusive. `mise-lock-dirs` requires expanded mode. List one directory per line. vee never searches for nested lockfiles recursively.
 
 | Outside current CLI coverage | Examples |
 | --- | --- |
@@ -34,8 +34,12 @@ In [vee-diff](../.github/actions/vee-diff/action.yml), set `mise-lock-expanded` 
 
 The [pnpm research Action](specs/pnpm-roots.md) runs separately. Its results do not change the CLI report.
 
-## Check a saved report
+## Troubleshoot an empty report
 
-Check the exit status and `complete` before counting changes. An unsupported mise tool declaration can make a comparison incomplete. Review the diagnostics and any confirmed changes. Invalid manifests can also stop comparison before a report is available.
-
-A complete report can contain grouped tool updates even when `changes` is empty. Check `miseLock.updates` in v2 or `misePairs[].updates` in v3 and v4, or use [`vee show`](specs/show.md) to read the report.
+| Observation | What to check |
+| --- | --- |
+| No JSON from `vee diff --json` | Check the exit status and stderr. A parse error can stop comparison before vee writes a report. In the Action, `skipped` means the command did not run. |
+| `complete: false` | Read the diagnostics. The report can still contain confirmed changes. An incomplete comparison has no total. |
+| Empty `changes` | Check `miseLock.updates` in v2 or `misePairs[].updates` in v3 and v4. [`vee show`](specs/show.md) displays grouped updates. |
+| Complete report with no updates | The enabled checks found no changes. Compare the changed files and fields with the tables above. Check which options you enabled. |
+| A supported change still seems missing | Verify the staged files or Git revision range. Share a minimal example and the flags you used in [#202](https://github.com/gkzz/vee/issues/202). |
