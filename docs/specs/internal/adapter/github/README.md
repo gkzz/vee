@@ -22,6 +22,18 @@ After validation, the Go runner reports `skipped` if the operating system cannot
 
 The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. A caller with only a trusted vee binary can still run the action without Go. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
 
+## External job summaries
+
+Set `job-summary: 'true'` to include the guarded replay in the job summary. The Go runner includes the writer in its own build. Without this input or a supplied writer, keep the comparison in the log only.
+
+An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [writer contract](../../../../testing.md#external-job-summaries).
+
+Reject relative paths, bare commands and paths other than executable regular files. A bad writer produces the same warning as a failed writer. Never search PATH or switch to the built-in formatter after explicit selection.
+
+Append to existing content. Suppress writer stdout, stderr and shell notices when a signal stops the writer. If a requested writer fails or the Bash path lacks one, print only `Summary unavailable.` for that failure. Skip writing outside Actions when `GITHUB_STEP_SUMMARY` is absent. Preserve the comparison outcome and both output statuses.
+
+Pass `diff 0` for success and `diff 1` for any failure, including a failed Git range check. Keep the original action exit code. When `job-summary` is true, append one fixed notice if input validation, temporary directory creation, runner build or launch fails. Do not invoke a writer for this notice. Never include setup logs in the notice.
+
 ## Empty reviews
 
 For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.

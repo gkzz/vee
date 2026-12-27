@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Compatibility path for callers with only a trusted vee binary and no Go toolchain.
+# Sourced by run.sh. Compatibility path for callers with only a trusted vee binary and no Go toolchain.
 
 diff_status=skipped
 show_status=skipped
 write_outputs() {
   printf 'diff-status=%s\nshow-status=%s\n' "$diff_status" "$show_status" >> "$GITHUB_OUTPUT"
 }
-trap write_outputs EXIT
+trap write_skipped EXIT
 
 if [[ -z $BASE_SHA && -z $HEAD_SHA && ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
   BASE_SHA=${PR_BASE_SHA:-}
@@ -56,10 +56,18 @@ token=$(cat /proc/sys/kernel/random/uuid)
 scratch=$(mktemp -d "$RUNNER_TEMP/vee-diff.XXXXXXXX")
 report="$scratch/report.json"
 replay="$scratch/replay.txt"
+run_writer() {
+  local writer=$VEE_GITHUB_SUMMARY
+  [[ $writer == /* && -f $writer && -x $writer ]] || return 1
+  VEE_REVIEW_REPORT="$report" "$writer" diff "$1" < "$replay"
+}
+
 finish() {
   local status=$?
   if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
-    VEE_REVIEW_REPORT="$report" "$VEE_GITHUB_SUMMARY" diff "$status" < "$replay" || echo 'Summary unavailable.' >&2
+    run_writer "$((status != 0))" >/dev/null 2>&1 || echo 'Summary unavailable.' >&2
+  elif [[ ${JOB_SUMMARY:-} == true && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+    echo 'Summary unavailable.' >&2
   fi
   printf '\n::%s::\n' "$token"
   rm -rf -- "$scratch"

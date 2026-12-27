@@ -212,11 +212,12 @@ func TestDiffActionExternalVeePathDoesNotInvokeGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	log, status := f.invoke(t, "", map[string]string{
-		"PATH":      goDir + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"PATH":        goDir + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"JOB_SUMMARY": "true", "GITHUB_STEP_SUMMARY": filepath.Join(f.root, "summary"),
 		"GO_MARKER": marker, "REPORT": `{"complete":true,"changes":[]}`,
 		"DIFF": "0", "SHOW": "0",
 	})
-	if status != 0 {
+	if status != 0 || !strings.Contains(log, "Summary unavailable.") {
 		t.Fatalf("external vee path failed, status=%d log=%q", status, log)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
@@ -251,12 +252,16 @@ func testTrustedSourceBuild(t *testing.T, runner string) {
 		}
 	}
 	log, status := f.invoke(t, runner, map[string]string{
+		"JOB_SUMMARY": "true", "GITHUB_STEP_SUMMARY": filepath.Join(f.root, "summary"),
 		"VEE_PATH": "", "GOCACHE": paths[0], "GOMODCACHE": paths[1],
 		"GOWORK": filepath.Join(f.root, "go.work"), "GOENV": filepath.Join(f.root, "goenv"),
 		"GOFLAGS": "-modfile=caller.mod", "GOOS": "windows", "GOARCH": "arm64",
 	})
 	if status != 0 || !strings.Contains(log, "No dependency changes.") {
 		t.Fatalf("source build failed, status=%d log=%q", status, log)
+	}
+	if got := readDiffActionFile(t, filepath.Join(f.root, "summary"), true); !strings.Contains(got, "No changes detected") {
+		t.Fatal(got)
 	}
 	if got := readDiffActionFile(t, filepath.Join(f.root, "outputs"), true); got != "diff-status=0\nshow-status=0\n" {
 		t.Fatalf("outputs %q", got)
@@ -272,19 +277,19 @@ func TestDiffActionRunnerWriterFailureKeepsComparisonStatus(t *testing.T) {
 			t.Run(mode.name+fmt.Sprintf("/diff_%d_show_%d", tc.diff, tc.show), func(t *testing.T) {
 				f := newDiffActionFixture(t)
 				writer := filepath.Join(f.root, "failing summary writer")
-				if err := os.WriteFile(writer, []byte("#!/bin/sh\ntouch writer-called\nexit 42\n"), 0700); err != nil {
+				if err := os.WriteFile(writer, []byte("#!/bin/sh\ntouch writer-called\necho private-writer-stdout\necho private-writer-stderr >&2\nexit 42\n"), 0700); err != nil {
 					t.Fatal(err)
 				}
 				log, status := f.invoke(t, mode.runner, map[string]string{
 					"REPORT": `{"complete":true,"changes":[]}`, "DIFF": fmt.Sprint(tc.diff),
-					"SHOW": fmt.Sprint(tc.show), "VEE_GITHUB_SUMMARY": writer,
+					"JOB_SUMMARY": "true", "SHOW": fmt.Sprint(tc.show), "VEE_GITHUB_SUMMARY": writer,
 					"GITHUB_STEP_SUMMARY": filepath.Join(f.root, "summary"),
 				})
 				if _, err := os.Stat(filepath.Join(f.root, "writer-called")); err != nil {
 					t.Fatal(err)
 				}
 				if status != boolStatus(tc.diff != 0 || tc.show != 0) ||
-					!strings.Contains(log, "Summary unavailable.") {
+					strings.Contains(log, "private-writer") || !strings.Contains(log, "Summary unavailable.") {
 					t.Fatalf("writer failure changed action result, status=%d log=%q", status, log)
 				}
 				want := fmt.Sprintf("diff-status=%d\nshow-status=%d\n", tc.diff, tc.show)
@@ -380,8 +385,10 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 		for _, mode := range modes {
 			t.Run(mode.name+"/"+tc.name, func(t *testing.T) {
 				f := newDiffActionFixture(t)
+				enableSetupSummary(t, f)
 				_, status := f.invoke(t, mode.runner, tc.env)
-				if status == 0 {
+				checkSetupSummary(t, f)
+				if status != 1 {
 					t.Fatal("invalid input was accepted")
 				}
 				if _, err := os.Stat(filepath.Join(f.root, "calls")); !os.IsNotExist(err) {
@@ -422,6 +429,7 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 
 func TestDiffActionSourceBuildFailureIsGuarded(t *testing.T) {
 	f := newDiffActionFixture(t)
+	enableSetupSummary(t, f)
 	goDir := t.TempDir()
 	goBin := filepath.Join(goDir, "go")
 	if err := os.WriteFile(goBin, []byte("#!/bin/sh\ncase $1 in\n env) echo linux ;;\n list) echo 'github.com/gkzz/vee github.com/gkzz/vee/cmd/vee main' ;;\n build) echo '::warning::source build failed' >&2; exit 1 ;;\n *) exit 2 ;;\nesac\n"), 0700); err != nil {
@@ -430,6 +438,7 @@ func TestDiffActionSourceBuildFailureIsGuarded(t *testing.T) {
 	log, status := f.invoke(t, "", map[string]string{
 		"VEE_PATH": "", "PATH": goDir + string(os.PathListSeparator) + os.Getenv("PATH"),
 	})
+	checkSetupSummary(t, f)
 	if status == 0 || !strings.Contains(log, "::stop-commands::") ||
 		!strings.Contains(log, "source build failed") {
 		t.Fatalf("source build failure was not guarded, status=%d log=%q", status, log)
@@ -565,7 +574,9 @@ func TestRunnerLaunchFailureSkipsBothCommands(t *testing.T) {
 			case "bad_interpreter":
 				writeUnlaunchableScript(t, runner)
 			}
+			enableSetupSummary(t, f)
 			_, status := f.invoke(t, runner, nil)
+			checkSetupSummary(t, f)
 			if status == 0 {
 				t.Fatal("runner launch failure succeeded")
 			}
@@ -588,7 +599,9 @@ func TestScratchCreationFailureSkipsBothCommands(t *testing.T) {
 			if tc.name == "source_build" {
 				env["VEE_PATH"] = ""
 			}
+			enableSetupSummary(t, f)
 			_, status := f.invoke(t, tc.runner, env)
+			checkSetupSummary(t, f)
 			if status == 0 {
 				t.Fatal("action succeeded without a scratch directory")
 			}
@@ -619,5 +632,171 @@ func writeUnlaunchableScript(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("#!/dev/null/missing-interpreter\n"), 0700); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestJobSummaryOptIn(t *testing.T) {
+	for _, tc := range []struct {
+		name, option string
+		status       int
+		outputs      string
+	}{
+		{"disabled", "false", 0, "diff-status=0\nshow-status=0\n"},
+		{"unwritable", "true", 0, "diff-status=0\nshow-status=0\n"},
+		{"invalid", "yes", 1, "diff-status=skipped\nshow-status=skipped\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDiffActionFixture(t)
+			log, status := f.invoke(t, diffActionRunner, map[string]string{
+				"JOB_SUMMARY": tc.option, "GITHUB_STEP_SUMMARY": f.root,
+				"DIFF": "0", "SHOW": "0", "REPORT": "{}",
+			})
+			if status != tc.status || readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true) != tc.outputs ||
+				strings.Contains(log, "Summary unavailable.") != (tc.name == "unwritable") {
+				t.Fatalf("status=%d log=%q", status, log)
+			}
+		})
+	}
+}
+
+func TestPrebuiltGitFailureWriterStatus(t *testing.T) {
+	f := newDiffActionFixture(t)
+	writer := filepath.Join(f.root, "writer")
+	summary := filepath.Join(f.root, "summary")
+	if err := os.WriteFile(writer, []byte(`#!/bin/sh
+echo "$@" >> "$GITHUB_STEP_SUMMARY"
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	log, status := f.invoke(t, "", map[string]string{
+		"BASE_SHA": strings.Repeat("1", 40), "VEE_GITHUB_SUMMARY": writer, "GITHUB_STEP_SUMMARY": summary,
+	})
+	if got := readDiffActionFile(t, summary, true); got != "diff 1\n" || status != 128 || readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true) != "diff-status=skipped\nshow-status=skipped\n" {
+		t.Fatalf("writer %q, status %d, log %s", got, status, log)
+	}
+}
+
+func checkSetupSummary(t *testing.T, f diffActionFixture) {
+	t.Helper()
+	const want = "existing\n\n### Dependency review · vee-diff\n\nComparison skipped. Check the vee-diff setup log.\n"
+	if got := readDiffActionFile(t, f.env["GITHUB_STEP_SUMMARY"], true); got != want {
+		t.Fatalf("summary %q", got)
+	}
+}
+
+func enableSetupSummary(t *testing.T, f diffActionFixture) {
+	t.Helper()
+	f.env["JOB_SUMMARY"] = "true"
+	f.env["GITHUB_STEP_SUMMARY"] = filepath.Join(f.root, "summary")
+	if err := os.WriteFile(f.env["GITHUB_STEP_SUMMARY"], []byte("existing\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExternalSummaryWriter(t *testing.T) {
+	for mode, runner := range map[string]string{"go": diffActionRunner, "bash": ""} {
+		for _, result := range []int{0, 1} {
+			for _, kind := range []string{"absolute", "relative", "bare", "missing", "directory", "non_executable", "no_destination", "signal"} {
+				t.Run(fmt.Sprintf("%s/%d/%s", mode, result, kind), func(t *testing.T) {
+					f := newDiffActionFixture(t)
+					enableSetupSummary(t, f)
+					const name = "private writer"
+					path := filepath.Join(f.root, name)
+					marker := filepath.Join(f.root, "writer-called")
+					script := "#!/bin/sh\ntouch writer-called\necho \"$@\" >> \"$GITHUB_STEP_SUMMARY\"\n"
+					if kind == "signal" {
+						script = "#!/bin/sh\ntouch writer-called\nkill -TERM $$\n"
+					}
+					if err := os.WriteFile(path, []byte(script), 0700); err != nil {
+						t.Fatal(err)
+					}
+					writer := path
+					switch kind {
+					case "relative":
+						writer = "./" + name
+					case "bare":
+						writer = name
+					case "missing":
+						writer = path + " missing"
+					case "directory":
+						writer = f.root
+					case "non_executable":
+						if err := os.Chmod(path, 0600); err != nil {
+							t.Fatal(err)
+						}
+					case "no_destination":
+						delete(f.env, "GITHUB_STEP_SUMMARY")
+					}
+					code := fmt.Sprint(result)
+					log, status := f.invoke(t, runner, map[string]string{
+						"VEE_GITHUB_SUMMARY": writer, "PATH": f.root + ":" + os.Getenv("PATH"),
+						"DIFF": code, "SHOW": code, "REPORT": "confirmed replay",
+					})
+					if status != result || readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true) != "diff-status="+code+"\nshow-status="+code+"\n" {
+						t.Fatalf("status=%d log=%s", status, log)
+					}
+					_, err := os.Stat(marker)
+					called := kind == "absolute" || kind == "signal"
+					if (called && err != nil) || (!called && !os.IsNotExist(err)) {
+						t.Fatalf("writer invocation mismatch: %v", err)
+					}
+					want := "existing\n"
+					warnings := 1
+					if kind == "absolute" {
+						want += "diff " + code + "\n"
+						warnings = 0
+					}
+					if kind == "no_destination" {
+						warnings = 0
+					}
+					if got := readDiffActionFile(t, filepath.Join(f.root, "summary"), true); got != want {
+						t.Fatalf("summary %q", got)
+					}
+					if kind == "signal" {
+						first, _, _ := strings.Cut(log, "\n")
+						_, tail, found := strings.Cut(log, "vee show exited with "+code+"\n")
+						token := strings.TrimPrefix(first, "::stop-commands::")
+						if !found || token == first || tail != "Summary unavailable.\n\n::"+token+"::\n" {
+							t.Fatalf("unexpected writer output or missing log guard: %q", log)
+						}
+						if paths, err := filepath.Glob(filepath.Join(f.root, "vee-diff.*")); err != nil || len(paths) != 0 {
+							t.Fatalf("scratch paths %v: %v", paths, err)
+						}
+					}
+					if strings.Count(log, "Summary unavailable.") != warnings || strings.Contains(log, name) || strings.Contains(log, f.root) || !strings.Contains(log, "confirmed replay") {
+						t.Fatalf("unexpected log %q", log)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestSetupNoticeRequiresOptInAndDestination(t *testing.T) {
+	for _, runner := range []string{diffActionRunner, ""} {
+		for _, tc := range []struct {
+			name, option string
+			unwritable   bool
+		}{
+			{"disabled", "false", false}, {"invalid", "yes", false}, {"absent", "true", false}, {"unwritable", "true", true},
+		} {
+			t.Run(filepath.Base(runner)+"/"+tc.name, func(t *testing.T) {
+				f := newDiffActionFixture(t)
+				target := filepath.Join(f.root, "summary")
+				if tc.name == "absent" {
+					target = ""
+				}
+				if tc.unwritable {
+					target = f.root
+				}
+				log, status := f.invoke(t, runner, map[string]string{"HEAD_SHA": "", "JOB_SUMMARY": tc.option, "GITHUB_STEP_SUMMARY": target})
+				if status != 1 || strings.Count(log, "Summary unavailable.") != boolStatus(tc.unwritable) || readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true) != "diff-status=skipped\nshow-status=skipped\n" {
+					t.Fatalf("status=%d log=%s", status, log)
+				}
+				if _, err := os.Stat(filepath.Join(f.root, "summary")); !os.IsNotExist(err) {
+					t.Fatal("unexpected summary")
+				}
+			})
+		}
 	}
 }

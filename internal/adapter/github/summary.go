@@ -105,3 +105,34 @@ func AppendFile(path, text string) error {
 	}
 	return err
 }
+
+// AppendDependencySummary shares the saved report and replay policy with the standalone writer.
+func AppendDependencySummary(target string, replay io.Reader, failed bool, path, minimum string) error {
+	text, err := DependencySummary(replay, failed, savedReport(path), minimum)
+	if err != nil {
+		return err
+	}
+	return AppendFile(target, text)
+}
+
+// Keep replay available even when an external CLI supplies an unfamiliar schema.
+func savedReport(path string) *report.Report {
+	if path == "" {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	const limit = 32 << 20
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || len(data) > limit {
+		return nil
+	}
+	r, err := report.ReadJSON(data)
+	if err != nil {
+		return nil
+	}
+	return &r
+}

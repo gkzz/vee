@@ -110,8 +110,10 @@ func TestDiffActionInvalidExpandedMiseLockInputsAreSkipped(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(mode.name+"/"+tc.name, func(t *testing.T) {
 				f := newDiffActionFixture(t)
+				enableSetupSummary(t, f)
 				_, status := f.invoke(t, mode.runner, tc.env)
-				if status == 0 {
+				checkSetupSummary(t, f)
+				if status != 1 {
 					t.Fatal("invalid input was accepted")
 				}
 				if calls := readDiffActionFile(t, filepath.Join(f.root, "calls"), false); calls != "" {

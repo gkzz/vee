@@ -116,7 +116,17 @@ The action exposes the raw exit codes as `diff-status` and `show-status`. [`vee 
 
 If the Git summary or CLI build fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
 
-The Renovate workflow builds the [summary writer](../internal/adapter/github/cmd/summary) from the trusted base and passes its path in `VEE_GITHUB_SUMMARY`. Without that path, `vee-diff` keeps the report in the log. The experimental pnpm action runs the same writer on its public output.
+### External job summaries
+
+For source builds, add `job-summary: 'true'` under `with`. The trusted Go runner includes the [summary formatter](specs/internal/adapter/github/README.md#external-job-summaries). It appends the replay to the job summary, including selected directories and any confirmed updates. Without a writer or this option, the report stays in the log.
+
+For a prebuilt `vee-path` without the Go runner, set `VEE_GITHUB_SUMMARY` in the step environment to the absolute path of a trusted executable. The caller must verify its origin. The action checks for an absolute path to an executable regular file. It does not search PATH or fall back to another writer. Build [the writer](../internal/adapter/github/cmd/summary) from the same reviewed revision as the CLI. The vee workflow supplies this writer. It takes precedence over the built-in formatter.
+
+The action calls the writer with `diff 0` on success or `diff 1` on failure. It supplies replay text on stdin, the temporary JSON path in `VEE_REVIEW_REPORT` and the check setting in `MISE_MIN_VERSION`. The Go runner caps stdin at 128 KiB plus one byte. Append Markdown to `GITHUB_STEP_SUMMARY`. Treat replay as literal text and keep diagnostics in the log.
+
+With `job-summary: 'true'`, invalid comparison inputs and runner setup failures append a fixed notice that the comparison was skipped. Git range and CLI build failures still use the writer for missing-report guidance. An invalid `job-summary` value does not enable summaries.
+
+A writer failure produces `Summary unavailable.` without changing the comparison result. A missing report cannot establish zero changes. The experimental pnpm action summarizes its public output separately.
 
 For [#268](https://github.com/gkzz/vee/issues/268), check that the job summary shows the replay as literal text. An incomplete comparison must show confirmed changes and point to diagnostics in the log. If replay produces no text, the summary must flag the missing result. Keep the full log and both exit codes even when the summary is unavailable.
 

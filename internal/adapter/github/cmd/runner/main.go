@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -21,14 +22,13 @@ func main() {
 }
 
 func run() int {
-	skipped := actionrun.Result{DiffStatus: actionrun.Skipped, ShowStatus: actionrun.Skipped}
 	base, head := os.Getenv("BASE_SHA"), os.Getenv("HEAD_SHA")
 	if base == "" && head == "" && os.Getenv("GITHUB_EVENT_NAME") == "pull_request" {
 		base, head = os.Getenv("PR_BASE_SHA"), os.Getenv("PR_HEAD_SHA")
 	}
 	if base == "" || head == "" {
 		fmt.Fprintln(os.Stderr, "Supply both commit SHAs or omit both on a pull_request event.")
-		return finish(skipped, 1)
+		return setupFailure()
 	}
 	minimum, lock := os.Getenv("MISE_MIN_VERSION"), os.Getenv("MISE_LOCK")
 	expanded, ok := os.LookupEnv("MISE_LOCK_EXPANDED")
@@ -38,14 +38,14 @@ func run() int {
 	for _, option := range []string{minimum, lock, expanded} {
 		if option != "true" && option != "false" {
 			fmt.Fprintln(os.Stderr, "Expected true or false.")
-			return finish(skipped, 1)
+			return setupFailure()
 		}
 	}
 
 	raw := os.Getenv("MISE_LOCK_DIRS")
 	if expanded == "true" && lock == "true" || expanded == "false" && raw != "" {
 		fmt.Fprintln(os.Stderr, "Invalid mise lock selection.")
-		return finish(skipped, 1)
+		return setupFailure()
 	}
 	var dirs []string
 	for raw != "" {
@@ -55,7 +55,7 @@ func run() int {
 		}
 		if dir == "" {
 			fmt.Fprintln(os.Stderr, "Empty mise lock directory.")
-			return finish(skipped, 1)
+			return setupFailure()
 		}
 		dirs = append(dirs, dir)
 		raw = rest
@@ -68,7 +68,7 @@ func run() int {
 	scratch, err := os.MkdirTemp(os.Getenv("RUNNER_TEMP"), "vee-diff.")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return finish(skipped, 1)
+		return setupFailure()
 	}
 	defer os.RemoveAll(scratch)
 	var preview previewBuffer
@@ -81,20 +81,50 @@ func run() int {
 	}, os.Stdout, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		if errors.Is(err, actionrun.ErrInvalidInput) {
+			return setupFailure()
+		}
 	}
 	status := 0
 	if err != nil || result.DiffStatus != 0 || result.ShowStatus != 0 {
 		status = 1
 	}
-	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" && os.Getenv("GITHUB_STEP_SUMMARY") != "" {
-		cmd := exec.Command(path, "diff", strconv.Itoa(status))
-		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+result.ReportPath)
-		cmd.Stdin = bytes.NewReader(preview)
-		if err := cmd.Run(); err != nil {
+	if target := os.Getenv("GITHUB_STEP_SUMMARY"); target != "" {
+		if err := writeSummary(target, result.ReportPath, preview, status); err != nil {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")
 		}
 	}
 	return finish(result, status)
+}
+
+func setupFailure() int {
+	if target := os.Getenv("GITHUB_STEP_SUMMARY"); target != "" && os.Getenv("JOB_SUMMARY") == "true" {
+		const notice = "\n### Dependency review · vee-diff\n\nComparison skipped. Check the vee-diff setup log.\n"
+		if err := github.AppendFile(target, notice); err != nil {
+			fmt.Fprintln(os.Stderr, "Summary unavailable.")
+		}
+	}
+	return finish(actionrun.Result{DiffStatus: actionrun.Skipped, ShowStatus: actionrun.Skipped}, 1)
+}
+
+func writeSummary(target, reportPath string, preview previewBuffer, status int) error {
+	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" {
+		if !filepath.IsAbs(path) {
+			return os.ErrInvalid
+		}
+		info, err := os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+			return os.ErrInvalid
+		}
+		cmd := exec.Command(path, "diff", strconv.Itoa(status))
+		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath)
+		cmd.Stdin = bytes.NewReader(preview)
+		return cmd.Run()
+	}
+	if os.Getenv("JOB_SUMMARY") != "true" {
+		return nil
+	}
+	return github.AppendDependencySummary(target, bytes.NewReader(preview), status != 0, reportPath, os.Getenv("MISE_MIN_VERSION"))
 }
 
 func finish(result actionrun.Result, status int) int {
