@@ -100,6 +100,20 @@ Each incomplete lock needs a diagnostic at its lock or configuration path. Use t
 
 Require a string `task` exactly on mise rows with `taskTools` on every present side. Reject mixed types and duplicate task identities. Use existing mise classifications and null sides for additions and removals. Append task rows after existing rows, sorted by path, task and tool. Count each once.
 
+### Identity checks
+
+```toml
+[tasks."build:web".tools]
+node = "22"
+
+[tasks.build.tools]
+"web:node" = "24"
+```
+
+- Change both requests. Keep two rows even though joining the names with a colon gives the same string. In direct text and replay, show the path and quote task and tool names separately.
+- Across snapshots, match `build` and `"build"` as the same decoded key. Keep `Build` distinct. Preserve punctuation in quoted keys.
+- Repeat the same task and tool in another file and the same tool at top level. Verify stable lexical order by path, task and tool for task rows. Reject a duplicate full task identity in JSON.
+
 ## Reader and acceptance checks
 
 Follow the [v5 replay contract](show.md#planned-json-v5-replay). Readers limited to v1–v4 must reject v5. Keep unknown fields and diagnostic codes forward compatible. Render enabled checks even on empty results, including whether vee checked `min_version`, lock mode and selected directories. Show task keys alongside tools and values. Escape control characters.
