@@ -30,7 +30,7 @@ An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes prec
 
 Reject relative paths, bare commands and paths other than executable regular files. A bad writer produces the same warning as a failed writer. Never search PATH or switch to the built-in formatter after explicit selection.
 
-Append to existing content. Suppress writer stdout and stderr. If a requested writer fails or the Bash path lacks one, print only `Summary unavailable.` for that failure. Skip writing outside Actions when `GITHUB_STEP_SUMMARY` is absent. Preserve the comparison outcome and both output statuses.
+Append to existing content. Suppress writer stdout, stderr and shell notices when a signal stops the writer. If a requested writer fails or the Bash path lacks one, print only `Summary unavailable.` for that failure. Skip writing outside Actions when `GITHUB_STEP_SUMMARY` is absent. Preserve the comparison outcome and both output statuses.
 
 Pass `diff 0` for success and `diff 1` for any failure, including a failed Git range check. Keep the original action exit code. When `job-summary` is true, append one fixed notice if input validation, temporary directory creation, runner build or launch fails. Do not invoke a writer for this notice. Never include setup logs in the notice.
 

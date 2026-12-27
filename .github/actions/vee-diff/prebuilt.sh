@@ -59,13 +59,13 @@ replay="$scratch/replay.txt"
 run_writer() {
   local writer=$VEE_GITHUB_SUMMARY
   [[ $writer == /* && -f $writer && -x $writer ]] || return 1
-  VEE_REVIEW_REPORT="$report" "$writer" diff "$1" < "$replay" >/dev/null 2>&1
+  VEE_REVIEW_REPORT="$report" "$writer" diff "$1" < "$replay"
 }
 
 finish() {
   local status=$?
   if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
-    run_writer "$((status != 0))" || echo 'Summary unavailable.' >&2
+    run_writer "$((status != 0))" >/dev/null 2>&1 || echo 'Summary unavailable.' >&2
   elif [[ ${JOB_SUMMARY:-} == true && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
     echo 'Summary unavailable.' >&2
   fi
