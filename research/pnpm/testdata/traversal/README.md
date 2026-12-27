@@ -48,3 +48,50 @@ If the Go helper fails to run or return JSON, the comparison command fails
 without writing a coverage report. In history, distinguish a missing parent,
 a deleted lockfile and an unsupported snapshot. Reintroducing the file starts
 a new history boundary.
+
+## Migration parity
+
+For [#252](https://github.com/gkzz/vee/issues/252), compare the current checkout
+with the last implementation before the Go migration, `64809b37e016fbec25648930a05bc5e719778a41`.
+Use the [research setup](../../README.md#run-from-the-vee-root) and place the
+other three clones beside vee. From the vee root, run the local check.
+
+```sh
+make -s -C research/pnpm parity
+```
+
+The [runner](../../parity.mjs) builds both summaries and loads the historical
+JavaScript comparison from local Git. It uses the same research dependencies
+for both versions and checks the lockfile digest. It only reads Git objects
+from the other repositories. It prints no private paths, counts or diagnostics.
+
+Both Go implementations must run the same six public fixture tests from the
+pre-migration commit. A skipped or missing test fails the check. The replay
+table must list each pinned range once. The runner uses the current checkout
+for vee, regardless of its directory name.
+
+The six fixture pairs and six repository ranges above must agree on coverage.
+Compare private reports and all three rendered stages for each available
+repository pair. A missing root file must fail private review. A second YAML
+document must produce the original single-document diagnostic. The experiment
+does not interpret later documents.
+
+### Results for #252
+
+The first run against `c17cc2b` found a private diagnostic difference in
+the corp range. Both versions rejected the input. Go reported generic invalid
+YAML where JavaScript identified a second document. After restoring that
+diagnostic, the local check passed for all six fixtures and all six ranges.
+
+- Both public summaries matched the expected text and exit status with counts
+  disabled. No private data appeared in the summaries or on standard error.
+- Both private tools failed on the missing root file in maestro-playground.
+  For the five other ranges, the complete reports and rendered stages matched,
+  including paths, diagnostics and the research lockfile digest.
+- Both changed textlint ranges retained partial public coverage. The unchanged
+  ranges describe only the root lockfile.
+
+The fixture for a removed path still distinguishes public coverage from
+private path evidence. The diagnostic changes for invalid structures, process
+failures and missing history described above are intentional. The replay
+compares lockfile reviews, not every historical commit or policy configuration.

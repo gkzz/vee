@@ -12,7 +12,11 @@ summary:
 summary-test:
 	@$(MAKE) -s -C summary test
 
-test:
+.PHONY: parity-test
+parity-test:
+	@node parity.test.mjs
+
+test: parity-test
 	@node setup.test.mjs
 	$(call with_graph,node fixtures.mjs)
 compare:
@@ -57,3 +61,12 @@ policy-fmt:
 .PHONY: test-action
 test-action:
 	@bash action.test.sh
+
+# Local only. Requires the migration history and the pinned sibling checkouts.
+.PHONY: parity
+parity: export GOTOOLCHAIN := local
+parity: export GOWORK := off
+parity: export GOPROXY := off
+parity: export GOSUMDB := off
+parity:
+	$(call with_graph,node parity.mjs)

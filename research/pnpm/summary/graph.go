@@ -108,7 +108,12 @@ func parsePrivate(data []byte) (*graph, error) {
 func parseMode(data []byte, private bool) (*graph, error) {
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
-	if d.Decode(&doc) != nil || len(doc.Content) != 1 || d.Decode(&yaml.Node{}) != io.EOF {
+	if d.Decode(&doc) != nil || len(doc.Content) != 1 {
+		return nil, errors.New("invalid YAML document")
+	}
+	if err := d.Decode(&yaml.Node{}); err == nil {
+		return nil, errors.New("expected a single document in the stream, but found more")
+	} else if err != io.EOF {
 		return nil, errors.New("invalid YAML document")
 	}
 	depth := 0

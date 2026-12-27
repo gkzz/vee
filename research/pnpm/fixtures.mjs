@@ -271,3 +271,12 @@ test('private metadata nesting matches the pinned JavaScript parser', () => {
     }
   }
 })
+
+test('private reports explain why a second YAML document is unsupported', () => {
+  const lock = "lockfileVersion: '9.0'\nimporters: {.: {}}\n"
+  const documents = lock+'---\n'+lock
+  const result = compare(lock,documents)
+  assert.equal(result.status,'unsupported')
+  assert.deepEqual(result.unsupported,[{reason:'expected a single document in the stream, but found more'}])
+  assert.throws(() => reference.load(documents),error => error.reason === result.unsupported[0].reason)
+})
