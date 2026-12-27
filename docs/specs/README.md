@@ -9,7 +9,8 @@ These specifications describe the local dependency comparison contract. For the 
 | Command arguments, help, output and exit codes | [CLI conventions](cli.md) |
 | Optional comparison settings and precedence | [Project settings](project-settings.md) |
 | Group requested and locked mise versions | [Mise lock comparison](mise-lock.md) |
-| Display a saved JSON v1, v2 or v3 report | [Show](show.md) |
+| Compare tools in mise tasks and record JSON v5 scope | [Mise task tools](mise-task-tools.md) |
+| Display a saved JSON report | [Show](show.md) |
 | Git snapshot capture, revalidation and manifest correspondence | [Git snapshot](git-snapshot.md) |
 | Go, npm and mise declaration matching, text and JSON v1 reports, diagnostics and exit status | [Shared diff contract](staged-diff.md), [package.json](package-json.md) and [mise](mise.md) |
 | Staged dependency comparison | [Shared diff contract](staged-diff.md) |
