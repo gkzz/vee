@@ -33,6 +33,12 @@ func (report Report) Text() string {
 	if incomplete {
 		out.WriteString("Comparison incomplete\n")
 	}
+	lockByConfig := make(map[string]string)
+	for _, pair := range report.MisePairs {
+		if len(pair.ConfigPaths) == 1 && len(pair.Updates) > 0 {
+			lockByConfig[pair.ConfigPaths[0]] = pair.LockPath
+		}
+	}
 	toolCount := 0
 	path := ""
 	heading := func(file string) {
@@ -42,10 +48,8 @@ func (report Report) Text() string {
 			}
 			path = file
 			fmt.Fprintln(&out, QuoteText(path))
-			for _, pair := range report.MisePairs {
-				if len(pair.ConfigPaths) == 1 && pair.ConfigPaths[0] == file && len(pair.Updates) > 0 {
-					fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(pair.LockPath))
-				}
+			if lock, ok := lockByConfig[file]; ok {
+				fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(lock))
 			}
 		}
 	}

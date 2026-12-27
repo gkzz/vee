@@ -1,6 +1,7 @@
 package report
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -112,5 +113,34 @@ No dependency changes.
 `
 	if text := got.Text(); text != want {
 		t.Fatalf("got %q, want %q", text, want)
+	}
+}
+
+func TestV4MissingDirectoryConflictsWithRecordedPaths(t *testing.T) {
+	const pair = `{"lockPath":"apps/web/mise.lock","configPaths":["apps/web/mise.toml"],"status":"available","updates":[]}`
+	const change = `{"manager":"gomod","packageFile":"apps/web/go.mod","depName":"example.org/lib","before":null,"after":{"depType":"require","value":"v1.0.0"},"changeType":"added","versionChange":null}`
+	for _, tc := range []struct {
+		name, missing, pair, change string
+		valid                       bool
+	}{
+		{"same directory", "apps/web", pair, "", false},
+		{"parent directory", "apps", pair, "", false},
+		{"ordinary change", "apps/web", "", change, false},
+		{"similar prefix", "apps/w", pair, change, true},
+		{"independent directory", "other", pair, change, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dirs := []string{"apps/web"}
+			if tc.missing != "apps/web" {
+				dirs = append(dirs, tc.missing)
+				slices.Sort(dirs)
+			}
+			diag := `{"packageFile":"` + tc.missing + `","code":"miseLockDirectoryMissing","message":"missing"}`
+			data := v4Report(`"`+strings.Join(dirs, `","`)+`"`, tc.pair, diag, false)
+			data = strings.Replace(data, `"changes":[]`, `"changes":[`+tc.change+`]`, 1)
+			if _, err := ReadJSON([]byte(data)); (err == nil) != tc.valid {
+				t.Fatalf("valid=%t, got %v", tc.valid, err)
+			}
+		})
 	}
 }

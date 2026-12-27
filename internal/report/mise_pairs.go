@@ -144,6 +144,8 @@ func (r *Report) readMisePairs(data []byte, explicit bool) error {
 			}
 		}
 	}
+	// A configuration belongs to at most one validated adjacent pair.
+	updatesByConfig := make(map[string][]PairUpdate)
 	for i, p := range r.MisePairs {
 		if i > 0 && p.LockPath <= r.MisePairs[i-1].LockPath {
 			return errors.New("duplicate or unordered mise lock path")
@@ -165,11 +167,14 @@ func (r *Report) readMisePairs(data []byte, explicit bool) error {
 				return errors.New("duplicate or unordered mise tool update")
 			}
 		}
-		for _, c := range r.Changes {
-			if c.Manager == "mise" && c.DisplayType() == "tools" && slices.Contains(p.ConfigPaths, c.PackageFile) {
-				if _, found := slices.BinarySearchFunc(p.Updates, c.DepName, compareToolName); found {
-					return errors.New("grouped mise tool also in changes")
-				}
+		if len(p.Updates) > 0 {
+			updatesByConfig[p.ConfigPaths[0]] = p.Updates
+		}
+	}
+	for _, c := range r.Changes {
+		if c.Manager == "mise" && c.DisplayType() == "tools" {
+			if _, found := slices.BinarySearchFunc(updatesByConfig[c.PackageFile], c.DepName, compareToolName); found {
+				return errors.New("grouped mise tool also in changes")
 			}
 		}
 	}
@@ -191,11 +196,29 @@ func (r Report) checkPairDiagnostics() error {
 			}
 		}
 	}
+	var recordedPaths []string
 	explained := map[string]bool{}
 	for _, d := range r.Diagnostics {
 		if r.SchemaVersion == 4 && d.Code == "miseLockDirectoryMissing" {
 			if !containsSorted(r.MiseLockDirs, d.PackageFile) {
 				return errors.New("mise lock directory diagnostic without selected directory")
+			}
+			// A pair or a change below the directory proves it existed in
+			// at least one snapshot. Index paths only for missing selections.
+			if recordedPaths == nil {
+				recordedPaths = make([]string, 0, len(r.MisePairs)+len(r.Changes))
+				for _, pair := range r.MisePairs {
+					recordedPaths = append(recordedPaths, pair.LockPath)
+				}
+				for _, change := range r.Changes {
+					recordedPaths = append(recordedPaths, change.PackageFile)
+				}
+				slices.Sort(recordedPaths)
+			}
+			prefix := d.PackageFile + "/"
+			i, _ := slices.BinarySearch(recordedPaths, prefix)
+			if i < len(recordedPaths) && strings.HasPrefix(recordedPaths[i], prefix) {
+				return fmt.Errorf("missing mise directory %q contains a recorded path", d.PackageFile)
 			}
 			continue
 		}
