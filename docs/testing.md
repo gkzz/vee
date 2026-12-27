@@ -120,7 +120,7 @@ If the Git summary or CLI build fails, both commands report `skipped`. An empty 
 
 For source builds, add `job-summary: 'true'` under `with`. The trusted Go runner includes the [summary formatter](specs/internal/adapter/github/README.md#external-job-summaries). It appends the replay to the job summary, including selected directories and any confirmed updates. Without a writer or this option, the report stays in the log.
 
-For a prebuilt `vee-path` without the Go runner, set `VEE_GITHUB_SUMMARY` in the step environment to the absolute path of a trusted executable. Build [the writer](../internal/adapter/github/cmd/summary) from the same reviewed revision as the CLI. The vee workflow supplies this writer. It takes precedence over the built-in formatter.
+For a prebuilt `vee-path` without the Go runner, set `VEE_GITHUB_SUMMARY` in the step environment to the absolute path of a trusted executable. The caller must verify its origin. The action checks for an absolute path to an executable regular file. It does not search PATH or fall back to another writer. Build [the writer](../internal/adapter/github/cmd/summary) from the same reviewed revision as the CLI. The vee workflow supplies this writer. It takes precedence over the built-in formatter.
 
 The action calls the writer with `diff 0` on success or `diff 1` on failure. It supplies replay text on stdin, the temporary JSON path in `VEE_REVIEW_REPORT` and the check setting in `MISE_MIN_VERSION`. The Go runner caps stdin at 128 KiB plus one byte. Append Markdown to `GITHUB_STEP_SUMMARY`. Treat replay as literal text and keep diagnostics in the log.
 

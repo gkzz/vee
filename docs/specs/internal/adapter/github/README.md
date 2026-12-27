@@ -26,7 +26,9 @@ The [action tests](../../../../../internal/adapter/github/diff_action_test.go) c
 
 Set `job-summary: 'true'` to include the guarded replay in the job summary. The Go runner includes the writer in its own build. Without this input or a supplied writer, keep the comparison in the log only.
 
-A trusted executable in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [writer contract](../../../../testing.md#external-job-summaries).
+An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [writer contract](../../../../testing.md#external-job-summaries).
+
+Reject relative paths, bare commands and paths other than executable regular files. A bad writer produces the same warning as a failed writer. Never search PATH or switch to the built-in formatter after explicit selection.
 
 Append to existing content. Suppress writer stdout and stderr. If a requested writer fails or the Bash path lacks one, print only `Summary unavailable.` for that failure. Skip writing outside Actions when `GITHUB_STEP_SUMMARY` is absent. Preserve the comparison outcome and both output statuses.
 

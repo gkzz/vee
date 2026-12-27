@@ -692,3 +692,68 @@ func enableSetupSummary(t *testing.T, f diffActionFixture) {
 		t.Fatal(err)
 	}
 }
+
+func TestExternalSummaryWriter(t *testing.T) {
+	for mode, runner := range map[string]string{"go": diffActionRunner, "bash": ""} {
+		for _, result := range []int{0, 1} {
+			for _, kind := range []string{"absolute", "relative", "bare", "missing", "directory", "non_executable", "no_destination"} {
+				t.Run(fmt.Sprintf("%s/%d/%s", mode, result, kind), func(t *testing.T) {
+					f := newDiffActionFixture(t)
+					enableSetupSummary(t, f)
+					const name = "private writer"
+					path := filepath.Join(f.root, name)
+					marker := filepath.Join(f.root, "writer-called")
+					script := "#!/bin/sh\ntouch writer-called\necho \"$@\" >> \"$GITHUB_STEP_SUMMARY\"\n"
+					if err := os.WriteFile(path, []byte(script), 0700); err != nil {
+						t.Fatal(err)
+					}
+					writer := path
+					switch kind {
+					case "relative":
+						writer = "./" + name
+					case "bare":
+						writer = name
+					case "missing":
+						writer = path + " missing"
+					case "directory":
+						writer = f.root
+					case "non_executable":
+						if err := os.Chmod(path, 0600); err != nil {
+							t.Fatal(err)
+						}
+					case "no_destination":
+						delete(f.env, "GITHUB_STEP_SUMMARY")
+					}
+					code := fmt.Sprint(result)
+					log, status := f.invoke(t, runner, map[string]string{
+						"VEE_GITHUB_SUMMARY": writer, "PATH": f.root + ":" + os.Getenv("PATH"),
+						"DIFF": code, "SHOW": code, "REPORT": "confirmed replay",
+					})
+					if status != result || readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true) != "diff-status="+code+"\nshow-status="+code+"\n" {
+						t.Fatalf("status=%d log=%s", status, log)
+					}
+					_, err := os.Stat(marker)
+					called := kind == "absolute"
+					if (called && err != nil) || (!called && !os.IsNotExist(err)) {
+						t.Fatalf("writer invocation mismatch: %v", err)
+					}
+					want := "existing\n"
+					warnings := 1
+					if called {
+						want += "diff " + code + "\n"
+						warnings = 0
+					}
+					if kind == "no_destination" {
+						warnings = 0
+					}
+					if got := readDiffActionFile(t, filepath.Join(f.root, "summary"), true); got != want {
+						t.Fatalf("summary %q", got)
+					}
+					if strings.Count(log, "Summary unavailable.") != warnings || strings.Contains(log, name) || strings.Contains(log, f.root) || !strings.Contains(log, "confirmed replay") {
+						t.Fatalf("unexpected log %q", log)
+					}
+				})
+			}
+		}
+	}
+}

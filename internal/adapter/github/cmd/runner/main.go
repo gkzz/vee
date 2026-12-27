@@ -96,6 +96,13 @@ func run() int {
 
 func writeSummary(target, reportPath string, preview previewBuffer, status int) error {
 	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" {
+		if !filepath.IsAbs(path) {
+			return os.ErrInvalid
+		}
+		info, err := os.Stat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+			return os.ErrInvalid
+		}
 		cmd := exec.Command(path, "diff", strconv.Itoa(status))
 		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath)
 		cmd.Stdin = bytes.NewReader(preview)
