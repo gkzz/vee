@@ -487,15 +487,30 @@ func boolStatus(value bool) int {
 
 func TestEmptyReviewUsesSavedReport(t *testing.T) {
 	for _, runner := range []string{"", diffActionRunner} {
-		f := newDiffActionFixture(t)
-		summary := filepath.Join(f.root, "summary")
-		log, status := f.invoke(t, runner, map[string]string{
-			"REPORT": `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`,
-			"DIFF":   "0", "SHOW": "0", "VEE_GITHUB_SUMMARY": diffActionSummary,
-			"GITHUB_STEP_SUMMARY": summary,
-		})
-		if status != 0 || !strings.Contains(readDiffActionFile(t, summary, true), "enabled checks") {
-			t.Fatalf("missing scope note for runner %q: %s", runner, log)
+		for _, tc := range []struct{ minimum, lock, state string }{
+			{"false", "false", "disabled"},
+			{"true", "false", "enabled"},
+			{"false", "true", "disabled"},
+			{"true", "true", "enabled"},
+		} {
+			f := newDiffActionFixture(t)
+			summary := filepath.Join(f.root, "summary")
+			report := `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`
+			scope := "excludes mise lockfiles"
+			if tc.lock == "true" {
+				report = `{"schemaVersion":2,"complete":true,"changes":[],"diagnostics":[],"miseLock":{"path":".config/mise/mise.lock","status":"unavailable","updates":[]}}`
+				scope = "Only `.config/mise/mise.lock`"
+			}
+			log, status := f.invoke(t, runner, map[string]string{
+				"REPORT": report, "MISE_LOCK": tc.lock, "MISE_MIN_VERSION": tc.minimum,
+				"DIFF": "0", "SHOW": "0", "VEE_GITHUB_SUMMARY": diffActionSummary,
+				"GITHUB_STEP_SUMMARY": summary,
+			})
+			got := readDiffActionFile(t, summary, true)
+			if status != 0 || !strings.Contains(got, scope) ||
+				!strings.Contains(got, "mise minimum version checks are "+tc.state+".") {
+				t.Errorf("runner %q, settings %+v: %s, log %s", runner, tc, got, log)
+			}
 		}
 	}
 }

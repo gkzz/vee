@@ -20,4 +20,5 @@ For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), expl
 
 - Use the validated saved report. Count both regular changes and grouped mise updates in v2 and v3. Missing output or invalid data cannot establish zero changes.
 - For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
+- Show whether the action enabled `--mise-min-version`. Omit this detail if the setting is missing or invalid. The schema version cannot establish this setting.
 - For an incomplete comparison with no confirmed changes, direct reviewers to diagnostics. Never imply a total, an unsupported change or merge safety.

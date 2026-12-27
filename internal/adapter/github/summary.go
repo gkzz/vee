@@ -13,7 +13,7 @@ import (
 const PreviewLimit = 128 << 10
 
 // DependencySummary treats repository-controlled text as an indented code block.
-func DependencySummary(replay io.Reader, failed bool, saved *report.Report) (string, error) {
+func DependencySummary(replay io.Reader, failed bool, saved *report.Report, minimum string) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(replay, PreviewLimit+1))
 	if err != nil {
 		return "", err
@@ -22,7 +22,7 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report) (str
 	if len(data) == 0 {
 		return text + "No report to display. Check the vee-diff log for errors.\n", nil
 	}
-	if note := emptyReviewNote(saved, failed); note != "" {
+	if note := emptyReviewNote(saved, failed, minimum); note != "" {
 		text += note + "\n\n"
 	} else if failed {
 		text += "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics.\n\n"
@@ -37,7 +37,7 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report) (str
 }
 
 // A grouped lock update can be the only change in a v2 or v3 report.
-func emptyReviewNote(r *report.Report, failed bool) string {
+func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
 	if r == nil || len(r.Changes) > 0 {
 		return ""
 	}
@@ -62,6 +62,12 @@ func emptyReviewNote(r *report.Report, failed bool) string {
 	}
 	text := "**No changes detected in the enabled checks.**\n\n" +
 		"- Go requirements, npm `dependencies` and `devDependencies`, and mise tool requests are in scope.\n"
+	switch minimum {
+	case "true":
+		text += "- mise minimum version checks are enabled.\n"
+	case "false":
+		text += "- mise minimum version checks are disabled.\n"
+	}
 	switch r.SchemaVersion {
 	case 1:
 		text += "- This comparison excludes mise lockfiles."

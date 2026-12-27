@@ -25,7 +25,7 @@ func run(args []string) error {
 	var text string
 	switch args[0] {
 	case "diff":
-		result, err := github.DependencySummary(os.Stdin, failed, savedReport(os.Getenv("VEE_REVIEW_REPORT")))
+		result, err := github.DependencySummary(os.Stdin, failed, savedReport(os.Getenv("VEE_REVIEW_REPORT")), os.Getenv("MISE_MIN_VERSION"))
 		if err != nil {
 			return err
 		}

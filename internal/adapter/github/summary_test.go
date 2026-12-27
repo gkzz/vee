@@ -10,12 +10,12 @@ import (
 func TestDependencySummary(t *testing.T) {
 	const update = "golang.org/x/mod v0.43.0 → v0.44.0"
 	for _, failed := range []bool{true, false} {
-		got, err := DependencySummary(strings.NewReader(update+"\r# heading"), failed, nil)
+		got, err := DependencySummary(strings.NewReader(update+"\r# heading"), failed, nil, "")
 		if err != nil || !strings.Contains(got, "    "+update+"\n    # heading") || strings.Contains(got, "diagnostics") != failed {
 			t.Fatalf("summary %q, error %v", got, err)
 		}
 	}
-	got, err := DependencySummary(strings.NewReader(""), true, nil)
+	got, err := DependencySummary(strings.NewReader(""), true, nil, "")
 	if err != nil || !strings.Contains(got, "No report") {
 		t.Fatal(got, err)
 	}
@@ -46,7 +46,7 @@ func TestEmptyReviewScope(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := DependencySummary(strings.NewReader(r.Text()), !r.Complete, &r)
+			got, err := DependencySummary(strings.NewReader(r.Text()), !r.Complete, &r, "")
 			if err != nil || !strings.Contains(got, tc.want) || strings.Contains(got, "private") {
 				t.Fatalf("summary %q, error %v", got, err)
 			}
@@ -62,9 +62,18 @@ func TestGroupedUpdatesAreNotEmpty(t *testing.T) {
 		{Complete: true, MiseLock: &report.MiseLock{Updates: []report.ToolUpdate{{Name: "node"}}}},
 		{Complete: true, MisePairs: []report.MisePair{{Updates: []report.PairUpdate{{Name: "node"}}}}},
 	} {
-		got, err := DependencySummary(strings.NewReader("1 tool update\n"), false, &r)
+		got, err := DependencySummary(strings.NewReader("1 tool update\n"), false, &r, "")
 		if err != nil || strings.Contains(got, "No changes") {
 			t.Fatalf("summary %q, error %v", got, err)
+		}
+	}
+}
+
+func TestEmptyReviewOmitsUnknownMinimumSetting(t *testing.T) {
+	for _, setting := range []string{"", "yes"} {
+		got := emptyReviewNote(&report.Report{SchemaVersion: 1, Complete: true}, false, setting)
+		if !strings.Contains(got, "enabled checks") || strings.Contains(got, "minimum version") {
+			t.Errorf("setting %q: %s", setting, got)
 		}
 	}
 }
