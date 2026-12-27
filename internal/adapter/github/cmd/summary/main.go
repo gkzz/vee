@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/gkzz/vee/internal/adapter/github"
+	"github.com/gkzz/vee/internal/report"
 )
 
 func main() {
@@ -24,7 +25,7 @@ func run(args []string) error {
 	var text string
 	switch args[0] {
 	case "diff":
-		result, err := github.DependencySummary(os.Stdin, failed)
+		result, err := github.DependencySummary(os.Stdin, failed, savedReport(os.Getenv("VEE_REVIEW_REPORT")), os.Getenv("MISE_MIN_VERSION"))
 		if err != nil {
 			return err
 		}
@@ -38,13 +39,27 @@ func run(args []string) error {
 	default:
 		return os.ErrInvalid
 	}
-	out, err := os.OpenFile(os.Getenv("GITHUB_STEP_SUMMARY"), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0600)
+	return github.AppendFile(os.Getenv("GITHUB_STEP_SUMMARY"), text)
+}
+
+// Keep replay available even when an external CLI supplies an unfamiliar schema.
+func savedReport(path string) *report.Report {
+	if path == "" {
+		return nil
+	}
+	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return nil
 	}
-	_, err = io.WriteString(out, text)
-	if closeErr := out.Close(); err == nil {
-		return closeErr
+	defer f.Close()
+	const limit = 32 << 20
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || len(data) > limit {
+		return nil
 	}
-	return err
+	r, err := report.ReadJSON(data)
+	if err != nil {
+		return nil
+	}
+	return &r
 }

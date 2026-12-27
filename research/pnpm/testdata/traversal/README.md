@@ -15,7 +15,7 @@ The [Go tests](../../summary/baseline_test.go) and [private trial tests](../../f
 
 The removed edge illustrates an intentional difference. The public counts cover matched paths only, so an unmatched path leaves a gap. The private trial can report that removal explicitly. Preserve both interpretations when sharing traversal.
 
-A missing root file is a Git input failure. The [Action test](../../action.test.sh) removes the head file and expects a generic unavailable message and exit 2. The [private tests](../../trial.test.mjs) start without a base file. Direct review fails, while history records an addition boundary. They also check that the research lockfile digest identifies the prototype dependencies independently of the reviewed snapshot.
+A missing root file is a Git input failure. The [Action tests](../../summary/action_test.go) remove the head file and expect a generic unavailable message while the non-blocking action exits successfully. The public command reports the same gap with exit 2. The [private tests](../../trial.test.mjs) start without a base file. Direct review fails, while history records an addition boundary. They also check that the research lockfile digest identifies the prototype dependencies independently of the reviewed snapshot.
 
 ## Replay inputs
 

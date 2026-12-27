@@ -78,9 +78,9 @@ The [local composite action](../.github/actions/vee-diff/action.yml) runs on Lin
 
 Keep the action code itself trusted in every mode. Never load a local action from an untrusted PR checkout. Module and package checks catch layout errors but cannot establish trust.
 
-With an explicit path the script skips Go entirely. The runner still needs to resolve the action itself. The composite declares no nested actions. These checks do not measure runner network traffic.
+The Renovate workflow supplies both `vee-path` and a trusted [Go runner](../internal/adapter/github/cmd/runner) through `VEE_ACTION_RUNNER`. The action never builds Go code when the caller supplies `vee-path`. Callers with only the vee binary use the [Bash compatibility path](../.github/actions/vee-diff/prebuilt.sh). The runner still needs to resolve the action itself. The composite declares no nested actions. These checks do not measure runner network traffic.
 
-For a source build, put a compatible Go toolchain on PATH. The action disables automatic toolchain selection and ignores Go workspaces. It sets `GOOS` and `GOARCH` to the host platform and overrides both environment and saved `GOFLAGS` with `-mod=readonly`. Go still uses configured proxies and module caches. A cold module cache can require network access. The action builds a temporary CLI and removes it on exit.
+For a source build, put a compatible Go toolchain on PATH. The action disables automatic toolchain selection and ignores Go workspaces. It sets `GOOS` and `GOARCH` to the host platform and overrides both environment and saved `GOFLAGS` with `-mod=readonly`. Go still uses configured proxies and module caches. A cold module cache can require network access. The action builds the runner and CLI in temporary directories and removes them on exit.
 
 ### Choosing the comparison range
 
@@ -98,9 +98,10 @@ Run the offline adapter tests from the repository root on Linux with Bash, Git, 
 
 ```sh
 /usr/bin/python3 .github/actions/vee-diff/test.py
+GOPROXY=off GOSUMDB=off go test -count=1 ./internal/actionrun ./internal/adapter/github/...
 ```
 
-The tests check the workflow and action wiring separately from the [script](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
+The Python tests check YAML wiring. The [Go integration tests](../internal/adapter/github/diff_action_test.go) exercise the [action entry point](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
 
 For [#192](https://github.com/gkzz/vee/issues/192), verify the pinned external action on a hosted runner with only `contents: read`. Compare the same commits with a supplied binary and a source build from the same revision. Check that the reports match even when the caller has its own Go module. Verify that missing history produces a useful error and that successful replay preserves a comparison failure.
 

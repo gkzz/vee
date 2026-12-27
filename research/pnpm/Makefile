@@ -66,8 +66,7 @@ policy-fmt:
 	cd policy && gofmt -w *.go
 
 .PHONY: test-action
-test-action:
-	@bash action.test.sh
+test-action: summary-test
 
 # Local only. Requires the migration history and the pinned sibling checkouts.
 .PHONY: parity

@@ -1,4 +1,4 @@
-# GitHub Actions summaries
+# GitHub Actions adapter
 
 The [GitHub adapter](../../../../../internal/adapter/github) formats job summaries for [#268](https://github.com/gkzz/vee/issues/268). It reads local results without Git or network access.
 
@@ -7,3 +7,18 @@ The [GitHub adapter](../../../../../internal/adapter/github) formats job summari
 - Append to the step summary. Leave CLI output, action statuses and the full log intact.
 
 See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
+
+## Action execution
+
+The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.
+
+The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. A caller with only a trusted vee binary can still run the action without Go. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
+
+## Empty reviews
+
+For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.
+
+- Use the validated saved report. Count both regular changes and grouped mise updates in v2 and v3. Missing output or invalid data cannot establish zero changes.
+- For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
+- Show whether the action enabled `--mise-min-version`. Omit this detail if the setting is missing or invalid. The schema version cannot establish this setting.
+- For an incomplete comparison with no confirmed changes, direct reviewers to diagnostics. Never imply a total, an unsupported change or merge safety.
