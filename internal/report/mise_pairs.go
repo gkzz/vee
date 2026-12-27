@@ -203,8 +203,8 @@ func (r Report) checkPairDiagnostics() error {
 			if !containsSorted(r.MiseLockDirs, d.PackageFile) {
 				return errors.New("mise lock directory diagnostic without selected directory")
 			}
-			// A pair or a change below the directory proves it existed in
-			// at least one snapshot. Index paths only for missing selections.
+			// Index only paths known to have existed in
+			// at least one snapshot. An obscured path may be absent.
 			if recordedPaths == nil {
 				recordedPaths = make([]string, 0, len(r.MisePairs)+len(r.Changes))
 				for _, pair := range r.MisePairs {
@@ -212,6 +212,13 @@ func (r Report) checkPairDiagnostics() error {
 				}
 				for _, change := range r.Changes {
 					recordedPaths = append(recordedPaths, change.PackageFile)
+				}
+				for _, issue := range r.Diagnostics {
+					switch issue.Code {
+					case "nonRegularManifest", "ambiguousManifestMove", "moduleIdentityChanged",
+						"unsupportedMiseDeclaration", "unsupportedMiseMinVersion":
+						recordedPaths = append(recordedPaths, issue.PackageFile)
+					}
 				}
 				slices.Sort(recordedPaths)
 			}

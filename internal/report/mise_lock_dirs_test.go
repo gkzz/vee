@@ -144,3 +144,33 @@ func TestV4MissingDirectoryConflictsWithRecordedPaths(t *testing.T) {
 		})
 	}
 }
+
+func TestV4MissingDirectoryAndDiagnostics(t *testing.T) {
+	for _, tc := range []struct {
+		missing, path, code string
+		valid               bool
+	}{
+		{"apps", "apps/web/go.mod", "nonRegularManifest", false},
+		{"apps/web", "apps/web/package.json", "nonRegularManifest", false},
+		{"apps", "apps/web/go.mod", "moduleIdentityChanged", false},
+		{"apps", "apps/web/go.mod", "ambiguousManifestMove", false},
+		{"apps", "apps/web/mise.toml", "unsupportedMiseDeclaration", false},
+		{"apps", "apps/web/mise.toml", "unsupportedMiseMinVersion", false},
+		{"apps", "apps/web", "miseLockDirectoryMissing", true},
+		{"apps/web", "apps/web-api/go.mod", "nonRegularManifest", true},
+		{"apps", "other/go.mod", "nonRegularManifest", true},
+		{"apps", "apps/web/go.mod", "future", true},
+		{"apps", "apps/web/go.mod", "manifestAbsenceUnverified", true},
+	} {
+		t.Run(tc.code+"/"+tc.path, func(t *testing.T) {
+			missing := `{"packageFile":"` + tc.missing + `","code":"miseLockDirectoryMissing","message":"missing"}`
+			other := `{"packageFile":"` + tc.path + `","code":"` + tc.code + `","message":"other"}`
+			for _, diagnostics := range []string{missing + "," + other, other + "," + missing} {
+				data := v4Report(`"apps","apps/web"`, "", diagnostics, false)
+				if _, err := ReadJSON([]byte(data)); (err == nil) != tc.valid {
+					t.Fatalf("valid=%t, got %v", tc.valid, err)
+				}
+			}
+		})
+	}
+}

@@ -192,3 +192,18 @@ func TestShowRejectsUnpairedSurrogates(t *testing.T) {
 		}
 	}
 }
+
+func TestShowRejectsConflictingDirectoryDiagnostics(t *testing.T) {
+	const data = `{"schemaVersion":4,"complete":false,"miseLockDirs":["apps"],"misePairs":[],"changes":[],"diagnostics":[
+	{"packageFile":"apps","code":"miseLockDirectoryMissing","message":"Selected directory is missing."},
+	{"packageFile":"apps/web/go.mod","code":"nonRegularManifest","message":"Not a regular file."}]}`
+	t.Chdir(t.TempDir())
+	writeFile(t, "report.json", []byte(data))
+	for _, path := range []string{"report.json", "-"} {
+		var out, diag bytes.Buffer
+		code := runShow([]string{path}, strings.NewReader(data), &out, &diag)
+		if code != 1 || out.Len() != 0 || !strings.HasPrefix(diag.String(), "Cannot read report: ") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", path, code, out.String(), diag.String())
+		}
+	}
+}

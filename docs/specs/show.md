@@ -22,7 +22,7 @@ Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 repo
 
 ## Explicit directory replay
 
-[Discussion #275](https://github.com/gkzz/vee/discussions/275#discussioncomment-20795648) approved a new report version for [selected mise directories](mise-lock.md#explicit-directories). For v4, check the recorded scope before output. Reject missing, duplicate, unordered or unsafe directories and pairs outside the recorded scope. Replay selected directories even when no pair changed. Preserve diagnostics and confirmed changes without consulting Git or project settings. Keep the validation rules for versions 1 through 3 unchanged.
+[Discussion #275](https://github.com/gkzz/vee/discussions/275#discussioncomment-20795648) approved a new report version for [selected mise directories](mise-lock.md#explicit-directories). For v4, check the recorded scope before output. Reject missing, duplicate, unordered or unsafe directories and pairs outside the recorded scope. Reject a missing directory if a pair, change or diagnostic proves that a file existed beneath it. Unknown codes and unverified absence do not prove existence. Replay selected directories even when no pair changed. Preserve diagnostics and confirmed changes without consulting Git or project settings. Keep the validation rules for versions 1 through 3 unchanged.
 
 ## Output and acceptance checks
 
