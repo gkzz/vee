@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checkPublicTests, replayRows, repoPath } from './parity.mjs'
+import { checkFixture, checkPublicTests, replayRows, repoPath } from './parity.mjs'
 
 const table = readFileSync(new URL('./testdata/traversal/README.md',import.meta.url),'utf8')
 
@@ -27,4 +27,11 @@ test('public fixture checks require the pinned test and six passing subtests', (
   assert.throws(() => verify(events.slice(1)))
   assert.throws(() => verify(events,'changed expectations'))
   assert.throws(() => verify([...events.slice(1),{...events[0],Action:'skip'}]))
+})
+
+test('peer fixture cannot be replaced by another partial comparison', () => {
+  const read = name => readFileSync(new URL('./testdata/traversal/pnpm-lock.'+name+'.yaml',import.meta.url),'utf8')
+  const peer = read('peer')
+  checkFixture('peer',peer,peer)
+  assert.throws(() => checkFixture('peer',read('ambiguous'),peer),/peer fixture differs from baseline/)
 })

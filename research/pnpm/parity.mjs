@@ -66,6 +66,10 @@ export function repoPath(root,name) {
   return name === 'vee' ? root : resolve(root,'..',name)
 }
 
+export function checkFixture(name, actual, pinned) {
+  check(actual === pinned,name+' fixture differs from baseline')
+}
+
 export function checkPublicTests(events, actual, pinned) {
   check(actual === pinned,'public fixture test differs from the pinned baseline')
   const prefix = 'TestTraversalBaseline/'
@@ -92,8 +96,11 @@ async function run(dir) {
   build('summary',after)
   mkdirSync(join(dir,'testdata/traversal'),{recursive:true})
   for (const name of fixtureNames) {
-    writeFileSync(join(dir,'testdata/traversal','pnpm-lock.'+name+'.yaml'),fixture(name))
-    const args = [fixture('base'),fixture(name)]
+    const file = 'testdata/traversal/pnpm-lock.'+name+'.yaml'
+    const original = source(file)
+    checkFixture(name,fixture(name),original)
+    writeFileSync(join(dir,file),original)
+    const args = [fixture('base'),original]
     check(isDeepStrictEqual(old.compare(...args),current.compare(...args)),name+' fixture differs')
   }
   const pinned = readFileSync(join(dir,'summary','baseline_test.go'),'utf8')
