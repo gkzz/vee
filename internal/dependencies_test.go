@@ -30,6 +30,9 @@ func TestPackageDependencies(t *testing.T) {
 }
 
 func forbiddenDependency(pkg, group string) bool {
+	if group == "adapter" {
+		return true
+	}
 	switch pkg {
 	case "report":
 		return group != "report"

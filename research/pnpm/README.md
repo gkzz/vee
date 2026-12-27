@@ -213,9 +213,11 @@ The non-blocking `vee-pnpm-experimental` job checks [selected package roots](../
 on same-repository Renovate PRs. The regular vee job still compares
 `package.json` declarations.
 
-The summary checks the repository root, `tests/` and `.github/actions/publish-worker/`.
-It reports input changes separately from graph coverage. Identical files
-can still have unavailable coverage. The public command exits 2 for
+The summary reports whether `package.json` or `pnpm-lock.yaml` changed in
+selected locations, separately from dependency graph coverage. Complete
+coverage means all reachable dependency paths in scope were compared. Partial
+or unavailable coverage tells reviewers to inspect the Git diff. Identical
+files can still have unavailable coverage. The public command exits 2 for
 unavailable coverage. The Action treats a completed report with unavailable
 coverage as a successful run. Setup and execution errors still fail the step.
 The summary never prints directory names or parser errors.
@@ -227,8 +229,9 @@ action revision. Give it Go 1.26, a trusted base checkout with full
 history, read-only contents and no persisted credentials. The build may
 download pinned Go modules. The analyzer only reads local Git objects.
 It never installs packages from the project under review. The action
-suppresses build and parser output, including errors. Only fixed text and
-optional counts reach the job summary.
+suppresses build and parser output, including errors. The job summary prints
+the input and coverage findings, fixed review guidance, and optional counts.
+It does not print selected directory names or parser errors.
 
 For each pair the Go trial compares one local importer in a single pnpm 9.0 document per
 revision. It follows exact snapshot keys, checks peer contexts and cycle

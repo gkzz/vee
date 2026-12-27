@@ -44,7 +44,7 @@ func TestSelectedRoots(t *testing.T) {
 	}
 	writeInput(t, repo, "outside/package.json", "{}")
 	empty := snapshot(t, repo)
-	if r := check(empty, empty, "none", "none"); r.summary(true) != "No applicable pnpm inputs in the selected roots." {
+	if r := check(empty, empty, "none", "none"); r.summary(true) != "No applicable pnpm input pairs were found in selected locations. No dependency graph comparison was performed." {
 		t.Fatal(r)
 	}
 	check(empty, strings.Repeat("0", 40), "indeterminate", "unavailable")
@@ -54,12 +54,15 @@ func TestSelectedRoots(t *testing.T) {
 	addPair(".", multi)
 	addPair(worker, multi)
 	base := snapshot(t, repo)
-	check(base, base, "unchanged", "unavailable")
+	got := check(base, base, "unchanged", "unavailable")
+	if got.summary(false) != "- No changes to package.json or pnpm-lock.yaml in selected locations.\n- No dependency paths could be compared.\n\nReview the Git diff for package.json and pnpm-lock.yaml changes." {
+		t.Fatal(got)
+	}
 	addPair("tests", multi)
 	head := snapshot(t, repo)
-	got := check(base, head, "changed", "unavailable")
+	got = check(base, head, "changed", "unavailable")
 	if len(got.Pairs) != 3 || got.Pairs[1].Reason != "pair added" || got.Pairs[2].Root != worker ||
-		got.summary(true) != "Selected pnpm inputs changed. Graph coverage unavailable." {
+		got.summary(true) != "- Changes to package.json or pnpm-lock.yaml in selected locations.\n- No dependency paths could be compared.\n\nReview the Git diff for package.json and pnpm-lock.yaml changes." {
 		t.Fatal(got)
 	}
 
@@ -78,10 +81,10 @@ func TestSelectedRoots(t *testing.T) {
 	head = snapshot(t, repo)
 	got = check(base, head, "changed", "partial")
 	if got.Pairs[0].Lockfile != "unchanged" || got.Pairs[1].Lockfile != "changed" || got.Pairs[2].Reason == "" ||
-		got.summary(true) != "Selected pnpm inputs changed. Graph coverage partial.\n\nVersion changes on matched paths: 0 direct, 1 transitive, transitive downgrades: 1" {
+		got.summary(true) != "- Changes to package.json or pnpm-lock.yaml in selected locations.\n- Some dependency paths could not be compared.\n\nReview the Git diff for package.json and pnpm-lock.yaml changes.\n\nVersion changes on matched paths: 0 direct, 1 transitive, transitive downgrades: 1" {
 		t.Fatal(got)
 	}
-	if got.summary(false) != "Selected pnpm inputs changed. Graph coverage partial." {
+	if got.summary(false) != "- Changes to package.json or pnpm-lock.yaml in selected locations.\n- Some dependency paths could not be compared.\n\nReview the Git diff for package.json and pnpm-lock.yaml changes." {
 		t.Fatal(got)
 	}
 	addPair(".", string(after))

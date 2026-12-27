@@ -27,14 +27,20 @@ if [[ $MISE_LOCK == true ]]; then flags+=(--mise-lock); fi
 token=$(cat /proc/sys/kernel/random/uuid)
 scratch=$(mktemp -d "$RUNNER_TEMP/vee-diff.XXXXXXXX")
 report="$scratch/report.json"
+replay="$scratch/replay.txt"
 diff_status=skipped
 show_status=skipped
 finish() {
+  local status=$?
+  if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+    "$VEE_GITHUB_SUMMARY" diff "$status" < "$replay" || echo 'Summary unavailable.' >&2
+  fi
   printf '\n::%s::\n' "$token"
   rm -rf -- "$scratch"
   printf 'diff-status=%s\nshow-status=%s\n' "$diff_status" "$show_status" >> "$GITHUB_OUTPUT"
 }
 trap finish EXIT
+: > "$replay"
 printf '::stop-commands::%s\n' "$token"
 
 range="$BASE_SHA...$HEAD_SHA"
@@ -72,6 +78,7 @@ if [[ ! -s $report ]]; then
   exit 1
 fi
 show_status=0
-"$VEE_PATH" show "$report" || show_status=$?
+"$VEE_PATH" show "$report" > "$replay" || show_status=$?
+cat "$replay"
 printf '\nvee show exited with %s\n' "$show_status"
 exit "$((diff_status || show_status))"
