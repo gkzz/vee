@@ -1,0 +1,21 @@
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm: {specifier: 12.1.0, version: 12.1.0}
+packages:
+  pnpm@12.1.0: {}
+snapshots:
+  pnpm@12.1.0: {}
+---
+lockfileVersion: '9.0'
+importers:
+  .:
+    devDependencies:
+      tool: {specifier: 1.0.0, version: 1.0.0}
+packages:
+  tool@1.0.0: {}
+snapshots:
+  tool@1.0.0: {}

@@ -2,6 +2,7 @@
 
 [Discussion #215](https://github.com/gkzz/vee/discussions/215) asks whether a lockfile diff changes a review decision. This directory is disposable. Its report is private to the experiment. Do not pass it to vee show.
 See the [migration baseline](testdata/traversal/README.md) for shared fixtures and pinned replay inputs.
+See the [two-document evaluation](testdata/documents/README.md) for the limits of root lockfile comparisons.
 
 ## Run from the vee root
 
