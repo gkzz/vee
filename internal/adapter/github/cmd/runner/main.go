@@ -86,15 +86,25 @@ func run() int {
 	if err != nil || result.DiffStatus != 0 || result.ShowStatus != 0 {
 		status = 1
 	}
-	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" && os.Getenv("GITHUB_STEP_SUMMARY") != "" {
-		cmd := exec.Command(path, "diff", strconv.Itoa(status))
-		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+result.ReportPath)
-		cmd.Stdin = bytes.NewReader(preview)
-		if err := cmd.Run(); err != nil {
+	if target := os.Getenv("GITHUB_STEP_SUMMARY"); target != "" {
+		if err := writeSummary(target, result.ReportPath, preview, status); err != nil {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")
 		}
 	}
 	return finish(result, status)
+}
+
+func writeSummary(target, reportPath string, preview previewBuffer, status int) error {
+	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" {
+		cmd := exec.Command(path, "diff", strconv.Itoa(status))
+		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath)
+		cmd.Stdin = bytes.NewReader(preview)
+		return cmd.Run()
+	}
+	if os.Getenv("JOB_SUMMARY") != "true" {
+		return nil
+	}
+	return github.AppendDependencySummary(target, bytes.NewReader(preview), status != 0, reportPath, os.Getenv("MISE_MIN_VERSION"))
 }
 
 func finish(result actionrun.Result, status int) int {

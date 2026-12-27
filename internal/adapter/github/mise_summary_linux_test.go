@@ -41,6 +41,7 @@ func TestDiffActionV4Summary(t *testing.T) {
 		write(d+"/mise.toml", "tools.node='22'")
 		write(d+"/mise.lock", lock+"'22.13.0'")
 	}
+	write("apps/unlocked/mise.toml", "tools.node='22'")
 	git("add", "apps")
 	git("commit", "-qm", "base pairs")
 	base := git("rev-parse", "HEAD")
@@ -48,6 +49,7 @@ func TestDiffActionV4Summary(t *testing.T) {
 	empty := git("rev-parse", "HEAD")
 	write(dir+"/mise.lock", lock+"'22.14.0'")
 	write("apps/broken/mise.lock", "[invalid")
+	write("apps/unlocked/mise.toml", "# comment\ntools.node='22'")
 	git("commit", "-qam", "update locks")
 	head := git("rev-parse", "HEAD")
 	for _, tc := range []struct {
@@ -57,31 +59,38 @@ func TestDiffActionV4Summary(t *testing.T) {
 	}{
 		{"empty", dir, empty, 0, []string{"No changes detected", "selected directories", dir}},
 		{"lock_only", dir, head, 0, []string{dir + "/mise.lock", "22.13.0 → 22.14.0", "1 tool update"}},
+		{"unavailable", "apps/unlocked", head, 0, []string{"Lock data was unavailable", "apps/unlocked"}},
 		{"missing", "apps/missing", head, 1, []string{"Comparison incomplete. No changes confirmed.", "apps/missing"}},
 		{"partial", dir + "\napps/broken", head, 1, []string{"Comparison incomplete", "apps/broken/mise.lock", "22.13.0 → 22.14.0"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var previous string
-			for _, mode := range []struct{ name, runner string }{{"go", diffActionRunner}, {"bash", ""}} {
+			for _, mode := range []struct{ name, runner, writer string }{{"built_in", diffActionRunner, ""}, {"go", diffActionRunner, diffActionSummary}, {"bash", "", diffActionSummary}} {
 				t.Run(mode.name, func(t *testing.T) {
 					tmp := t.TempDir()
 					summary, outputs := filepath.Join(tmp, "summary"), filepath.Join(tmp, "outputs")
+					if err := os.WriteFile(summary, []byte("existing\n"), 0600); err != nil {
+						t.Fatal(err)
+					}
 					log, status := f.invoke(t, mode.runner, map[string]string{
 						"VEE_PATH": diffActionCLI, "BASE_SHA": base, "HEAD_SHA": tc.head,
 						"MISE_LOCK": "false", "MISE_LOCK_EXPANDED": "true", "MISE_LOCK_DIRS": tc.dirs,
-						"VEE_GITHUB_SUMMARY": diffActionSummary, "GITHUB_STEP_SUMMARY": summary, "GITHUB_OUTPUT": outputs,
+						"JOB_SUMMARY": "true", "VEE_GITHUB_SUMMARY": mode.writer, "GITHUB_STEP_SUMMARY": summary, "GITHUB_OUTPUT": outputs,
 					})
 					want := fmt.Sprintf("diff-status=%d\nshow-status=%d\n", tc.status, tc.status)
 					if status != tc.status || readDiffActionFile(t, outputs, true) != want {
 						t.Fatalf("status %d, log %s", status, log)
 					}
 					got := readDiffActionFile(t, summary, true)
+					if !strings.HasPrefix(got, "existing\n") || strings.Count(got, "### Dependency review") != 1 {
+						t.Fatal(got)
+					}
 					for _, s := range append(tc.want, "Selected mise lock directories:") {
 						if !strings.Contains(got, s) {
 							t.Errorf("missing %q in %s", s, got)
 						}
 					}
-					if tc.name != "empty" && strings.Contains(got, "No changes detected") || tc.status != 0 && strings.Contains(got, "tool update") {
+					if tc.name != "empty" && tc.name != "unavailable" && strings.Contains(got, "No changes detected") || tc.status != 0 && strings.Contains(got, "tool update") {
 						t.Errorf("misleading summary: %s", got)
 					}
 					if previous != "" && previous != got {

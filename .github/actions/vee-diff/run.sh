@@ -2,6 +2,10 @@
 set -euo pipefail
 
 write_skipped() {
+  if [[ ${JOB_SUMMARY:-} == true && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+    printf '\n### Dependency review · vee-diff\n\nComparison skipped. Check the vee-diff setup log.\n' \
+      2>/dev/null >> "$GITHUB_STEP_SUMMARY" || echo 'Summary unavailable.' >&2
+  fi
   printf 'diff-status=skipped\nshow-status=skipped\n' >> "$GITHUB_OUTPUT"
 }
 
@@ -18,6 +22,12 @@ run_runner() {
   fi
   return "$status"
 }
+
+if [[ ${JOB_SUMMARY-false} != true && ${JOB_SUMMARY-false} != false ]]; then
+  echo "Expected true or false for job-summary." >&2
+  write_skipped
+  exit 1
+fi
 
 # The repository workflow builds both executables from its trusted base.
 if [[ -n ${VEE_ACTION_RUNNER:-} ]]; then
