@@ -16,43 +16,45 @@ type object map[string]any
 
 // Preserve scalar spelling (including unquoted 9.0), reject duplicate
 // keys even outside the graph, and never expand aliases.
-func readNode(n *yaml.Node, depth int) (any, bool) {
+func readNode(n *yaml.Node, depth int) (any, error) {
 	if depth > 100 {
-		return nil, false
+		return nil, errors.New("YAML nesting limit exceeded")
 	}
 	switch n.Kind {
+	case yaml.AliasNode:
+		return nil, errors.New("unsupported YAML alias")
 	case yaml.ScalarNode:
-		return n.Value, true
+		return n.Value, nil
 	case yaml.MappingNode:
 		fields := object{}
 		for i := 0; i < len(n.Content); i += 2 {
 			key := n.Content[i]
 			if key.Kind != yaml.ScalarNode || key.Tag == "!!merge" {
-				return nil, false
+				return nil, errors.New("unsupported YAML mapping key")
 			}
 			if _, found := fields[key.Value]; found {
-				return nil, false
+				return nil, errors.New("duplicate YAML key")
 			}
-			value, ok := readNode(n.Content[i+1], depth+1)
-			if !ok {
-				return nil, false
+			value, err := readNode(n.Content[i+1], depth+1)
+			if err != nil {
+				return nil, err
 			}
 			fields[key.Value] = value
 		}
-		return fields, true
+		return fields, nil
 	case yaml.SequenceNode:
 		// Metadata may contain sequences, but no followed edge does.
 		items := []any{}
 		for _, item := range n.Content {
-			value, ok := readNode(item, depth+1)
-			if !ok {
-				return nil, false
+			value, err := readNode(item, depth+1)
+			if err != nil {
+				return nil, err
 			}
 			items = append(items, value)
 		}
-		return items, true
+		return items, nil
 	}
-	return nil, false
+	return nil, errors.New("unsupported YAML structure")
 }
 
 type tree map[string]edge
@@ -113,9 +115,15 @@ func parseMode(data []byte, private bool) (*graph, error) {
 	if private {
 		depth = 1
 	}
-	value, ok := readNode(doc.Content[0], depth)
-	root, _ := value.(object)
-	if !ok || root["lockfileVersion"] != "9.0" {
+	value, err := readNode(doc.Content[0], depth)
+	if err != nil {
+		return nil, err
+	}
+	root, ok := value.(object)
+	if !ok {
+		return nil, errors.New("expected YAML mapping")
+	}
+	if root["lockfileVersion"] != "9.0" {
 		return nil, errors.New("expected lockfileVersion 9.0")
 	}
 	importers, _ := root["importers"].(object)

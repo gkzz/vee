@@ -1,6 +1,6 @@
 import semver from 'semver'
 import { git, readLockfile, researchLockfileSha256, resolveCommit } from './inputs.mjs'
-import { load, pathKey, sorted, walk } from './lockfile.mjs'
+import { UnsupportedInput, load, pathKey, sorted, walk } from './lockfile.mjs'
 
 function direction(a,b) {
   if (!semver.valid(a) || !semver.valid(b)) return 'unknown'
@@ -15,12 +15,13 @@ function compare(before,after) {
   let a,b
   try {
     const left = load(before), right = load(after)
-    if (left.importer !== right.importer) throw Error('different importers')
+    if (left.importer !== right.importer) throw new UnsupportedInput('different importers')
     r.importer = left.importer
     a = walk(left,'before',r)
     b = walk(right,'after',r)
   } catch (e) {
-    r.unsupported.push({reason:e.reason || e.message})
+    if (!(e instanceof UnsupportedInput)) throw e
+    r.unsupported.push({reason:e.message})
     return r
   }
   const groups = new Map(), blocked = new Set([...a.blocked, ...b.blocked])

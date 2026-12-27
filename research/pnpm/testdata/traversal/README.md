@@ -40,3 +40,11 @@ The private parser counts the document root as the first level, as the pinned
 JavaScript parser does for nested flow sequences. The public parser keeps its
 existing zero-based depth limit. The separate limit of 100 dependency edges
 per path applies to both tools.
+
+## Private diagnostics
+
+Report invalid YAML structure separately from an unsupported lockfile version.
+If the Go helper fails to run or return JSON, the comparison command fails
+without writing a coverage report. In history, distinguish a missing parent,
+a deleted lockfile and an unsupported snapshot. Reintroducing the file starts
+a new history boundary.

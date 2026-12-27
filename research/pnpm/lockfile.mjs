@@ -5,11 +5,13 @@ export const sorted = xs => [...new Set(xs)].sort()
 export const pathKey = path => JSON.stringify(path.map(n => n.name))
 export const sections = ['dependencies', 'devDependencies', 'optionalDependencies']
 
+export class UnsupportedInput extends Error {}
+
 export function load(text, historyArgs = []) {
   const graph = JSON.parse(execFileSync(process.env.GRAPH_BIN,historyArgs,{
     input:text, encoding:'utf8', maxBuffer:64*1024*1024
   }))
-  if (graph.Error) throw Error(graph.Error)
+  if (typeof graph.Error === 'string') throw new UnsupportedInput(graph.Error)
   const overrides = graph.InvalidOverrides ? [] :
     Object.fromEntries((graph.OverrideKeys ?? []).map(key => [key,graph.Overrides[key]]))
   return {graph, importer:graph.Importer, doc:{importers:graph.Importers, overrides}}

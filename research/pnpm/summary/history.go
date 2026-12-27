@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -66,7 +67,7 @@ func history(ctx context.Context, repo, sha string, current *graph) historyRepor
 		}
 		headers, err := git(ctx, repo, 16<<20, "cat-file", "commit", commit)
 		if err != nil {
-			report.Gaps = append(report.Gaps, commit+": missing parent or snapshot")
+			report.Gaps = append(report.Gaps, commit+": cannot read commit")
 			continue
 		}
 		parts := bytes.SplitN(headers, []byte("\n\n"), 2)
@@ -84,16 +85,11 @@ func history(ctx context.Context, repo, sha string, current *graph) historyRepor
 			continue
 		}
 		parent := commit + "^1"
-		entry, err := git(ctx, repo, 256, "ls-tree", parent, "--", "pnpm-lock.yaml")
-		if err != nil {
-			report.Gaps = append(report.Gaps, commit+": missing parent or snapshot")
-			continue
-		}
-		if len(bytes.TrimSpace(entry)) == 0 {
+		before, err := historySnapshot(ctx, repo, parent)
+		if errors.Is(err, errMissingSnapshot) {
 			report.Boundaries = append(report.Boundaries, historyBoundary{Commit: commit, Reason: "lockfile added"})
 			continue
 		}
-		before, err := historySnapshot(ctx, repo, parent)
 		if err != nil {
 			report.Gaps = append(report.Gaps, commit+": "+err.Error())
 			continue
@@ -133,7 +129,7 @@ func history(ctx context.Context, repo, sha string, current *graph) historyRepor
 		}
 		subject, err := git(ctx, repo, 16<<20, "show", "-s", "--format=%s", commit)
 		if err != nil {
-			report.Gaps = append(report.Gaps, commit+": missing parent or snapshot")
+			report.Gaps = append(report.Gaps, commit+": cannot read commit")
 			continue
 		}
 		report.Entries = append(report.Entries, historyEntry{
@@ -143,14 +139,27 @@ func history(ctx context.Context, repo, sha string, current *graph) historyRepor
 	return report
 }
 
+var errMissingSnapshot = errors.New("missing snapshot")
+
 func historySnapshot(ctx context.Context, repo, rev string) (*graph, error) {
 	entry, err := git(ctx, repo, 256, "ls-tree", rev, "--", "pnpm-lock.yaml")
-	if err != nil || !(bytes.HasPrefix(entry, []byte("100644 blob ")) || bytes.HasPrefix(entry, []byte("100755 blob "))) {
+	if err != nil {
+		if strings.HasSuffix(rev, "^1") {
+			if _, resolveErr := git(ctx, repo, 128, "rev-parse", "--verify", rev); resolveErr != nil {
+				return nil, errors.New("missing parent")
+			}
+		}
+		return nil, errors.New("cannot inspect snapshot")
+	}
+	if len(entry) == 0 {
+		return nil, errMissingSnapshot
+	}
+	if !(bytes.HasPrefix(entry, []byte("100644 blob ")) || bytes.HasPrefix(entry, []byte("100755 blob "))) {
 		return nil, fmt.Errorf("unsupported snapshot at %s", rev)
 	}
 	data, err := git(ctx, repo, 16<<20, "cat-file", "blob", rev+":pnpm-lock.yaml")
 	if err != nil {
-		return nil, fmt.Errorf("unsupported snapshot at %s", rev)
+		return nil, fmt.Errorf("cannot read snapshot at %s", rev)
 	}
 	parsed, err := parsePrivate(data)
 	if err != nil || parsed.Partial || parsed.InvalidOverrides {
