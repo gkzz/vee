@@ -39,26 +39,29 @@ type Result struct {
 	ReportPath string
 }
 
+// ErrInvalidInput distinguishes rejected inputs from Git and build failures.
+var ErrInvalidInput = errors.New("invalid comparison input")
+
 // Run preserves command exit codes separately from orchestration errors.
 func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, error) {
 	result := Result{DiffStatus: Skipped, ShowStatus: Skipped}
 	if !commitID.MatchString(cfg.BaseSHA) || !commitID.MatchString(cfg.HeadSHA) {
-		return result, errors.New("invalid or missing commit SHA")
+		return result, fmt.Errorf("%w: invalid or missing commit SHA", ErrInvalidInput)
 	}
 	vee := cfg.VeePath
 	if vee != "" {
 		if !filepath.IsAbs(vee) {
-			return result, errors.New("vee-path must be absolute")
+			return result, fmt.Errorf("%w: vee-path must be absolute", ErrInvalidInput)
 		}
 		info, err := os.Stat(vee)
 		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
-			return result, errors.New("vee-path must name an executable file")
+			return result, fmt.Errorf("%w: vee-path must name an executable file", ErrInvalidInput)
 		}
 	}
 
 	scratch := cfg.ScratchDir
 	if !filepath.IsAbs(scratch) {
-		return result, errors.New("missing absolute scratch directory")
+		return result, fmt.Errorf("%w: missing absolute scratch directory", ErrInvalidInput)
 	}
 	revisions := cfg.BaseSHA + "..." + cfg.HeadSHA
 	fmt.Fprintln(stdout, "Git changes for", revisions)

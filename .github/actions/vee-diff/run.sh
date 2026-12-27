@@ -35,7 +35,9 @@ if [[ -n ${VEE_ACTION_RUNNER:-} ]]; then
   exit 0
 fi
 if [[ -n $VEE_PATH ]]; then
-  exec bash "$(dirname "${BASH_SOURCE[0]}")/prebuilt.sh"
+  # Share write_skipped until the fallback installs its replay trap.
+  source "$(dirname "${BASH_SOURCE[0]}")/prebuilt.sh"
+  exit 0
 fi
 
 # Bootstrap from the action checkout without changing the repository under review.

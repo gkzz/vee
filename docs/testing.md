@@ -124,6 +124,8 @@ For a prebuilt `vee-path` without the Go runner, set `VEE_GITHUB_SUMMARY` in the
 
 The action calls the writer with `diff 0` on success or `diff 1` on failure. It supplies replay text on stdin, the temporary JSON path in `VEE_REVIEW_REPORT` and the check setting in `MISE_MIN_VERSION`. The Go runner caps stdin at 128 KiB plus one byte. Append Markdown to `GITHUB_STEP_SUMMARY`. Treat replay as literal text and keep diagnostics in the log.
 
+With `job-summary: 'true'`, invalid comparison inputs and runner setup failures append a fixed notice that the comparison was skipped. Git range and CLI build failures still use the writer for missing-report guidance. An invalid `job-summary` value does not enable summaries.
+
 A writer failure produces `Summary unavailable.` without changing the comparison result. A missing report cannot establish zero changes. The experimental pnpm action summarizes its public output separately.
 
 For [#268](https://github.com/gkzz/vee/issues/268), check that the job summary shows the replay as literal text. An incomplete comparison must show confirmed changes and point to diagnostics in the log. If replay produces no text, the summary must flag the missing result. Keep the full log and both exit codes even when the summary is unavailable.

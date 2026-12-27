@@ -385,8 +385,10 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 		for _, mode := range modes {
 			t.Run(mode.name+"/"+tc.name, func(t *testing.T) {
 				f := newDiffActionFixture(t)
+				enableSetupSummary(t, f)
 				_, status := f.invoke(t, mode.runner, tc.env)
-				if status == 0 {
+				checkSetupSummary(t, f)
+				if status != 1 {
 					t.Fatal("invalid input was accepted")
 				}
 				if _, err := os.Stat(filepath.Join(f.root, "calls")); !os.IsNotExist(err) {
@@ -596,12 +598,10 @@ func TestScratchCreationFailureSkipsBothCommands(t *testing.T) {
 			env := map[string]string{"RUNNER_TEMP": filepath.Join(f.root, "missing")}
 			if tc.name == "source_build" {
 				env["VEE_PATH"] = ""
-				enableSetupSummary(t, f)
 			}
+			enableSetupSummary(t, f)
 			_, status := f.invoke(t, tc.runner, env)
-			if tc.name == "source_build" {
-				checkSetupSummary(t, f)
-			}
+			checkSetupSummary(t, f)
 			if status == 0 {
 				t.Fatal("action succeeded without a scratch directory")
 			}
@@ -754,6 +754,35 @@ func TestExternalSummaryWriter(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+func TestSetupNoticeRequiresOptInAndDestination(t *testing.T) {
+	for _, runner := range []string{diffActionRunner, ""} {
+		for _, tc := range []struct {
+			name, option string
+			unwritable   bool
+		}{
+			{"disabled", "false", false}, {"invalid", "yes", false}, {"absent", "true", false}, {"unwritable", "true", true},
+		} {
+			t.Run(filepath.Base(runner)+"/"+tc.name, func(t *testing.T) {
+				f := newDiffActionFixture(t)
+				target := filepath.Join(f.root, "summary")
+				if tc.name == "absent" {
+					target = ""
+				}
+				if tc.unwritable {
+					target = f.root
+				}
+				log, status := f.invoke(t, runner, map[string]string{"HEAD_SHA": "", "JOB_SUMMARY": tc.option, "GITHUB_STEP_SUMMARY": target})
+				if status != 1 || strings.Count(log, "Summary unavailable.") != boolStatus(tc.unwritable) || readDiffActionFile(t, f.env["GITHUB_OUTPUT"], true) != "diff-status=skipped\nshow-status=skipped\n" {
+					t.Fatalf("status=%d log=%s", status, log)
+				}
+				if _, err := os.Stat(filepath.Join(f.root, "summary")); !os.IsNotExist(err) {
+					t.Fatal("unexpected summary")
+				}
+			})
 		}
 	}
 }
