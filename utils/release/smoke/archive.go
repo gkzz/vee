@@ -14,28 +14,34 @@ import (
 )
 
 // Verify and extract from the same bytes. Never use archive paths as output paths.
-func verifiedBinary(path string) ([]byte, error) {
+func verifiedBinary(path string) ([]byte, string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	sums, err := os.ReadFile(filepath.Join(filepath.Dir(path), "checksums.txt"))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(data))
 	var matches int
 	for line := range strings.Lines(string(sums)) {
 		fields := strings.Fields(line)
 		if len(fields) == 2 && fields[1] == filepath.Base(path) {
 			matches++
-			if fields[0] != fmt.Sprintf("%x", sha256.Sum256(data)) {
-				return nil, fmt.Errorf("SHA-256 mismatch for %s", path)
+			if fields[0] != digest {
+				return nil, "", fmt.Errorf("SHA-256 mismatch for %s", path)
 			}
 		}
 	}
 	if matches != 1 {
-		return nil, fmt.Errorf("expected one checksum for %s, got %d", path, matches)
+		return nil, "", fmt.Errorf("expected one checksum for %s, got %d", path, matches)
 	}
+	binary, err := extractBinary(path, data)
+	return binary, digest, err
+}
+
+func extractBinary(path string, data []byte) ([]byte, error) {
 	if filepath.Ext(path) == ".zip" {
 		z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {

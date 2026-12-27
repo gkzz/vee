@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"strings"
 
 	"github.com/gkzz/vee/internal/report"
@@ -55,20 +56,23 @@ func smoke(dir, revision string) error {
 			return fmt.Errorf("expected a full commit SHA")
 		}
 		name := "vee_" + revision + "_" + target + ext
-		data, err := verifiedBinary(filepath.Join(dir, name))
+		data, digest, err := verifiedBinary(filepath.Join(dir, name))
 		if err != nil {
 			return err
 		}
 		if err := os.WriteFile(binary, data, 0755); err != nil {
 			return err
 		}
-		source = fmt.Sprintf("commit %s, archive %s (SHA-256 verified)", revision, name)
+		source = fmt.Sprintf("commit %s, archive %s\n- SHA-256: `%s`", revision, name, digest)
 	}
 	info, err := buildinfo.ReadFile(binary)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s on %s built with %s\n", source, target, info.GoVersion)
+	if err := checkTarget(info.Settings); err != nil {
+		return err
+	}
+	fmt.Printf("Testing %s binary built with %s\n", target, info.GoVersion)
 	if err := compare(work, binary); err != nil {
 		return err
 	}
@@ -82,6 +86,22 @@ func smoke(dir, revision string) error {
 		defer f.Close()
 		_, err = f.WriteString(result)
 		return err
+	}
+	return nil
+}
+
+func checkTarget(settings []debug.BuildSetting) error {
+	var goos, arch string
+	for _, setting := range settings {
+		switch setting.Key {
+		case "GOOS":
+			goos = setting.Value
+		case "GOARCH":
+			arch = setting.Value
+		}
+	}
+	if goos != runtime.GOOS || arch != runtime.GOARCH {
+		return fmt.Errorf("binary target %q/%q does not match runner %s/%s", goos, arch, runtime.GOOS, runtime.GOARCH)
 	}
 	return nil
 }

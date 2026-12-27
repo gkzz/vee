@@ -74,7 +74,10 @@ func TestVerifiedBinary(t *testing.T) {
 					if err := os.WriteFile(filepath.Join(dir, "checksums.txt"), []byte(tc.manifest), 0600); err != nil {
 						t.Fatal(err)
 					}
-					got, err := verifiedBinary(path)
+					got, digest, err := verifiedBinary(path)
+					if tc.ok && digest != fmt.Sprintf("%x", sha256.Sum256(buf.Bytes())) {
+						t.Fatalf("wrong archive digest %q", digest)
+					}
 					if tc.ok && (err != nil || !bytes.Equal(got, payload)) {
 						t.Fatalf("binary=%q err=%v", got, err)
 					}
