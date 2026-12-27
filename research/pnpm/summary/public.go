@@ -15,7 +15,9 @@ func main() {
 		report := selectedRoots(ctx, os.Getenv("REPO"), os.Getenv("BASE"), os.Getenv("HEAD_SHA"), false)
 		cancel()
 		fmt.Println(report.summary(os.Getenv("SHOW_COUNTS") == "true"))
-		if report.Coverage == "unavailable" {
+		// The Action treats a completed report with gaps as a successful run.
+		action := len(os.Args) == 2 && os.Args[1] == "--action"
+		if report.Coverage == "unavailable" && !action {
 			os.Exit(2)
 		}
 		return

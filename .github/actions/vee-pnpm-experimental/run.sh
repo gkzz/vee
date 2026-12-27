@@ -10,4 +10,4 @@ trap 'rm -rf "$work"' EXIT
 cd "${GITHUB_ACTION_PATH:?}/../../../research/pnpm/summary"
 export GOWORK=off GOTOOLCHAIN=local
 go build -mod=readonly -buildvcs=false -o "$work/compare" .
-REPO="${GITHUB_WORKSPACE:?}" "$work/compare" >> "${GITHUB_STEP_SUMMARY:?}"
+REPO="${GITHUB_WORKSPACE:?}" "$work/compare" "$@" >> "${GITHUB_STEP_SUMMARY:?}"

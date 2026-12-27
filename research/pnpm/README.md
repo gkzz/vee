@@ -216,7 +216,9 @@ on same-repository Renovate PRs. The regular vee job still compares
 The summary checks the repository root, `tests/` and `.github/actions/publish-worker/`.
 It reports input changes separately from graph coverage. Identical files
 can still have unavailable coverage. The public command exits 2 for
-unavailable coverage. It never prints directory names or parser errors.
+unavailable coverage. The Action treats a completed report with unavailable
+coverage as a successful run. Setup and execution errors still fail the step.
+The summary never prints directory names or parser errors.
 Use `root-details` with the same arguments as `summary` for private JSON
 with per-directory file states and gap reasons. Keep this output local.
 

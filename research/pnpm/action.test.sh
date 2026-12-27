@@ -40,6 +40,10 @@ bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1 || status=$?
 test "$status" = 2
 test ! -s "$RUNNER_TEMP/log"
 test "$(cat "$GITHUB_STEP_SUMMARY")" = "Selected pnpm inputs changed. Graph coverage unavailable."
+: > "$GITHUB_STEP_SUMMARY"
+bash "$GITHUB_ACTION_PATH/run.sh" --action > "$RUNNER_TEMP/log" 2>&1
+test ! -s "$RUNNER_TEMP/log"
+test "$(cat "$GITHUB_STEP_SUMMARY")" = "Selected pnpm inputs changed. Graph coverage unavailable."
 
 cat > pnpm-lock.yaml <<'EOF'
 lockfileVersion: "9.0"
@@ -95,3 +99,11 @@ export -f go
 if bash "$GITHUB_ACTION_PATH/run.sh" > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
 test ! -s "$RUNNER_TEMP/log"
 if grep -qF 'private' "$GITHUB_STEP_SUMMARY"; then exit 1; fi
+
+# A build error with the same exit code is still a failure.
+go() { echo 'private module' >&2; return 2; }
+export -f go
+: > "$GITHUB_STEP_SUMMARY"
+if bash "$GITHUB_ACTION_PATH/run.sh" --action > "$RUNNER_TEMP/log" 2>&1; then exit 1; fi
+test ! -s "$RUNNER_TEMP/log"
+test ! -s "$GITHUB_STEP_SUMMARY"
