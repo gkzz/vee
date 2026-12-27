@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/gkzz/vee/internal/actionrun"
 	"github.com/gkzz/vee/internal/adapter/github"
@@ -30,11 +31,34 @@ func run() int {
 		return finish(skipped, 1)
 	}
 	minimum, lock := os.Getenv("MISE_MIN_VERSION"), os.Getenv("MISE_LOCK")
-	for _, option := range []string{minimum, lock} {
+	expanded, ok := os.LookupEnv("MISE_LOCK_EXPANDED")
+	if !ok {
+		expanded = "false"
+	}
+	for _, option := range []string{minimum, lock, expanded} {
 		if option != "true" && option != "false" {
 			fmt.Fprintln(os.Stderr, "Expected true or false.")
 			return finish(skipped, 1)
 		}
+	}
+
+	raw := os.Getenv("MISE_LOCK_DIRS")
+	if expanded == "true" && lock == "true" || expanded == "false" && raw != "" {
+		fmt.Fprintln(os.Stderr, "Invalid mise lock selection.")
+		return finish(skipped, 1)
+	}
+	var dirs []string
+	for raw != "" {
+		dir, rest, terminated := strings.Cut(raw, "\n")
+		if terminated {
+			dir = strings.TrimSuffix(dir, "\r")
+		}
+		if dir == "" {
+			fmt.Fprintln(os.Stderr, "Empty mise lock directory.")
+			return finish(skipped, 1)
+		}
+		dirs = append(dirs, dir)
+		raw = rest
 	}
 
 	// Bracket all output that can contain untrusted filenames or report values.
@@ -53,6 +77,7 @@ func run() int {
 		BuildDir:   filepath.Join(os.Getenv("GITHUB_ACTION_PATH"), "../../.."),
 		ScratchDir: scratch, Replay: &preview,
 		MiseMinVersion: minimum == "true", MiseLock: lock == "true",
+		MiseLockExpanded: expanded == "true", MiseLockDirs: dirs,
 	}, os.Stdout, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

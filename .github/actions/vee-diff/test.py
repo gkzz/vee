@@ -112,10 +112,12 @@ esac
             self.assertNotIn("git diff --stat", step.get("run", ""))
 
         action = yaml.safe_load((ACTION / "action.yml").read_text())
-        self.assertEqual(action["inputs"].keys(), inputs.keys())
+        names = inputs.keys() | {"mise-lock-expanded", "mise-lock-dirs"}
+        self.assertEqual(action["inputs"].keys(), names)
+        self.assertEqual(action["inputs"]["mise-lock-dirs"]["default"], "")
         for name in ("vee-path", "base-sha", "head-sha"):
             self.assertIs(action["inputs"][name]["required"], False)
-        for name in ("mise-lock", "mise-min-version"):
+        for name in ("mise-lock", "mise-min-version", "mise-lock-expanded"):
             self.assertEqual(action["inputs"][name]["default"], "false")
         self.assertEqual(action["runs"]["using"], "composite")
         compare, = action["runs"]["steps"]
@@ -126,7 +128,7 @@ esac
         for side in ("base", "head"):
             self.assertEqual(compare["env"]["PR_" + side.upper() + "_SHA"],
                              "${{ github.event.pull_request." + side + ".sha }}")
-        for name in inputs:
+        for name in names:
             env = name.upper().replace("-", "_")
             self.assertEqual(compare["env"][env], "${{ inputs." + name + " }}")
         for name in ("diff-status", "show-status"):

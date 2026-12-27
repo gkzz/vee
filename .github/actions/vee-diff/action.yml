@@ -19,6 +19,12 @@ inputs:
   mise-lock:
     description: Compare the fixed mise lockfile pair
     default: 'false'
+  mise-lock-expanded:
+    description: Compare fixed and root mise pairs. Mutually exclusive with mise-lock.
+    default: 'false'
+  mise-lock-dirs:
+    description: Additional repository-relative directories, one per line. Requires mise-lock-expanded.
+    default: ''
 outputs:
   diff-status:
     description: vee diff status or skipped if validation or setup fails. Bash preserves launch error codes.
@@ -39,4 +45,6 @@ runs:
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         MISE_MIN_VERSION: ${{ inputs.mise-min-version }}
         MISE_LOCK: ${{ inputs.mise-lock }}
+        MISE_LOCK_EXPANDED: ${{ inputs.mise-lock-expanded }}
+        MISE_LOCK_DIRS: ${{ inputs.mise-lock-dirs }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -76,7 +76,21 @@ The [expanded CLI tests](../internal/cli/mise_expanded_test.go) compare the writ
 
 The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It builds vee from the base commit, runs `vee diff "$range" --mise-min-version --mise-lock --json` and replays the saved report with `vee show`.
 
-The [local composite action](../.github/actions/vee-diff/action.yml) runs on Linux. The workflow supplies a trusted binary, both commit IDs and both optional mise flags. The caller controls checkout, permissions, triggers and failure policy.
+The [local composite action](../.github/actions/vee-diff/action.yml) runs on Linux. The workflow supplies a trusted binary, both commit IDs and `mise-min-version` and `mise-lock`. The caller controls checkout, permissions, triggers and failure policy.
+
+### Selecting mise lockfiles
+
+Use `mise-lock: true` for the fixed pair. To include the root pair, replace that input with `mise-lock-expanded: true`. To check more pairs, list repository-relative directories one per line under `with`. Use a vee build that supports [directory selection](specs/mise-lock.md).
+
+```yaml
+with:
+  mise-lock-expanded: 'true'
+  mise-lock-dirs: |
+    .config/flutter
+    apps/web
+```
+
+Omit `mise-lock-dirs` to check only the fixed and root pairs in expanded mode. The action preserves spaces within each line and rejects empty lines.
 
 ### Choosing the vee executable
 

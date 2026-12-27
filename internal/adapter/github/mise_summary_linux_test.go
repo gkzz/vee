@@ -1,0 +1,95 @@
+//go:build linux
+
+package github
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestDiffActionV4Summary(t *testing.T) {
+	f := newDiffActionFixture(t)
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = f.root
+		cmd.Env = envSlice(f.env)
+		cmd.Env = append(cmd.Env, "PATH="+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(f.root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const dir = "apps/web blue"
+	const lock = "lockfile_version=4\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22']\nversion="
+	for _, d := range []string{dir, "apps/broken"} {
+		write(d+"/mise.toml", "tools.node='22'")
+		write(d+"/mise.lock", lock+"'22.13.0'")
+	}
+	git("add", "apps")
+	git("commit", "-qm", "base pairs")
+	base := git("rev-parse", "HEAD")
+	git("commit", "--allow-empty", "-qm", "no dependency changes")
+	empty := git("rev-parse", "HEAD")
+	write(dir+"/mise.lock", lock+"'22.14.0'")
+	write("apps/broken/mise.lock", "[invalid")
+	git("commit", "-qam", "update locks")
+	head := git("rev-parse", "HEAD")
+	for _, tc := range []struct {
+		name, dirs, head string
+		status           int
+		want             []string
+	}{
+		{"empty", dir, empty, 0, []string{"No changes detected", "selected directories", dir}},
+		{"lock_only", dir, head, 0, []string{dir + "/mise.lock", "22.13.0 → 22.14.0", "1 tool update"}},
+		{"missing", "apps/missing", head, 1, []string{"Comparison incomplete. No changes confirmed.", "apps/missing"}},
+		{"partial", dir + "\napps/broken", head, 1, []string{"Comparison incomplete", "apps/broken/mise.lock", "22.13.0 → 22.14.0"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var previous string
+			for _, mode := range []struct{ name, runner string }{{"go", diffActionRunner}, {"bash", ""}} {
+				t.Run(mode.name, func(t *testing.T) {
+					tmp := t.TempDir()
+					summary, outputs := filepath.Join(tmp, "summary"), filepath.Join(tmp, "outputs")
+					log, status := f.invoke(t, mode.runner, map[string]string{
+						"VEE_PATH": diffActionCLI, "BASE_SHA": base, "HEAD_SHA": tc.head,
+						"MISE_LOCK": "false", "MISE_LOCK_EXPANDED": "true", "MISE_LOCK_DIRS": tc.dirs,
+						"VEE_GITHUB_SUMMARY": diffActionSummary, "GITHUB_STEP_SUMMARY": summary, "GITHUB_OUTPUT": outputs,
+					})
+					want := fmt.Sprintf("diff-status=%d\nshow-status=%d\n", tc.status, tc.status)
+					if status != tc.status || readDiffActionFile(t, outputs, true) != want {
+						t.Fatalf("status %d, log %s", status, log)
+					}
+					got := readDiffActionFile(t, summary, true)
+					for _, s := range append(tc.want, "Selected mise lock directories:") {
+						if !strings.Contains(got, s) {
+							t.Errorf("missing %q in %s", s, got)
+						}
+					}
+					if tc.name != "empty" && strings.Contains(got, "No changes detected") || tc.status != 0 && strings.Contains(got, "tool update") {
+						t.Errorf("misleading summary: %s", got)
+					}
+					if previous != "" && previous != got {
+						t.Errorf("different summaries: %q and %q", previous, got)
+					}
+					previous = got
+				})
+			}
+		})
+	}
+}

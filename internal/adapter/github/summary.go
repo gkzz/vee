@@ -36,7 +36,7 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 	return text + "    " + strings.ReplaceAll(strings.TrimSuffix(body, "\n"), "\n", "\n    ") + "\n", nil
 }
 
-// A grouped lock update can be the only change in a v2 or v3 report.
+// A grouped lock update can be the only change in a report with lockfile checks.
 func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
 	if r == nil || len(r.Changes) > 0 {
 		return ""
@@ -75,6 +75,8 @@ func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
 		text += "- Only `.config/mise/mise.lock` is in scope for lockfile checks."
 	case 3:
 		text += "- The root `mise.lock` and `.config/mise/mise.lock` are in scope. Nested lockfiles elsewhere are excluded."
+	case 4:
+		text += "- Lockfile checks cover the fixed pair, the root pair and the selected directories listed in the report."
 	}
 	if unavailable {
 		text += " Lock data was unavailable for at least one pair."

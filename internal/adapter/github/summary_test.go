@@ -39,6 +39,7 @@ func TestEmptyReviewScope(t *testing.T) {
 		{"complete", `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`, "No changes detected in the enabled checks"},
 		{"incomplete", `{"schemaVersion":1,"complete":false,"changes":[],"diagnostics":[{"code":"gap","message":"private","packageFile":"go.mod"}]}`, "No changes confirmed"},
 		{"unavailable", `{"schemaVersion":2,"complete":true,"changes":[],"diagnostics":[],"miseLock":{"path":".config/mise/mise.lock","status":"unavailable","updates":[]}}`, "Lock data was unavailable"},
+		{"selected", `{"schemaVersion":4,"complete":true,"changes":[],"diagnostics":[],"miseLockDirs":["apps/web"],"misePairs":[]}`, "selected directories"},
 		{"expanded", `{"schemaVersion":3,"complete":true,"changes":[],"diagnostics":[],"misePairs":[]}`, "Nested lockfiles"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

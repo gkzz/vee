@@ -12,6 +12,8 @@ See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 
 The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.
 
+Both paths accept either `mise-lock` or `mise-lock-expanded`. Only expanded mode accepts `mise-lock-dirs`. Pass each line as a separate `--mise-lock-dir` argument in input order. Quote or escape directory arguments in the comparison log so spaces and control characters cannot obscure their boundaries. Accept LF or CRLF and an optional final newline. Reject blank lines. Preserve a final bare carriage return for the CLI to reject. The CLI validates and normalizes the paths.
+
 If either path rejects the commit IDs, vee executable or mise flags, the action fails before running vee. It reports `skipped` for both `diff-status` and `show-status`.
 
 The action rejects a missing or empty internal runner. If the runner cannot start or temporary directory creation fails, the action fails and reports `skipped` for both commands.
@@ -24,7 +26,7 @@ The [action tests](../../../../../internal/adapter/github/diff_action_test.go) c
 
 For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.
 
-- Use the validated saved report. Count both regular changes and grouped mise updates in v2 and v3. Missing output or invalid data cannot establish zero changes.
+- Use the validated saved report. Count both regular changes and grouped mise updates in v2 through v4. Missing output or invalid data cannot establish zero changes.
 - For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
 - Show whether the action enabled `--mise-min-version`. Omit this detail if the setting is missing or invalid. The schema version cannot establish this setting.
 - For an incomplete comparison with no confirmed changes, direct reviewers to diagnostics. Never imply a total, an unsupported change or merge safety.

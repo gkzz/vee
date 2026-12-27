@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 )
@@ -24,6 +25,8 @@ type Config struct {
 	ScratchDir       string // Private working directory owned and cleaned up by the caller.
 	MiseMinVersion   bool
 	MiseLock         bool
+	MiseLockExpanded bool
+	MiseLockDirs     []string
 	Replay           io.Writer // Optional copy of the text printed by vee show.
 }
 
@@ -85,6 +88,12 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	if cfg.MiseLock {
 		args = append(args, "--mise-lock")
 	}
+	if cfg.MiseLockExpanded {
+		args = append(args, "--mise-lock-expanded")
+	}
+	for _, dir := range cfg.MiseLockDirs {
+		args = append(args, "--mise-lock-dir", dir)
+	}
 	report, err := os.Create(filepath.Join(scratch, "report.json"))
 	if err != nil {
 		return result, err
@@ -95,7 +104,17 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	if err != nil || closeErr != nil {
 		return result, errors.Join(err, closeErr)
 	}
-	fmt.Fprintf(stdout, "vee diff %s --json exited with %d\n", strings.Join(args[2:], " "), result.DiffStatus)
+	fmt.Fprint(stdout, "vee diff")
+	flags := args[2:]
+	for i, arg := range flags {
+		if i > 0 && flags[i-1] == "--mise-lock-dir" {
+			// Bash ANSI-C quotes keep whitespace and shell metacharacters literal.
+			quoted := strconv.Quote(arg)
+			arg = "$'" + strings.ReplaceAll(quoted[1:len(quoted)-1], "'", `\'`) + "'"
+		}
+		fmt.Fprint(stdout, " ", arg)
+	}
+	fmt.Fprintf(stdout, " --json exited with %d\n", result.DiffStatus)
 	info, err := os.Stat(report.Name())
 	if err != nil {
 		return result, err
