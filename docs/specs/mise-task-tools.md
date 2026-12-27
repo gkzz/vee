@@ -1,0 +1,73 @@
+# Compare tool versions in mise tasks
+
+**Approved** scope in [Discussion #287](https://github.com/gkzz/vee/discussions/287#discussioncomment-20800254). [Issue #290](https://github.com/gkzz/vee/issues/290) defines the wire format below for review. [CLI implementation](https://github.com/gkzz/vee/issues/291) remains pending.
+
+## Selection and identity
+
+Pass `--mise-task-tools` to staged or revision comparisons to include `tasks.<task>.tools` in the [same configuration files](mise.md) as top-level tools. Follow the [CLI rules](cli.md) for boolean options. Only this flag enables task comparison. Without it, preserve existing output and v1–v4 validation.
+
+Match by configuration path, exact decoded task key and tool name. Keep case and punctuation. A rename removes the old declaration and adds another. Never combine task requests with top-level requests or lock updates. Never run tasks or mise, expand templates or infer inheritance.
+
+```toml
+[tasks."test:install".tools]
+node = { version = "24.24.0", minimum_release_age = "14d" }
+```
+
+Reuse the [tool table rules](mise.md#tool-tables) for literal strings and inline requests. Both scopes compare the declared string and ignore policy-only edits. Require a string `version` and allow only an optional string `minimum_release_age` alongside it. Reject other shapes as unsupported.
+
+For an unsupported request on either side, exclude that identity from both sides. If the tools container has an unsupported shape, exclude that task's tools on both sides. Report `miseTaskToolsUnsupported` with the configuration path and a message identifying the affected task and tool when known. Keep independent confirmed changes. Existing TOML parse errors follow the [mise rules](mise.md).
+
+## JSON v5
+
+Always emit v5 for task comparison, including empty results. This example shows the required common fields with no optional lock checks.
+
+```json
+{
+  "schemaVersion": 5,
+  "scope": {
+    "miseTaskTools": true,
+    "miseMinVersion": false,
+    "miseLock": "off"
+  },
+  "complete": true,
+  "changes": [],
+  "diagnostics": []
+}
+```
+
+The [v1 core](staged-diff.md#json-v1) always covers Go requirements, npm production and development dependencies and top-level mise tools. Require all three scope fields. Record effective options after [project settings](project-settings.md) and flag precedence. Require literal `true` for `miseTaskTools`. Allow either boolean for `miseMinVersion` in every mode. Reject rows with `depType` set to `minimum` when `miseMinVersion` is false.
+
+| Effective lock selection | `scope.miseLock` | Required extra top-level fields | Validation |
+| --- | --- | --- | --- |
+| None | `"off"` | None | v1 |
+| `--mise-lock` | `"fixed"` | `miseLock` | v2 |
+| Expanded without directories | `"expanded"` | `misePairs` | v3 |
+| Expanded with explicit directories | `"expanded"` | `misePairs`, `miseLockDirs` | v4 |
+
+Apply the corresponding [lock rules](mise-lock.md) to the lock payload. Reject fields from incompatible modes, null arrays, unknown modes and empty directory selections. The presence of `miseLockDirs` selects v4 directory validation. A task change counts as path evidence for missing-directory checks.
+
+### Task change example
+
+```json
+{
+  "manager": "mise",
+  "packageFile": "mise.toml",
+  "task": "test:install",
+  "depName": "node",
+  "before": {"depType": "taskTools", "value": "24.22.3"},
+  "after": {"depType": "taskTools", "value": "24.24.0"},
+  "changeType": "modified",
+  "versionChange": "upgrade"
+}
+```
+
+Require a string `task` exactly on mise rows with `taskTools` on every present side. Reject mixed types and duplicate task identities. Use existing mise classifications and null sides for additions and removals. Append task rows after existing rows, sorted by path, task and tool. Count each once.
+
+## Reader and acceptance checks
+
+Apply [show validation and exit codes](show.md) before output. Readers limited to v1–v4 must reject v5. Keep unknown fields and diagnostic codes forward compatible. Render enabled checks even on empty results, including whether vee checked `min_version`, lock mode and selected directories. Show task keys alongside tools and values. Escape control characters.
+
+- Compare both directions in staged and revision modes. Test additions, removals, renames and one tool in two tasks and at top level.
+- Exercise every table row with both values of `miseMinVersion`. Include empty reports, grouped updates and task changes for the same tool.
+- Replay from file and stdin without Git. Match direct text, diagnostics and exit status. Expect exit 0 for complete results and exit 1 without a total for partial results.
+- Reject contradictory scope, malformed task rows and invalid lock payloads with empty stdout, an error on stderr and exit 1. Replay existing v1–v4 fixtures unchanged.
