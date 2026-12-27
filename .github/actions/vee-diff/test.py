@@ -217,6 +217,23 @@ esac
             self.assertEqual(self.invoke(report, 1, 1).returncode, 1)
             self.assertIn("No report", summary.read_text())
 
+    def test_writer_failure_preserves_comparison_and_outputs(self):
+        writer = self.repo / "failing writer"
+        writer.write_text("#!/bin/sh\necho writer-called >&2\nexit 42\n")
+        writer.chmod(0o700)
+        self.env.update(VEE_GITHUB_SUMMARY=str(writer),
+                        GITHUB_STEP_SUMMARY=str(self.repo / "summary"))
+        for diff, show in [(0, 0), (1, 0), (0, 2), (1, 1)]:
+            with self.subTest(diff=diff, show=show):
+                outputs = self.repo / "outputs"
+                outputs.unlink(missing_ok=True)
+                result = self.invoke("{}", diff, show)
+                self.assertIn("writer-called", result.stdout)
+                self.assertIn("Summary unavailable.", result.stdout)
+                self.assertEqual(result.returncode, int(bool(diff or show)))
+                self.assertEqual(outputs.read_text().splitlines(),
+                                 [f"diff-status={diff}", f"show-status={show}"])
+
     def test_large_summary_keeps_full_log(self):
         summary = self.enable_summary()
         binary = Path(self.env["VEE_PATH"])
