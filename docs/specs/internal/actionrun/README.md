@@ -1,0 +1,10 @@
+# Dependency review execution
+
+[`actionrun`](../../../../internal/actionrun) runs a trusted vee executable against a local Git revision range. It has no dependency on GitHub, the research module or the product CLI implementation.
+
+- Compare the supplied commits with the three-dot range and the selected mise flags. Save the JSON report in a temporary directory.
+- Replay every nonempty report, including an incomplete report after a failed comparison. Keep the comparison and replay exit codes separate.
+- Skip replay if there is no report. Fail the review if either command fails or the report is missing.
+- Leave the full text available for logging. Remove temporary files after the review.
+
+The [GitHub adapter](../adapter/github/README.md) maps the result to action outputs. See the [action contract](../../../testing.md#choosing-the-comparison-range).

@@ -10,26 +10,54 @@ import (
 )
 
 func main() {
+	os.Exit(runPublic(os.Args[1:]))
+}
+
+func runPublic(args []string) int {
+	if len(args) == 1 && args[0] == "--action" {
+		return runAction()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	if len(os.Args) != 2 || os.Args[1] != "--root-only" {
+	if len(args) != 1 || args[0] != "--root-only" {
 		report := selectedRoots(ctx, os.Getenv("REPO"), os.Getenv("BASE"), os.Getenv("HEAD_SHA"), false)
 		cancel()
 		fmt.Println(report.summary(os.Getenv("SHOW_COUNTS") == "true"))
-		// The Action treats a completed report with gaps as a successful run.
-		action := len(os.Args) == 2 && os.Args[1] == "--action"
-		if report.Coverage == "unavailable" && !action {
-			os.Exit(2)
+		if report.Coverage == "unavailable" {
+			return 2
 		}
-		return
+		return 0
 	}
 	r, ok := review(ctx, os.Getenv("REPO"), os.Getenv("BASE"), os.Getenv("HEAD_SHA"))
 	cancel()
 	if !ok {
 		fmt.Println("Comparison unavailable. Check local history and both root lockfiles.")
-		os.Exit(2)
+		return 2
 	}
 	fmt.Println(summary(r, os.Getenv("SHOW_COUNTS") == "true"))
 	if r.status == "unsupported" {
-		os.Exit(2)
+		return 2
 	}
+	return 0
+}
+
+func runAction() int {
+	text, status := actionSummary(os.Getenv("GITHUB_WORKSPACE"), os.Getenv("BASE"), os.Getenv("HEAD_SHA"), os.Getenv("SHOW_COUNTS"))
+	if text != "" {
+		fmt.Println(text)
+	}
+	return status
+}
+
+func actionSummary(repo, base, head, showCounts string) (string, int) {
+	if !sha.MatchString(base) || !sha.MatchString(head) || repo == "" {
+		return "", 1
+	}
+	if showCounts != "true" && showCounts != "false" {
+		return "", 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	report := selectedRoots(ctx, repo, base, head, showCounts == "true")
+	// An unavailable comparison is reported to reviewers but does not gate this trial.
+	return report.summary(showCounts == "true"), 0
 }

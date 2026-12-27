@@ -1,0 +1,86 @@
+// Command runner connects the vee-diff composite action to local comparisons.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+
+	"github.com/gkzz/vee/internal/actionrun"
+	"github.com/gkzz/vee/internal/adapter/github"
+)
+
+func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	base, head := os.Getenv("BASE_SHA"), os.Getenv("HEAD_SHA")
+	if base == "" && head == "" && os.Getenv("GITHUB_EVENT_NAME") == "pull_request" {
+		base, head = os.Getenv("PR_BASE_SHA"), os.Getenv("PR_HEAD_SHA")
+	}
+	if base == "" || head == "" {
+		fmt.Fprintln(os.Stderr, "Supply both commit SHAs or omit both on a pull_request event.")
+		return 1
+	}
+	minimum, lock := os.Getenv("MISE_MIN_VERSION"), os.Getenv("MISE_LOCK")
+	for _, option := range []string{minimum, lock} {
+		if option != "true" && option != "false" {
+			fmt.Fprintln(os.Stderr, "Expected true or false.")
+			return 1
+		}
+	}
+
+	// Bracket all output that can contain untrusted filenames or report values.
+	token := rand.Text()
+	fmt.Printf("::stop-commands::%s\n", token)
+	defer fmt.Printf("\n::%s::\n", token)
+	var preview previewBuffer
+	result, err := actionrun.Run(context.Background(), actionrun.Config{
+		BaseSHA: base, HeadSHA: head, VeePath: os.Getenv("VEE_PATH"),
+		BuildDir: filepath.Join(os.Getenv("GITHUB_ACTION_PATH"), "../../.."),
+		TempDir:  os.Getenv("RUNNER_TEMP"), Replay: &preview,
+		MiseMinVersion: minimum == "true", MiseLock: lock == "true",
+	}, os.Stdout, os.Stderr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	status := 0
+	if err != nil || result.DiffStatus != 0 || result.ShowStatus != 0 {
+		status = 1
+	}
+	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" && os.Getenv("GITHUB_STEP_SUMMARY") != "" {
+		cmd := exec.Command(path, "diff", strconv.Itoa(status))
+		cmd.Stdin = bytes.NewReader(preview)
+		if err := cmd.Run(); err != nil {
+			fmt.Fprintln(os.Stderr, "Summary unavailable.")
+		}
+	}
+	outputs := fmt.Sprintf("diff-status=%s\nshow-status=%s\n", output(result.DiffStatus), output(result.ShowStatus))
+	if err := github.AppendFile(os.Getenv("GITHUB_OUTPUT"), outputs); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return status
+}
+
+func output(code int) string {
+	if code == actionrun.Skipped {
+		return "skipped"
+	}
+	return strconv.Itoa(code)
+}
+
+// Keep one extra byte so the summary writer can detect truncation.
+type previewBuffer []byte
+
+func (b *previewBuffer) Write(p []byte) (int, error) {
+	n := min(len(p), github.PreviewLimit+1-len(*b))
+	*b = append(*b, p[:n]...)
+	return len(p), nil
+}

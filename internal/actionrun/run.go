@@ -1,0 +1,124 @@
+// Package actionrun runs a local dependency comparison and replays its report.
+package actionrun
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+var commitID = regexp.MustCompile(`^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$`)
+
+type Config struct {
+	BaseSHA, HeadSHA string
+	VeePath          string
+	BuildDir         string
+	TempDir          string
+	MiseMinVersion   bool
+	MiseLock         bool
+	Replay           io.Writer // Optional copy of the text printed by vee show.
+}
+
+// Skipped distinguishes a command that never ran from a successful command.
+const Skipped = -1
+
+type Result struct {
+	DiffStatus int
+	ShowStatus int
+}
+
+// Run preserves command exit codes separately from orchestration errors.
+func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, error) {
+	result := Result{DiffStatus: Skipped, ShowStatus: Skipped}
+	if !commitID.MatchString(cfg.BaseSHA) || !commitID.MatchString(cfg.HeadSHA) {
+		return result, errors.New("invalid or missing commit SHA")
+	}
+	vee := cfg.VeePath
+	if vee != "" {
+		if !filepath.IsAbs(vee) {
+			return result, errors.New("vee-path must be absolute")
+		}
+		info, err := os.Stat(vee)
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+			return result, errors.New("vee-path must name an executable file")
+		}
+	}
+
+	scratch, err := os.MkdirTemp(cfg.TempDir, "vee-diff.")
+	if err != nil {
+		return result, err
+	}
+	defer os.RemoveAll(scratch)
+	revisions := cfg.BaseSHA + "..." + cfg.HeadSHA
+	fmt.Fprintln(stdout, "Git changes for", revisions)
+	stat := exec.CommandContext(ctx, "git", "diff", "--stat", revisions, "--")
+	stat.Stdout, stat.Stderr = stdout, stderr
+	if err := stat.Run(); err != nil {
+		return result, fmt.Errorf("git diff --stat: %w", err)
+	}
+	if vee == "" {
+		if !filepath.IsAbs(cfg.BuildDir) {
+			return result, errors.New("missing trusted source directory")
+		}
+		vee = filepath.Join(scratch, "vee")
+		build := exec.CommandContext(ctx, "go", "build", "-buildvcs=false", "-o", vee, "./cmd/vee")
+		build.Dir, build.Stdout, build.Stderr = cfg.BuildDir, stdout, stderr
+		if err := build.Run(); err != nil {
+			return result, fmt.Errorf("build vee: %w", err)
+		}
+	}
+
+	args := []string{"diff", revisions}
+	if cfg.MiseMinVersion {
+		args = append(args, "--mise-min-version")
+	}
+	if cfg.MiseLock {
+		args = append(args, "--mise-lock")
+	}
+	report, err := os.Create(filepath.Join(scratch, "report.json"))
+	if err != nil {
+		return result, err
+	}
+	result.DiffStatus, err = execute(ctx, report, stderr, vee, append(args, "--json")...)
+	closeErr := report.Close()
+	if err != nil || closeErr != nil {
+		return result, errors.Join(err, closeErr)
+	}
+	fmt.Fprintf(stdout, "vee diff %s --json exited with %d\n", strings.Join(args[2:], " "), result.DiffStatus)
+	info, err := os.Stat(report.Name())
+	if err != nil {
+		return result, err
+	}
+	if info.Size() == 0 {
+		return result, errors.New("No JSON report to display.")
+	}
+
+	// Incomplete reports can still contain confirmed changes.
+	replay := stdout
+	if cfg.Replay != nil {
+		replay = io.MultiWriter(stdout, cfg.Replay)
+	}
+	result.ShowStatus, err = execute(ctx, replay, stderr, vee, "show", report.Name())
+	fmt.Fprintf(stdout, "\nvee show exited with %d\n", result.ShowStatus)
+	return result, err
+}
+
+func execute(ctx context.Context, out, stderr io.Writer, binary string, args ...string) (int, error) {
+	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Stdout, cmd.Stderr = out, stderr
+	err := cmd.Run()
+	if err == nil {
+		return 0, nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() >= 0 {
+		return exit.ExitCode(), nil
+	}
+	return Skipped, err
+}

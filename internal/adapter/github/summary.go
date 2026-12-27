@@ -3,13 +3,16 @@ package github
 
 import (
 	"io"
+	"os"
 	"strings"
 )
 
+// PreviewLimit leaves room for indentation on every line of the summary.
+const PreviewLimit = 128 << 10
+
 // DependencySummary treats repository-controlled text as an indented code block.
 func DependencySummary(replay io.Reader, failed bool) (string, error) {
-	const limit = 128 << 10 // Leave room for Markdown indentation on every line.
-	data, err := io.ReadAll(io.LimitReader(replay, limit+1))
+	data, err := io.ReadAll(io.LimitReader(replay, PreviewLimit+1))
 	if err != nil {
 		return "", err
 	}
@@ -20,9 +23,9 @@ func DependencySummary(replay io.Reader, failed bool) (string, error) {
 	if failed {
 		text += "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics.\n\n"
 	}
-	if len(data) > limit {
+	if len(data) > PreviewLimit {
 		text += "Preview only. See the vee-diff log for the full report.\n\n"
-		data = data[:limit]
+		data = data[:PreviewLimit]
 	}
 	body := strings.ToValidUTF8(string(data), "�")
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n")
@@ -36,4 +39,17 @@ func PnpmSummary(public string, failed bool) string {
 		return header + "**Comparison failed.** Check the Git diff for changes to `package.json` and `pnpm-lock.yaml`.\n"
 	}
 	return header + strings.TrimSpace(public) + "\n"
+}
+
+// AppendFile appends text to a GitHub Actions environment file.
+func AppendFile(path, text string) error {
+	out, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(out, text)
+	if closeErr := out.Close(); err == nil {
+		return closeErr
+	}
+	return err
 }

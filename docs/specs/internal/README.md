@@ -4,7 +4,8 @@ Package specifications link responsibilities to implementation and tests. Produc
 
 | Package | Responsibility |
 | --- | --- |
-| [`adapter/github`](../../../internal/adapter/github) | [GitHub Actions summaries](adapter/github/README.md) |
+| [`actionrun`](../../../internal/actionrun) | [Dependency review execution](actionrun/README.md) |
+| [`adapter/github`](../../../internal/adapter/github) | [GitHub Actions](adapter/github/README.md) |
 | [`cli`](../../../internal/cli) | [Arguments and output](cli/README.md) |
 | [`compare`](../../../internal/compare) | [Change classification and report construction](compare/README.md) |
 | [`report`](../../../internal/report) | [Report model and output](report/README.md) |
@@ -17,7 +18,7 @@ The executable entry point is [`cmd/vee`](../../../cmd/vee/main.go). Tests are k
 
 The [dependency test](../../../internal/dependencies_test.go) checks direct and transitive imports against [ADR 0015](../../adr/0015-go-package-layout.md). It excludes test imports.
 
-- `diff`, `compare` and `report` must stay independent of service adapters.
+- `actionrun`, `diff`, `compare` and `report` must stay independent of service adapters.
 - `report` must stay independent of all sibling packages under `internal/`.
 - `diff` must stay independent of `report` and `staged`. It returns declaration changes and issues in `diff.Result`.
 - `compare` can use `diff` and `report`. It must stay independent of `staged` so it can build reports without Git.

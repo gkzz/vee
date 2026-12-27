@@ -38,13 +38,5 @@ func run(args []string) error {
 	default:
 		return os.ErrInvalid
 	}
-	out, err := os.OpenFile(os.Getenv("GITHUB_STEP_SUMMARY"), os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0600)
-	if err != nil {
-		return err
-	}
-	_, err = io.WriteString(out, text)
-	if closeErr := out.Close(); err == nil {
-		return closeErr
-	}
-	return err
+	return github.AppendFile(os.Getenv("GITHUB_STEP_SUMMARY"), text)
 }

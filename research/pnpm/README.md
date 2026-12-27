@@ -224,12 +224,13 @@ The summary never prints directory names or parser errors.
 Use `root-details` with the same arguments as `summary` for private JSON
 with per-directory file states and gap reasons. Keep this output local.
 
-The action builds a separate [Go module](summary/go.mod) from the trusted
+The action runs the separate [Go module](summary/go.mod) from the trusted
 action revision. Give it Go 1.26, a trusted base checkout with full
-history, read-only contents and no persisted credentials. The build may
+history, read-only contents and no persisted credentials. The run may
 download pinned Go modules. The analyzer only reads local Git objects.
 It never installs packages from the project under review. The action
-suppresses build and parser output, including errors. The job summary prints
+suppresses comparison output until it can be passed to the shared summary
+writer. Runner errors are suppressed. The job summary prints
 the input and coverage findings, fixed review guidance, and optional counts.
 It does not print selected directory names or parser errors.
 
