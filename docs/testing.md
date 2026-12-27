@@ -182,7 +182,7 @@ On GitHub, verify the trigger association, the trusted checkout and the resultin
 
 ## pnpm research checks
 
-The Linux `pnpm-research` job in [Test](../.github/workflows/test.yml) runs independently of documentation lint and product tests.
+The Linux `vee-pnpm-research` job in [Test](../.github/workflows/test.yml) runs independently of documentation lint and product tests.
 See [ADR 0019](adr/0019-research-checks.md) for the scope of this job.
 With the locked tools available, run these steps from the repository root.
 

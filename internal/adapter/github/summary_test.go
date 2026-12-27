@@ -25,7 +25,7 @@ func TestPnpmSummary(t *testing.T) {
 	if got := PnpmSummary("private", true); strings.Contains(got, "private") || !strings.Contains(got, "Check the Git diff") {
 		t.Fatal(got)
 	}
-	if got := PnpmSummary("- No changes.", false); !strings.Contains(got, "pnpm-research") || !strings.Contains(got, "- No changes.") {
+	if got := PnpmSummary("- No changes.", false); !strings.Contains(got, "vee-pnpm-research") || !strings.Contains(got, "- No changes.") {
 		t.Fatal(got)
 	}
 }

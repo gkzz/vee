@@ -74,7 +74,7 @@ func TestActionResearchWorkflow(t *testing.T) {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		t.Fatal(err)
 	}
-	steps := workflow.Jobs["pnpm-research"].Steps
+	steps := workflow.Jobs["vee-pnpm-research"].Steps
 	if len(steps) < 5 {
 		t.Fatal("missing regression checks or summary")
 	}
@@ -142,7 +142,7 @@ printf 'writer output\n' >> "$GITHUB_STEP_SUMMARY"
 			}
 			if name != "unwritable_summary" {
 				got, err := os.ReadFile(path)
-				const want = "existing\n\n### pnpm research · Regression tests\n\nSummary unavailable. Check the setup and test steps in the pnpm-research log.\n"
+				const want = "existing\n\n### pnpm research · Regression tests\n\nSummary unavailable. Check the setup and test steps in the vee-pnpm-research log.\n"
 				if err != nil || string(got) != want {
 					t.Fatalf("fallback summary %q, error %v", got, err)
 				}

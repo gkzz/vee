@@ -63,7 +63,7 @@ jobs:
         if: runner.os == 'Linux' && github.event_name != 'push'
         run: mise exec go -- make smoke-test-archives
 
-  pnpm-research:
+  vee-pnpm-research:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -109,7 +109,7 @@ jobs:
             research "$GRAPH" "$POLICY" "$SUMMARY" "$ACTION" >/dev/null 2>&1; then
             echo 'Summary unavailable.' >&2
             printf '\n### pnpm research · Regression tests\n\n%s\n' \
-              'Summary unavailable. Check the setup and test steps in the pnpm-research log.' \
+              'Summary unavailable. Check the setup and test steps in the vee-pnpm-research log.' \
               2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
           fi
 
