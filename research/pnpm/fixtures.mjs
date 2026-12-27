@@ -266,3 +266,23 @@ test('private reports explain why a second YAML document is unsupported', () => 
   assert.equal(result.status,'unsupported')
   assert.deepEqual(result.unsupported,[{reason:'expected a single document in the stream, but found more'}])
 })
+
+test('private reports reject incomplete reads of a boot and project stream', () => {
+  const stream = readFileSync(new URL('./testdata/documents/pnpm-lock.yaml',import.meta.url),'utf8')
+  const project = stream.split('\n---\n')[1]
+  const multiple = 'expected a single document in the stream, but found more'
+  for (const [before,after,reason] of [
+    [stream,stream,multiple],
+    [stream,stream.replaceAll('12.1.0','12.2.0'),multiple],
+    [stream,stream.replaceAll('1.0.0','2.0.0'),multiple],
+    [stream,project,multiple],
+    [project,stream,multiple],
+    [project,project+'---\n[','invalid YAML document']
+  ]) {
+    const report = compare(before,after)
+    assert.equal(report.status,'unsupported')
+    assert.equal(report.lockfileChanged,before !== after)
+    for (const stage of ['3a','3b']) assert.equal(render(report,stage),'Unsupported input: '+reason)
+    assert.deepEqual(JSON.parse(render(report,'4')).unsupported,[{reason}])
+  }
+})
