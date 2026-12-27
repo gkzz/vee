@@ -232,3 +232,18 @@ test('private traversal baseline', () => {
   assert.deepEqual(unsupported.unsupported.map(g => g.reason), ['expected lockfileVersion 9.0'])
   assert.deepEqual(unsupported.transitive, [])
 })
+
+import * as reference from './reference.mjs'
+import * as shared from './lockfile.mjs'
+
+test('Go traversal retains private path and coverage evidence', () => {
+  function evidence(api, text) {
+    const report = {unsupported:[], ambiguous:[], cycles:[], unvisited:{}}
+    const graph = api.walk(api.load(text),'base',report)
+    return {report, ...graph}
+  }
+  for (const name of ['base','peer','ambiguous','removed','downgrade']) {
+    const text = readFileSync(new URL('./testdata/traversal/pnpm-lock.'+name+'.yaml',import.meta.url),'utf8')
+    assert.deepEqual(evidence(shared,text),evidence(reference,text),name)
+  }
+})

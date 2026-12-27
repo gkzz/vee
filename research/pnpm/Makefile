@@ -14,29 +14,33 @@ summary-test:
 
 test:
 	@node setup.test.mjs
-	@node fixtures.mjs
+	$(call with_graph,node fixtures.mjs)
 compare:
-	@node diff.mjs "$$REPO" "$$BASE" "$$HEAD_SHA" "$$STAGE"
+	$(call with_graph,node diff.mjs "$$REPO" "$$BASE" "$$HEAD_SHA" "$$STAGE")
 known:
-	@bash known.sh "$$REPO" "$$OUT"
+	$(call with_graph,bash known.sh "$$REPO" "$$OUT")
 
 .PHONY: impact policy trial-test
 export BEFORE AFTER HISTORY
 impact:
-	@node trial.mjs "$@"
+	$(call with_graph,node trial.mjs "$@")
 trial-test: policy-test
 	$(call with_policy,node trial.test.mjs)
 test: trial-test
 
 .PHONY: policy-test policy-fmt
-policy trial-test policy-test policy-fmt: export GOTOOLCHAIN := local
-policy trial-test policy-test policy-fmt: export GOWORK := off
-policy trial-test policy-test policy-fmt: export GOPROXY := off
+policy trial-test policy-test policy-fmt compare known impact test: export GOTOOLCHAIN := local
+policy trial-test policy-test policy-fmt compare known impact test: export GOWORK := off
+policy trial-test policy-test policy-fmt compare known impact test: export GOPROXY := off
+
+define with_graph
+	@set -eu; dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
+	go build -C summary -tags private -mod=readonly -buildvcs=false -o "$$dir/graph" .; \
+	export GRAPH_BIN="$$dir/graph"; $(1)
+endef
 
 define with_policy
-	@set -eu; dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
-	go build -C policy -buildvcs=false -o "$$dir/policy" .; \
-	POLICY_BIN="$$dir/policy" $(1)
+$(call with_graph,go build -C policy -buildvcs=false -o "$$dir/policy" .; POLICY_BIN="$$dir/policy" $(1))
 endef
 
 policy:

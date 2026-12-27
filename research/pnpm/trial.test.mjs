@@ -228,14 +228,14 @@ test('private reports identify the research lockfile independently of the review
   commit(lock,'initial')
   const prototype = join(repo,'prototype')
   mkdirSync(prototype)
-  for (const file of ['trial.mjs','diff.mjs'])
+  for (const file of ['trial.mjs','diff.mjs','inputs.mjs','lockfile.mjs'])
     copyFileSync(new URL(file,import.meta.url),join(prototype,file))
   const modules = join(prototype,'node_modules')
   mkdirSync(modules)
   for (const name of ['semver','js-yaml'])
     symlinkSync(new URL('node_modules/'+name,import.meta.url),join(modules,name),'dir')
   const run = (...args) => execFileSync(process.execPath,args,{
-    cwd:repo,encoding:'utf8',env:{PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
+    cwd:repo,encoding:'utf8',env:{GRAPH_BIN:process.env.GRAPH_BIN,PATH:process.env.PATH,REPO:repo,BASE:'HEAD'}
   })
   const compare = stage => run('prototype/diff.mjs',repo,'HEAD','HEAD',stage)
   const reports = []
@@ -262,7 +262,8 @@ test('make policy reads both JSON5 files and emits rows and coverage gaps', t =>
   writeFileSync(after,config(true).replace('{packageRules',"{extends:['github>org/preset'],packageRules"))
   const output = execFileSync('make',['-s','policy'],{
     cwd:import.meta.dirname,encoding:'utf8',
-    env:{PATH:process.env.PATH,HOME:process.env.HOME,GOCACHE:process.env.GOCACHE,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
+    env:{PATH:process.env.PATH,HOME:process.env.HOME,GOCACHE:process.env.GOCACHE,
+      GOPATH:process.env.GOPATH,GOMODCACHE:process.env.GOMODCACHE,REPO:repo,BASE:'HEAD',BEFORE:before,AFTER:after}
   })
   const {rows,gaps,researchLockfileSha256} = JSON.parse(output)
   assert.match(researchLockfileSha256,/^[a-f0-9]{64}$/)
@@ -315,4 +316,12 @@ test('preserve valid surrogate pairs in group names', () => {
   assert.equal(row.before.groupName,'📦')
   assert.equal(row.after.groupName,'🚀')
   assert.deepEqual(row.changed,['groupName'])
+})
+
+test('history reports an empty version list before a package is added', t => {
+  const {repo,commit} = fixture(t)
+  commit(importerLock('{}'),'empty')
+  commit(lock,'add packages')
+  const {history} = trial({repo,base:'HEAD',history:true})
+  assert.deepEqual(history.entries[0].changes[0],{name:'tool',before:[],after:['1.0.0']})
 })

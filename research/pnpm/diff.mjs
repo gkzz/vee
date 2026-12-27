@@ -1,87 +1,6 @@
-import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import yaml from 'js-yaml'
 import semver from 'semver'
-import { execFileSync } from 'node:child_process'
-
-const isMap = x => x && typeof x === 'object' && !Array.isArray(x)
-const sorted = xs => [...new Set(xs)].sort()
-const pathKey = path => JSON.stringify(path.map(n => n.name))
-const sections = ['dependencies', 'devDependencies', 'optionalDependencies']
-function load(text) {
-  // Keep unquoted versions as strings. load rejects extra documents and duplicate keys.
-  const doc = yaml.load(text, {schema: yaml.FAILSAFE_SCHEMA})
-  if (doc?.lockfileVersion !== '9.0') throw Error('expected lockfileVersion 9.0')
-  if (!isMap(doc.importers) || Object.keys(doc.importers).length !== 1)
-    throw Error('expected one importer')
-  const [importer] = Object.keys(doc.importers)
-  return {doc, importer}
-}
-
-function walk({doc, importer}, side, report) {
-  const paths = new Map(), blocked = new Set(), reached = new Set()
-  const cycles = new Map()
-  const snapshots = doc.snapshots === undefined ? {} : doc.snapshots
-  if (!isMap(snapshots)) throw Error('invalid snapshots')
-  let budget = 50000
-  function gap(path, reason, refs = []) {
-    blocked.add(pathKey(path))
-    report.unsupported.push({side, path, reason, refs})
-  }
-  function visit(node, path) {
-    if (!isMap(node)) return gap(path,'invalid dependency table')
-    const edges = new Map()
-    for (const section of sections) {
-      if (!Object.hasOwn(node,section)) continue
-      if (!isMap(node[section])) return gap(path,'invalid ' + section)
-      for (const [name, value] of Object.entries(node[section])) {
-        const ref = path.length ? value : value?.version
-        if (!edges.has(name)) edges.set(name, [])
-        edges.get(name).push({section, ref: typeof ref === 'string' ? ref : null})
-      }
-    }
-    for (const name of sorted(edges.keys())) {
-      if (--budget < 0) throw Error('path limit exceeded')
-      const refs = edges.get(name), here = [...path, {name}]
-      const {ref,section} = refs[0]
-      if (refs.some(e => e.ref !== ref)) {
-        blocked.add(pathKey(here))
-        report.ambiguous.push({side, path:here, refs})
-        continue
-      }
-      // Never strip context to find a snapshot. Only follow an exact edge.
-      if (!ref || !/^(@[^/@\s]+\/)?[^/@\s]+$/.test(name) ||
-          !/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.+-]+)?(?:\([^)]+\))*$/.test(ref)) {
-        gap(here,'unsupported reference',refs)
-        continue
-      }
-      const id = name + '@' + ref
-      if (!Object.hasOwn(snapshots,id) || !isMap(snapshots[id])) {
-        gap(here,'missing or invalid snapshot',refs)
-        continue
-      }
-      if (path.length >= 100) {
-        gap(here,'depth limit',refs)
-        continue
-      }
-      reached.add(id)
-      const version = ref.split('(')[0]
-      const next = [...path, {name, version, id, section, context:ref.slice(version.length)}]
-      const key = pathKey(next)
-      paths.set(key,next)
-      const ancestor = path.findIndex(n => n.id === id)
-      if (ancestor >= 0) {
-        cycles.set(key,ancestor)
-        report.cycles.push({side,path:next,ancestor})
-        continue
-      }
-      visit(snapshots[id],next)
-    }
-  }
-  visit(doc.importers[importer],[])
-  report.unvisited[side] = Object.keys(snapshots).filter(k => !reached.has(k)).sort()
-  return {paths, blocked, cycles}
-}
+import { git, readLockfile, researchLockfileSha256, resolveCommit } from './inputs.mjs'
+import { load, pathKey, sorted, walk } from './lockfile.mjs'
 
 function direction(a,b) {
   if (!semver.valid(a) || !semver.valid(b)) return 'unknown'
@@ -183,28 +102,16 @@ function render(r,stage) {
   return lines.join('\n')
 }
 
-function git(repo,...args) {
-  return execFileSync('git',['--no-pager','--no-replace-objects','-c','core.fsmonitor=false',
-    '-c','core.hooksPath=/dev/null','-C',repo,...args],{
-    encoding:'utf8',maxBuffer:16*1024*1024,stdio:['ignore','pipe','pipe'],
-    env:{PATH:process.env.PATH,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1',
-      GIT_NO_LAZY_FETCH:'1',GIT_ALLOW_PROTOCOL:'',GIT_TERMINAL_PROMPT:'0',GIT_OPTIONAL_LOCKS:'0'}
-  })
-}
-export function researchLockfileSha256() {
-  const bytes = readFileSync(new URL('./pnpm-lock.yaml',import.meta.url))
-  return createHash('sha256').update(bytes).digest('hex')
-}
-
 function review(repo,left,right) {
-  const resolve = rev => git(repo,'rev-parse','--verify','--end-of-options',rev+'^{commit}').trim()
-  const base = resolve(left), head = resolve(right)
+  const base = resolveCommit(repo,left), head = resolveCommit(repo,right)
   const mergeBase = git(repo,'merge-base','--all',base,head).trim()
   if (!/^[0-9a-f]+$/.test(mergeBase)) throw Error('expected one merge base')
-  const read = sha => git(repo,'cat-file','blob',sha+':pnpm-lock.yaml')
-  return {base,head,mergeBase,researchLockfileSha256:researchLockfileSha256(),...compare(read(mergeBase),read(head))}
+  return {
+    base, head, mergeBase, researchLockfileSha256: researchLockfileSha256(),
+    ...compare(readLockfile(repo,mergeBase), readLockfile(repo,head))
+  }
 }
-export { compare, render, review, git, load, walk, isMap, sections }
+export { compare, render, review }
 if (import.meta.main) {
   const [repo,base,head,stage] = process.argv.slice(2)
   try {
