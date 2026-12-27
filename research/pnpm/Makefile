@@ -4,7 +4,7 @@ install-apply:
 	@test ! -L node_modules || { echo "Refusing symlinked node_modules" >&2; exit 1; }
 	pnpm install --frozen-lockfile --ignore-scripts
 
-.PHONY: summary-test summary
+.PHONY: summary-test summary-unit-test summary
 .PHONY: root-details
 root-details: export GOWORK := off
 root-details: export GOTOOLCHAIN := local
@@ -16,14 +16,15 @@ export SHOW_COUNTS
 summary:
 	@$(MAKE) -s -C summary run
 
-summary-test:
-	@$(MAKE) -s -C summary test
+summary-test: summary-unit-test test-action
+summary-unit-test:
+	@$(MAKE) -s -C summary unit-test
 
-.PHONY: parity-test
+.PHONY: graph-test parity-test
 parity-test:
 	@node parity.test.mjs
 
-test: parity-test
+graph-test: parity-test
 	@node setup.test.mjs
 	$(call with_graph,node fixtures.mjs)
 compare:
@@ -37,12 +38,12 @@ impact:
 	$(call with_graph,node trial.mjs "$@")
 trial-test: policy-test
 	$(call with_policy,node trial.test.mjs)
-test: trial-test
+test: graph-test trial-test
 
 .PHONY: policy-test policy-fmt
-policy trial-test policy-test policy-fmt compare known impact test: export GOTOOLCHAIN := local
-policy trial-test policy-test policy-fmt compare known impact test: export GOWORK := off
-policy trial-test policy-test policy-fmt compare known impact test: export GOPROXY := off
+policy trial-test policy-test policy-fmt compare known impact graph-test test: export GOTOOLCHAIN := local
+policy trial-test policy-test policy-fmt compare known impact graph-test test: export GOWORK := off
+policy trial-test policy-test policy-fmt compare known impact graph-test test: export GOPROXY := off
 
 define with_graph
 	@set -eu; dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
@@ -66,7 +67,8 @@ policy-fmt:
 	cd policy && gofmt -w *.go
 
 .PHONY: test-action
-test-action: summary-test
+test-action:
+	@$(MAKE) -s -C summary action-test
 
 # Local only. Requires the migration history and the pinned sibling checkouts.
 .PHONY: parity

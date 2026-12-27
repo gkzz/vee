@@ -1,4 +1,4 @@
-// Command summary is a CI-only adapter for the two review actions.
+// Command summary is a CI-only adapter for GitHub job summaries.
 package main
 
 import (
@@ -18,6 +18,9 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) == 5 && args[0] == "research" {
+		return github.AppendFile(os.Getenv("GITHUB_STEP_SUMMARY"), github.ResearchSummary(args[1], args[2], args[3], args[4]))
+	}
 	if len(args) != 2 {
 		return os.ErrInvalid
 	}

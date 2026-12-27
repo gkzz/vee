@@ -55,3 +55,49 @@ func TestActionEntryPoint(t *testing.T) {
 		}
 	}
 }
+
+func TestActionResearchWorkflow(t *testing.T) {
+	data, err := os.ReadFile("../../../.github/workflows/test.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				ID       string `yaml:"id"`
+				If, Run  string
+				Optional bool `yaml:"continue-on-error"`
+				Env      map[string]string
+			}
+		}
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	steps := workflow.Jobs["pnpm-research"].Steps
+	if len(steps) < 5 {
+		t.Fatal("missing regression checks or summary")
+	}
+	writer := steps[len(steps)-1]
+	if writer.If != "always()" || !writer.Optional {
+		t.Fatal("the summary must run after failures without gating the job")
+	}
+	for i, target := range []string{"graph-test", "trial-test", "summary-unit-test", "test-action"} {
+		step := steps[len(steps)-5+i]
+		key := []string{"GRAPH", "POLICY", "SUMMARY", "ACTION"}[i]
+		if step.Optional || !strings.HasSuffix(step.Run, " "+target) || step.ID == "" ||
+			writer.Env[key] != "${{ steps."+step.ID+".outcome }}" {
+			t.Fatalf("missing outcome for %s", target)
+		}
+	}
+	// Simulate a broken Go setup. The writer must hide build output and exit cleanly.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "mise"), []byte("#!/bin/sh\necho private >&2\nexit 42\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", "-eo", "pipefail", "-c", writer.Run)
+	cmd.Env = []string{"HOME=" + dir, "PATH=" + dir}
+	if out, err := cmd.CombinedOutput(); err != nil || string(out) != "Summary unavailable.\n" {
+		t.Fatalf("writer failure: %v, output %q", err, out)
+	}
+}
