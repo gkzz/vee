@@ -7,6 +7,8 @@ deps:
 
 test: unit-test action-test
 
+# Prefix Action input, output and workflow tests with TestAction for the
+# Action integration step. The unit-test target runs all remaining tests.
 action-test:
 	GOPROXY=off go test -mod=readonly -count=1 -run '^TestAction' ./...
 

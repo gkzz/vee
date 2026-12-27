@@ -90,6 +90,37 @@ func TestActionResearchWorkflow(t *testing.T) {
 			t.Fatalf("missing outcome for %s", target)
 		}
 	}
+	t.Run("writer_success", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "summary")
+		args := filepath.Join(dir, "args")
+		if err := os.WriteFile(path, []byte("existing\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		const mise = `#!/bin/sh
+set -eu
+while [ "$1" != "./internal/adapter/github/cmd/summary" ]; do shift; done
+shift
+printf '%s\n' "$@" > "$ARGS"
+printf 'writer output\n' >> "$GITHUB_STEP_SUMMARY"
+`
+		if err := os.WriteFile(filepath.Join(dir, "mise"), []byte(mise), 0700); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("bash", "-eo", "pipefail", "-c", writer.Run)
+		// Distinct synthetic outcomes expose reordered arguments.
+		cmd.Env = []string{"HOME=" + dir, "PATH=" + dir, "ARGS=" + args, "GITHUB_STEP_SUMMARY=" + path,
+			"GRAPH=success", "POLICY=failure", "SUMMARY=skipped", "ACTION=cancelled"}
+		if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
+			t.Fatalf("writer: %v, output %q", err, out)
+		}
+		if got, err := os.ReadFile(args); err != nil || string(got) != "research\nsuccess\nfailure\nskipped\ncancelled\n" {
+			t.Fatalf("writer arguments %q, error %v", got, err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != "existing\nwriter output\n" {
+			t.Fatalf("summary %q, error %v", got, err)
+		}
+	})
 	for _, name := range []string{"missing_mise", "writer_failure", "unwritable_summary"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
