@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var diffActionRunner, diffActionSummary string
+var diffActionRunner, diffActionSummary, diffActionCLI string
 
 func TestMain(m *testing.M) {
 	root, err := os.Getwd()
@@ -38,8 +38,10 @@ func TestMain(m *testing.M) {
 	}
 	diffActionRunner = filepath.Join(tmp, "runner")
 	diffActionSummary = filepath.Join(tmp, "summary")
+	diffActionCLI = filepath.Join(tmp, "vee")
 	if !build(diffActionRunner, "./internal/adapter/github/cmd/runner") ||
-		!build(diffActionSummary, "./internal/adapter/github/cmd/summary") {
+		!build(diffActionSummary, "./internal/adapter/github/cmd/summary") ||
+		!build(diffActionCLI, "./cmd/vee") {
 		_ = os.RemoveAll(tmp)
 		os.Exit(2)
 	}
