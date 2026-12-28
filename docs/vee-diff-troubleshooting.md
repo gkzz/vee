@@ -111,9 +111,8 @@ Use the PR's base and head commit IDs, full Git history and the same options as 
 ```bash
 (
   set -u
-  report=$(mktemp)
-  replay=$(mktemp)
-  trap 'rm -f "$report" "$replay"' EXIT
+  report=$(mktemp) || exit 1
+  trap 'rm -f "$report"' EXIT
 
   if vee diff "$BASE_SHA...$HEAD_SHA" --mise-min-version --mise-lock --json >"$report"; then
     diff_status=0
@@ -124,13 +123,12 @@ Use the PR's base and head commit IDs, full Git history and the same options as 
 
   if [ -s "$report" ]; then
     jq '.diagnostics[]? | {packageFile, code, message}' "$report" || true
-    if vee show "$report" >"$replay"; then
+    if vee show "$report"; then
       show_status=0
     else
       show_status=$?
     fi
     printf 'show-status=%s\n' "$show_status"
-    cat "$replay"
   else
     printf '%s\n' 'No report was written. Inspect stderr and the diff status.'
   fi
