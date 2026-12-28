@@ -1,6 +1,6 @@
 # Compare GitHub Actions step references
 
-**Approved** in [Discussion #308](https://github.com/gkzz/vee/discussions/308#discussioncomment-20832888). [Issue #312](https://github.com/gkzz/vee/issues/312) tracks implementation and verification. Settle [JSON compatibility](https://github.com/gkzz/vee/discussions/311) before implementation.
+**Approved** in [Discussion #308](https://github.com/gkzz/vee/discussions/308#discussioncomment-20832888). [Issue #312](https://github.com/gkzz/vee/issues/312) tracks implementation and verification. Follow the [approved JSON v6 contract](report-scope-v6.md) and coordinate fixtures with [#317](https://github.com/gkzz/vee/issues/317).
 
 ## Inputs
 
