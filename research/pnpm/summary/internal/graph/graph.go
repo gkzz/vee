@@ -1,4 +1,5 @@
-package main
+// Package graph parses pnpm lockfiles and walks reachable snapshot references.
+package graph
 
 import (
 	"bytes"
@@ -69,7 +70,8 @@ var (
 	reference   = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.+-]+)?(\([^)]+\))*$`)
 )
 
-type graph struct {
+// Result holds a single importer and its reachable dependencies.
+type Result struct {
 	Importer         string
 	Importers        object
 	Overrides        object
@@ -97,15 +99,14 @@ type step struct {
 	Cycle  int
 }
 
-func parse(data []byte) (*graph, error) {
-	return parseMode(data, false)
+// Options preserves differences between the public and private traversal inputs.
+type Options struct {
+	CountDocumentRoot   bool // Include the document root in the YAML depth limit.
+	KeepInvalidImporter bool // Record a gap instead of rejecting a malformed importer.
 }
 
-func parsePrivate(data []byte) (*graph, error) {
-	return parseMode(data, true)
-}
-
-func parseMode(data []byte, private bool) (*graph, error) {
+// Parse reads one lockfile snapshot without resolving external references.
+func Parse(data []byte, opts Options) (*Result, error) {
 	d := yaml.NewDecoder(bytes.NewReader(data))
 	var doc yaml.Node
 	if d.Decode(&doc) != nil || len(doc.Content) != 1 {
@@ -117,7 +118,7 @@ func parseMode(data []byte, private bool) (*graph, error) {
 		return nil, errors.New("invalid YAML document")
 	}
 	depth := 0
-	if private {
+	if opts.CountDocumentRoot {
 		depth = 1
 	}
 	value, err := readNode(doc.Content[0], depth)
@@ -139,7 +140,7 @@ func parseMode(data []byte, private bool) (*graph, error) {
 	if _, present := root["snapshots"]; present && !valid {
 		return nil, errors.New("invalid snapshots")
 	}
-	g := &graph{Importers: importers, Steps: []step{}, Unvisited: []string{}, Versions: map[string][]string{}}
+	g := &Result{Importers: importers, Steps: []step{}, Unvisited: []string{}, Versions: map[string][]string{}}
 	if raw, present := root["overrides"]; present {
 		g.Overrides, ok = raw.(object)
 		g.InvalidOverrides = !ok
@@ -158,7 +159,7 @@ func parseMode(data []byte, private bool) (*graph, error) {
 		g.Importer = name
 		node, ok := raw.(object)
 		if !ok {
-			if private {
+			if opts.KeepInvalidImporter {
 				g.Partial = true
 				g.Steps = append(g.Steps, step{Parent: 0, Reason: "invalid dependency table", Refs: []source{}})
 				for id := range snapshots {
@@ -169,7 +170,7 @@ func parseMode(data []byte, private bool) (*graph, error) {
 			}
 			return nil, errors.New("invalid importer")
 		}
-		w := walker{graph: g, snapshots: snapshots, ancestors: map[string]int{}, reached: map[string]bool{}, budget: 50000}
+		w := walker{Result: g, snapshots: snapshots, ancestors: map[string]int{}, reached: map[string]bool{}, budget: 50000}
 		g.root = w.visit(node, 0)
 		if w.budget < 0 {
 			return nil, errors.New("path limit exceeded")
@@ -189,7 +190,7 @@ func parseMode(data []byte, private bool) (*graph, error) {
 }
 
 type walker struct {
-	*graph
+	*Result
 	snapshots object
 	ancestors map[string]int
 	reached   map[string]bool

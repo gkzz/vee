@@ -5,6 +5,8 @@ import (
 	"context"
 	"path"
 	"strings"
+
+	"github.com/gkzz/vee/research/pnpm/summary/internal/graph"
 )
 
 // Only the private entry point serializes directory names and reasons.
@@ -90,12 +92,12 @@ func comparePair(root string, a, b pair) (pairReport, result, bool) {
 	case !a.manifest.present || !a.lock.present || !b.manifest.present || !b.lock.present:
 		p.Reason = "incomplete pair"
 	default:
-		left, err := parse(a.lock.data)
+		left, err := graph.Parse(a.lock.data, graph.Options{})
 		if err != nil {
 			p.Reason = "base: " + err.Error()
 			break
 		}
-		right, err := parse(b.lock.data)
+		right, err := graph.Parse(b.lock.data, graph.Options{})
 		if err != nil {
 			p.Reason = "head: " + err.Error()
 			break

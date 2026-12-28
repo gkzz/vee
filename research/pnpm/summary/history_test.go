@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gkzz/vee/research/pnpm/summary/internal/graph"
 )
 
 const historyLock = `lockfileVersion: '9.0'
@@ -58,7 +60,7 @@ func TestHistoryReportsVersions(t *testing.T) {
 	base := historyCommit(t, repo, historyLock, "initial")
 	historyCommit(t, repo, first, "tool 1.1.0")
 	head := historyCommit(t, repo, second, "tool 1.2.0")
-	current, err := parse([]byte(second))
+	current, err := graph.Parse([]byte(second), graph.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +83,7 @@ func TestHistoryTreatsInitialLockfileAsBoundary(t *testing.T) {
 	repo := historyRepo(t)
 	historyGit(t, repo, "commit", "--allow-empty", "-qm", "root without lockfile")
 	head := historyCommit(t, repo, historyLock, "add lockfile")
-	current, err := parse([]byte(historyLock))
+	current, err := graph.Parse([]byte(historyLock), graph.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
