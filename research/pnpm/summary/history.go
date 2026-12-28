@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/gkzz/vee/research/pnpm/summary/internal/graph"
 )
 
 type historyEntry struct {
@@ -37,7 +39,7 @@ type historyBoundary struct {
 // history reports lockfile changes in the first-parent history ending at sha.
 // It returns a report with a gap when graph data is incomplete, matching the
 // private trial's behavior while keeping individual bad commits isolated.
-func history(ctx context.Context, repo, sha string, current *graph) historyReport {
+func history(ctx context.Context, repo, sha string, current *graph.Result) historyReport {
 	report := historyReport{
 		Entries: []historyEntry{}, Gaps: []string{}, Boundaries: []historyBoundary{},
 	}
@@ -139,9 +141,13 @@ func history(ctx context.Context, repo, sha string, current *graph) historyRepor
 	return report
 }
 
+func parsePrivate(data []byte) (*graph.Result, error) {
+	return graph.Parse(data, graph.Options{CountDocumentRoot: true, KeepInvalidImporter: true})
+}
+
 var errMissingSnapshot = errors.New("missing snapshot")
 
-func historySnapshot(ctx context.Context, repo, rev string) (*graph, error) {
+func historySnapshot(ctx context.Context, repo, rev string) (*graph.Result, error) {
 	entry, err := git(ctx, repo, 256, "ls-tree", rev, "--", "pnpm-lock.yaml")
 	if err != nil {
 		if strings.HasSuffix(rev, "^1") {
