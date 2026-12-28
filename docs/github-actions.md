@@ -89,7 +89,7 @@ The summary can contain dependency names, versions and repository paths from the
 
 ## Failures and skipped commands
 
-For a diagnostic index, status combinations and local reproduction steps, see [Troubleshoot vee-diff](vee-diff-troubleshooting.md).
+For a diagnostic index, status combinations and local reproduction steps, see [Troubleshoot vee-diff](troubleshooting.md#vee-diff) and [known diagnostic codes](troubleshooting.md#known-diagnostic-codes).
 
 If the action rejects the inputs or setup fails before comparison, both outputs are `skipped`. For example, the action rejects requests that enable both fixed and expanded lock modes.
 
