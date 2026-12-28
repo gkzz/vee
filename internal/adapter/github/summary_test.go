@@ -1,17 +1,40 @@
 package github
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/gkzz/vee/internal/report"
 )
 
+func TestUnavailableReportLabelsReplay(t *testing.T) {
+	for _, name := range []string{"missing", "invalid"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "report.json")
+			if name == "invalid" {
+				if err := os.WriteFile(path, []byte("invalid"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const replay = "No dependency changes."
+			got, err := DependencySummary(strings.NewReader(replay), false, savedReport(path), "true")
+			before, _, found := strings.Cut(got, "    "+replay)
+			if err != nil || !found || !strings.Contains(before, "Unverified replay") ||
+				!strings.Contains(before, "diagnostics") || strings.Contains(got, "enabled checks") {
+				t.Fatalf("summary %q, error %v", got, err)
+			}
+		})
+	}
+}
+
 func TestDependencySummary(t *testing.T) {
 	const update = "golang.org/x/mod v0.43.0 → v0.44.0"
 	for _, failed := range []bool{true, false} {
 		got, err := DependencySummary(strings.NewReader(update+"\r# heading"), failed, nil, "")
-		if err != nil || !strings.Contains(got, "    "+update+"\n    # heading") || strings.Contains(got, "diagnostics") != failed {
+		if err != nil || !strings.Contains(got, "    "+update+"\n    # heading") ||
+			!strings.Contains(got, "Unverified replay") || !strings.Contains(got, "diagnostics") {
 			t.Fatalf("summary %q, error %v", got, err)
 		}
 	}

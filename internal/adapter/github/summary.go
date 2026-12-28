@@ -36,10 +36,13 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 }
 
 func reviewNote(saved *report.Report, failed bool, minimum string) string {
+	if saved == nil {
+		return "**Unverified replay.** The saved report is missing or invalid. Check the vee-diff log for diagnostics."
+	}
 	if note := emptyReviewNote(saved, failed, minimum); note != "" {
 		return note
 	}
-	if failed || (saved != nil && !saved.Complete) {
+	if failed || !saved.Complete {
 		return "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics."
 	}
 	return ""
