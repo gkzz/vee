@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -275,8 +276,19 @@ func TestDiffArguments(t *testing.T) {
 }
 
 func TestDiffManifestAdditionAndRemoval(t *testing.T) {
+	testManifestAdditionAndRemoval(t, "nested", "nested/go.mod\n")
+}
+
+func TestDiffManifestNewlinePath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not allow newlines in directory names")
+	}
+	testManifestAdditionAndRemoval(t, "nested\npath", `"nested\npath/go.mod"`+"\n")
+}
+
+func testManifestAdditionAndRemoval(t *testing.T, dir, heading string) {
+	t.Helper()
 	initTestRepository(t)
-	const dir = "nested\npath"
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +297,6 @@ func TestDiffManifestAdditionAndRemoval(t *testing.T) {
 	testGit(t, "add", "-N", name)
 	checkDiff(t, 0, "No dependency changes.\n")
 	testGit(t, "add", name)
-	const heading = `"nested\npath/go.mod"` + "\n"
 	checkDiff(t, 0, heading+"  + example.org/lib  v1.0.0\n\n1 changed requirement\n")
 	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "initial")
 	testGit(t, "rm", "-q", name)
