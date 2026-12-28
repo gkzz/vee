@@ -22,6 +22,7 @@ The implementation entry points are [CLI](../../internal/cli), [Git snapshot han
 
 - [GitHub Actions step references](workflow-actions.md)
 - [Dockerfile base images](dockerfile.md)
+- [Effective comparison scope and JSON v6](report-scope-v6.md)
 
 ## Research experiments
 
