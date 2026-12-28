@@ -235,8 +235,13 @@ specifiers=["latest"]
 						update.Name != "maestro" || update.Requested.Changed || update.Requested.Before != "latest" || update.Requested.After != "latest" || !update.Locked.Changed {
 						t.Fatalf("expected one fixed lock-only update: %+v", got)
 					}
-					if !strings.Contains(plain.String(), "latest (unchanged)") || !strings.HasSuffix(plain.String(), "1 tool update\n") {
-						t.Fatal(plain.String())
+					for _, want := range []string{"tools:" + update.Name, pair.LockPath, "latest (unchanged)"} {
+						if !strings.Contains(plain.String(), want) {
+							t.Fatalf("missing %q in %q", want, plain.String())
+						}
+					}
+					if want := "1 tool update\n"; !strings.HasSuffix(plain.String(), want) {
+						t.Fatalf("expected suffix %q in %q", want, plain.String())
 					}
 				}
 				if tc.jointTool != "" {
