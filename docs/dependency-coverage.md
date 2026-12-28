@@ -17,9 +17,33 @@ The [tool table](specs/mise.md#tool-tables) form requires a string `version`. Ch
 
 Choose at most one lock mode. Add directories only in expanded mode. Lock checks group top-level requests with locked versions. [Task checks](specs/mise-task-tools.md) compare each task separately without running it or assigning locks to it.
 
-Task checks always select v5, even for an empty report. Otherwise, the lock options determine the report version for the entire comparison. You can combine `--mise-min-version` with any lock mode. [Project settings](specs/project-settings.md) can enable `min_version` and expanded lock checks when you pass `--config`.
+Task checks always select v5, even for an empty report. Otherwise, the lock options determine the report version for the entire comparison. You can combine `--mise-min-version` with any lock mode.
 
 vee does not resolve the build graph or assess upgrade safety.
+
+## Project settings examples
+
+The default comparison needs no file. To share checks, copy one of these files to `.veerc.json` at the repository root and commit it.
+
+| Example file | Checks added with `--config` |
+| --- | --- |
+| [Minimum version](examples/project-settings/minimum-version/.veerc.json) | Top-level `min_version` |
+| [Lockfiles](examples/project-settings/lockfiles/.veerc.json) | Expanded lock scope, including lock-only updates in the fixed and root pairs |
+| [Both](examples/project-settings/minimum-version-and-lockfiles/.veerc.json) | `min_version` and expanded locks |
+
+Only `--config` reads the file. Staged comparisons use HEAD. Revision comparisons use the merge base, so settings added in a PR do not apply to that review. See [selection, precedence and validation](specs/project-settings.md).
+
+| Goal | Example | Command | With `--json` |
+| --- | --- | --- | --- |
+| Compare declarations | None | `vee diff --staged` | v1 |
+| Include `min_version` | Minimum version | `vee diff --staged --config` | v1 |
+| Include lockfiles | Lockfiles | `vee diff --staged --config` | v3 |
+| Include both checks | Both | `vee diff --staged --config` or `vee diff origin/main...HEAD --config` | v3 |
+| Keep `min_version` but limit locks to the fixed pair | Both | `vee diff --staged --config --mise-lock` | v2 |
+| Add a monorepo directory | Both | `vee diff --staged --config --mise-lock-expanded --mise-lock-dir apps/web` | v4 |
+| Include task tools | Both | `vee diff --staged --config --mise-task-tools` | v5 |
+
+Flags override settings per feature. The file supports only `minVersion` and `lockfile`. Selected directories and task tools require explicit CLI options. In [GitHub Actions](github-actions.md#selecting-mise-checks), use the action inputs for all checks.
 
 ## Why an update can show zero changes
 

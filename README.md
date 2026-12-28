@@ -43,7 +43,7 @@ package.json
 ## Documentation
 
 - [Review pull requests with GitHub Actions](docs/github-actions.md)
-- [Configure a repository](docs/specs/project-settings.md) and [check proposed settings](docs/specs/project-settings.md#check-a-proposed-settings-file)
+- [Choose a project settings example](docs/dependency-coverage.md#project-settings-examples) and [check proposed settings](docs/specs/project-settings.md#check-a-proposed-settings-file)
 - [Read a saved report](docs/specs/show.md) or [migrate scripts](docs/specs/staged-diff.md#breaking-changes-and-migration)
 - [Browse all documentation](docs/README.md)
 

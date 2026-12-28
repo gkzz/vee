@@ -7,7 +7,7 @@
 | Run your first comparison | [Quickstart](../README.md#quickstart) |
 | Choose inputs and checks | [Dependency coverage](dependency-coverage.md) |
 | Investigate a missing update | [Troubleshoot an empty report](dependency-coverage.md#troubleshoot-an-empty-report) |
-| Configure a repository | [Project settings](specs/project-settings.md) and [candidate validation](specs/project-settings.md#check-a-proposed-settings-file) |
+| Configure a repository | [Settings examples](dependency-coverage.md#project-settings-examples), [precedence](specs/project-settings.md#precedence-and-examples) and [candidate validation](specs/project-settings.md#check-a-proposed-settings-file) |
 | Review pull requests in CI | [GitHub Actions](github-actions.md) |
 | Consume reports in scripts | [JSON output](specs/staged-diff.md#json-output) and [exit status](specs/staged-diff.md#output-and-exit-status) |
 | Display a saved report | [`vee show`](specs/show.md) |

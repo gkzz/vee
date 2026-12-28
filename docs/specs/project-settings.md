@@ -8,31 +8,13 @@ Only `vee diff --config` requests project settings. Without the flag, skip both 
 
 With the flag, read at most one regular Git blob at the exact root path `.veerc.json`. Do not follow links or load global or nested settings. Use HEAD for `--staged` and the unique merge base for `A...B`. No HEAD in an unborn repository means no settings. Use the same options for both snapshots. Help, argument errors and [show](show.md) never consult settings.
 
-```json
-{
-  "managers": {
-    "mise": {
-      "minVersion": { "enabled": true },
-      "lockfile": { "enabled": true }
-    }
-  }
-}
-```
-
-Every key is optional. The example lists all allowed keys and nesting levels. Each object can be empty. Omission inherits the built-in default, currently off. False leaves a feature off unless a flag enables it. True enables it. Only booleans are valid for `enabled`. The `minVersion` feature selects `--mise-min-version` behavior. The `lockfile` feature selects `--mise-lock-expanded` behavior unless the caller specifies `--mise-lock`.
+The [combined example](../examples/project-settings/minimum-version-and-lockfiles/.veerc.json) lists all allowed keys and nesting levels. Every key is optional. Each object can be empty. Omission inherits the built-in default, currently off. False leaves a feature off unless a flag enables it. True enables it. Only booleans are valid for `enabled`. The `minVersion` feature selects `--mise-min-version` behavior. The `lockfile` feature selects `--mise-lock-expanded` behavior unless the caller specifies `--mise-lock`.
 
 ## Precedence and examples
 
 Explicit CLI options override project settings per feature. Use the built-in default for a feature only when neither the CLI nor the project settings specify a value for it. Accept `--config` once before or after the target. It takes no path or value. Other explicit flags still apply. Reject duplicates, assigned flag values and both lock flags with the existing usage error before Git access.
 
-| Baseline | Command | Effective comparison | JSON |
-| --- | --- | --- | --- |
-| Missing or empty object | `vee diff --staged --config --json` | Declarations | v1 |
-| Minimum only | `vee diff --staged --config --json` | Include minimum | v1 |
-| Example | `vee diff --config origin/main...HEAD --json` | Minimum and expanded locks | v3 |
-| Example | `vee diff --staged --config --mise-lock --json` | Minimum and fixed pair | v2 |
-| Example | `vee diff --staged --json` | Declarations | v1 |
-| Both false | `vee diff --staged --config --mise-min-version --mise-lock-expanded --json` | Minimum and expanded locks | v3 |
+See the [project settings examples](../dependency-coverage.md#project-settings-examples) for commands and report versions. With both features set to false, `--config --mise-min-version --mise-lock-expanded` still enables both. A missing file or `{}` leaves the built-in defaults in effect unless flags override them.
 
 A PR adding settings for the first time does not apply or check them until they reach the baseline. Preview comparison scope with the matching flags. Disabling or deleting settings in a target cannot suppress a lock update in that comparison.
 
