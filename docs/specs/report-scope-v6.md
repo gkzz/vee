@@ -14,7 +14,7 @@ Target v6 for all new reports after the [migration checks](#migration-checks). R
 
 ## Changes and replay
 
-Preserve the workflow path, job ID, action path and literal refs. For each Dockerfile stage, preserve the file, stage identity and each side’s repository, tag and digest. Keep absent components absent. Count a combined tag and digest edit once.
+Preserve the workflow path, job ID, action path and literal refs. For each Dockerfile stage, preserve the file, stage identity and each side’s registry, port, repository, tag and digest. Keep absent components absent. Count a combined tag and digest edit once.
 
 Include grouped lock updates in totals and empty-result checks. Keep confirmed changes and diagnostics when coverage is incomplete. Identify the affected check and file without copying script contents or build argument values.
 
