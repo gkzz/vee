@@ -110,7 +110,7 @@ Consider a changed file with an unchanged array.
 +pnpm = "12.24.0"
 ```
 
-Omit all rows for this file, including pnpm. For JSON v5, apply this restriction to top-level rows and follow the [partial comparison rules](mise-task-tools.md#partial-comparisons) for tasks. Preserve confirmed rows from other files. Apply this rule if either side contains a tool array or an unsupported tool table. A transition between supported and unsupported declarations must never appear as an addition or removal.
+Omit all top-level rows for this file, including pnpm. With `--mise-task-tools`, follow the [partial comparison rules](mise-task-tools.md#partial-comparisons) for tasks. Preserve confirmed rows from other files. Apply this rule if either side contains a top-level tool array or an unsupported tool table. A transition between supported and unsupported declarations must never appear as an addition or removal.
 
 Return 1. In text, print `Comparison incomplete` and confirmed rows without a total. Explain the limitation on stderr. In JSON, set `complete` to false and include a diagnostic like this one.
 
