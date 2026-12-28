@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,21 +12,32 @@ import (
 	"github.com/gkzz/vee/internal/report"
 )
 
-const enabledSettings = `{"managers":{"mise":{"lockfile":{"enabled":true},"minVersion":{"enabled":true}}}}`
+// Load the published example before initTestRepository changes directory.
+func settingsExample(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "examples", "project-settings", name, ".veerc.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
 const disabledSettings = `{"managers":{"mise":{"lockfile":{"enabled":false},"minVersion":{"enabled":false}}}}`
 
 func TestSettingsBaseline(t *testing.T) {
+	enabledSettings := settingsExample(t, "minimum-version-and-lockfiles")
 	for _, tc := range []struct {
 		name, before, after string
 		version             int
 	}{
+		{"invalid target", enabledSettings, "{", 3},
 		{"disable", enabledSettings, disabledSettings, 3},
 		{"delete", enabledSettings, "", 3},
 		{"add", "", enabledSettings, 1},
 		{"empty", "{}", enabledSettings, 1},
 		{"unset", `{"managers":{"mise":{"lockfile":{}}}}`, enabledSettings, 1},
 		{"disabled", disabledSettings, enabledSettings, 1},
-		{"minimum only", `{"managers":{"mise":{"minVersion":{"enabled":true}}}}`, "", 1},
+		{"minimum only", settingsExample(t, "minimum-version"), "", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			initTestRepository(t)
@@ -43,7 +55,7 @@ func TestSettingsBaseline(t *testing.T) {
 			stage(tc.before, "22.1.0", "2025.1.0")
 			commit()
 			testGit(t, "branch", "baseline")
-			// Only the lock changes for the disable and delete probes.
+			// Isolate the lock update when expanded checks are enabled.
 			minimum := "2025.2.0"
 			if tc.version == 3 {
 				minimum = "2025.1.0"
@@ -76,6 +88,13 @@ func TestSettingsBaseline(t *testing.T) {
 			check("--staged", 3, "--config", "--mise-lock-expanded", "--mise-min-version")
 			commit()
 			testGit(t, "branch", "target")
+			if tc.name == "invalid target" {
+				var out, diag bytes.Buffer
+				code := Run(t.Context(), []string{"diff", "HEAD...HEAD", "--config", "--json"}, &out, &diag)
+				if code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), ".veerc.json") {
+					t.Fatalf("candidate validation: %d %s %s", code, out.String(), diag.String())
+				}
+			}
 			stage(tc.after, "22.2.0", minimum)
 			testGit(t, "switch", "-q", "baseline")
 			// Make the left tip differ from the merge base.
@@ -111,11 +130,15 @@ func TestInvalidSettings(t *testing.T) {
 }
 
 func TestSettingsReadFailure(t *testing.T) {
-	for _, kind := range []string{"typo", "empty", "directory", "symlink", "missing blob"} {
+	for _, kind := range []string{"typo", "empty", "malformed", "wrong type", "directory", "symlink", "missing blob"} {
 		t.Run(kind, func(t *testing.T) {
 			initTestRepository(t)
 			const file = ".veerc.json"
 			switch kind {
+			case "malformed":
+				writeFile(t, file, []byte("{"))
+			case "wrong type":
+				writeFile(t, file, []byte(`{"managers":{"mise":{"lockfile":true}}}`))
 			case "empty":
 				writeFile(t, file, nil)
 			case "directory":
@@ -158,6 +181,7 @@ func TestSettingsReadFailure(t *testing.T) {
 }
 
 func TestSettingsHiddenPair(t *testing.T) {
+	enabledSettings := settingsExample(t, "minimum-version-and-lockfiles")
 	for _, tc := range []struct {
 		name, request, locked, format string
 	}{
@@ -198,6 +222,7 @@ func TestSettingsHiddenPair(t *testing.T) {
 }
 
 func TestSettingsLimitAndOptIn(t *testing.T) {
+	enabledSettings := settingsExample(t, "minimum-version-and-lockfiles")
 	for _, size := range []int{1 << 20, 1<<20 + 1} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {
 			initTestRepository(t)
@@ -237,6 +262,7 @@ func TestSettingsLimitAndOptIn(t *testing.T) {
 }
 
 func TestSettingsIgnoreNestedFiles(t *testing.T) {
+	enabledSettings := settingsExample(t, "minimum-version-and-lockfiles")
 	for _, tc := range []struct {
 		name    string
 		root    string

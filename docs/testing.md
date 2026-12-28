@@ -10,6 +10,16 @@ Keep tests independent of network services. Use temporary Git repositories and l
 | Git integration | Real Git behavior with temporary repositories and indexes |
 | CLI integration | Arguments, text and JSON output, diagnostics and exit status |
 
+## Project settings regression tests
+
+Run the [settings examples](dependency-coverage.md#project-settings-examples) against local Git snapshots with cached dependencies.
+
+```sh
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./internal/cli -run 'Test(ProjectSettingsExamplesAndScopeChanges|SettingsBaseline|SettingsReadFailure)$' -count=1
+```
+
+The [use cases](../internal/cli/settings_examples_test.go) load the published files directly. Check the same edits before and after committing them. Compare single updates with checks off and on to distinguish edits outside the scope from unchanged inputs. The [baseline tests](../internal/cli/settings_test.go) also check invalid candidates and failures that produce no report.
+
 ## Archive smoke test
 
 Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum, cmp and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds use this snapshot. Each archive includes README.md and LICENSE from the same commit. The check compares each extracted LICENSE byte for byte with the original. Commit local changes before testing them.

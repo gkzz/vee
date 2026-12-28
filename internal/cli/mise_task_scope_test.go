@@ -66,6 +66,7 @@ func TestMiseTaskToolsEmptyReportScope(t *testing.T) {
 }
 
 func TestMiseTaskToolsConfigPrecedence(t *testing.T) {
+	enabledSettings := settingsExample(t, "minimum-version-and-lockfiles")
 	initTestRepository(t)
 	if err := os.MkdirAll(".config/mise", 0700); err != nil {
 		t.Fatal(err)

@@ -36,7 +36,8 @@ func testMiseExpanded(t *testing.T, withSettings bool) {
 	const dotConfig = ".mise.toml"
 	const projectConfig = ".veerc.json"
 	const nodeCfg = "[tools]\nnode = '22'\n"
-	const lockOnlySettings = `{"managers":{"mise":{"lockfile":{"enabled":true}}}}`
+	lockOnlySettings := settingsExample(t, "lockfiles")
+	enabledSettings := settingsExample(t, "minimum-version-and-lockfiles")
 
 	lockIssue := func(message string) []report.Diagnostic {
 		return []report.Diagnostic{{PackageFile: rootLock, Code: "miseLockIncomplete", Message: message}}
