@@ -31,11 +31,15 @@ func run() int {
 		return setupFailure()
 	}
 	minimum, lock := os.Getenv("MISE_MIN_VERSION"), os.Getenv("MISE_LOCK")
+	taskTools, ok := os.LookupEnv("MISE_TASK_TOOLS")
+	if !ok {
+		taskTools = "false"
+	}
 	expanded, ok := os.LookupEnv("MISE_LOCK_EXPANDED")
 	if !ok {
 		expanded = "false"
 	}
-	for _, option := range []string{minimum, lock, expanded} {
+	for _, option := range []string{taskTools, minimum, lock, expanded} {
 		if option != "true" && option != "false" {
 			fmt.Fprintln(os.Stderr, "Expected true or false.")
 			return setupFailure()
@@ -76,6 +80,7 @@ func run() int {
 		BaseSHA: base, HeadSHA: head, VeePath: os.Getenv("VEE_PATH"),
 		BuildDir:   filepath.Join(os.Getenv("GITHUB_ACTION_PATH"), "../../.."),
 		ScratchDir: scratch, Replay: &preview,
+		MiseTaskTools:  taskTools == "true",
 		MiseMinVersion: minimum == "true", MiseLock: lock == "true",
 		MiseLockExpanded: expanded == "true", MiseLockDirs: dirs,
 	}, os.Stdout, os.Stderr)

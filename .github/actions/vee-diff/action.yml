@@ -16,6 +16,9 @@ inputs:
     description: Head commit SHA. Omit both SHAs to use the pull_request event.
     required: false
     default: ''
+  mise-task-tools:
+    description: Compare tool versions declared in mise tasks (requires JSON v5 support)
+    default: 'false'
   mise-min-version:
     description: Compare the minimum required mise version
     default: 'false'
@@ -47,6 +50,7 @@ runs:
         HEAD_SHA: ${{ inputs.head-sha }}
         PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        MISE_TASK_TOOLS: ${{ inputs.mise-task-tools }}
         MISE_MIN_VERSION: ${{ inputs.mise-min-version }}
         MISE_LOCK: ${{ inputs.mise-lock }}
         MISE_LOCK_EXPANDED: ${{ inputs.mise-lock-expanded }}

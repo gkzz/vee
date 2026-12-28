@@ -33,6 +33,9 @@ func (opts Options) miseDeclarations(raw string, result *manifestDeclarations) e
 		}
 		return fmt.Errorf("cannot decode TOML")
 	}
+	if opts.MiseTaskTools {
+		result.tasks, _ = doc["tasks"].(map[string]any)
+	}
 	if minimum, exists := doc["min_version"]; opts.MiseMinVersion && exists {
 		if version, ok := minimum.(string); ok {
 			result.versions[miseMinimum] = version
@@ -95,4 +98,81 @@ func miseIssues(before, after []string) []ComparisonIssue {
 		issues = append(issues, ComparisonIssue{"unsupportedMiseDeclaration", fmt.Sprintf("Cannot compare tools.%s because its value is an array or an unsupported table.", label)})
 	}
 	return issues
+}
+
+// A missing tools key contributes no requests. Invalid containers exclude
+// the task on both sides, including any individual invalid requests.
+func taskTools(task any) (map[string]any, bool) {
+	table, _ := task.(map[string]any)
+	value, present := table["tools"]
+	tools, valid := value.(map[string]any)
+	return tools, !present || valid
+}
+
+func taskVersion(value any) (string, bool) {
+	switch v := value.(type) {
+	case nil:
+		return "", true // TOML has no null, so the request is absent.
+	case string:
+		return v, true
+	case map[string]any:
+		return miseToolVersion(v)
+	default:
+		return "", false
+	}
+}
+
+func orderedNames(a, b map[string]any) []string {
+	names := slices.AppendSeq(slices.Collect(maps.Keys(a)), maps.Keys(b))
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
+// A single task name can repeat in many messages across multiple manifests.
+const taskDiagnosticLimit = 32 << 20
+
+func compareTasks(path string, before, after map[string]any, bytesLeft *int) ([]RequirementChange, []ComparisonIssue, error) {
+	var rows []RequirementChange
+	var issues []ComparisonIssue
+	unsupported := func(format string, names ...any) error {
+		message := fmt.Sprintf(format, names...)
+		if len(message) > *bytesLeft {
+			return fmt.Errorf("mise task diagnostic messages exceed the %d MiB limit", taskDiagnosticLimit>>20)
+		}
+		*bytesLeft -= len(message)
+		issues = append(issues, ComparisonIssue{"miseTaskToolsUnsupported", message})
+		return nil
+	}
+	for _, task := range orderedNames(before, after) {
+		old, okOld := taskTools(before[task])
+		next, okNext := taskTools(after[task])
+		if !okOld || !okNext {
+			if err := unsupported("Cannot compare task %q because tools must be a table.", task); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
+		for _, name := range orderedNames(old, next) {
+			a, okA := taskVersion(old[name])
+			b, okB := taskVersion(next[name])
+			if !okA || !okB {
+				if err := unsupported("Cannot compare task %q tool %q. Expected a version string or a table with string version and optional string minimum_release_age.", task, name); err != nil {
+					return nil, nil, err
+				}
+				continue
+			}
+			if old[name] != nil && next[name] != nil && a == b {
+				continue
+			}
+			row := RequirementChange{Path: path, Task: task, Module: name, Before: a, After: b}
+			if old[name] != nil {
+				row.BeforeType = "taskTools"
+			}
+			if next[name] != nil {
+				row.AfterType = "taskTools"
+			}
+			rows = append(rows, row)
+		}
+	}
+	return rows, issues, nil
 }

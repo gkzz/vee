@@ -90,6 +90,8 @@ with:
     apps/web
 ```
 
+Set `mise-task-tools: 'true'` to include task tool versions. Use a CLI that supports [JSON v5](specs/mise-task-tools.md#json-v5) for both comparison and replay. The input defaults to `false`.
+
 Omit `mise-lock-dirs` to check only the fixed and root pairs in expanded mode. The action preserves spaces within each line and rejects empty lines.
 
 ### Choosing the vee executable

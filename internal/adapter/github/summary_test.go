@@ -78,3 +78,29 @@ func TestEmptyReviewOmitsUnknownMinimumSetting(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskScopeSummary(t *testing.T) {
+	const empty = `{"schemaVersion":5,"scope":{"miseTaskTools":true,"miseMinVersion":false,"miseLock":"off"},"changes":[],"complete":true,"diagnostics":[]}`
+	const row = `{"manager":"mise","packageFile":"mise.toml","task":"test:install","depName":"node","before":null,"after":{"depType":"taskTools","value":"22"},"changeType":"added","versionChange":null}`
+	changed := strings.Replace(empty, `"changes":[]`, `"changes":[`+row+`]`, 1)
+	partial := strings.Replace(changed, `"complete":true,"diagnostics":[]`, `"complete":false,"diagnostics":[{"packageFile":"mise.toml","code":"miseTaskToolsUnsupported","message":"unsupported"}]`, 1)
+	for _, input := range []string{empty, changed, partial} {
+		r, err := report.ReadJSON([]byte(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := DependencySummary(strings.NewReader(r.Text()), !r.Complete, &r, "true")
+		if err != nil || !strings.Contains(got, "task tools enabled") || strings.Contains(got, "minimum version checks are enabled") {
+			t.Fatal(got, err)
+		}
+		if input == empty && (!strings.Contains(got, "minimum version checks are disabled") || !strings.Contains(got, "excludes mise lockfiles")) {
+			t.Error(got)
+		}
+		if input != empty && (!strings.Contains(got, `"test:install"`) || strings.Contains(got, "No changes")) {
+			t.Error(got)
+		}
+		if !r.Complete && !strings.Contains(got, "needs attention") {
+			t.Error(got)
+		}
+	}
+}

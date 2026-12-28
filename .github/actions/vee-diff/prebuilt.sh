@@ -24,9 +24,10 @@ fi
 for sha in "$BASE_SHA" "$HEAD_SHA"; do
   [[ $sha =~ ^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$ ]] || { echo "Invalid commit SHA." >&2; exit 1; }
 done
+task_tools=${MISE_TASK_TOOLS-false}
 expanded=${MISE_LOCK_EXPANDED-false}
 dirs=${MISE_LOCK_DIRS-}
-for option in "$MISE_MIN_VERSION" "$MISE_LOCK" "$expanded"; do
+for option in "$task_tools" "$MISE_MIN_VERSION" "$MISE_LOCK" "$expanded"; do
   [[ $option == true || $option == false ]] || { echo "Expected true or false." >&2; exit 1; }
 done
 if [[ $expanded == true && $MISE_LOCK == true || $expanded == false && -n $dirs ]]; then
@@ -34,6 +35,7 @@ if [[ $expanded == true && $MISE_LOCK == true || $expanded == false && -n $dirs 
   exit 1
 fi
 flags=()
+if [[ $task_tools == true ]]; then flags+=(--mise-task-tools); fi
 if [[ $MISE_MIN_VERSION == true ]]; then flags+=(--mise-min-version); fi
 if [[ $MISE_LOCK == true ]]; then flags+=(--mise-lock); fi
 

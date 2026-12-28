@@ -48,7 +48,7 @@ Match repository-relative Git paths case-sensitively. Treat each file independen
 
 Reject a table header that redefines a table created by a dotted key. For syntax errors, report the location without echoing input values.
 
-Parse both available sides of each changed regular file as UTF-8 TOML. A missing `[tools]` table contributes no tool entries. Ignore task tools unless the [planned task comparison](mise-task-tools.md) flag is enabled. Ignore settings, alias definitions and environment variables. A tool named `min_version` under `[tools]` remains a tool.
+Parse both available sides of each changed regular file as UTF-8 TOML. A missing `[tools]` table contributes no tool entries. Ignore task tools unless the [task comparison](mise-task-tools.md) flag is enabled. Ignore settings, alias definitions and environment variables. A tool named `min_version` under `[tools]` remains a tool.
 
 Match by file path and decoded tool key. Keep quoted names such as `"go:example.org/tool"` intact without the delimiters. Ignore syntax changes when dotted keys or different quotes decode to the same entry. Never render templates or resolve aliases.
 
