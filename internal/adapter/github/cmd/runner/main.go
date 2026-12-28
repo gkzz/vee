@@ -125,7 +125,8 @@ func writeSummary(target, reportPath string, preview previewBuffer, status int) 
 			return os.ErrInvalid
 		}
 		cmd := exec.Command(path, "diff", strconv.Itoa(status))
-		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath)
+		// Only the Bash fallback requests a separate log file.
+		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath, "VEE_REVIEW_LOG=")
 		cmd.Stdin = bytes.NewReader(preview)
 		return cmd.Run()
 	}

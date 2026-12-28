@@ -68,9 +68,8 @@ finish() {
   local status=$? context_ready=false
   if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
     if run_writer "$((status != 0))" >/dev/null 2>&1; then
-      if [[ -f $scratch/context ]]; then
+      if [[ -f $scratch/context ]] && cat "$scratch/context" 2>/dev/null; then
         context_ready=true
-        cat "$scratch/context" || true
       fi
     else
       echo 'Summary unavailable.' >&2

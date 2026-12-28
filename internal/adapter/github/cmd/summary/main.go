@@ -32,7 +32,15 @@ func run(args []string) error {
 			return err
 		}
 		if dest := os.Getenv("VEE_REVIEW_LOG"); dest != "" {
-			return os.WriteFile(dest, []byte(github.ReviewLog(path, failed, minimum)), 0600)
+			out, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				return err
+			}
+			_, err = out.WriteString(github.ReviewLog(path, failed, minimum))
+			if closeErr := out.Close(); err == nil {
+				return closeErr
+			}
+			return err
 		}
 		return nil
 	case "pnpm":

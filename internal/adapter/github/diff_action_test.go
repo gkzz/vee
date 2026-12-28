@@ -516,6 +516,11 @@ func TestEmptyReviewUsesSavedReport(t *testing.T) {
 		} {
 			f := newDiffActionFixture(t)
 			summary := filepath.Join(f.root, "summary")
+			// Only the Bash wrapper may choose a private context file.
+			unrelated := filepath.Join(f.root, "unrelated")
+			if err := os.WriteFile(unrelated, []byte("keep"), 0600); err != nil {
+				t.Fatal(err)
+			}
 			report := `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}`
 			scope := "excludes mise lockfiles"
 			if tc.lock == "true" {
@@ -525,8 +530,11 @@ func TestEmptyReviewUsesSavedReport(t *testing.T) {
 			log, status := f.invoke(t, runner, map[string]string{
 				"REPORT": report, "MISE_LOCK": tc.lock, "MISE_MIN_VERSION": tc.minimum,
 				"DIFF": "0", "SHOW": "0", "VEE_GITHUB_SUMMARY": diffActionSummary,
-				"GITHUB_STEP_SUMMARY": summary,
+				"GITHUB_STEP_SUMMARY": summary, "VEE_REVIEW_LOG": unrelated,
 			})
+			if readDiffActionFile(t, unrelated, true) != "keep" {
+				t.Fatal("writer overwrote a caller file")
+			}
 			got := readDiffActionFile(t, summary, true)
 			minimum := "mise minimum version checks are " + tc.state + "."
 			if status != 0 || !strings.Contains(got, scope) || !strings.Contains(got, minimum) ||
