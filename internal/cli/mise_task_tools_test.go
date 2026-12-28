@@ -133,3 +133,49 @@ func TestTaskDiagnosticLimitAcrossFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskOutputLimit(t *testing.T) {
+	initTestRepository(t)
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "baseline")
+	var config strings.Builder
+	fmt.Fprintf(&config, "[tasks.%s.tools]\n", strings.Repeat("x", 8192))
+	for i := 0; i < 4050; i++ {
+		fmt.Fprintf(&config, "t%d='1'\n", i)
+	}
+	writeFile(t, "mise.toml", []byte(config.String()))
+	testGit(t, "add", "mise.toml")
+	for _, args := range [][]string{{"diff", "--staged", "--mise-task-tools"}, {"diff", "--staged", "--mise-task-tools", "--json"}} {
+		var out, diag bytes.Buffer
+		if code := Run(t.Context(), args, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "32 MiB") {
+			t.Errorf("exit %d stdout bytes %d stderr %q", code, out.Len(), diag.String())
+		}
+	}
+}
+
+func TestTaskHeadingsExcludeLocks(t *testing.T) {
+	for _, dirs := range [][]string{{"a"}, {"a", "b"}} {
+		t.Run(strings.Join(dirs, "-"), func(t *testing.T) {
+			initTestRepository(t)
+			args := []string{"diff", "--staged", "--mise-task-tools", "--mise-lock-expanded"}
+			snapshot := func(task, locked string) map[string]string {
+				files := map[string]string{}
+				for _, dir := range dirs {
+					files[dir+"/mise.toml"] = "tools.node='22'\ntasks.install.tools.node='" + task + "'\n"
+					files[dir+"/mise.lock"] = "lockfile_version=4\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22']\nversion='" + locked + "'\n"
+				}
+				return files
+			}
+			before := snapshot("18", "22.1.0")
+			stageMiseDirectorySnapshot(t, nil, before)
+			commitRevision(t, "baseline")
+			stageMiseDirectorySnapshot(t, before, snapshot("20", "22.2.0"))
+			got := checkTaskReplay(t, append(args, miseDirectoryArgs(dirs)...))
+			text := got.Text()
+			for _, dir := range dirs {
+				if strings.Count(text, "lockfile: "+dir+"/mise.lock") != 1 || !strings.Contains(text, dir+"/mise.toml\n  ? task \"install\" tool \"node\"") {
+					t.Fatal(text)
+				}
+			}
+		})
+	}
+}

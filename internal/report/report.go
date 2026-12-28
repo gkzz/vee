@@ -75,7 +75,8 @@ const (
 )
 
 // ValidateEncoding checks manifest paths, dependency names and version values
-// for invalid UTF-8. It does not check the structure of a change.
+// for invalid UTF-8. For v5 it also checks the replay size before either
+// output format expands repeated task names.
 func (report Report) ValidateEncoding() error {
 	for _, row := range report.Changes {
 		if !utf8.ValidString(row.PackageFile) {
@@ -127,6 +128,52 @@ func (report Report) ValidateEncoding() error {
 	for _, issue := range report.Diagnostics {
 		if !utf8.ValidString(issue.PackageFile) {
 			return fmt.Errorf("invalid UTF-8 in manifest path %q", issue.PackageFile)
+		}
+	}
+	if report.SchemaVersion == 5 {
+		return report.checkReplaySize(ReplayLimit)
+	}
+	return nil
+}
+
+// ReplayLimit is the maximum number of bytes vee show accepts.
+const ReplayLimit = 32 << 20
+
+type byteBudget int
+
+func (remaining *byteBudget) Write(p []byte) (int, error) {
+	if len(p) > int(*remaining) {
+		return 0, fmt.Errorf("JSON v5 report exceeds the %d MiB replay limit", ReplayLimit>>20)
+	}
+	*remaining -= byteBudget(len(p))
+	return len(p), nil
+}
+
+// Encode one row at a time so an oversized report never has to be built
+// in memory. The envelope includes the array brackets and final newline.
+// Each row's newline stands in for a comma, except on the first row.
+func (r Report) checkReplaySize(limit int) error {
+	changes, diagnostics := r.Changes, r.Diagnostics
+	r.Changes, r.Diagnostics = changes[:0], diagnostics[:0]
+	remaining := byteBudget(limit)
+	enc := json.NewEncoder(&remaining)
+	if err := enc.Encode(r); err != nil {
+		return err
+	}
+	for i := range changes {
+		if i == 0 {
+			remaining++
+		}
+		if err := enc.Encode(&changes[i]); err != nil {
+			return err
+		}
+	}
+	for i := range diagnostics {
+		if i == 0 {
+			remaining++
+		}
+		if err := enc.Encode(&diagnostics[i]); err != nil {
+			return err
 		}
 	}
 	return nil

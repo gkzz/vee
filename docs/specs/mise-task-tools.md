@@ -68,6 +68,10 @@ The [v1 core](staged-diff.md#json-v1) always covers Go requirements, npm product
 
 Apply the corresponding [lock rules](mise-lock.md) to the lock payload. Reject fields from incompatible modes, null arrays, unknown modes and empty directory selections. The presence of `miseLockDirs` selects v4 directory validation. A task change counts as path evidence for missing-directory checks.
 
+### Output size
+
+Before writing either format, check that the complete v5 JSON fits the [replay limit](show.md#input) of 32 MiB, including JSON escaping, separators and the final newline. Count repeated names on every row. Allow exactly 32 MiB. On overflow, exit 1 with empty stdout and explain the limit on stderr. Keep v1–v4 output unchanged.
+
 ### Diagnostic consistency
 
 For v5 only, apply the following rules. Require `complete` to be true exactly when `diagnostics` is empty. Check codes and paths without parsing messages.
@@ -100,7 +104,7 @@ Each incomplete lock needs a diagnostic at its lock or configuration path. Use t
 }
 ```
 
-Require a string `task` exactly on mise rows with `taskTools` on every present side. Reject mixed types and duplicate task identities. Use existing mise classifications and null sides for additions and removals. Append task rows after existing rows, sorted by path, task and tool. Count each once.
+Require a string `task` exactly on mise rows with `taskTools` on every present side. Reject mixed types and duplicate task identities. Use existing mise classifications and null sides for additions and removals. Append task rows after existing rows, sorted by path, task and tool. Count each once. In text and offline replay, start a separate heading for task rows after grouped updates. Show the configuration path without a lockfile under that heading.
 
 ### Identity checks
 

@@ -44,14 +44,16 @@ func (report Report) Text() string {
 	}
 	toolCount := 0
 	path := ""
-	heading := func(file string) {
-		if path != file {
+	taskSection := false
+	heading := func(file string, task bool) {
+		if path != file || taskSection != task {
+			taskSection = task
 			if out.Len() > 0 {
 				out.WriteByte('\n')
 			}
 			path = file
 			fmt.Fprintln(&out, QuoteText(path))
-			if lock, ok := lockByConfig[file]; ok {
+			if lock, ok := lockByConfig[file]; ok && !task {
 				fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(lock))
 			}
 		}
@@ -59,7 +61,7 @@ func (report Report) Text() string {
 	// Merge each ordered group with ordinary changes without copying rows.
 	rows := report.Changes
 	writeRow := func(row Change) {
-		heading(row.PackageFile)
+		heading(row.PackageFile, row.Task != nil)
 		marker, versions := diffVersions(row)
 		name := QuoteText(row.DepName)
 		if row.Task != nil {
@@ -81,7 +83,7 @@ func (report Report) Text() string {
 			writeRow(row)
 			rows = rows[1:]
 		}
-		heading(file)
+		heading(file, false)
 		toolCount++
 	}
 	if report.MiseLock != nil {

@@ -10,7 +10,7 @@ import (
 )
 
 const showUsage = "Usage: vee show <path|->\nUse - to read a JSON v1, v2, v3, v4 or v5 report from standard input."
-const reportLimit = 32 << 20
+const reportLimit = report.ReplayLimit
 
 func runShow(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if helpRequested(args) {

@@ -63,3 +63,27 @@ func TestTaskDeclarationTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaySizeBoundary(t *testing.T) {
+	name := "install\n<&>"
+	row := Change{Task: &name, Manager: "mise", PackageFile: "mise.toml", DepName: "node", After: &Declaration{DepType: "taskTools", Value: "22"}, ChangeType: ChangeAdded}
+	r := Report{SchemaVersion: 5, Scope: &Scope{MiseTaskTools: true, MiseLock: "expanded"}, MisePairs: []MisePair{}, MiseLockDirs: []string{"a"}, Complete: true, Changes: []Change{}, Diagnostics: []Diagnostic{}}
+	for _, n := range []int{0, 1, 2} {
+		if n > 0 {
+			row.DepName += "x"
+			r.Changes = append(r.Changes, row)
+			r.Complete = false
+			r.Diagnostics = append(r.Diagnostics, Diagnostic{PackageFile: "mise.toml", Code: "future", Message: "\n<&>"})
+		}
+		data, err := r.JSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.checkReplaySize(len(data)); err != nil {
+			t.Fatalf("%d changes at limit: %v", n, err)
+		}
+		if err := r.checkReplaySize(len(data) - 1); err == nil {
+			t.Errorf("%d changes: accepted one byte over", n)
+		}
+	}
+}
