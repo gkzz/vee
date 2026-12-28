@@ -18,6 +18,11 @@ These specifications describe the local dependency comparison contract. For the 
 
 The implementation entry points are [CLI](../../internal/cli), [Git snapshot handling](../../internal/staged) and [dependency comparison](../../internal/diff). Tests live beside the Go implementation.
 
+## Approved checks awaiting implementation
+
+- [GitHub Actions step references](workflow-actions.md)
+- [Dockerfile base images](dockerfile.md)
+
 ## Research experiments
 
 [Selected pnpm roots](pnpm-roots.md) covers the experimental Action and local research tools.
