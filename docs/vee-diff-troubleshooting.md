@@ -74,6 +74,8 @@ Stable JSON diagnostic codes are defined in the [report specification](specs/sta
 
 Codes identify known comparison diagnostics. Git errors, malformed JSON, invalid arguments, snapshot revalidation errors, action setup failures and summary writer errors can appear elsewhere without a diagnostic code.
 
+Current `vee show` text and the Action log show diagnostic paths and messages, but not `diagnostics[].code`. The Action keeps its JSON report temporarily and does not promise an artifact for later download. To inspect codes, rerun the same comparison locally with `--json` and query the report as shown below. The `jq` output helps find codes; `vee show` remains the report validator.
+
 ## Investigate common failures
 
 ### Lockfile comparison
