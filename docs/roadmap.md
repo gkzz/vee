@@ -34,6 +34,8 @@ Record dotfiles and vee PRs in [#114](https://github.com/gkzz/vee/issues/114). I
 
 [ADR 0016](adr/0016-vee-diff-action.md) defines the split for the [local composite action](https://github.com/gkzz/vee/issues/166). Check that replay preserves confirmed changes and that callers can distinguish comparison failure from replay failure.
 
+<a name="next"></a>
+
 ## Future work
 
 ### v0.2.0 candidate focus

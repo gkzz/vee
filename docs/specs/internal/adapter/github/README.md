@@ -8,6 +8,8 @@ The [GitHub adapter](../../../../../internal/adapter/github) formats job summari
 
 See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 
+<a name="action-execution"></a>
+
 ## Action execution contract
 
 The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.

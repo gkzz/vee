@@ -83,9 +83,11 @@ The summary can contain dependency names, versions and repository paths from the
 
 ## Failures and skipped commands
 
-Invalid inputs fail before vee starts and report both outputs as `skipped`. Missing event SHAs, an invalid executable, incompatible mise options or a missing runner also prevent the comparison.
+If the action rejects the inputs or setup fails before comparison, both outputs are `skipped`. For example, the action rejects requests that enable both fixed and expanded lock modes.
 
-A setup failure before `vee diff` starts leaves both statuses `skipped`. If `vee diff` exits unsuccessfully without producing a report, replay is skipped and the action fails. An empty comparison still produces a valid report. A nonempty incomplete report is replayed and retains confirmed changes.
+The CLI validates directory paths. With `mise-lock-expanded: 'true'`, an absolute path such as `/tmp/app` in `mise-lock-dirs` produces `diff-status: 2` and `show-status: skipped`. The action fails because `vee diff` rejected the path and wrote no report.
+
+A complete comparison with zero changes still produces a report. The action also replays incomplete reports and preserves confirmed changes.
 
 The Go runner uses `skipped` when the operating system cannot start vee. The Bash path preserves shell launch codes such as 126 and 127. A running CLI can return those same codes, so callers should treat outputs as statuses rather than proof of whether process creation succeeded.
 
