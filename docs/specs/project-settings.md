@@ -34,7 +34,19 @@ Explicit CLI options override project settings per feature. Use the built-in def
 | Example | `vee diff --staged --json` | Declarations | v1 |
 | Both false | `vee diff --staged --config --mise-min-version --mise-lock-expanded --json` | Minimum and expanded locks | v3 |
 
-A PR adding settings for the first time does not apply or check them until they reach the baseline. Preview comparison scope with the matching flags. Test file parsing against a disposable baseline containing the file. Disabling or deleting settings in a target cannot suppress a lock update in that comparison.
+A PR adding settings for the first time does not apply or check them until they reach the baseline. Preview comparison scope with the matching flags. Disabling or deleting settings in a target cannot suppress a lock update in that comparison.
+
+## Check a proposed settings file
+
+Check out the commit containing the proposed file and run:
+
+```sh
+vee diff HEAD...HEAD --config --json
+```
+
+The commit is its own merge base. This checks the committed settings and normally reports zero changes. Staged and unstaged edits have no effect. A missing file also passes. Check the exit status and stderr, then run the usual PR comparison separately.
+
+If invalid baseline settings block a repair, omit `--config`. Explicit flags alone can reproduce the intended scope, for example `vee diff --staged --mise-min-version --mise-lock-expanded`. Check the repair commit as above. The original range still uses the old settings until its merge base changes.
 
 ## Validation, resources and status
 
@@ -54,7 +66,7 @@ Preserve [existing pair rules](mise-lock.md), including lock-only updates. Selec
 | --- | --- |
 | Schema | Readers support the effective version, including empty v3 results. |
 | Comparison | Minimum-only settings can add a `minimum:mise` row while keeping v1. Inspect the selected options as well as the version. |
-| Consumer | Counting only `changes` misses grouped lock updates in v2 and v3. |
+| Consumer | Include [grouped updates](staged-diff.md#reading-a-report) when counting changes. |
 
 ### Acceptance checks
 

@@ -8,7 +8,7 @@ The [Renovate trial](../testing.md#renovate-trial-in-vee) runs a trusted build o
 
 ## Decision
 
-The [local extraction in #166](https://github.com/gkzz/vee/issues/166) required an executable and two commit IDs. Managing the CLI and action revisions separately can let them drift. Allow two independent defaults under the [input contract](../testing.md#choosing-the-vee-executable). A single pin selects both the external action and its CLI source. PR workflows can reuse the event commits.
+The [local extraction in #166](https://github.com/gkzz/vee/issues/166) required an executable and two commit IDs. Managing the CLI and action revisions separately can let them drift. Allow two independent defaults under the [input contract](../github-actions.md#choosing-the-vee-executable). A single pin selects both the external action and its CLI source. PR workflows can reuse the event commits.
 
 - The caller controls triggers, permissions, checkout, Git history, Go setup and failure policy. The job must work with only `contents: read` and no personal access token or GitHub App credentials. Keep PR code out of trusted execution.
 - An explicit `vee-path` must be an absolute path to a trusted executable. Skip Go in this mode and fail on an invalid path. Otherwise, build a temporary CLI for the runner from the trusted action source. For local actions, check out trusted code before loading the action. The vee workflow continues to supply a binary built from the base revision.

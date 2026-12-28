@@ -2,9 +2,9 @@
 
 **Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
 
-Run `vee diff A...B [--json] [--mise-task-tools] [--mise-min-version] [--mise-lock|--mise-lock-expanded]` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Add `--config` to apply settings from that merge base to both snapshots. Without it, comparison behavior stays unchanged. Text is the default. The [CLI conventions](cli.md) also allow `--json` before the range. See the [approved shared report contract](staged-diff.md), including matching, JSON v1, diagnostics and exit status, and the [project settings contract](project-settings.md). [Task comparison](mise-task-tools.md) selects JSON v5. Otherwise, [mise lock grouping](mise-lock.md) opts into JSON v2, v3 or v4 according to the selected scope. Repeat `--mise-lock-dir DIR` with `--mise-lock-expanded` for [explicit directories](mise-lock.md#explicit-directories).
+Run `vee diff A...B` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Add `--config` to apply [project settings](project-settings.md) from that merge base to both snapshots. Text is the default. The [CLI conventions](cli.md) allow `--json` before or after the range.
 
-The report covers Go `require` entries in `go.mod`, [npm declarations in package.json](package-json.md), and the approved [mise declarations](mise.md).
+Both diff modes use the same [inputs and optional checks](../dependency-coverage.md) and [report contract](staged-diff.md#json-output), including matching, diagnostics and exit status.
 
 ## Acceptance criteria
 

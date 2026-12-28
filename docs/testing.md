@@ -70,80 +70,33 @@ The [expanded CLI tests](../internal/cli/mise_expanded_test.go) compare the writ
 | Does it help reviewers? | Live Renovate reviews | Pending. Record missed, extra and duplicate updates, diagnostics, time spent, replay consistency and direct JSON use. |
 | Do the results extend to other workflows? | Independent public repositories | Pending. Check layout, pins, options and update policy before comparing results. |
 
-[Discussion #163](https://github.com/gkzz/vee/discussions/163) requires a real lock-only Renovate PR before declaring the trial successful. None of these replays meets that condition. [dotfiles #89](https://github.com/gkzz/dotfiles/pull/89) disabled scheduled lock maintenance. Keep the existing pins and release policy during validation.
+[Discussion #163](https://github.com/gkzz/vee/discussions/163) requires a real lock-only Renovate PR before declaring the trial successful. The historical replays below do not qualify. The [roadmap](roadmap.md#v010-release-review) records the accepted live trial. [dotfiles #89](https://github.com/gkzz/dotfiles/pull/89) disabled scheduled lock maintenance. Keep the existing pins and release policy during validation.
+
+On PRs, the [Test workflow](../.github/workflows/test.yml) runs the [settings check](specs/project-settings.md#check-a-proposed-settings-file) on the proposed merge commit. The repository's [settings](../.veerc.json) enable `min_version` and expanded lock checks. The Renovate trial uses a narrower lock scope.
 
 ### Renovate trial in vee
 
-The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It builds vee from the base commit, runs `vee diff "$range" --mise-min-version --mise-lock --json` and replays the saved report with `vee show`.
+The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It checks out the base revision with full history and `persist-credentials: false`, builds vee and the runner from that trusted base, then replays the saved comparison report. The job enables `--mise-min-version` and the fixed lock pair, and uses `continue-on-error: true` during the trial.
 
-The [local composite action](../.github/actions/vee-diff/action.yml) runs on Linux. The workflow supplies a trusted binary, both commit IDs and `mise-min-version` and `mise-lock`. The caller controls checkout, permissions, triggers and failure policy.
+<a name="selecting-mise-lockfiles"></a>
+<a name="choosing-the-vee-executable"></a>
+<a name="choosing-the-comparison-range"></a>
+<a name="external-job-summaries"></a>
 
-### Selecting mise lockfiles
+For [mise checks](github-actions.md#selecting-mise-checks), [executables](github-actions.md#choosing-the-vee-executable), [ranges](github-actions.md#comparison-range) and [summaries](github-actions.md#results-and-job-summaries), see the Action guide.
 
-Use `mise-lock: true` for the fixed pair. To include the root pair, replace that input with `mise-lock-expanded: true`. To check more pairs, list repository-relative directories one per line under `with`. Use a vee build that supports [directory selection](specs/mise-lock.md).
+### Composite Action verification
 
-```yaml
-with:
-  mise-lock-expanded: 'true'
-  mise-lock-dirs: |
-    .config/flutter
-    apps/web
-```
-
-Set `mise-task-tools: 'true'` to include task tool versions. Use a CLI that supports [JSON v5](specs/mise-task-tools.md#json-v5) for both comparison and replay. The input defaults to `false`.
-
-Omit `mise-lock-dirs` to check only the fixed and root pairs in expanded mode. The action preserves spaces within each line and rejects empty lines.
-
-### Choosing the vee executable
-
-[ADR 0016](adr/0016-vee-diff-action.md) allows callers to choose the executable and comparison range independently. Both modes work with `contents: read` alone. Neither requires a personal access token or GitHub App credentials.
-
-| Invocation | Source of the executable |
-| --- | --- |
-| Explicit `vee-path` | The caller supplies an absolute path to a trusted executable file. Invalid paths fail before comparison. |
-| Local action without `vee-path` | The action builds from the checkout containing `./.github/actions/vee-diff`. Check out a trusted base revision before invoking the local action. |
-| External action without `vee-path` | The action builds from the vee repository that the runner fetched for the action. Pin that revision to a reviewed commit. |
-
-Keep the action code itself trusted in every mode. Never load a local action from an untrusted PR checkout. Module and package checks catch layout errors but cannot establish trust.
-
-The Renovate workflow supplies both `vee-path` and a trusted [Go runner](../internal/adapter/github/cmd/runner) through `VEE_ACTION_RUNNER`. The action never builds Go code when the caller supplies `vee-path`. Callers with only the vee binary use the [Bash compatibility path](../.github/actions/vee-diff/prebuilt.sh). The runner still needs to resolve the action itself. The composite declares no nested actions. These checks do not measure runner network traffic.
-
-For a source build, put a compatible Go toolchain on PATH. The action disables automatic toolchain selection and ignores Go workspaces. It sets `GOOS` and `GOARCH` to the host platform and overrides both environment and saved `GOFLAGS` with `-mod=readonly`. Go still uses configured proxies and module caches. A cold module cache can require network access. The action builds the runner and CLI in temporary directories and removes them on exit.
-
-### Choosing the comparison range
-
-Supply both `base-sha` and `head-sha` or omit both on a `pull_request` event to use its base and head. Explicit inputs take precedence over event values. Other events require both inputs. A single SHA or missing event endpoints fail before comparison. Fetch both commits and enough history for a unique merge base. The action does not perform a checkout.
-
-The action exposes the raw exit codes as `diff-status` and `show-status`. [`vee show`](specs/show.md#output-and-acceptance-checks) exits 1 after displaying a valid incomplete report. It also exits 1 on invalid input or a write error. When both codes are 1, callers cannot tell whether replay succeeded. Do not infer report validity or completeness from exit codes alone.
-
-If the Git summary or CLI build fails, both commands report `skipped`. An empty comparison still produces JSON. Missing or empty output skips replay, sets `show-status` to `skipped` and fails the action. A failed command also fails the action, even when replay succeeds.
-
-### External job summaries
-
-For source builds, add `job-summary: 'true'` under `with`. The trusted Go runner includes the [summary formatter](specs/internal/adapter/github/README.md#external-job-summaries). It appends the replay to the job summary, including selected directories and any confirmed updates. Without a writer or this option, the report stays in the log.
-
-For a prebuilt `vee-path` without the Go runner, set `VEE_GITHUB_SUMMARY` in the step environment to the absolute path of a trusted executable. The caller must verify its origin. The action checks for an absolute path to an executable regular file. It does not search PATH or fall back to another writer. Build [the writer](../internal/adapter/github/cmd/summary) from the same reviewed revision as the CLI. The vee workflow supplies this writer. It takes precedence over the built-in formatter.
-
-The action calls the writer with `diff 0` on success or `diff 1` on failure. It supplies replay text on stdin, the temporary JSON path in `VEE_REVIEW_REPORT` and the check setting in `MISE_MIN_VERSION`. The Go runner caps stdin at 128 KiB plus one byte. Append Markdown to `GITHUB_STEP_SUMMARY`. Treat replay as literal text and keep diagnostics in the log.
-
-With `job-summary: 'true'`, invalid comparison inputs and runner setup failures append a fixed notice that the comparison was skipped. Git range and CLI build failures still use the writer for missing-report guidance. An invalid `job-summary` value does not enable summaries.
-
-A writer failure produces `Summary unavailable.` without changing the comparison result. A missing report cannot establish zero changes. The experimental pnpm action summarizes its public output separately.
-
-For [#268](https://github.com/gkzz/vee/issues/268), check that the job summary shows the replay as literal text. An incomplete comparison must show confirmed changes and point to diagnostics in the log. If replay produces no text, the summary must flag the missing result. Keep the full log and both exit codes even when the summary is unavailable.
-
-Run the offline adapter tests from the repository root on Linux with Bash, Git, Go, cached Go modules and PyYAML for the system Python 3 interpreter. On Ubuntu, the package is `python3-yaml`.
+Run the offline adapter checks on Linux with Bash, Git, Go, cached Go modules and PyYAML for system Python 3. The Python tests check workflow wiring. The Go integration tests exercise the action entry point with temporary repositories and stand-in executables.
 
 ```sh
 /usr/bin/python3 .github/actions/vee-diff/test.py
 GOPROXY=off GOSUMDB=off go test -count=1 ./internal/actionrun ./internal/adapter/github/...
 ```
 
-The Python tests check YAML wiring. The [Go integration tests](../internal/adapter/github/diff_action_test.go) exercise the [action entry point](../.github/actions/vee-diff/run.sh). A real build checks the module and CLI package against a separate caller workspace. A temporary Git repository and a stand-in executable exercise argument handling, report handoff, log guards and failure paths. On a hosted runner, verify expression expansion, log protection and output propagation on failure. Confirm the trial still allows other checks to pass. The live trial still requires a real lock-only PR.
+For [#268](https://github.com/gkzz/vee/issues/268), check that the summary preserves literal text and confirmed changes, points to diagnostics and flags missing output. Check both statuses and the full log even if summary writing fails.
 
-For [#192](https://github.com/gkzz/vee/issues/192), verify the pinned external action on a hosted runner with only `contents: read`. Compare the same commits with a supplied binary and a source build from the same revision. Check that the reports match even when the caller has its own Go module. Verify that missing history produces a useful error and that successful replay preserves a comparison failure.
-
-Compare the displayed changes with the PR diff. Check both `changes` and `miseLock.updates` when reading JSON v2 directly. Record the diff and replay exit codes separately, including any confirmed updates in incomplete reports.
+For [#192](https://github.com/gkzz/vee/issues/192), use only `contents: read` and a caller with its own Go module. On a hosted runner, verify expression expansion, log protection, output propagation on failure and that the comparison uses the selected commits. Compare the pinned external action with a supplied binary and source build from the same revision. Check missing history and confirm that successful replay preserves a comparison failure. Keep this verification separate from the same-repository Renovate trial, which remains non-blocking.
 
 ### Historical replay with format 4 support
 
