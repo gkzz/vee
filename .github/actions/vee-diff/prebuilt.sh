@@ -61,15 +61,24 @@ replay="$scratch/replay.txt"
 run_writer() {
   local writer=$VEE_GITHUB_SUMMARY
   [[ $writer == /* && -f $writer && -x $writer ]] || return 1
-  VEE_REVIEW_REPORT="$report" "$writer" diff "$1" < "$replay"
+  VEE_REVIEW_REPORT="$report" VEE_REVIEW_LOG="$scratch/context" "$writer" diff "$1" < "$replay"
 }
 
 finish() {
-  local status=$?
+  local status=$? context_ready=false
   if [[ -n ${VEE_GITHUB_SUMMARY:-} && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
-    run_writer "$((status != 0))" >/dev/null 2>&1 || echo 'Summary unavailable.' >&2
+    if run_writer "$((status != 0))" >/dev/null 2>&1; then
+      if [[ -f $scratch/context ]] && cat "$scratch/context" 2>/dev/null; then
+        context_ready=true
+      fi
+    else
+      echo 'Summary unavailable.' >&2
+    fi
   elif [[ ${JOB_SUMMARY:-} == true && -n ${GITHUB_STEP_SUMMARY:-} ]]; then
     echo 'Summary unavailable.' >&2
+  fi
+  if [[ $context_ready == false ]]; then
+    echo 'Review context unavailable. Check the command flags, replay and diagnostics.'
   fi
   printf '\n::%s::\n' "$token"
   rm -rf -- "$scratch"

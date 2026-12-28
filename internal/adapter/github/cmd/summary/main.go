@@ -27,7 +27,23 @@ func run(args []string) error {
 	var text string
 	switch args[0] {
 	case "diff":
-		return github.AppendDependencySummary(os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, failed, os.Getenv("VEE_REVIEW_REPORT"), os.Getenv("MISE_MIN_VERSION"))
+		saved := github.ReadSavedReport(os.Getenv("VEE_REVIEW_REPORT"))
+		minimum := os.Getenv("MISE_MIN_VERSION")
+		if err := github.AppendDependencySummary(os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, failed, saved, minimum); err != nil {
+			return err
+		}
+		if dest := os.Getenv("VEE_REVIEW_LOG"); dest != "" {
+			out, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				return err
+			}
+			_, err = out.WriteString(github.ReviewLog(saved, failed, minimum))
+			if closeErr := out.Close(); err == nil {
+				return closeErr
+			}
+			return err
+		}
+		return nil
 	case "pnpm":
 		public, err := io.ReadAll(os.Stdin)
 		if err != nil {

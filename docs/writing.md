@@ -52,6 +52,7 @@ Update the README only when the introduction or first comparison changes. Keep f
 - Mark synthetic input and output as illustrative. Use fictional names and versions to avoid tracking real dependency updates. Keep real identifiers for working integrations and ecosystem-specific behavior.
 - Keep examples minimal and reproducible. Include only the files, options and output needed to explain the point.
 - Check every example against the implementation and authoritative specification. Run commands when practical and record the conditions when results depend on a tool or environment.
+- Verify features against the pinned revision. Update the pin only when the example needs a newer feature. Prefer reviewed commits that remain available after merge.
 - Keep executable examples in reusable files when practical. Link to the [settings examples](dependency-coverage.md#project-settings-examples) and load those files in regression tests. Avoid copying JSON into Markdown or test code.
 - Keep examples independent of the repository’s own dogfooding settings. When supported settings change, update examples and tests together and check observable CLI behavior.
 - Preserve real evidence with its source, commit SHA, tool version and options when those details affect reproduction. Do not replace an observation with a synthetic example.

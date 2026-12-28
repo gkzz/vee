@@ -15,6 +15,7 @@ import (
 
 	"github.com/gkzz/vee/internal/actionrun"
 	"github.com/gkzz/vee/internal/adapter/github"
+	"github.com/gkzz/vee/internal/report"
 )
 
 func main() {
@@ -94,8 +95,12 @@ func run() int {
 	if err != nil || result.DiffStatus != 0 || result.ShowStatus != 0 {
 		status = 1
 	}
+	saved := github.ReadSavedReport(result.ReportPath)
+	if note := github.ReviewLog(saved, status != 0, minimum); note != "" {
+		fmt.Println(note)
+	}
 	if target := os.Getenv("GITHUB_STEP_SUMMARY"); target != "" {
-		if err := writeSummary(target, result.ReportPath, preview, status); err != nil {
+		if err := writeSummary(target, result.ReportPath, preview, status, saved); err != nil {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")
 		}
 	}
@@ -112,7 +117,7 @@ func setupFailure() int {
 	return finish(actionrun.Result{DiffStatus: actionrun.Skipped, ShowStatus: actionrun.Skipped}, 1)
 }
 
-func writeSummary(target, reportPath string, preview previewBuffer, status int) error {
+func writeSummary(target, reportPath string, preview previewBuffer, status int, saved *report.Report) error {
 	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" {
 		if !filepath.IsAbs(path) {
 			return os.ErrInvalid
@@ -122,14 +127,15 @@ func writeSummary(target, reportPath string, preview previewBuffer, status int) 
 			return os.ErrInvalid
 		}
 		cmd := exec.Command(path, "diff", strconv.Itoa(status))
-		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath)
+		// Only the Bash fallback requests a separate log file.
+		cmd.Env = append(os.Environ(), "VEE_REVIEW_REPORT="+reportPath, "VEE_REVIEW_LOG=")
 		cmd.Stdin = bytes.NewReader(preview)
 		return cmd.Run()
 	}
 	if os.Getenv("JOB_SUMMARY") != "true" {
 		return nil
 	}
-	return github.AppendDependencySummary(target, bytes.NewReader(preview), status != 0, reportPath, os.Getenv("MISE_MIN_VERSION"))
+	return github.AppendDependencySummary(target, bytes.NewReader(preview), status != 0, saved, os.Getenv("MISE_MIN_VERSION"))
 }
 
 func finish(result actionrun.Result, status int) int {

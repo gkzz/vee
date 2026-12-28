@@ -87,7 +87,29 @@ func TestDiffActionV4Summary(t *testing.T) {
 					if status != tc.status || readDiffActionFile(t, outputs, true) != want {
 						t.Fatalf("status %d, log %s", status, log)
 					}
+					if strings.Count(log, "Selected mise lock directories:") != 1 || strings.Contains(log, "**") {
+						t.Errorf("unexpected replay or Markdown in log: %s", log)
+					}
+					if tc.name == "empty" || tc.name == "unavailable" {
+						for _, hint := range []string{"Go requirements", "npm dependencies and devDependencies", "selected directories", "Expected an update?"} {
+							if !strings.Contains(log, hint) {
+								t.Errorf("missing %q in log: %s", hint, log)
+							}
+						}
+					} else if strings.Contains(log, "Expected an update?") {
+						t.Errorf("unexpected empty review: %s", log)
+					}
+					if tc.status != 0 && !strings.Contains(log, "diagnostics") || tc.name == "unavailable" && !strings.Contains(log, "Lock data was unavailable") {
+						t.Errorf("missing guidance: %s", log)
+					}
 					got := readDiffActionFile(t, summary, true)
+					if tc.name == "lock_only" {
+						for _, text := range []string{log, got} {
+							if strings.Count(text, "1 tool update") != 1 || strings.Count(text, "22.13.0 → 22.14.0") != 1 {
+								t.Errorf("expected one grouped update and one total: %s", text)
+							}
+						}
+					}
 					if !strings.HasPrefix(got, "existing\n") || strings.Count(got, "### Dependency review") != 1 {
 						t.Fatal(got)
 					}

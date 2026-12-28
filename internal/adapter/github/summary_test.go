@@ -1,17 +1,81 @@
 package github
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/gkzz/vee/internal/report"
 )
 
+func TestReviewUsesSavedSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	path, target := filepath.Join(dir, "report.json"), filepath.Join(dir, "summary")
+	const empty = `{"schemaVersion":5,"scope":{"miseTaskTools":true,"miseMinVersion":false,"miseLock":"off"},"changes":[],"complete":true,"diagnostics":[]}`
+	if err := os.WriteFile(path, []byte(empty), 0600); err != nil {
+		t.Fatal(err)
+	}
+	saved := ReadSavedReport(path)
+	log := ReviewLog(saved, false, "true")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendDependencySummary(target, strings.NewReader("No dependency changes."), false, saved, "true"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{log, string(data)} {
+		for _, want := range []string{"task tool checks are enabled", "minimum version checks are disabled", "Expected an update?"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("missing %q in %q", want, text)
+			}
+		}
+	}
+}
+
+func TestUnavailableReportLabelsReplay(t *testing.T) {
+	for _, name := range []string{"missing", "empty", "invalid", "unsupported", "oversized"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "report.json")
+			var input string
+			switch name {
+			case "invalid":
+				input = "invalid"
+			case "unsupported":
+				input = `{"schemaVersion":99,"complete":true,"changes":[],"diagnostics":[]}`
+			case "oversized":
+				input = `{"schemaVersion":1,"complete":true,"changes":[],"diagnostics":[]}` + strings.Repeat(" ", 32<<20)
+			}
+			if name != "missing" {
+				if err := os.WriteFile(path, []byte(input), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const replay = "No dependency changes."
+			saved := ReadSavedReport(path)
+			if got := ReviewLog(saved, false, "true"); !strings.Contains(got, "Review context unavailable") || strings.Contains(got, "No changes") {
+				t.Fatal(got)
+			}
+			got, err := DependencySummary(strings.NewReader(replay), false, saved, "true")
+			before, _, found := strings.Cut(got, "    "+replay)
+			if err != nil || !found || !strings.Contains(before, "Unverified replay") ||
+				!strings.Contains(before, "diagnostics") || strings.Contains(got, "enabled checks") {
+				t.Fatalf("summary %q, error %v", got, err)
+			}
+		})
+	}
+}
+
 func TestDependencySummary(t *testing.T) {
 	const update = "golang.org/x/mod v0.43.0 → v0.44.0"
 	for _, failed := range []bool{true, false} {
 		got, err := DependencySummary(strings.NewReader(update+"\r# heading"), failed, nil, "")
-		if err != nil || !strings.Contains(got, "    "+update+"\n    # heading") || strings.Contains(got, "diagnostics") != failed {
+		if err != nil || !strings.Contains(got, "    "+update+"\n    # heading") ||
+			!strings.Contains(got, "Unverified replay") || !strings.Contains(got, "diagnostics") {
 			t.Fatalf("summary %q, error %v", got, err)
 		}
 	}
@@ -48,6 +112,10 @@ func TestEmptyReviewScope(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := DependencySummary(strings.NewReader(r.Text()), !r.Complete, &r, "")
+			log := ReviewLog(&r, !r.Complete, "")
+			if !strings.Contains(log, tc.want) || strings.Contains(log, "private") || strings.ContainsAny(log, "*`") {
+				t.Errorf("unexpected plain text guidance: %q", log)
+			}
 			if err != nil || !strings.Contains(got, tc.want) || strings.Contains(got, "private") {
 				t.Fatalf("summary %q, error %v", got, err)
 			}
@@ -64,7 +132,7 @@ func TestGroupedUpdatesAreNotEmpty(t *testing.T) {
 		{Complete: true, MisePairs: []report.MisePair{{Updates: []report.PairUpdate{{Name: "node"}}}}},
 	} {
 		got, err := DependencySummary(strings.NewReader("1 tool update\n"), false, &r, "")
-		if err != nil || strings.Contains(got, "No changes") {
+		if err != nil || strings.Contains(got, "No changes") || ReviewLog(&r, false, "") != "" {
 			t.Fatalf("summary %q, error %v", got, err)
 		}
 	}

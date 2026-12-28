@@ -23,10 +23,8 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 	if len(data) == 0 {
 		return text + "No report to display. Check the vee-diff log for errors.\n", nil
 	}
-	if note := emptyReviewNote(saved, failed, minimum); note != "" {
+	if note := reviewNote(saved, failed, minimum); note != "" {
 		text += note + "\n\n"
-	} else if failed {
-		text += "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics.\n\n"
 	}
 	if len(data) > PreviewLimit {
 		text += "Preview only. See the vee-diff log for the full report.\n\n"
@@ -35,6 +33,29 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 	body := strings.ToValidUTF8(string(data), "�")
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n")
 	return text + "    " + strings.ReplaceAll(strings.TrimSuffix(body, "\n"), "\n", "\n    ") + "\n", nil
+}
+
+func reviewNote(saved *report.Report, failed bool, minimum string) string {
+	if saved == nil {
+		return "**Unverified replay.** The saved report is missing or invalid. Check the vee-diff log for diagnostics."
+	}
+	if note := emptyReviewNote(saved, failed, minimum); note != "" {
+		return note
+	}
+	if failed || !saved.Complete {
+		return "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics."
+	}
+	return ""
+}
+
+// ReviewLog formats only fixed guidance. The guarded replay already includes
+// repository values, selected directories and totals.
+func ReviewLog(saved *report.Report, failed bool, minimum string) string {
+	if saved == nil {
+		return "Review context unavailable. Check the command flags and diagnostics."
+	}
+	note := reviewNote(saved, failed, minimum)
+	return strings.NewReplacer("**", "", "`", "").Replace(note)
 }
 
 // A grouped lock update can be the only change in a report with lockfile checks.
@@ -112,16 +133,17 @@ func AppendFile(path, text string) error {
 }
 
 // AppendDependencySummary shares the saved report and replay policy with the standalone writer.
-func AppendDependencySummary(target string, replay io.Reader, failed bool, path, minimum string) error {
-	text, err := DependencySummary(replay, failed, savedReport(path), minimum)
+func AppendDependencySummary(target string, replay io.Reader, failed bool, saved *report.Report, minimum string) error {
+	text, err := DependencySummary(replay, failed, saved, minimum)
 	if err != nil {
 		return err
 	}
 	return AppendFile(target, text)
 }
 
-// Keep replay available even when an external CLI supplies an unfamiliar schema.
-func savedReport(path string) *report.Report {
+// ReadSavedReport returns nil when the report is unavailable or unsupported.
+// Callers can still display the original replay with an unverified notice.
+func ReadSavedReport(path string) *report.Report {
 	if path == "" {
 		return nil
 	}
