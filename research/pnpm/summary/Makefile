@@ -3,7 +3,7 @@ export GOTOOLCHAIN := local
 export GOWORK := off
 
 deps:
-	go mod download go.yaml.in/yaml/v3 golang.org/x/mod
+	go mod download go.yaml.in/yaml/v4 golang.org/x/mod
 
 test: unit-test action-test
 
