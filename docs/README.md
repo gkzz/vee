@@ -14,7 +14,7 @@ Start with a [first comparison](usage/getting-started.md#run-your-first-comparis
 | Look up a diagnostic code | [Known diagnostic codes](usage/diagnostic-codes.md#known-diagnostic-codes) |
 | Investigate a failure without a code | [Messages and recovery](usage/diagnostic-codes.md#known-failures-without-a-diagnostic-code) |
 | Reproduce a Renovate review | [Local replay and verification](usage/troubleshooting.md#reproduce-a-comparison-locally) |
-| Understand comparison terms and limits | [Glossary](usage/comparison-rules.md#glossary) and [non-goals](usage/comparison-rules.md#non-goals) |
+| Understand comparison terms and limits | [Key terms](usage/comparison-rules.md#key-terms) and [limits](usage/comparison-rules.md#what-vee-does-not-compare) |
 | Report a bug | [What to include and redact](usage/troubleshooting.md#when-to-report-a-bug) |
 | Choose inputs and checks | [Dependency coverage](usage/dependency-coverage.md) |
 | Investigate a missing update | [Troubleshoot an empty report](usage/dependency-coverage.md#troubleshoot-an-empty-report) |
@@ -35,7 +35,7 @@ Start with a [first comparison](usage/getting-started.md#run-your-first-comparis
 
 ## Product and design
 
-- [Product vision](usage/comparison-rules.md#product-vision)
+- [What vee compares](usage/comparison-rules.md#what-vee-compares)
 - [Specifications](specs/README.md) and [package contracts](specs/internal/README.md)
 - [Architecture](development/architecture.md), [domain model](usage/comparison-rules.md) and [threat model](development/architecture.md#threat-model)
 - [Roadmap](development/roadmap.md)

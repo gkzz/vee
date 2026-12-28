@@ -11,20 +11,32 @@ flowchart TD
     start -->|Yes| report{"Valid report available?"}
     report -->|No| failed["Look up the exit status and stderr"]
     report -->|Yes| complete{"Complete comparison?"}
-    complete -->|No| known{"Recognize the diagnostic?"}
-    known -->|Yes| recover["Check supported inputs and repair data or review gaps"]
+    complete -->|No| rows{"Any confirmed changes?"}
+    rows -->|Yes| keep["Review confirmed changes without totals"]
+    rows -->|No| gap["Do not assume nothing changed"]
+    keep --> known{"Recognize the diagnostic?"}
+    gap --> known
+    known -->|Yes| fix{"Can you correct the cause?"}
     known -->|No| reproduce["Reproduce locally and report persistent discrepancies"]
-    complete -->|Yes| changes{"Any changes including lock groups?"}
-    changes -->|No| scope["Check enabled scope and Git range"]
-    changes -->|Yes| expected{"Expected updates present?"}
-    expected -->|No| scope
-    expected -->|Yes| displayed{"Replay and requested summary available?"}
-    displayed -->|Yes| review["Review the changes"]
+    fix -->|Yes| retry["Correct the cause and rerun"]
+    fix -->|No| manual["Review uncovered dependencies manually"]
+    complete -->|Yes| displayed{"Replay and summary OK if requested?"}
     displayed -->|No| output["Check reader, output and summary writer"]
-    scope -->|Supported change still missing| reproduce
-    setup --> retry["Correct the cause and rerun"]
+    displayed -->|Yes| changes{"Any changes including lock groups?"}
+    changes -->|No| wanted{"Were changes expected?"}
+    wanted -->|No| done["No action required"]
+    wanted -->|Yes| scope{"Correct Git range?"}
+    changes -->|Yes| expected{"Expected updates present?"}
+    expected -->|Yes| review["Review the changes"]
+    expected -->|No| scope
+    scope -->|No| adjust["Correct the range and rerun"]
+    scope -->|Yes| supported{"Missing change supported?"}
+    supported -->|Yes| enabled{"Check enabled?"}
+    enabled -->|Yes| reproduce
+    enabled -->|No| enable["Enable the check and rerun"]
+    supported -->|No| manual
+    setup --> retry
     failed --> retry
-    recover -->|Corrected| retry
 ```
 
 ### Find your symptom
@@ -34,7 +46,7 @@ flowchart TD
 | No Action outputs | Did the job or step run? | Check event filters and conditions. A skipped job has no command results. |
 | Both statuses say `skipped` | Did setup reject inputs or fail to build? | Check [SHA inputs and executable paths](github-actions.md#failures-and-skipped-commands). |
 | Empty JSON file | Did Git, parsing or writing fail? | Inspect stderr and [failures without codes](diagnostic-codes.md#known-failures-without-a-diagnostic-code). Discard partial files. |
-| No changes or missing dependency | Is the file in scope? Are there grouped lock updates? | [Check coverage](dependency-coverage.md#troubleshoot-an-empty-report) and the merge base. |
+| No changes or missing dependency | Did you expect an update? Are there grouped lock updates? | Stop if the report is complete and you expected no changes, including lock updates. Otherwise [check coverage](dependency-coverage.md#troubleshoot-an-empty-report) and the merge base. |
 | `Comparison incomplete` | Which paths have diagnostics? | [Look up each code](diagnostic-codes.md#known-diagnostic-codes). Review confirmed changes separately. |
 | Step succeeded despite an error | Was the error handled or only the summary affected? | Inspect `continue-on-error`, the step outcome and [both command statuses](exit-codes.md). |
 | Missing summary | Is `job-summary` enabled? Is a writer available? | Check the [destination and writer](github-actions.md#results-and-job-summaries). Read the full log. |
@@ -63,13 +75,17 @@ For `miseLockIncomplete`, check `lockfile_version` and the tool's backend, optio
 
 #### Unsupported declaration or invalid manifest
 
-Inspect the full before and after manifests. In this illustrative example, changing only Node still leaves an unsupported Python array in the same file.
+Inspect the full before and after manifests. Suppose `mise.toml` contains an unsupported Python array and a separate task request.
 
 ```toml
 [tools]
-node = "22.1.0"
 python = ["3.12", "3.13"]
+
+[tasks.build.tools]
+node = "22"
 ```
+
+Change only the task's Node request to `"24"` and stage the file. Run `vee diff --staged --mise-task-tools --json`. Expect exit 1, `complete: false` and `unsupportedMiseDeclaration`. The [independent task update](../specs/mise-task-tools.md#partial-comparisons) from 22 to 24 remains confirmed.
 
 Review the top-level tools manually if the array is intentional. Otherwise use a [supported declaration](../specs/mise.md#tool-tables) where it represents the same request. A malformed `package.json`, `go.mod`, TOML file or invalid encoding can stop comparison before any report exists.
 
@@ -115,6 +131,8 @@ The example uses `--mise-lock` and `--mise-min-version` from [vee's Renovate wor
 ```
 
 `jq` is a convenience for inspecting fields, not a substitute for `vee show` validation. The Action's report is temporary, so recreate it locally when you need its codes. Reports and replay output can contain private dependency names, versions and paths. Redact them before sharing.
+
+For example, `diff-status=0` and `show-status=0` mean comparison and replay succeeded. With `diff-status=1` and `show-status=1`, look for `Comparison incomplete` and confirmed rows. Check stderr for replay failures before relying on the output. See [other status combinations](exit-codes.md#action-outputs).
 
 ### Verify the fix
 

@@ -10,9 +10,40 @@ go install ./cmd/vee
 
 ## Run your first comparison
 
-1. Open a Git repository with at least one commit.
-2. Run `vee diff HEAD...HEAD` to compare the same commit twice. Expect `No dependency changes.` and exit code 0.
-3. Run `vee diff --staged` to review the index. Unstaged edits stay outside this comparison.
-4. Check the [example output](../../README.md#quickstart) or [investigate an unexpected result](troubleshooting.md).
+Run this Bash example with Git and `vee` on your `PATH`. It creates a temporary repository and removes it on exit. No package installation is required.
+
+```bash
+(
+  set -eu
+  workdir=$(mktemp -d)
+  trap 'rm -rf "$workdir"' EXIT
+  cd "$workdir"
+  git init -q
+  echo '{"dependencies":{"example":"1.0.0"}}' > package.json
+  git add package.json
+  git -c user.name=Example -c user.email=example@example.invalid \
+    commit -qm "Initial dependencies"
+  vee diff HEAD...HEAD
+
+  echo '{"dependencies":{"example":"2.0.0"}}' > package.json
+  git add package.json
+  vee diff --staged
+  vee diff --staged --json > report.json
+  vee show report.json
+)
+```
+
+1. Comparing `HEAD...HEAD` prints `No dependency changes.` and exits 0.
+2. The staged comparison reports one upgrade. Unstaged edits stay outside this comparison.
+3. The JSON command saves the report. `vee show` displays the same upgrade offline.
+
+Expect this output twice, once from the staged comparison and once from replay.
+
+```text
+package.json
+  ↑ dependencies:example  1.0.0 → 2.0.0
+
+1 changed requirement
+```
 
 For a pull request, fetch both revisions and their history. Choose a [revision range](commands.md#compare-dependencies) or [set up GitHub Actions](github-actions.md).

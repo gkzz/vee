@@ -77,7 +77,7 @@ Agree on a contract before building `vee github summary`. Check whether reviewer
 
 ### Candidates for wider coverage
 
-Use a real missed update to choose among these candidates. Require a reproducible fixture, clear matching rules and an agreed scope before adding support. Revisit the [non-goals](../usage/comparison-rules.md#non-goals) before expanding lockfile coverage.
+Use a real missed update to choose among these candidates. Require a reproducible fixture, clear matching rules and an agreed scope before adding support. Revisit the [limits](../usage/comparison-rules.md#what-vee-does-not-compare) before expanding lockfile coverage.
 
 | Candidate | Evidence to seek |
 | --- | --- |
