@@ -20,7 +20,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/github-script@v8.0.0
+      - uses: actions/github-script@v9.0.0
         env:
           ACTIVE_FROM: ${{ vars.PR_LABELER_ACTIVE_FROM }}
         with:
