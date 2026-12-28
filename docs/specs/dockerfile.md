@@ -1,6 +1,6 @@
 # Compare Dockerfile base images
 
-**Approved** in [Discussion #309](https://github.com/gkzz/vee/discussions/309#discussioncomment-20832890). [Issue #313](https://github.com/gkzz/vee/issues/313) tracks implementation and verification. Settle [JSON compatibility](https://github.com/gkzz/vee/discussions/311) before implementation.
+**Approved** in [Discussion #309](https://github.com/gkzz/vee/discussions/309#discussioncomment-20832890). [Issue #313](https://github.com/gkzz/vee/issues/313) tracks implementation and verification. Follow the [approved JSON v6 contract](report-scope-v6.md) and coordinate fixtures with [#317](https://github.com/gkzz/vee/issues/317).
 
 ## Inputs
 
