@@ -22,7 +22,10 @@ func QuoteText(value string) string {
 // if any required pointer is nil.
 func (report Report) Text() string {
 	var out strings.Builder
-	if report.SchemaVersion == 4 {
+	if scope := report.Scope; scope != nil {
+		fmt.Fprintf(&out, "Mise checks: task tools enabled, min_version %t, lock %s\n", scope.MiseMinVersion, scope.MiseLock)
+	}
+	if len(report.MiseLockDirs) > 0 {
 		paths := make([]string, len(report.MiseLockDirs))
 		for i, path := range report.MiseLockDirs {
 			paths[i] = strconv.Quote(path)
@@ -41,14 +44,16 @@ func (report Report) Text() string {
 	}
 	toolCount := 0
 	path := ""
-	heading := func(file string) {
-		if path != file {
+	taskSection := false
+	heading := func(file string, task bool) {
+		if path != file || taskSection != task {
+			taskSection = task
 			if out.Len() > 0 {
 				out.WriteByte('\n')
 			}
 			path = file
 			fmt.Fprintln(&out, QuoteText(path))
-			if lock, ok := lockByConfig[file]; ok {
+			if lock, ok := lockByConfig[file]; ok && !task {
 				fmt.Fprintf(&out, "  lockfile: %s\n", QuoteText(lock))
 			}
 		}
@@ -56,10 +61,12 @@ func (report Report) Text() string {
 	// Merge each ordered group with ordinary changes without copying rows.
 	rows := report.Changes
 	writeRow := func(row Change) {
-		heading(row.PackageFile)
+		heading(row.PackageFile, row.Task != nil)
 		marker, versions := diffVersions(row)
 		name := QuoteText(row.DepName)
-		if typ := row.DisplayType(); typ != "require" {
+		if row.Task != nil {
+			name = fmt.Sprintf("task %q tool %q", *row.Task, row.DepName)
+		} else if typ := row.DisplayType(); typ != "require" {
 			name = typ + ":" + name
 		}
 		if row.Before != nil && row.After != nil && row.Before.DepType != row.After.DepType {
@@ -70,13 +77,13 @@ func (report Report) Text() string {
 	beforeTool := func(file, name string) {
 		for len(rows) > 0 {
 			row := rows[0]
-			if row.PackageFile > file || row.PackageFile == file && row.DepName > name {
+			if row.Task != nil || row.PackageFile > file || row.PackageFile == file && row.DepName > name {
 				break
 			}
 			writeRow(row)
 			rows = rows[1:]
 		}
-		heading(file)
+		heading(file, false)
 		toolCount++
 	}
 	if report.MiseLock != nil {
@@ -86,7 +93,7 @@ func (report Report) Text() string {
 		}
 	}
 	pairs := report.MisePairs
-	if report.SchemaVersion == 4 {
+	if len(report.MiseLockDirs) > 0 {
 		pairs = slices.Clone(pairs)
 		slices.SortFunc(pairs, func(a, b MisePair) int {
 			key := func(pair MisePair) string {

@@ -27,7 +27,7 @@ type Inventory map[string]Entry
 
 // A missing declaration has no type. The value itself may be an empty string.
 type RequirementChange struct {
-	Path, Module          string
+	Path, Module, Task    string
 	BeforeType, AfterType string
 	Before, After         string
 }
@@ -49,10 +49,11 @@ type ComparisonIssue struct {
 }
 
 type Result struct {
-	MiseLockDirs []string
-	MiseLock     *LockComparison
-	MisePairs    []LockComparison // Non-nil for expanded scope, even when no pair changed.
-	Requirements []RequirementChange
+	MiseTaskTools, MiseMinVersion bool
+	MiseLockDirs                  []string
+	MiseLock                      *LockComparison
+	MisePairs                     []LockComparison // Non-nil for expanded scope, even when no pair changed.
+	Requirements                  []RequirementChange
 
 	// ComparisonIssues lists paths where declaration correspondence or
 	// absence is uncertain.
@@ -71,6 +72,7 @@ func validatePath(name string) error {
 
 // Options selects additional declarations to compare. The zero value uses the defaults.
 type Options struct {
+	MiseTaskTools    bool
 	MiseMinVersion   bool
 	MiseLock         bool
 	MiseLockExpanded bool
@@ -133,6 +135,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		}
 	}
 	result := []RequirementChange{}
+	taskMessageBytesLeft := taskDiagnosticLimit
 	for _, name := range changed {
 		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name)) || matches.moved[name] {
 			continue
@@ -166,6 +169,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		if identityChanged && oldEntry.Regular && newEntry.Regular {
 			issues[name] = append(issues[name], ComparisonIssue{"moduleIdentityChanged", "module identity changed"})
 		}
+		pathBlocked := len(issues[name]) != 0
 		if unsupported := miseIssues(beforeManifest.unsupported, afterManifest.unsupported); len(unsupported) > 0 {
 			issues[name] = append(issues[name], unsupported...)
 		}
@@ -183,12 +187,24 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 				return Result{}, err
 			}
 		}
-		if fileBlocked {
-			continue
+		if !fileBlocked {
+			result = append(result, compareEntries(name, beforeManifest.versions, afterManifest.versions)...)
 		}
-		result = append(result, compareEntries(name, beforeManifest.versions, afterManifest.versions)...)
+		if !pathBlocked && (beforeManifest.tasks != nil || afterManifest.tasks != nil) {
+			rows, problems, err := compareTasks(name, beforeManifest.tasks, afterManifest.tasks, &taskMessageBytesLeft)
+			if err != nil {
+				return Result{}, err
+			}
+			result = append(result, rows...)
+			if len(problems) > 0 {
+				issues[name] = append(issues[name], problems...)
+			}
+		}
 	}
 	out := Result{Requirements: result, ComparisonIssues: issues}
+	if opts.MiseTaskTools {
+		out.MiseTaskTools, out.MiseMinVersion = true, opts.MiseMinVersion
+	}
 	if opts.MiseLockExpanded {
 		out.MiseLockDirs = opts.MiseLockDirs
 		out.MisePairs = locks
@@ -258,6 +274,7 @@ func compareEntries(name string, before, after map[dependency]string) []Requirem
 }
 
 type manifestDeclarations struct {
+	tasks          map[string]any
 	unsupported    []string
 	invalidMinimum bool
 	owner          string

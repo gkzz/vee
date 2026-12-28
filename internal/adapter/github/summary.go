@@ -4,6 +4,7 @@ package github
 import (
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/gkzz/vee/internal/report"
@@ -62,20 +63,24 @@ func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
 	}
 	text := "**No changes detected in the enabled checks.**\n\n" +
 		"- Go requirements, npm `dependencies` and `devDependencies`, and mise tool requests are in scope.\n"
+	if r.Scope != nil {
+		minimum = strconv.FormatBool(r.Scope.MiseMinVersion)
+		text += "- mise task tool checks are enabled.\n"
+	}
 	switch minimum {
 	case "true":
 		text += "- mise minimum version checks are enabled.\n"
 	case "false":
 		text += "- mise minimum version checks are disabled.\n"
 	}
-	switch r.SchemaVersion {
-	case 1:
+	switch {
+	case r.MiseLock == nil && r.MisePairs == nil:
 		text += "- This comparison excludes mise lockfiles."
-	case 2:
+	case r.MiseLock != nil:
 		text += "- Only `.config/mise/mise.lock` is in scope for lockfile checks."
-	case 3:
+	case len(r.MiseLockDirs) == 0:
 		text += "- The root `mise.lock` and `.config/mise/mise.lock` are in scope. Nested lockfiles elsewhere are excluded."
-	case 4:
+	default:
 		text += "- Lockfile checks cover the fixed pair, the root pair and the selected directories listed in the report."
 	}
 	if unavailable {

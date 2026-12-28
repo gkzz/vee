@@ -12,9 +12,9 @@ Run `vee show report.json` or `vee show - < report.json` to display plain text w
 
 ## Validation
 
-Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 report](mise-lock.md#saved-reports-and-acceptance-checks), [JSON v3 report](mise-lock.md#json-v3) or [JSON v4 report](mise-lock.md#explicit-directories) before writing to stdout.
+Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 report](mise-lock.md#saved-reports-and-acceptance-checks), [JSON v3 report](mise-lock.md#json-v3), [JSON v4 report](mise-lock.md#explicit-directories) or [JSON v5 report](#json-v5-replay) before writing to stdout.
 
-- Require one UTF-8 JSON object with `schemaVersion` 1, 2, 3 or 4. Allow trailing whitespace. Reject duplicate keys at any depth, missing required fields, wrong types and extra data.
+- Require one UTF-8 JSON object with `schemaVersion` 1, 2, 3, 4 or 5. Allow trailing whitespace. Reject duplicate keys at any depth, missing required fields, wrong types and extra data.
 - Reject unpaired UTF-16 surrogate escapes before decoding. Preserve valid pairs and literal backslashes.
 - Check managers, declaration types, change labels and required nulls. Accept [mise minimum requirements](mise.md#minimum-required-mise-version) alongside existing v1 reports. Keep empty version strings. Require `complete` to be true exactly when the diagnostics array is empty.
 - Ignore unknown fields and accept new diagnostic codes. In v3 and v4, reject the legacy `miseLock` field alongside `misePairs`. Preserve order and recorded classifications. Never interpret diagnostic messages or repeat the comparison.
@@ -24,9 +24,9 @@ Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 repo
 
 [Discussion #275](https://github.com/gkzz/vee/discussions/275#discussioncomment-20795648) approved a new report version for [selected mise directories](mise-lock.md#explicit-directories). For v4, check the recorded scope before output. Reject missing, duplicate, unordered or unsafe directories and pairs outside the recorded scope. Reject a missing directory if a pair, change or diagnostic proves that a file existed beneath it. Unknown codes and unverified absence do not prove existence. Replay selected directories even when no pair changed. Preserve diagnostics and confirmed changes without consulting Git or project settings. Keep the validation rules for versions 1 through 3 unchanged.
 
-## Planned JSON v5 replay
+## JSON v5 replay
 
-Current readers reject v5. Once [task comparison](mise-task-tools.md) ships, accept version 5 as a separate case. Keep versions 1 through 4 unchanged. Apply the same input limits, JSON integrity checks and output rules. Check the entire [v5 payload](mise-task-tools.md#json-v5), including scope, task identities and [diagnostics](mise-task-tools.md#diagnostic-consistency), before rendering.
+Accept version 5 for [task comparison](mise-task-tools.md). Keep versions 1 through 4 unchanged. Apply the same input limits, JSON integrity checks and output rules. Check the entire [v5 payload](mise-task-tools.md#json-v5), including scope, task identities and [diagnostics](mise-task-tools.md#diagnostic-consistency), before rendering.
 
 Show enabled checks even for empty results. Preserve task identities, grouped updates and confirmed changes. On incomplete input, replay diagnostics in order and omit the total. For invalid reports, identify the failed check on stderr and leave stdout empty. Both cases exit 1. Match direct output from file and stdin without Git or network access.
 

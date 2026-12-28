@@ -21,7 +21,7 @@ func TestShowWithoutGit(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("GITHUB_STEP_SUMMARY", "summary")
 	writeFile(t, "summary", []byte("original"))
-	const usage = "Usage: vee show <path|->\nUse - to read a JSON v1, v2, v3 or v4 report from standard input.\n"
+	const usage = "Usage: vee show <path|->\nUse - to read a JSON v1, v2, v3, v4 or v5 report from standard input.\n"
 	for _, tc := range []struct {
 		args                  []string
 		input, stdout, stderr string
@@ -82,7 +82,7 @@ func checkShowDeclarations(t *testing.T, data []byte) {
 			seen[report.DeclarationType{Manager: change.Manager, DepType: change.After.DepType}] = true
 		}
 	}
-	for pair := range report.DeclarationTypes() {
+	for pair := range report.DeclarationTypes(saved.SchemaVersion) {
 		if !seen[pair] {
 			t.Errorf("missing staged fixture for %s/%s", pair.Manager, pair.DepType)
 		}
@@ -97,7 +97,7 @@ require example.org/lib v1.0.0
 require example.org/transitive v1.0.0 // indirect
 `))
 	writeFile(t, "package.json", []byte(`{"dependencies":{"lib":"1.0.0"},"devDependencies":{"test":"2.0.0"}}`))
-	writeFile(t, "mise.toml", []byte("min_version = '1.0.0'\n[tools]\nnode = \"22\"\n"))
+	writeFile(t, "mise.toml", []byte("min_version = '1.0.0'\n[tools]\nnode = \"22\"\n[tasks.test.tools]\nnode = \"24\"\n"))
 	testGit(t, "add", "go.mod", "package.json", "mise.toml")
 	for status, name := range []string{"complete", "incomplete"} {
 		if status == 1 {
@@ -113,6 +113,14 @@ require example.org/transitive v1.0.0 // indirect
 		}
 		if status == 0 {
 			checkShowDeclarations(t, saved.Bytes())
+			var tasks bytes.Buffer
+			if code := Run(t.Context(), []string{"diff", "--staged", "--mise-min-version", "--mise-task-tools", "--json"}, &tasks, io.Discard); code != 0 {
+				t.Fatal(code)
+			}
+			checkShowDeclarations(t, tasks.Bytes())
+			if _, err := report.ReadJSON(tasks.Bytes()); err != nil {
+				t.Fatal(err)
+			}
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Chdir(t.TempDir())

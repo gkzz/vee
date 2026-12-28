@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-func TestDiffActionV4Summary(t *testing.T) {
-	f := newDiffActionFixture(t)
+func miseSummaryFiles(t *testing.T, f diffActionFixture) (func(...string) string, func(string, string)) {
+	t.Helper()
 	git := func(args ...string) string {
 		t.Helper()
 		cmd := exec.Command("git", args...)
@@ -35,6 +35,12 @@ func TestDiffActionV4Summary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return git, write
+}
+
+func TestDiffActionV4Summary(t *testing.T) {
+	f := newDiffActionFixture(t)
+	git, write := miseSummaryFiles(t, f)
 	const dir = "apps/web blue"
 	const lock = "lockfile_version=4\n[[tools.node]]\nbackend='core:node'\nspecifiers=['22']\nversion="
 	for _, d := range []string{dir, "apps/broken"} {

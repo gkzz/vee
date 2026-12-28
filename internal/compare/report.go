@@ -55,8 +55,21 @@ func Build(changes diff.Result) report.Report {
 			})
 		}
 	}
+	if changes.MiseTaskTools {
+		mode := "off"
+		if result.MisePairs != nil {
+			mode = "expanded"
+		} else if result.MiseLock != nil {
+			mode = "fixed"
+		}
+		result.SchemaVersion = 5
+		result.Scope = &report.Scope{MiseTaskTools: true, MiseMinVersion: changes.MiseMinVersion, MiseLock: mode}
+	}
 	for _, row := range changes.Requirements {
 		c := report.Change{Manager: row.Manager(), PackageFile: row.Path, DepName: row.Module}
+		if row.BeforeType == "taskTools" || row.AfterType == "taskTools" {
+			c.Task = &row.Task
+		}
 		if row.BeforeType != "" {
 			c.Before = &report.Declaration{DepType: row.BeforeType, Value: row.Before}
 		}
@@ -76,6 +89,15 @@ func Build(changes diff.Result) report.Report {
 		result.Changes = append(result.Changes, c)
 	}
 	slices.SortFunc(result.Changes, func(a, b report.Change) int {
+		if a.Task != nil && b.Task != nil {
+			return cmp.Or(cmp.Compare(a.PackageFile, b.PackageFile), cmp.Compare(*a.Task, *b.Task), cmp.Compare(a.DepName, b.DepName))
+		}
+		if a.Task != nil {
+			return 1
+		}
+		if b.Task != nil {
+			return -1
+		}
 		if c := cmp.Compare(a.PackageFile, b.PackageFile); c != 0 {
 			return c
 		}

@@ -188,6 +188,10 @@ func compareToolName(u PairUpdate, name string) int {
 func (r Report) checkPairDiagnostics() error {
 	// A lock path and its configuration paths identify at most one pair.
 	incomplete := map[string]string{}
+	if r.MiseLock != nil && r.MiseLock.Status == "incomplete" {
+		incomplete[r.MiseLock.Path] = r.MiseLock.Path
+		incomplete[groupedConfig] = r.MiseLock.Path
+	}
 	for _, p := range r.MisePairs {
 		if p.Status == "incomplete" {
 			incomplete[p.LockPath] = p.LockPath
@@ -199,7 +203,17 @@ func (r Report) checkPairDiagnostics() error {
 	var recordedPaths []string
 	explained := map[string]bool{}
 	for _, d := range r.Diagnostics {
-		if r.SchemaVersion == 4 && d.Code == "miseLockDirectoryMissing" {
+		if r.SchemaVersion == 5 {
+			switch d.Code {
+			case "unsupportedMiseMinVersion":
+				if !r.Scope.MiseMinVersion {
+					return errors.New("min_version diagnostic outside scope")
+				}
+			case "miseTaskToolsUnsupported":
+				continue
+			}
+		}
+		if r.SchemaVersion >= 4 && d.Code == "miseLockDirectoryMissing" {
 			if !containsSorted(r.MiseLockDirs, d.PackageFile) {
 				return errors.New("mise lock directory diagnostic without selected directory")
 			}
@@ -214,6 +228,9 @@ func (r Report) checkPairDiagnostics() error {
 					recordedPaths = append(recordedPaths, change.PackageFile)
 				}
 				for _, issue := range r.Diagnostics {
+					if r.SchemaVersion == 5 && issue.Code == "miseTaskToolsUnsupported" {
+						recordedPaths = append(recordedPaths, issue.PackageFile)
+					}
 					switch issue.Code {
 					case "nonRegularManifest", "ambiguousManifestMove", "moduleIdentityChanged",
 						"unsupportedMiseDeclaration", "unsupportedMiseMinVersion":
@@ -238,6 +255,9 @@ func (r Report) checkPairDiagnostics() error {
 		} else if d.Code == "miseLockIncomplete" {
 			return errors.New("mise lock diagnostic without incomplete pair")
 		}
+	}
+	if r.MiseLock != nil && r.MiseLock.Status == "incomplete" && !explained[r.MiseLock.Path] {
+		return fmt.Errorf("missing diagnostic for %s", r.MiseLock.Path)
 	}
 	for _, p := range r.MisePairs {
 		if p.Status == "incomplete" && !explained[p.LockPath] {
