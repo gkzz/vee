@@ -35,7 +35,7 @@ The [diff exit contract](specs/staged-diff.md#output-and-exit-status) and [`vee 
 | CLI status | `vee diff` | `vee show` |
 | --- | --- | --- |
 | 0 | A complete comparison succeeded, including zero changes or unknown version ordering. | The saved report was accepted and displayed. |
-| 1 | Incomplete comparison, or an execution failure such as Git, parsing, encoding, resource or output error. Check whether stdout contains a valid incomplete report. | Invalid or unsupported report, input/read failure, or output write failure. |
+| 1 | Incomplete comparison, or an execution failure such as Git, parsing, encoding, resource or output error. Check whether stdout contains a valid incomplete report. | An incomplete report was displayed, or replay failed because the report was invalid/unsupported or input/output failed. |
 | 2 | Invalid command arguments. | Invalid command arguments. |
 
 `diagnostics[].code` identifies a reported comparison limitation, not an exit status. `complete` applies only when a report exists. Do not infer report validity from an exit code alone.
@@ -47,7 +47,7 @@ The [diff exit contract](specs/staged-diff.md#output-and-exit-status) and [`vee 
 | diff-status | show-status | Start with |
 | --- | --- | --- |
 | `0` | `0` | Both commands succeeded. Check report scope if the result was unexpected. |
-| `1` | `1` | The comparison may have produced an incomplete report that `vee show` displayed with status 1, or replay may have failed. Inspect the diff output and report. This is not automatically a bug. |
+| `1` | `1` | An incomplete comparison may have produced a report that `vee show` displayed with status 1, or replay may have failed. Inspect the diff output and report. This is not automatically a bug. |
 | `1` | `skipped` | Comparison failed before replay, or no report was available. Check stderr and report creation. |
 | `0` | `1` | Replay or its output failed. Check the saved report and reader. |
 | `2` | `skipped` | `vee diff` rejected arguments and produced no report. Check flags and directory inputs. |
@@ -62,11 +62,11 @@ Stable JSON diagnostic codes are defined in the [report specification](specs/sta
 
 | Diagnostic code | What to check and suggested action | Reference |
 | --- | --- | --- |
-| `ambiguousManifestMove` | Check moved `go.mod` or other manifest files. Make source and destination correspondence unambiguous, or review the affected paths manually. | [Manifest correspondence](specs/git-snapshot.md#manifest-correspondence) |
+| `ambiguousManifestMove` | Check moved `go.mod` files. Make source and destination correspondence unambiguous, or review the affected paths manually. | [Manifest correspondence](specs/git-snapshot.md#manifest-correspondence) |
 | `nonRegularManifest` | Check whether a recognized manifest path is a symlink, directory or other nonregular entry. Replace it with a regular file if it should be compared. | [Snapshot rules](specs/git-snapshot.md#staged-snapshot) |
 | `manifestAbsenceUnverified` | Check ancestor paths that block verifying a manifest's absence, such as a file where a directory is expected. | [Snapshot rules](specs/git-snapshot.md#manifest-correspondence) |
 | `moduleIdentityChanged` | Check the `module` path in the before and after `go.mod`. Keep module identity stable or review the path change as a migration. | [Go module matching](specs/staged-diff.md#how-vee-matches-declarations) |
-| `unsupportedMiseDeclaration` | Inspect the whole affected mise file on both sides for tool arrays or unsupported tables. vee omits rows for that file, including otherwise supported edits. | [Tool tables](specs/mise.md#tool-tables) |
+| `unsupportedMiseDeclaration` | Inspect the whole affected mise file on both sides for tool arrays or unsupported tables. vee omits top-level tool rows from that file, including otherwise supported edits. Task-tool rows use separate partial-comparison rules. | [Tool tables](specs/mise.md#tool-tables) |
 | `unsupportedMiseMinVersion` | With `--mise-min-version` enabled, check `min_version` on both sides and use a string value. | [Minimum version](specs/mise.md#minimum-required-mise-version) |
 | `miseLockIncomplete` | Check both lock snapshots, lock format and the configuration-to-lock pairing. Correct missing or ambiguous lock data, then rerun the same scope. | [Lock comparison](specs/mise-lock.md#scope-and-matching) |
 | `miseLockDirectoryMissing` | Check the selected directory spelling and whether it exists in the compared snapshots. Remove a typo or add the intended directory. | [Selected directories](specs/mise-lock.md#explicit-directories) |
@@ -109,24 +109,32 @@ Check the selected repository range, enabled flags, lock mode and selected direc
 Use the PR's base and head commit IDs, full Git history and the same options as the Action. Confirm the vee binary or Action revision too. This Bash example captures the original exit status, tries replay for any nonempty report and removes temporary files on exit. Replace its flags with the checks that ran.
 
 ```bash
-set -u
-report=$(mktemp)
-replay=$(mktemp)
-trap 'rm -f "$report" "$replay"' EXIT
+(
+  set -u
+  report=$(mktemp)
+  replay=$(mktemp)
+  trap 'rm -f "$report" "$replay"' EXIT
 
-vee diff "$BASE_SHA...$HEAD_SHA" --mise-min-version --mise-lock --json >"$report"
-diff_status=$?
-printf 'diff-status=%s\n' "$diff_status"
+  if vee diff "$BASE_SHA...$HEAD_SHA" --mise-min-version --mise-lock --json >"$report"; then
+    diff_status=0
+  else
+    diff_status=$?
+  fi
+  printf 'diff-status=%s\n' "$diff_status"
 
-if [ -s "$report" ]; then
-  jq '.diagnostics[]? | {packageFile, code, message}' "$report"
-  vee show "$report" >"$replay"
-  show_status=$?
-  printf 'show-status=%s\n' "$show_status"
-  cat "$replay"
-else
-  printf '%s\n' 'No report was written. Inspect stderr and the diff status.'
-fi
+  if [ -s "$report" ]; then
+    jq '.diagnostics[]? | {packageFile, code, message}' "$report" || true
+    if vee show "$report" >"$replay"; then
+      show_status=0
+    else
+      show_status=$?
+    fi
+    printf 'show-status=%s\n' "$show_status"
+    cat "$replay"
+  else
+    printf '%s\n' 'No report was written. Inspect stderr and the diff status.'
+  fi
+)
 ```
 
 `jq` is a convenience for inspecting fields, not a substitute for `vee show` validation. The Action's report is temporary, so recreate it locally when you need its codes. Reports and replay output can contain private dependency names, versions and paths. Redact them before sharing.
