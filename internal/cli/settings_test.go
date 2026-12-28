@@ -15,7 +15,7 @@ import (
 // Load the published example before initTestRepository changes directory.
 func settingsExample(t *testing.T, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "examples", "project-settings", name, ".veerc.json"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "docs", "usage", "examples", "project-settings", name, ".veerc.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
