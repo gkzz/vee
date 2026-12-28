@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   candidate:
+    # workflow_dispatch and schedule pass the first condition because neither is a pull_request.
+    # Only PRs need to meet the release branch and label requirements below.
+    # For label changes, run only when adding "Type: Release" or removing "release: exclude".
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
