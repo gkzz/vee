@@ -89,6 +89,8 @@ The summary can contain dependency names, versions and repository paths from the
 
 ## Failures and skipped commands
 
+For a diagnostic index, status combinations and local reproduction steps, see [Troubleshoot vee-diff](vee-diff-troubleshooting.md).
+
 If the action rejects the inputs or setup fails before comparison, both outputs are `skipped`. For example, the action rejects requests that enable both fixed and expanded lock modes.
 
 The CLI validates directory paths. With `mise-lock-expanded: 'true'`, an absolute path such as `/tmp/app` in `mise-lock-dirs` produces `diff-status: 2` and `show-status: skipped`. The action fails because `vee diff` rejected the path and wrote no report.

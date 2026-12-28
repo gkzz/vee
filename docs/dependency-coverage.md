@@ -66,6 +66,8 @@ The [pnpm research Action](specs/pnpm-roots.md) runs separately. Its results do 
 
 ## Troubleshoot an empty report
 
+For comparison failures, diagnostic codes and Action status combinations, see [Troubleshoot vee-diff](vee-diff-troubleshooting.md).
+
 `No dependency changes.` means the enabled checks found no changes. To investigate a missing update, first establish whether the comparison ran and produced a complete report.
 
 | Observation | What to check |

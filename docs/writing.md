@@ -38,6 +38,7 @@ Keep each subject in its authoritative document. Other pages should link to that
 | [Dependency coverage](dependency-coverage.md) | Available inputs and checks |
 | [Specifications](specs/README.md) | Behavior, validation and compatibility |
 | [GitHub Actions guide](github-actions.md) | Action usage |
+| [Troubleshooting](vee-diff-troubleshooting.md) | Failure investigation, diagnostic lookup and recovery |
 | [Testing guide](testing.md) | Verification methods and results |
 | [ADRs](adr/README.md) | Accepted architectural decisions |
 | [Roadmap](roadmap.md) | Priorities, decision criteria, evidence and open questions |
