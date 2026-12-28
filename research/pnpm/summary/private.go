@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"github.com/gkzz/vee/research/pnpm/summary/internal/graph"
 )
 
 func main() {
@@ -37,7 +39,7 @@ func main() {
 		h = history(context.Background(), os.Args[1], os.Args[2], g)
 	}
 	if enc.Encode(struct {
-		*graph
+		*graph.Result
 		History any
 	}{g, h}) != nil {
 		os.Exit(1)

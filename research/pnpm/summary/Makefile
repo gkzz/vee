@@ -15,10 +15,10 @@ action-test:
 unit-test:
 	GOPROXY=off go test -mod=readonly -count=1 -skip '^TestAction' ./...
 	GOPROXY=off go vet -mod=readonly ./...
-	@files=$$(gofmt -l *.go) && test -z "$$files"
+	@files=$$(gofmt -l *.go internal/graph/*.go) && test -z "$$files"
 
 fmt:
-	gofmt -w *.go
+	gofmt -w *.go internal/graph/*.go
 
 run:
 	GOPROXY=off go run -mod=readonly .

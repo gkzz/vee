@@ -42,7 +42,7 @@ raw file change flag and rendered stages.
 | Reversed documents or two project documents | Position alone cannot establish valid roles | Unsupported |
 | Empty, malformed or additional documents | A valid first document cannot establish a valid stream | Unsupported |
 
-The [shared parser](../../summary/graph.go) requires the second decode to reach
+The [shared parser](../../summary/internal/graph/graph.go) requires the second decode to reach
 the end of the stream. A decoded second document triggers the extra document
 diagnostic. A syntax error during that decode triggers the invalid YAML
 diagnostic. The parser stops at the second document and makes no claim about
