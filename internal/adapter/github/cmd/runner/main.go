@@ -94,6 +94,9 @@ func run() int {
 	if err != nil || result.DiffStatus != 0 || result.ShowStatus != 0 {
 		status = 1
 	}
+	if note := github.ReviewLog(result.ReportPath, status != 0, minimum); note != "" {
+		fmt.Println(note)
+	}
 	if target := os.Getenv("GITHUB_STEP_SUMMARY"); target != "" {
 		if err := writeSummary(target, result.ReportPath, preview, status); err != nil {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")

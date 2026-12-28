@@ -75,11 +75,15 @@ The step log includes the Git range and file statistics, comparison options, com
 
 The action fails if either command fails. An incomplete comparison can display confirmed changes and still exit 1. Do not infer report validity or completeness from the two exit codes alone. A missing report cannot be interpreted as an empty comparison.
 
+For an empty comparison, the Go runner explains the enabled checks in the log and suggests what to inspect next. For incomplete comparisons, check the diagnostics alongside any confirmed updates. The log keeps the full replay even when the summary truncates it.
+
 Job summaries are off by default. With a source build or the Go runner, set `job-summary: 'true'` under `with`. The formatter shows a literal preview of the replay, explains the scope of empty results and points to logs for diagnostics or truncated output.
 
 With a prebuilt CLI alone, supply the absolute path of a trusted [writer](../internal/adapter/github/cmd/summary) in `VEE_GITHUB_SUMMARY` to enable summaries. This variable opts in even without `job-summary` and takes precedence over the built-in formatter. An invalid path never falls back to another writer.
 
-The summary can contain dependency names, versions and repository paths from the report. GitHub job summaries are visible to people who can view the workflow run. Consider the repository's access policy before enabling them. The writer treats replay as literal text, but that does not restrict who can read the summary. [Issue #299](https://github.com/gkzz/vee/issues/299) is tracking the open question of what comparison context to expose. It does not establish a new publication or access policy.
+With Bash, the current writer also supplies plain text for the log through a temporary file named by `VEE_REVIEW_LOG`. Without a compatible writer and a summary destination, use the command flags, replay and diagnostics to check the comparison scope.
+
+The summary can contain dependency names, versions and repository paths from the report. GitHub job summaries are visible to people who can view the workflow run. Consider the repository's access policy before enabling them. The writer treats replay as literal text, but that does not restrict who can read the summary.
 
 ## Failures and skipped commands
 

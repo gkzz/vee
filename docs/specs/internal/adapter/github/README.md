@@ -42,6 +42,8 @@ Pass `diff 0` for success and `diff 1` for any failure, including a failed Git r
 
 ## Empty reviews
 
+For [#299](https://github.com/gkzz/vee/issues/299), use the same scope and diagnostic guidance in the guarded action log and the job summary. The log uses plain text and preserves the full replay, including selected directories and totals, exactly once. The Go runner adds context even when summaries are off. The Bash path can receive public context from a compatible summary writer. Without that context, point to the command flags and replay without inferring a result. Keep writer stdout and stderr private.
+
 For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.
 
 - Use the validated saved report. Count both regular changes and grouped mise updates in every schema with lock checks. Missing output or invalid data cannot establish zero changes.

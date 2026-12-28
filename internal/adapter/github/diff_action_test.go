@@ -217,7 +217,7 @@ func TestDiffActionExternalVeePathDoesNotInvokeGo(t *testing.T) {
 		"GO_MARKER": marker, "REPORT": `{"complete":true,"changes":[]}`,
 		"DIFF": "0", "SHOW": "0",
 	})
-	if status != 0 || !strings.Contains(log, "Summary unavailable.") {
+	if !strings.Contains(log, "Review context unavailable") || status != 0 || !strings.Contains(log, "Summary unavailable.") {
 		t.Fatalf("external vee path failed, status=%d log=%q", status, log)
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
@@ -257,7 +257,7 @@ func testTrustedSourceBuild(t *testing.T, runner string) {
 		"GOWORK": filepath.Join(f.root, "go.work"), "GOENV": filepath.Join(f.root, "goenv"),
 		"GOFLAGS": "-modfile=caller.mod", "GOOS": "windows", "GOARCH": "arm64",
 	})
-	if status != 0 || !strings.Contains(log, "No dependency changes.") {
+	if !strings.Contains(log, "Expected an update?") || status != 0 || !strings.Contains(log, "No dependency changes.") {
 		t.Fatalf("source build failed, status=%d log=%q", status, log)
 	}
 	if got := readDiffActionFile(t, filepath.Join(f.root, "summary"), true); !strings.Contains(got, "No changes detected") {
@@ -528,8 +528,9 @@ func TestEmptyReviewUsesSavedReport(t *testing.T) {
 				"GITHUB_STEP_SUMMARY": summary,
 			})
 			got := readDiffActionFile(t, summary, true)
-			if status != 0 || !strings.Contains(got, scope) ||
-				!strings.Contains(got, "mise minimum version checks are "+tc.state+".") {
+			minimum := "mise minimum version checks are " + tc.state + "."
+			if status != 0 || !strings.Contains(got, scope) || !strings.Contains(got, minimum) ||
+				!strings.Contains(log, strings.ReplaceAll(scope, "`", "")) || !strings.Contains(log, minimum) {
 				t.Errorf("runner %q, settings %+v: %s, log %s", runner, tc, got, log)
 			}
 		}
@@ -756,7 +757,11 @@ func TestExternalSummaryWriter(t *testing.T) {
 						first, _, _ := strings.Cut(log, "\n")
 						_, tail, found := strings.Cut(log, "vee show exited with "+code+"\n")
 						token := strings.TrimPrefix(first, "::stop-commands::")
-						if !found || token == first || tail != "Summary unavailable.\n\n::"+token+"::\n" {
+						wantTail := "Review context unavailable. Check the command flags and diagnostics.\nSummary unavailable.\n"
+						if runner == "" {
+							wantTail = "Summary unavailable.\nReview context unavailable. Check the command flags, replay and diagnostics.\n"
+						}
+						if !found || token == first || tail != wantTail+"\n::"+token+"::\n" {
 							t.Fatalf("unexpected writer output or missing log guard: %q", log)
 						}
 						if paths, err := filepath.Glob(filepath.Join(f.root, "vee-diff.*")); err != nil || len(paths) != 0 {

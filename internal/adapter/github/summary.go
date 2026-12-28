@@ -23,10 +23,8 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 	if len(data) == 0 {
 		return text + "No report to display. Check the vee-diff log for errors.\n", nil
 	}
-	if note := emptyReviewNote(saved, failed, minimum); note != "" {
+	if note := reviewNote(saved, failed, minimum); note != "" {
 		text += note + "\n\n"
-	} else if failed {
-		text += "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics.\n\n"
 	}
 	if len(data) > PreviewLimit {
 		text += "Preview only. See the vee-diff log for the full report.\n\n"
@@ -35,6 +33,27 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 	body := strings.ToValidUTF8(string(data), "�")
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n")
 	return text + "    " + strings.ReplaceAll(strings.TrimSuffix(body, "\n"), "\n", "\n    ") + "\n", nil
+}
+
+func reviewNote(saved *report.Report, failed bool, minimum string) string {
+	if note := emptyReviewNote(saved, failed, minimum); note != "" {
+		return note
+	}
+	if failed || (saved != nil && !saved.Complete) {
+		return "**Comparison or replay needs attention.** Check the vee-diff log for diagnostics."
+	}
+	return ""
+}
+
+// ReviewLog formats only fixed guidance. The guarded replay already includes
+// repository values, selected directories and totals.
+func ReviewLog(path string, failed bool, minimum string) string {
+	saved := savedReport(path)
+	if saved == nil {
+		return "Review context unavailable. Check the command flags and diagnostics."
+	}
+	note := reviewNote(saved, failed, minimum)
+	return strings.NewReplacer("**", "", "`", "").Replace(note)
 }
 
 // A grouped lock update can be the only change in a report with lockfile checks.
