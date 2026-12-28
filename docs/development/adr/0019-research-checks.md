@@ -14,7 +14,7 @@ Run pnpm regression checks in a separate Linux job in Test on every PR, pushes t
 Use the same Make targets locally and in CI. Install pinned tools and dependencies before running tests offline.
 Run the Go policy checks once through the Node.js integration test target.
 
-Keep the [Renovate observation job](../../.github/workflows/test.yml) separate. It reads the trusted base revision and reports on real updates.
+Keep the [Renovate observation job](../../../.github/workflows/test.yml) separate. It reads the trusted base revision and reports on real updates.
 
 Two parts of this decision remain open for implementation.
 

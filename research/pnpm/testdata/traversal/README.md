@@ -1,6 +1,6 @@
 # pnpm traversal baseline
 
-[Issue #250](https://github.com/gkzz/vee/issues/250) records behavior before the [Go migration](https://github.com/gkzz/vee/discussions/248#discussioncomment-20772692). Run the [offline checks](../../../../docs/testing.md#pnpm-research-checks) from the vee root.
+[Issue #250](https://github.com/gkzz/vee/issues/250) records behavior before the [Go migration](https://github.com/gkzz/vee/discussions/248#discussioncomment-20772692). Run the [offline checks](../../../../docs/development/testing.md#pnpm-research-checks) from the vee root.
 
 The [Go tests](../../summary/baseline_test.go) and [private trial tests](../../fixtures.mjs) compare `pnpm-lock.base.yaml` with each file below. The base has a self-cycle, a reachable sibling and an unreachable snapshot. The public summary hides counts by default. Private reports keep the path evidence that explains each result.
 

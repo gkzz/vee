@@ -14,7 +14,7 @@ Separate walkers could disagree about cycles and ambiguous matches. Keeping the 
 
 ## Compatibility and verification
 
-Keep the parser upgrade separate. After [#307](https://github.com/gkzz/vee/pull/307), capture each consumer’s baseline. Run the same [offline fixtures](../../research/pnpm/testdata/traversal/README.md) before and after extraction. Compare each output with its own baseline.
+Keep the parser upgrade separate. After [#307](https://github.com/gkzz/vee/pull/307), capture each consumer’s baseline. Run the same [offline fixtures](../../../research/pnpm/testdata/traversal/README.md) before and after extraction. Compare each output with its own baseline.
 
 - Preserve entry points, build tags, traversal limits, cycle handling and unsupported input behavior. Distinguish invalid input from a valid empty graph.
 - Keep private paths, diagnostics and hidden counts out of public summaries.

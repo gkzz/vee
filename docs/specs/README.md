@@ -1,6 +1,6 @@
 # vee specifications
 
-These specifications describe the local dependency comparison contract. For the decision to focus on deterministic dependency diffs, see [ADR 0010](../adr/0010-deterministic-dependency-diffs.md). Details such as command syntax, JSON fields and diagnostics remain in the specifications.
+These specifications describe the local dependency comparison contract. For the decision to focus on deterministic dependency diffs, see [ADR 0010](../development/adr/0010-deterministic-dependency-diffs.md). Details such as command syntax, JSON fields and diagnostics remain in the specifications.
 
 ## Comparison contracts
 
@@ -30,6 +30,6 @@ The implementation entry points are [CLI](../../internal/cli), [Git snapshot han
 
 ## Specification lifecycle
 
-Discuss proposals and acceptance criteria in [GitHub Discussions](https://github.com/gkzz/vee/discussions). Move agreed specifications to this directory with **Approved** status and a link to the originating Discussion. Keep proposed ADRs in Discussions. Record accepted decisions in `docs/adr/`. Follow the [TDD workflow](../tdd.md) when behavior changes.
+Discuss proposals and acceptance criteria in [GitHub Discussions](https://github.com/gkzz/vee/discussions). Move agreed specifications to this directory with **Approved** status and a link to the originating Discussion. Keep proposed ADRs in Discussions. Record accepted decisions in `docs/development/adr/`. Follow the [TDD workflow](../development/tdd.md) when behavior changes.
 
-The approved mise comparison scope is recorded in [ADR 0013](../adr/0013-mise.md).
+The approved mise comparison scope is recorded in [ADR 0013](../development/adr/0013-mise.md).

@@ -8,7 +8,7 @@ For discussions, issues, pull requests and documentation, lead with the question
 
 ## Language and structure
 
-Use plain English, specific verbs, short sentences, and descriptive headings. Keep existing heading anchors stable. Use consistent terms from the [domain model](domain-model.md). Put product rules in the [authoritative specifications](specs/README.md) and link to the relevant section from guides and examples.
+Use plain English, specific verbs, short sentences, and descriptive headings. Keep existing heading anchors stable. Use consistent terms from the [domain model](../usage/comparison-rules.md). Put product rules in the [authoritative specifications](../specs/README.md) and link to the relevant section from guides and examples.
 
 ## Claims and evidence
 
@@ -33,20 +33,41 @@ Keep each subject in its authoritative document. Other pages should link to that
 
 | Document | Owns |
 | --- | --- |
-| [README](../README.md) | First comparison and project positioning |
-| [Documentation index](README.md) | Routes readers to existing documentation |
-| [Dependency coverage](dependency-coverage.md) | Available inputs and checks |
-| [Specifications](specs/README.md) | Behavior, validation and compatibility |
-| [GitHub Actions guide](github-actions.md) | Action usage |
-| [Troubleshooting](troubleshooting.md) | Failure investigation, diagnostic lookup and recovery |
+| [README](../../README.md) | First comparison and project positioning |
+| [Documentation index](../README.md) | Routes readers to existing documentation |
+| [Dependency coverage](../usage/dependency-coverage.md) | Available inputs and checks |
+| [Specifications](../specs/README.md) | Behavior, validation and compatibility |
+| [Getting started](../usage/getting-started.md) | Installation and first comparison |
+| [GitHub Actions guide](../usage/github-actions.md) | Action usage |
+| [Troubleshooting](../usage/troubleshooting.md) | Symptom lookup, recovery, reproduction and reporting |
+| [Commands](../usage/commands.md) | Public CLI usage, options and defaults |
+| [Output formats](../usage/output-formats.md) | Text and JSON examples, log and summary messages |
+| [Exit codes](../usage/exit-codes.md) | Command results and Action status interpretation |
+| [Diagnostics](../usage/diagnostic-codes.md) | Code lookup, impact and recovery for known failures |
+| [Comparison](../usage/comparison-rules.md) | Terms, scope and non-goals |
 | [Testing guide](testing.md) | Verification methods and results |
 | [ADRs](adr/README.md) | Accepted architectural decisions |
 | [Roadmap](roadmap.md) | Priorities, decision criteria, evidence and open questions |
-| [Development guide](development.md) | Development workflow |
+| [Development guide](README.md) | Development workflow |
 | [Release guide](release.md) | Release procedures |
-| [Internal package specifications](specs/internal/README.md) | Package responsibilities and guarantees |
+| [Internal package specifications](../specs/internal/README.md) | Package responsibilities and guarantees |
 
 Update the README only when the introduction or first comparison changes. Keep full feature lists in one place. Separate usage from verification and distinguish current behavior from historical decisions and observations. A new route belongs in the documentation index only when it helps readers find an existing subject.
+
+## Update documentation with behavior
+
+Start with the relevant specification. Keep validation details there. Update the affected user pages in the same change. Link from other pages instead of maintaining parallel lists.
+
+| Change | User documentation | Verification |
+| --- | --- | --- |
+| Command or flag | Commands and affected coverage rows | Compare help, defaults, valid and invalid arguments. |
+| Diagnostic code or meaning | Diagnostics | Exercise its producer, JSON and replay. Check unaffected rows. |
+| Exit status or message | Exit codes, output formats and affected symptom links | Capture stdout, stderr and status for success and failure. |
+| JSON format | Output formats and migration links | Replay old and new fixtures, including empty and incomplete reports. |
+| Action input or output | GitHub Actions guide for setup, exit codes for interpretation | Compare Action metadata, runner, Bash fallback and summary behavior. |
+| Dependency type or comparison rule | Dependency coverage and relevant limitations | Verify staged and revision results with the check enabled and disabled. |
+
+Keep approved plans out of current usage tables until users can exercise them. Check links from the index and contributor instructions after moving pages.
 
 ## Examples and sample data
 
@@ -54,7 +75,7 @@ Update the README only when the introduction or first comparison changes. Keep f
 - Keep examples minimal and reproducible. Include only the files, options and output needed to explain the point.
 - Check every example against the implementation and authoritative specification. Run commands when practical and record the conditions when results depend on a tool or environment.
 - Verify features against the pinned revision. Update the pin only when the example needs a newer feature. Prefer reviewed commits that remain available after merge.
-- Keep executable examples in reusable files when practical. Link to the [settings examples](dependency-coverage.md#project-settings-examples) and load those files in regression tests. Avoid copying JSON into Markdown or test code.
+- Keep executable examples in reusable files when practical. Link to the [settings examples](../usage/dependency-coverage.md#project-settings-examples) and load those files in regression tests. Avoid copying JSON into Markdown or test code.
 - Keep examples independent of the repository’s own dogfooding settings. When supported settings change, update examples and tests together and check observable CLI behavior.
 - Preserve real evidence with its source, commit SHA, tool version and options when those details affect reproduction. Do not replace an observation with a synthetic example.
 - Identify observed upstream or integration-specific behavior as an observation. Keep it distinct from the product contract and from locally verified behavior.
@@ -65,4 +86,4 @@ Update the README only when the introduction or first comparison changes. Keep f
 - Check terminology and technical claims against the relevant contract, implementation, or recorded observation.
 - Run command examples when available and appropriate. Follow the sample data policy above and label planned commands and synthetic output clearly.
 - Check diagram labels and relationships against the text. Preview Markdown and Mermaid when a suitable renderer is available.
-- Run the checks in the [development guide](development.md) and report anything that remains unverified.
+- Run the checks in the [development guide](README.md) and report anything that remains unverified.

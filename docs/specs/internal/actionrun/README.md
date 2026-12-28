@@ -9,4 +9,4 @@
 - Skip replay if there is no report. Fail the review if either command fails or the report is missing.
 - Leave the full text available for logging. The caller removes its private temporary directory after it finishes reading the report.
 
-The [GitHub adapter](../adapter/github/README.md) maps the result to action outputs. Caller setup, permissions and input selection are documented in the [GitHub Actions guide](../../../github-actions.md#comparison-range).
+The [GitHub adapter](../adapter/github/README.md) maps the result to action outputs. Caller setup, permissions and input selection are documented in the [GitHub Actions guide](../../../usage/github-actions.md#comparison-range).

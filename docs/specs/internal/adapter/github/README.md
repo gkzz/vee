@@ -1,6 +1,6 @@
 # GitHub Actions adapter
 
-The [GitHub adapter](../../../../../internal/adapter/github) formats job summaries for [#268](https://github.com/gkzz/vee/issues/268). It reads local results without Git or network access. For workflow setup, inputs, permissions and caller-visible outputs, see the [GitHub Actions guide](../../../../github-actions.md).
+The [GitHub adapter](../../../../../internal/adapter/github) formats job summaries for [#268](https://github.com/gkzz/vee/issues/268). It reads local results without Git or network access. For workflow setup, inputs, permissions and caller-visible outputs, see the [GitHub Actions guide](../../../../usage/github-actions.md).
 
 - Show the dependency replay as literal text. Preserve confirmed changes when comparison or replay fails. Point to the log for diagnostics, missing reports and truncated previews.
 - Accept only the public output of the [pnpm experiment](../../../pnpm-roots.md). Keep the PR comparison separate from regression tests. Discard output on execution failure and suggest checking the Git diff.
@@ -24,13 +24,13 @@ The action rejects a missing or empty internal runner. If the runner cannot star
 
 After validation, the Go runner reports `skipped` if the operating system cannot start vee. The Bash fallback preserves the shell status for a failed launch, such as 126 or 127. A running CLI can return those same codes, so callers cannot infer a launch failure from the number alone.
 
-The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. The [GitHub Actions guide](../../../../github-actions.md#choosing-the-vee-executable) describes these caller choices. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
+The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. The [GitHub Actions guide](../../../../usage/github-actions.md#choosing-the-vee-executable) describes these caller choices. See [ADR 0016](../../../../development/adr/0016-vee-diff-action.md).
 
 ## External job summaries
 
-The public input and trust considerations for job summaries are documented in the [GitHub Actions guide](../../../../github-actions.md#results-and-job-summaries). Internally, the Go runner includes the writer in its own build. Without a requested input or a supplied writer, keep the comparison in the log only.
+The public input and trust considerations for job summaries are documented in the [GitHub Actions guide](../../../../usage/github-actions.md#results-and-job-summaries). Internally, the Go runner includes the writer in its own build. Without a requested input or a supplied writer, keep the comparison in the log only.
 
-An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [caller-facing summary instructions](../../../../github-actions.md#results-and-job-summaries).
+An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [caller-facing summary instructions](../../../../usage/github-actions.md#results-and-job-summaries).
 
 Reject relative paths, bare commands and paths other than executable regular files. A bad writer produces the same warning as a failed writer. Never search PATH or switch to the built-in formatter after explicit selection.
 

@@ -4,7 +4,7 @@
 
 The experimental Action and local trials follow the same snapshot references.
 Maintaining independent walkers risks different answers for cycles, peer contexts
-and ambiguous edges. The [baseline](../../research/pnpm/testdata/traversal/README.md)
+and ambiguous edges. The [baseline](../../../research/pnpm/testdata/traversal/README.md)
 also records a deliberate difference. A removed path makes public coverage
 partial, while a private report can identify the path.
 

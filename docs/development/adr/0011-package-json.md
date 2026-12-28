@@ -14,13 +14,13 @@ Compare changed regular `package.json` files in both staged and revision modes. 
 
 Order versions only when both values are exact numeric `x.y.z` versions. Preserve other edits and report their order as unknown. Include the section in text and JSON results.
 
-The [approved package.json specification](../specs/package-json.md) is the behavioral contract.
+The [approved package.json specification](../../specs/package-json.md) is the behavioral contract.
 
 ## Relationship to ADR 0010
 
 ADR 0011 supersedes ADR 0010 only on manifest scope. Comparisons remain deterministic and local. They do not access the network, resolve dependencies or assess security. Go requirements remain supported. This decision excludes npm lockfiles.
 
-[ADR 0013](0013-mise.md) later extended comparison to mise tool declarations. The [mise lock contract](../specs/mise-lock.md) covers optional grouping of requested and locked versions.
+[ADR 0013](0013-mise.md) later extended comparison to mise tool declarations. The [mise lock contract](../../specs/mise-lock.md) covers optional grouping of requested and locked versions.
 
 ## Consequences
 

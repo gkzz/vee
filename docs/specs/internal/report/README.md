@@ -12,4 +12,4 @@ The [JSON v1 through v5 reader](../../../../internal/report/read.go) checks the 
 
 ## Package dependencies
 
-[ADR 0015](../../../adr/0015-go-package-layout.md) keeps the report independent of the CLI, comparison code and optional features. The [dependency test](../../../../internal/dependencies_test.go) checks the production import graph using the [build configuration of `go list`](../README.md#package-dependencies). It rejects direct and indirect imports of sibling packages under `internal/`, including future consumers. Test imports do not count.
+[ADR 0015](../../../development/adr/0015-go-package-layout.md) keeps the report independent of the CLI, comparison code and optional features. The [dependency test](../../../../internal/dependencies_test.go) checks the production import graph using the [build configuration of `go list`](../README.md#package-dependencies). It rejects direct and indirect imports of sibling packages under `internal/`, including future consumers. Test imports do not count.

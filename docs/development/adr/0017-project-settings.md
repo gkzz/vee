@@ -19,15 +19,15 @@ Reviewers need to reproduce a scope, trust that a PR cannot hide its lock update
 
 ## Decision
 
-Require an explicit request to read project settings. Existing invocations keep their scope even when a repository adds a file. An opt-out would only protect callers that changed their scripts. The [reader experiment](../specs/project-settings.md#reader-experiment) shows how a script can miss a lock update. Even a reader that checks the version cannot tell whether v1 includes `min_version` from that number alone.
+Require an explicit request to read project settings. Existing invocations keep their scope even when a repository adds a file. An opt-out would only protect callers that changed their scripts. The [reader experiment](../../specs/project-settings.md#reader-experiment) shows how a script can miss a lock update. Even a reader that checks the version cannot tell whether v1 includes `min_version` from that number alone.
 
-Use the [snapshot contract](../specs/git-snapshot.md). Read HEAD for the index and the unique merge base for revisions. The working tree changes independently of those objects. Reading the index or target would let the reviewed changes disable their own checks. A baseline can still contain invalid data. It has no authority to execute commands, fetch objects or alter a checkout.
+Use the [snapshot contract](../../specs/git-snapshot.md). Read HEAD for the index and the unique merge base for revisions. The working tree changes independently of those objects. Reading the index or target would let the reviewed changes disable their own checks. A baseline can still contain invalid data. It has no authority to execute commands, fetch objects or alter a checkout.
 
-The snapshot reader owns bounded Git access and file type checks. The CLI owns the JSON input and precedence. Return resolved options by value before filtering lock paths. This keeps the state change visible and avoids mutating caller options during validation as in the spike callback. Use one result for both inventories and staged revalidation. Leave comparison, report generation and offline rendering unchanged under [ADR 0015](../adr/0015-go-package-layout.md).
+The snapshot reader owns bounded Git access and file type checks. The CLI owns the JSON input and precedence. Return resolved options by value before filtering lock paths. This keeps the state change visible and avoids mutating caller options during validation as in the spike callback. Use one result for both inventories and staged revalidation. Leave comparison, report generation and offline rendering unchanged under [ADR 0015](0015-go-package-layout.md).
 
 ## Consequences and deferred decisions
 
-The [settings contract](../specs/project-settings.md) leaves the [local action](0016-vee-diff-action.md) unchanged. It never requests project settings. A false input still omits its feature flag and cannot enable the feature through a repository default.
+The [settings contract](../../specs/project-settings.md) leaves the [local action](0016-vee-diff-action.md) unchanged. It never requests project settings. A false input still omits its feature flag and cannot enable the feature through a repository default.
 
 During [#114](https://github.com/gkzz/vee/issues/114), record missed opt-ins, repeated differences between local and CI reviews, and cases where a shared script falls short. Assess consumer migration costs before revisiting automatic settings or `--no-config`.
 

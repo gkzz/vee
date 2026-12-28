@@ -1,0 +1,34 @@
+# What a comparison establishes
+
+A complete comparison answers a narrow question. Which declarations changed in the selected snapshots and enabled checks? It can help you review a pull request. You still decide whether the update is safe to merge.
+
+## Product vision
+
+Review [Go requirements](../specs/staged-diff.md), [npm declarations](../specs/package-json.md) and [mise tools](../specs/mise.md) locally before committing or in CI. Both [comparison modes](commands.md#compare-dependencies) work offline with local Git objects. CI must supply both commits and enough history for a unique merge base.
+
+See [ADR 0010](../development/adr/0010-deterministic-dependency-diffs.md) for product scope, [ADR 0011](../development/adr/0011-package-json.md) for npm and [ADR 0013](../development/adr/0013-mise.md) for mise.
+
+## Glossary
+
+- A **snapshot** is one side of a comparison. Staged mode compares HEAD with the selected index. Revision mode compares the merge base with the target commit.
+- **Scope** means the enabled checks and selected directories. A complete result can have zero changes even if an unsupported file changed.
+- **Replay** displays a saved report without reading Git. It cannot reconstruct unrecorded settings or the writer's exit status.
+- A **manifest** is a regular `go.mod`, `package.json` or supported mise configuration file at a repository-relative path.
+- A **requirement change** or **dependency change** records the declaration before and after comparison. A missing value means an addition or removal.
+- A mise **requested version** is the value declared in a configuration file. A **locked version** is the recorded resolution in its paired lockfile. The opt-in [mise lock comparison](../specs/mise-lock.md) matches these values within each selected pair. A grouped update counts once within a pair and is omitted from regular changes to avoid double counting.
+- A **diagnostic** describes why some input could not be compared completely.
+
+Within a matched file pair, vee matches names in the same declaration type first. A unique transition between Go declaration types or npm sections can produce one modification. A type change can leave the value unchanged. The npm sections are `dependencies` and `devDependencies`. mise tool entries use the `tools` declaration type. Their requested versions come from strings or [supported tool tables](../specs/mise.md#tool-tables). Exact numeric `x.y.z` values have an ordered result for npm and mise. Other distinct npm and mise values have unknown ordering. Go uses semantic version ordering.
+
+## Non-goals
+
+vee compares Go, npm and mise dependency declarations across local Git snapshots. The following tasks fall outside its scope.
+
+- scan for vulnerabilities or assess security risk
+- query external services or read release metadata
+- resolve dependency graphs or identify available updates
+- decide whether a change is safe or should be committed
+- resolve npm ranges, read lockfiles beyond the [supported mise pairs](../specs/mise-lock.md) or run package managers
+- add policy engines or plugins
+
+See the [comparison specifications](../specs/README.md) for supported declarations. Optional project settings apply only when a caller passes `--config`. The [roadmap](../development/roadmap.md) covers planned report output. [Discussion #124](https://github.com/gkzz/vee/discussions/124) records the earlier deferral.

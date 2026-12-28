@@ -1,6 +1,6 @@
 # Contributing to vee
 
-Follow the [writing guide](docs/writing.md) for discussions, issues, pull requests and documentation.
+Follow the [writing guide](docs/development/writing.md) for discussions, issues, pull requests and documentation.
 
 ## Report an issue
 
@@ -8,14 +8,14 @@ Search the [existing issues](https://github.com/gkzz/vee/issues) before opening 
 
 ## Documentation lifecycle
 
-Use the [discussion guide](docs/discussions.md) to propose changes, record decisions and close discussions. Keep proposals in GitHub Discussions. Record approved specifications in `docs/specs/` and significant accepted decisions in `docs/adr/`.
+Use the [discussion guide](docs/development/discussions.md) to propose changes, record decisions and close discussions. Keep proposals in GitHub Discussions. Record approved specifications in `docs/specs/` and significant accepted decisions in `docs/development/adr/`.
 
 Use [GitHub Issues](https://github.com/gkzz/vee/issues) for implementation tasks, feature requests and bugs. Write or update the specification on the working branch before implementing behavior, then merge the specification, implementation, and tests together. Keep design approval distinct from implementation and verification status.
 
 ## Prepare and verify a change
 
 1. Create a working branch from `main`.
-2. Follow the [development guide](docs/development.md) for setup. For behavior changes, read the [specifications](docs/specs/README.md) and follow the [TDD workflow](docs/tdd.md). If the behavior is not agreed yet, start with a Discussion and settle the design before implementation.
+2. Follow the [development guide](docs/development/README.md) for setup. For behavior changes, read the [specifications](docs/specs/README.md) and follow the [TDD workflow](docs/development/tdd.md). If the behavior is not agreed yet, start with a Discussion and settle the design before implementation.
 3. Run `go test ./...` and `go vet ./...` for Go changes. Run `make docs-lint` for documentation changes. Keep tests independent of live services where possible.
 
 ## Commit messages
