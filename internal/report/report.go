@@ -9,8 +9,15 @@ import (
 	"unicode/utf8"
 )
 
+type Scope struct {
+	MiseTaskTools  bool   `json:"miseTaskTools"`
+	MiseMinVersion bool   `json:"miseMinVersion"`
+	MiseLock       string `json:"miseLock"`
+}
+
 // Report is the shared input to the text renderer and JSON encoder.
 type Report struct {
+	Scope         *Scope       `json:"scope,omitempty"`
 	SchemaVersion int          `json:"schemaVersion"`
 	Complete      bool         `json:"complete"`
 	Changes       []Change     `json:"changes"`
@@ -26,6 +33,7 @@ type Declaration struct {
 }
 
 type Change struct {
+	Task          *string        `json:"task,omitempty"`
 	Manager       string         `json:"manager"`
 	PackageFile   string         `json:"packageFile"`
 	DepName       string         `json:"depName"`
@@ -72,6 +80,9 @@ func (report Report) ValidateEncoding() error {
 	for _, row := range report.Changes {
 		if !utf8.ValidString(row.PackageFile) {
 			return fmt.Errorf("invalid UTF-8 in manifest path %q", row.PackageFile)
+		}
+		if row.Task != nil && !utf8.ValidString(*row.Task) {
+			return fmt.Errorf("invalid UTF-8 in task name in %q", row.PackageFile)
 		}
 		if !utf8.ValidString(row.DepName) {
 			return fmt.Errorf("invalid UTF-8 in dependency name in %q", row.PackageFile)

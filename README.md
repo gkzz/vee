@@ -37,6 +37,8 @@ package.json
 
 vee also compares strings and [tool tables](docs/specs/mise.md#tool-tables) in `[tools]` in `mise.toml` and `.mise.toml` at any depth and in the root `.config/mise/config.toml`. For tool tables, vee compares the requested `version` and ignores changes to `minimum_release_age`. The `version` string is required. The optional `minimum_release_age` must also be a string. Without settings or flags, vee ignores the top-level `min_version`.
 
+Run `vee diff --staged --mise-task-tools` or `vee diff origin/main...HEAD --mise-task-tools` to compare [tools declared in mise tasks](docs/specs/mise-task-tools.md). Each task has its own tool versions. vee never runs the tasks. With this flag, JSON v5 records the enabled checks even when nothing changes.
+
 To compare the [minimum required mise version](docs/specs/mise.md#minimum-required-mise-version), add `--mise-min-version` to either diff mode.
 
 ```sh
@@ -48,7 +50,7 @@ A change to `min_version` appears as `minimum:mise`. Without lock comparison, JS
 
 For npm and mise, vee orders only exact numeric `x.y.z` versions. It shows both values for range or alias edits and marks their order as unknown. Without settings or flags, vee ignores lockfiles. It does not resolve a build graph or assess upgrade safety.
 
-Use `--mise-lock` for `.config/mise/` or [`--mise-lock-expanded`](docs/specs/mise-lock.md#root-level-grouping) to include the root pair. Add `--mise-lock-dir .config/flutter` to expanded scope to compare an adjacent mise configuration and lockfile there. Repeat the option for other directories. [Explicit selection](docs/specs/mise-lock.md#explicit-directories) records the scope in JSON v4 even when nothing changes. Add `--json` to change only the output format.
+Use `--mise-lock` for `.config/mise/` or [`--mise-lock-expanded`](docs/specs/mise-lock.md#root-level-grouping) to include the root pair. Add `--mise-lock-dir .config/flutter` to expanded scope to compare an adjacent mise configuration and lockfile there. Repeat the option for other directories. [Explicit selection](docs/specs/mise-lock.md#explicit-directories) records the scope in JSON v4 (v5 with task checks) even when nothing changes. Add `--json` to change only the output format.
 
 ```sh
 vee diff --staged --mise-lock

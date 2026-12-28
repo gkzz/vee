@@ -14,7 +14,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 without lock comparison)."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 by default)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if helpRequested(args) {
@@ -56,6 +56,11 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			}
 			options.MiseLockDirs = append(options.MiseLockDirs, dir)
 			args = args[1:]
+		case "--mise-task-tools":
+			if options.MiseTaskTools {
+				return invalid("duplicate --mise-task-tools option")
+			}
+			options.MiseTaskTools = true
 		case "--mise-min-version":
 			if options.MiseMinVersion {
 				return invalid("duplicate --mise-min-version option")

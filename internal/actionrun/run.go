@@ -23,6 +23,7 @@ type Config struct {
 	VeePath          string
 	BuildDir         string
 	ScratchDir       string // Private working directory owned and cleaned up by the caller.
+	MiseTaskTools    bool
 	MiseMinVersion   bool
 	MiseLock         bool
 	MiseLockExpanded bool
@@ -85,6 +86,9 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	}
 
 	args := []string{"diff", revisions}
+	if cfg.MiseTaskTools {
+		args = append(args, "--mise-task-tools")
+	}
 	if cfg.MiseMinVersion {
 		args = append(args, "--mise-min-version")
 	}

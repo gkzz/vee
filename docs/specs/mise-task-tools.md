@@ -1,6 +1,6 @@
 # Compare tool versions in mise tasks
 
-**Approved** scope in [Discussion #287](https://github.com/gkzz/vee/discussions/287#discussioncomment-20800254). [Issue #290](https://github.com/gkzz/vee/issues/290) defines the wire format below for review. [CLI implementation](https://github.com/gkzz/vee/issues/291) remains pending.
+**Approved** scope in [Discussion #287](https://github.com/gkzz/vee/discussions/287#discussioncomment-20800254). [Issue #290](https://github.com/gkzz/vee/issues/290) defines the wire format for [CLI task comparison](https://github.com/gkzz/vee/issues/291).
 
 ## Selection and identity
 
@@ -30,6 +30,8 @@ Apply these rules only with `--mise-task-tools`. Check both snapshots of each co
 Keep the [existing diagnostics and fatal errors](mise.md#unsupported-declarations) for top-level and file failures. Malformed TOML still stops comparison with exit 1 and empty stdout. A missing task or absent `tools` key contributes no requests.
 
 Emit `miseTaskToolsUnsupported` once per excluded task request or once for the whole unsupported container. A container error takes precedence over individual requests in that task. Use the configuration path and identify the task and, when known, the tool. Never echo unsupported values. Order task diagnostics by path, task and tool.
+
+The combined messages for `miseTaskToolsUnsupported` can use up to 32 MiB per comparison, counted in UTF-8 bytes before JSON encoding. If the next message would exceed this limit, stop with exit 1, explain the limit on stderr and leave stdout empty.
 
 ### Acceptance cases
 
@@ -116,7 +118,7 @@ node = "22"
 
 ## Reader and acceptance checks
 
-Follow the [v5 replay contract](show.md#planned-json-v5-replay). Readers limited to v1–v4 must reject v5. Keep unknown fields and diagnostic codes forward compatible. Render enabled checks even on empty results, including whether vee checked `min_version`, lock mode and selected directories. Show task keys alongside tools and values. Escape control characters.
+Follow the [v5 replay contract](show.md#json-v5-replay). Readers limited to v1–v4 must reject v5. Keep unknown fields and diagnostic codes forward compatible. Render enabled checks even on empty results, including whether vee checked `min_version`, lock mode and selected directories. Show task keys alongside tools and values. Escape control characters.
 
 - Compare both directions in staged and revision modes. Test additions, removals, renames and one tool in two tasks and at top level.
 - Exercise every lock selection with both values of `miseMinVersion`. Include empty reports, grouped updates and task changes for the same tool.

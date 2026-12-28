@@ -112,12 +112,12 @@ esac
             self.assertNotIn("git diff --stat", step.get("run", ""))
 
         action = yaml.safe_load((ACTION / "action.yml").read_text())
-        names = inputs.keys() | {"mise-lock-expanded", "mise-lock-dirs", "job-summary"}
+        names = inputs.keys() | {"mise-lock-expanded", "mise-lock-dirs", "mise-task-tools", "job-summary"}
         self.assertEqual(action["inputs"].keys(), names)
         self.assertEqual(action["inputs"]["mise-lock-dirs"]["default"], "")
         for name in ("vee-path", "base-sha", "head-sha"):
             self.assertIs(action["inputs"][name]["required"], False)
-        for name in ("mise-lock", "mise-min-version", "mise-lock-expanded", "job-summary"):
+        for name in ("mise-lock", "mise-min-version", "mise-lock-expanded", "mise-task-tools", "job-summary"):
             self.assertEqual(action["inputs"][name]["default"], "false")
         self.assertEqual(action["runs"]["using"], "composite")
         compare, = action["runs"]["steps"]

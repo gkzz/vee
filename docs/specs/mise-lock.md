@@ -89,7 +89,7 @@ Apply the [existing matching rules](#scope-and-matching) independently. Count ea
 
 ### Saved scope and acceptance checks
 
-Use JSON v4 whenever callers select directories, even for zero changes. Keep the v3 fields and require a nonempty `miseLockDirs` array of unique, sorted repository-relative directories. Omit trailing slashes. Keep `misePairs` ordered by lock path. Allow nested pairs only for listed directories. If the caller selects `.config/mise`, consider the fixed `config.toml` and adjacent mise configurations together for the same lock. Show the scope in text and preserve it and the diagnostics through [offline replay](show.md). Keep the v1 through v3 contracts unchanged.
+Use [JSON v5](mise-task-tools.md#json-v5) with task checks. Otherwise, use JSON v4 when callers select directories, even for zero changes. Keep the v3 fields and require a nonempty `miseLockDirs` array of unique, sorted repository-relative directories. Omit trailing slashes. Keep `misePairs` ordered by lock path. Allow nested pairs only for listed directories. If the caller selects `.config/mise`, consider the fixed `config.toml` and adjacent mise configurations together for the same lock. Show the scope in text and preserve it and the diagnostics through [offline replay](show.md). Keep the v1 through v3 contracts unchanged.
 
 Test both diff modes in both directions with formats 1 and 4. Replay from a file and stdin. Check stable ordering, counts, diagnostics and exit codes. Cover missing locks on one or both sides, ambiguity, moves, deletions and partial failures.
 

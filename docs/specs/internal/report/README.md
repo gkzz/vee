@@ -6,7 +6,9 @@ The [CLI](../cli/README.md) checks the report encoding before output. For an inc
 
 See the [incomplete report test](../../../../internal/report/report_test.go) and [CLI encoding and output tests](../../../../internal/cli/diff_json_test.go).
 
-The [JSON v1 through v4 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go) and [pair checks](../../../../internal/report/mise_pairs_test.go).
+The [JSON v1 through v5 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) and [v5 scope](../../mise-task-tools.md#json-v5) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go) and [pair checks](../../../../internal/report/mise_pairs_test.go).
+
+`DeclarationTypes` lists the manager and declaration type pairs that a schema version supports. Only v5 includes `mise/taskTools`.
 
 ## Package dependencies
 
