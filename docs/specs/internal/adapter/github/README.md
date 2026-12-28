@@ -47,6 +47,7 @@ For [#299](https://github.com/gkzz/vee/issues/299), use the same scope and diagn
 For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.
 
 - Use the validated saved report. Count both regular changes and grouped mise updates in every schema with lock checks. Missing output or invalid data cannot establish zero changes.
+- Read the report once per formatter process. Use the same checked result for the log and summary. An external writer reads the file independently.
 - If the saved report is missing or invalid, label any replay as unverified before the preview. Point readers to the log for diagnostics even when both commands succeed.
 - For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
 - Show whether the action enabled `--mise-min-version`. Omit this detail if the setting is missing or invalid. The schema version cannot establish this setting.

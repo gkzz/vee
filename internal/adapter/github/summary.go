@@ -50,8 +50,7 @@ func reviewNote(saved *report.Report, failed bool, minimum string) string {
 
 // ReviewLog formats only fixed guidance. The guarded replay already includes
 // repository values, selected directories and totals.
-func ReviewLog(path string, failed bool, minimum string) string {
-	saved := savedReport(path)
+func ReviewLog(saved *report.Report, failed bool, minimum string) string {
 	if saved == nil {
 		return "Review context unavailable. Check the command flags and diagnostics."
 	}
@@ -134,16 +133,17 @@ func AppendFile(path, text string) error {
 }
 
 // AppendDependencySummary shares the saved report and replay policy with the standalone writer.
-func AppendDependencySummary(target string, replay io.Reader, failed bool, path, minimum string) error {
-	text, err := DependencySummary(replay, failed, savedReport(path), minimum)
+func AppendDependencySummary(target string, replay io.Reader, failed bool, saved *report.Report, minimum string) error {
+	text, err := DependencySummary(replay, failed, saved, minimum)
 	if err != nil {
 		return err
 	}
 	return AppendFile(target, text)
 }
 
-// Keep replay available even when an external CLI supplies an unfamiliar schema.
-func savedReport(path string) *report.Report {
+// ReadSavedReport returns nil when the report is unavailable or unsupported.
+// Callers can still display the original replay with an unverified notice.
+func ReadSavedReport(path string) *report.Report {
 	if path == "" {
 		return nil
 	}

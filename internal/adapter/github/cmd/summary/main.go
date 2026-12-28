@@ -27,8 +27,9 @@ func run(args []string) error {
 	var text string
 	switch args[0] {
 	case "diff":
-		path, minimum := os.Getenv("VEE_REVIEW_REPORT"), os.Getenv("MISE_MIN_VERSION")
-		if err := github.AppendDependencySummary(os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, failed, path, minimum); err != nil {
+		saved := github.ReadSavedReport(os.Getenv("VEE_REVIEW_REPORT"))
+		minimum := os.Getenv("MISE_MIN_VERSION")
+		if err := github.AppendDependencySummary(os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, failed, saved, minimum); err != nil {
 			return err
 		}
 		if dest := os.Getenv("VEE_REVIEW_LOG"); dest != "" {
@@ -36,7 +37,7 @@ func run(args []string) error {
 			if err != nil {
 				return err
 			}
-			_, err = out.WriteString(github.ReviewLog(path, failed, minimum))
+			_, err = out.WriteString(github.ReviewLog(saved, failed, minimum))
 			if closeErr := out.Close(); err == nil {
 				return closeErr
 			}

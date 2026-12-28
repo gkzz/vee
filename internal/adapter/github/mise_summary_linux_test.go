@@ -103,6 +103,13 @@ func TestDiffActionV4Summary(t *testing.T) {
 						t.Errorf("missing guidance: %s", log)
 					}
 					got := readDiffActionFile(t, summary, true)
+					if tc.name == "lock_only" {
+						for _, text := range []string{log, got} {
+							if strings.Count(text, "1 tool update") != 1 || strings.Count(text, "22.13.0 → 22.14.0") != 1 {
+								t.Errorf("expected one grouped update and one total: %s", text)
+							}
+						}
+					}
 					if !strings.HasPrefix(got, "existing\n") || strings.Count(got, "### Dependency review") != 1 {
 						t.Fatal(got)
 					}
