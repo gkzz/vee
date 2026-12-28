@@ -2,7 +2,7 @@
 
 **Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524) and [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
-Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. Without lock comparison, use JSON v1. Compare `min_version` when the caller passes `--mise-min-version` or uses `--config` with `minVersion.enabled` set to true in [project settings](project-settings.md).
+Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. With [task checks](mise-task-tools.md#json-v5), JSON v5 takes precedence over the lock-based versions below. Compare `min_version` when the caller passes `--mise-min-version` or uses `--config` with `minVersion.enabled` set to true in [project settings](project-settings.md).
 
 ## Scope and matching
 
@@ -34,7 +34,7 @@ Test the Maestro joint update, Node lock-only update, ambiguous match and unrela
 
 Keep existing invocations unchanged unless they pass `--config`. That option can enable expanded scope from the baseline settings. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
 
-Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. With `--json`, use v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope without [explicit directories](#explicit-directories), including empty results. `--config` selects the version from the effective scope. See [project settings](project-settings.md).
+Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. Without task checks, use JSON v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope without [explicit directories](#explicit-directories), including empty results. `--config` selects the version from the effective scope. See [project settings](project-settings.md).
 
 Reject both lock flags together in either order before accessing Git. Follow the [CLI conventions](cli.md) for repeated flags and explicit boolean values. Return exit code 2, empty stdout and one usage message on stderr for invalid arguments. List the supported pairs in `vee diff --help`. Treat future scope changes as separate compatibility decisions.
 

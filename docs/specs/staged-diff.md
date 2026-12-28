@@ -21,6 +21,12 @@ Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes, i
 
 With `--mise-task-tools`, use [JSON v5](mise-task-tools.md#json-v5) in every lock mode. Otherwise, the [mise lock comparison](mise-lock.md) uses JSON v2 with `--mise-lock` and JSON v3 with `--mise-lock-expanded` in both diff modes. Adding [explicit directories](mise-lock.md#explicit-directories) selects JSON v4. With `--config`, project settings can select expanded scope unless `--mise-lock` selects the fixed pair. The settings opt-in and report selection are specified in [project settings](project-settings.md).
 
+### Reading a report
+
+Check the [exit status](#output-and-exit-status), `schemaVersion` and `complete` before counting. An incomplete report retains confirmed changes. Read `diagnostics` and avoid reporting a total.
+
+Count ungrouped rows in `changes` and include grouped updates when present. The fixed pair uses [`miseLock.updates`](mise-lock.md#saved-reports-and-acceptance-checks). Expanded scope uses [`misePairs[].updates`](mise-lock.md#json-v3). In [v5](mise-task-tools.md#json-v5), check `scope.miseLock` to identify the mode. Use a compatible [replay reader](show.md) for display.
+
 ### JSON v1
 
 With `--json`, write one JSON object followed by a newline for complete and incomplete comparisons. Both output formats read the same comparison report. Text rendering does not encode or decode JSON.
@@ -81,6 +87,8 @@ Invalid arguments include refs combined with `--staged`. Follow the [CLI convent
 
 ## Breaking changes and migration
 
+The switch to local comparison removed `review`, `sync` and `evidence`. Use `vee diff --staged` for local inspection. Replace any security gate with a separate scanner and policy check. The [previous review engine](https://github.com/gkzz/vee/tree/archive/review-engine-v1) remains available for reference.
+
 The earlier v1 contract is already public. This is a one-time reset before the first stable release. Keeping the number 1 means it cannot identify the format by itself. No compatibility mode or dual output is planned.
 
 - Replace `--format json` with `--json`. Remove `--format text`. Scripts that redirect stdout still need `--json` for JSON.
@@ -96,3 +104,12 @@ The earlier v1 contract is already public. This is a one-time reset before the f
 | `ambiguous_manifest_move` | `ambiguousManifestMove` |
 | `manifest_absence_unverified` | `manifestAbsenceUnverified` |
 | `module_identity_changed` | `moduleIdentityChanged` |
+
+Both diff modes now include [mise](mise.md) by default. The `mise` manager and `unsupportedMiseDeclaration` diagnostic can change counts and exit statuses even in v1. Update older readers before enabling [minimum version checks](mise.md#minimum-required-mise-version). They may reject the new `minimum` type even though the schema number stays the same.
+
+This example selects downgrades in ungrouped declarations, including those that also change type. It runs `jq` only after a complete comparison.
+
+```sh
+report=$(vee diff --staged --json) &&
+  printf '%s\n' "$report" | jq '.changes[] | select(.versionChange == "downgrade")'
+```

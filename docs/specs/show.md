@@ -2,7 +2,17 @@
 
 **Approved** · [Discussion #135](https://github.com/gkzz/vee/discussions/135#discussioncomment-20561830)
 
-Run `vee show report.json` or `vee show - < report.json` to display plain text without a checkout. Use only the saved report, as required by [ADR 0014](../adr/0014-report-consumers.md).
+## Read a saved report
+
+Save a comparison as JSON. Later, display it offline from a file or standard input without a checkout. Both forms use only the saved report, as required by [ADR 0014](../adr/0014-report-consumers.md).
+
+```sh
+vee diff origin/main...HEAD --json > report.json
+vee show report.json
+vee show - < report.json
+```
+
+In CI, capture the [original exit status](staged-diff.md#output-and-exit-status) of `vee diff` before replay. A failed comparison may leave the file empty. Replay cannot recover the original status.
 
 ## Input
 

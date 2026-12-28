@@ -1,0 +1,9 @@
+{
+  "managers": {
+    "mise": {
+      "minVersion": {
+        "enabled": true
+      }
+    }
+  }
+}

@@ -1,14 +1,14 @@
 # Roadmap
 
-[Discussion #169](https://github.com/gkzz/vee/discussions/169#discussioncomment-20645229) sets priorities based on what reviewers see in real dependency updates. [Issue #114](https://github.com/gkzz/vee/issues/114) tracks release preparation. The version headings below describe planning priorities. They do not set release dates or approve new behavior.
+[Discussion #169](https://github.com/gkzz/vee/discussions/169#discussioncomment-20645229) sets priorities from what reviewers see in real dependency updates. [Issue #114](https://github.com/gkzz/vee/issues/114) records release readiness evidence. Version headings describe planning priorities. They do not set release dates or approve behavior.
 
-Keep comparison local, deterministic and usable without project settings under [ADR 0010](adr/0010-deterministic-dependency-diffs.md). Preserve offline replay of JSON v1, v2 and v3 with [`vee show`](specs/show.md) without a checkout or project settings.
+Keep comparison local, deterministic and usable without project settings under [ADR 0010](adr/0010-deterministic-dependency-diffs.md). Preserve offline replay without a checkout or project settings. The [coverage guide](dependency-coverage.md) lists available inputs, options and report versions. The [specifications](specs/README.md) define comparison and replay behavior.
 
-## Current support
+<a name="current-support"></a>
 
-Both diff modes compare [Go requirements](specs/staged-diff.md), [npm declarations](specs/package-json.md) and [mise tools](specs/mise.md). The optional [mise lock comparison](specs/mise-lock.md) reads formats 1 and 4. Use `--mise-lock` for the pair under `.config/mise/` or `--mise-lock-expanded` to include [root-level pairs](specs/mise-lock.md#root-level-grouping). A pnpm tool update in mise says nothing about changes in `pnpm-lock.yaml`.
+## Priorities
 
-The CLI already reads a root [`.veerc.json`](../README.md#use-project-settings) with `vee diff --config`. The [action](adr/0016-vee-diff-action.md) exposes separate flags for the mise `min_version` field and the fixed lockfile pair.
+Correct comparisons come first. Then use observed review problems to choose the next improvement. Keep task tool checks opt-in while reviewers record field evidence in [#294](https://github.com/gkzz/vee/issues/294) and [#202](https://github.com/gkzz/vee/issues/202). Revisit the default decision in [#295](https://github.com/gkzz/vee/issues/295).
 
 ## Now
 
@@ -29,24 +29,26 @@ The maintainer accepted [maestro-playground #91](https://github.com/gkzz/maestro
 Record dotfiles and vee PRs in [#114](https://github.com/gkzz/vee/issues/114). Include the base and head commits, vee version and options so another reviewer can reproduce each result. Record expected and actual changes, review time, unresolved gaps and offline replay results. Note when reviewers had to reopen the diff to explain a report.
 
 1. Compare the [Renovate trial](testing.md#renovate-trial-in-vee) with the actual PR diff. The [historical replays](testing.md#historical-replay-with-format-4-support) include a joint update. Keep the update policies in vee and dotfiles unchanged.
-2. Turn discrepancies into sanitized fixtures for both diff modes and offline replay. Check that a declaration-only change and a joint update each count once and a lock-only update remains visible.
-3. Check why a report has no rows. An unchanged supported request and an edit outside coverage can both yield an empty report. Record the distinction against Git during review. An incomplete comparison must keep confirmed changes and diagnostics, omit the total and exit 1.
+2. Turn discrepancies into sanitized fixtures for both diff modes and offline replay. Keep expected results tied to the [coverage guide](dependency-coverage.md) and the relevant [specification](specs/README.md). Check that a declaration-only change and a joint update each count once and a lock-only update remains visible.
+3. Check empty reports against the changed files and the [coverage guide](dependency-coverage.md). Record whether the enabled checks covered the edit. For incomplete-result behavior, use the [authoritative comparison specifications](specs/README.md).
 
 [ADR 0016](adr/0016-vee-diff-action.md) defines the split for the [local composite action](https://github.com/gkzz/vee/issues/166). Check that replay preserves confirmed changes and that callers can distinguish comparison failure from replay failure.
 
-## Next
+<a name="next"></a>
+
+## Future work
 
 ### v0.2.0 candidate focus
 
 Check whether reviewers can use the same comparison scope locally and in CI and catch an invalid settings change before it becomes the baseline. Start with the next real settings change in [#186](https://github.com/gkzz/vee/issues/186).
 
-1. Compare the same commits using `--config` locally and the current action inputs in CI. Record differences in coverage, JSON version and reported updates. In particular, check whether a root lockfile update is visible in both reports.
-2. Check the proposed settings at the candidate commit separately. Record whether the existing check caught the problem and whether the documented recovery worked.
+1. Compare the same commits locally and in CI using the [settings](specs/project-settings.md) and [Action](github-actions.md) entry points. Record differences in coverage, report version and updates, including root lockfile changes.
+2. Check proposed settings at the candidate commit using the documented [settings validation workflow](specs/project-settings.md#check-a-proposed-settings-file). Record whether it caught the problem and whether recovery worked.
 3. If reviewers repeatedly miss changes or need to duplicate settings, bring the examples to [Discussion #185](https://github.com/gkzz/vee/discussions/185) before changing the CLI or action. If the current workflow suffices, use the review findings below to choose another priority.
 
 ### Check demand for shared settings
 
-The [current implementation](https://github.com/gkzz/vee/pull/188) reads settings from HEAD for staged comparisons and the merge base for revision comparisons. A new file in a PR cannot change that review's scope or prove its own validity. Use the [candidate check](../README.md#check-a-proposed-settings-file) to catch errors in the proposed file.
+The implementation in [#188](https://github.com/gkzz/vee/pull/188) reads settings from the baseline snapshot. The [project settings specification](specs/project-settings.md) defines the exact snapshot and candidate validation. A new file in a PR cannot change that review's scope or prove its own validity.
 
 Before revisiting the [explicit opt-in](specs/project-settings.md), check whether shared scripts solve the problem. Identify consumers that require a fixed JSON version and estimate their migration costs.
 
@@ -54,11 +56,11 @@ The [discovery experiment](https://github.com/gkzz/vee/pull/189) found no eviden
 
 ### Comparison and report compatibility
 
-Verify [root-level mise grouping](https://github.com/gkzz/vee/discussions/168) under the scope rules in [#170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901), JSON v3 in [#176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) and the `--mise-lock-expanded` option in [#178](https://github.com/gkzz/vee/discussions/178). Check two configurations updating the same tool, partial failures and archived v1/v2 replay.
+Keep compatibility evidence with the [comparison specifications](specs/README.md) and offline replay checks. Preserve the decisions on [root grouping](https://github.com/gkzz/vee/discussions/168), [scope](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901), [JSON v3](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) and [expanded lock comparison](https://github.com/gkzz/vee/discussions/178). Check two configurations updating the same tool, partial failures and archived v1 and v2 reports. Preserve the package boundaries in [ADR 0015](adr/0015-go-package-layout.md). Look for repeated rules in fixtures before sharing code.
 
-Keep extraction of ecosystem-specific declarations, matching by identity and version ordering separate within the [existing packages](adr/0015-go-package-layout.md). Distinguish a requested constraint from a resolved version recorded in a lockfile. vee never resolves the graph. Look for repeated rules in fixtures before sharing code.
+<a name="other-priorities"></a>
 
-### Other priorities
+### Decision criteria
 
 Fix incorrect comparisons first. Then use the findings in #114 to choose the next improvement.
 

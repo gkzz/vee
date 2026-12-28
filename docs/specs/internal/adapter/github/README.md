@@ -1,6 +1,6 @@
 # GitHub Actions adapter
 
-The [GitHub adapter](../../../../../internal/adapter/github) formats job summaries for [#268](https://github.com/gkzz/vee/issues/268). It reads local results without Git or network access.
+The [GitHub adapter](../../../../../internal/adapter/github) formats job summaries for [#268](https://github.com/gkzz/vee/issues/268). It reads local results without Git or network access. For workflow setup, inputs, permissions and caller-visible outputs, see the [GitHub Actions guide](../../../../github-actions.md).
 
 - Show the dependency replay as literal text. Preserve confirmed changes when comparison or replay fails. Point to the log for diagnostics, missing reports and truncated previews.
 - Accept only the public output of the [pnpm experiment](../../../pnpm-roots.md). Keep the PR comparison separate from regression tests. Discard output on execution failure and suggest checking the Git diff.
@@ -8,7 +8,9 @@ The [GitHub adapter](../../../../../internal/adapter/github) formats job summari
 
 See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 
-## Action execution
+<a name="action-execution"></a>
+
+## Action execution contract
 
 The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.
 
@@ -22,17 +24,19 @@ The action rejects a missing or empty internal runner. If the runner cannot star
 
 After validation, the Go runner reports `skipped` if the operating system cannot start vee. The Bash fallback preserves the shell status for a failed launch, such as 126 or 127. A running CLI can return those same codes, so callers cannot infer a launch failure from the number alone.
 
-The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. A caller with only a trusted vee binary can still run the action without Go. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
+The [action tests](../../../../../internal/adapter/github/diff_action_test.go) cover source builds and supplied binaries. The [GitHub Actions guide](../../../../github-actions.md#choosing-the-vee-executable) describes these caller choices. See [ADR 0016](../../../../adr/0016-vee-diff-action.md).
 
 ## External job summaries
 
-Set `job-summary: 'true'` to include the guarded replay in the job summary. The Go runner includes the writer in its own build. Without this input or a supplied writer, keep the comparison in the log only.
+The public input and trust considerations for job summaries are documented in the [GitHub Actions guide](../../../../github-actions.md#results-and-job-summaries). Internally, the Go runner includes the writer in its own build. Without a requested input or a supplied writer, keep the comparison in the log only.
 
-An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [writer contract](../../../../testing.md#external-job-summaries).
+An absolute path to a trusted executable file in `VEE_GITHUB_SUMMARY` takes precedence and opts in even without the input. The Bash path with only `vee-path` requires this writer and never invokes Go. See the [caller-facing summary instructions](../../../../github-actions.md#results-and-job-summaries).
 
 Reject relative paths, bare commands and paths other than executable regular files. A bad writer produces the same warning as a failed writer. Never search PATH or switch to the built-in formatter after explicit selection.
 
 Append to existing content. Suppress writer stdout, stderr and shell notices when a signal stops the writer. If a requested writer fails or the Bash path lacks one, print only `Summary unavailable.` for that failure. Skip writing outside Actions when `GITHUB_STEP_SUMMARY` is absent. Preserve the comparison outcome and both output statuses.
+
+Pass replay text on stdin, the temporary JSON path in `VEE_REVIEW_REPORT` and the `min_version` setting in `MISE_MIN_VERSION`. The Go runner limits stdin to 128 KiB plus one byte. Append Markdown to `GITHUB_STEP_SUMMARY`. Keep diagnostics in the log.
 
 Pass `diff 0` for success and `diff 1` for any failure, including a failed Git range check. Keep the original action exit code. When `job-summary` is true, append one fixed notice if input validation, temporary directory creation, runner build or launch fails. Do not invoke a writer for this notice. Never include setup logs in the notice.
 
@@ -40,7 +44,7 @@ Pass `diff 0` for success and `diff 1` for any failure, including a failed Git r
 
 For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.
 
-- Use the validated saved report. Count both regular changes and grouped mise updates in v2 through v4. Missing output or invalid data cannot establish zero changes.
+- Use the validated saved report. Count both regular changes and grouped mise updates in every schema with lock checks. Missing output or invalid data cannot establish zero changes.
 - For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
 - Show whether the action enabled `--mise-min-version`. Omit this detail if the setting is missing or invalid. The schema version cannot establish this setting.
 - For an incomplete comparison with no confirmed changes, direct reviewers to diagnostics. Never imply a total, an unsupported change or merge safety.
