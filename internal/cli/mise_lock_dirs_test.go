@@ -25,6 +25,19 @@ func TestMiseLockDirectories(t *testing.T) {
 			".config/flutter/mise.lock": fmt.Sprintf("lockfile_version=1\n[[tools.flutter]]\nbackend='http:flutter'\nspecifiers=[%q]\nversion=%q\n", version, version),
 		}
 	}
+	// Minimal declarations from gkzz/maestro-playground#91. The selected
+	// Flutter environment is unchanged while the fixed Maestro lock moves.
+	maestro := func(version string) map[string]string {
+		files := flutter("3.50.1")
+		files[".config/mise/config.toml"] = "tools.maestro='latest'\n"
+		files[".config/mise/mise.lock"] = fmt.Sprintf(`lockfile_version=1
+[[tools.maestro]]
+version=%q
+backend="github:mobile-dev-inc/maestro"
+specifiers=["latest"]
+`, version)
+		return files
+	}
 	cases := []struct {
 		name           string
 		dirs           []string
@@ -35,12 +48,19 @@ func TestMiseLockDirectories(t *testing.T) {
 		wantUpdates    []string
 		wantDiagnostic bool
 		jointTool      string
+		fixedLockOnly  bool
 	}{
 		{
 			name: "Flutter request and lock change together",
 			dirs: []string{".config/flutter"}, before: flutter("3.50.0"), after: flutter("3.50.1"),
 			complete: true, wantPairs: []string{".config/flutter/mise.lock"},
 			wantUpdates: []string{"3.50.0", "3.50.1"}, jointTool: "flutter",
+		},
+		{
+			name: "unchanged Flutter selection with a fixed Maestro lock-only update",
+			dirs: []string{".config/flutter"}, before: maestro("cli-2.13.0"), after: maestro("cli-2.14.0"),
+			complete: true, wantPairs: []string{".config/mise/mise.lock"},
+			wantUpdates: []string{"cli-2.13.0", "cli-2.14.0"}, fixedLockOnly: true,
 		},
 		{
 			name: "selected nested lock-only update",
@@ -208,6 +228,17 @@ func TestMiseLockDirectories(t *testing.T) {
 					t.Fatalf("unexpected pairs or diagnostics: %+v", got)
 				}
 
+				if tc.fixedLockOnly {
+					pair := got.MisePairs[0]
+					update := pair.Updates[0]
+					if len(got.Changes) != 0 || pair.Status != "available" || !slices.Equal(pair.ConfigPaths, []string{".config/mise/config.toml"}) ||
+						update.Name != "maestro" || update.Requested.Changed || update.Requested.Before != "latest" || update.Requested.After != "latest" || !update.Locked.Changed {
+						t.Fatalf("expected one fixed lock-only update: %+v", got)
+					}
+					if !strings.Contains(plain.String(), "latest (unchanged)") || !strings.HasSuffix(plain.String(), "1 tool update\n") {
+						t.Fatal(plain.String())
+					}
+				}
 				if tc.jointTool != "" {
 					pair := got.MisePairs[0]
 					update := pair.Updates[0]
