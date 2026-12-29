@@ -127,15 +127,19 @@ If the array is intentional, review top-level requests manually. Only switch to 
 
 ### Invalid manifests and settings
 
-Read the path in stderr. For example, compare `git show HEAD:package.json` with `git show :package.json` for a staged edit. Check syntax and UTF-8 on both sides, including Go and TOML files. Correct malformed input and stage the fix.
+Read the path in stderr. For a repository with a commit, compare `git show HEAD:package.json` with `git show :package.json` for a staged edit. Before the first commit, inspect only `git show :package.json`. Check syntax and UTF-8 on both sides, including Go and TOML files. Correct malformed input and stage the fix.
 
-With `--config`, inspect `.veerc.json` at HEAD or the merge base. Follow [settings validation](../specs/project-settings.md#check-a-proposed-settings-file) before using the corrected baseline.
+If the baseline exists, inspect `.veerc.json` at HEAD or the merge base when using `--config`. Follow [settings validation](../specs/project-settings.md#check-a-proposed-settings-file) before using the corrected baseline.
 
 ### Git and snapshot failures
 
-Run `git merge-base --all "$BASE_SHA" "$HEAD_SHA"` with the full commit IDs. Expect one line. Fetch missing commits and deepen shallow history as needed. For two or more bases, select endpoints with a unique base.
+For a PR, run `git merge-base --all "$BASE_SHA" "$HEAD_SHA"` with the full commit IDs. Expect one line. Fetch missing commits and deepen shallow history as needed. For two or more bases, select endpoints with a unique base.
 
-For staged comparisons, use `git ls-tree -r HEAD` and `git ls-files --stage` to check entries and conflicts. Finish pending index writes and retry. Check [snapshot limits](../specs/git-snapshot.md#staged-resource-limits) for read or revalidation failures.
+For staged comparisons, inspect entries and conflicts with `git ls-files --stage`. Compare them with `git ls-tree -r HEAD` only if a commit exists. Before the first commit, the baseline is empty. Use `git diff --cached --name-status` and skip commands that read HEAD.
+
+Check file modes and parent paths for symlinks, gitlinks or files that block a directory. For Go moves or module renames, compare the `module` directives across both snapshots. Review requirements manually when [module identities](../specs/git-snapshot.md#manifest-correspondence) change or match several candidates.
+
+Finish pending index writes and retry. Check [snapshot limits](../specs/git-snapshot.md#staged-resource-limits) for read or revalidation failures.
 
 ### Report replay failures
 
@@ -153,38 +157,54 @@ Check [summary settings](github-actions.md#results-and-job-summaries), the write
 
 ## Reproduce a comparison locally
 
-Use Bash, Git, `jq` and the same trusted vee build as CI. In the checkout, set `BASE_SHA` and `HEAD_SHA` to the PR's full base and head commit IDs. Include enough local history to resolve their merge base.
+Use the same repository and trusted CLI build. Keep the original target and flags, including `--config`, `--mise-task-tools`, `--mise-min-version`, lock mode and every selected lock directory. Changing the [snapshots or checks](comparison-rules.md#what-vee-compares) can change the result.
 
-The example uses `--mise-lock` and `--mise-min-version` from [vee's Renovate workflow](../../.github/workflows/test.yml). Replace the flags with the ones recorded in your log. It prints the original statuses and removes its temporary file on exit.
+In Bash, choose one argument list below, then run [the report example](#inspect-the-saved-report) in the same shell. Leave `--json` out of the list because the example adds it once.
+
+### Reproduce a staged comparison
+
+Staged mode compares HEAD with the selected index. Preserve both, including any `GIT_INDEX_FILE`. Unstaged edits do not count. A commit range cannot reproduce the index. With `--config`, vee reads settings from HEAD or uses no settings before the first commit.
+
+```bash
+args=(--staged)
+```
+
+For example, use `args=(--staged --config --mise-task-tools)` if those were your original flags.
+
+### Reproduce a pull request comparison
+
+In Bash, set `BASE_SHA` and `HEAD_SHA` to the original full commit IDs. Check that both commits and enough history to find the same [unique merge base](#git-and-snapshot-failures) are available locally. The range compares that base with the head commit. A CLI run with `--config` reads settings from the merge base.
+
+The vee-diff Action does not load `.veerc.json`. Prefix each enabled [mise switch](github-actions.md#selecting-mise-checks) with `--` and pass each line of `mise-lock-dirs` as a separate `--mise-lock-dir DIR`. The two flags below come from [vee's Renovate workflow](../../.github/workflows/test.yml). Replace or omit them to match your run, then [save and replay the report](#inspect-the-saved-report).
+
+```bash
+args=("${BASE_SHA:?}...${HEAD_SHA:?}" --mise-min-version --mise-lock)
+```
+
+### Inspect the saved report
+
+Use the same CLI build and include `--json` only once. The subshell saves stdout alone, attempts replay even after an incomplete comparison and removes its temporary file on exit. Read the printed statuses separately. The shell's final status does not represent `vee diff`.
 
 ```bash
 (
-  set -u
-  report=$(mktemp) || exit 1
+  report=$(mktemp /tmp/vee-report.XXXXXXXX) || exit 1
   trap 'rm -f "$report"' EXIT
 
-  if vee diff "$BASE_SHA...$HEAD_SHA" --mise-min-version --mise-lock --json >"$report"; then
-    diff_status=0
-  else
-    diff_status=$?
-  fi
+  diff_status=0
+  vee diff "${args[@]}" --json >"$report" || diff_status=$?
   printf 'diff-status=%s\n' "$diff_status"
 
   if [ -s "$report" ]; then
-    jq '.diagnostics[]? | {packageFile, code, message}' "$report" || true
-    if vee show "$report"; then
-      show_status=0
-    else
-      show_status=$?
-    fi
+    show_status=0
+    vee show "$report" || show_status=$?
     printf 'show-status=%s\n' "$show_status"
   else
-    printf '%s\n' 'No report was written. Inspect stderr and the diff status.'
+    printf '%s\n' 'No report was written. Inspect stderr.'
   fi
 )
 ```
 
-`jq` is a convenience for inspecting fields, not a substitute for `vee show` validation. The Action's report is temporary, so recreate it locally when you need its codes. Reports and replay output can contain private dependency names, versions and paths. Redact them before sharing.
+To inspect codes before cleanup, insert `jq '.diagnostics[]? | {packageFile, code, message}' "$report"` after the `show-status` line. Redact private names, versions and paths before sharing results.
 
 ## Verify the fix
 
