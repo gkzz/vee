@@ -2,12 +2,12 @@
 
 ## Quick diagnosis
 
-Read the first failed step or the CLI's stderr. Save the [original exit status](outputs.md#exit-codes). A failed command can still produce a valid incomplete report. Check replay and summary failures separately, even when the comparison is incomplete.
+Start here if a command fails or the result surprises you.
 
 ```mermaid
 flowchart TD
     start{"Did vee diff start?"} -->|No| setup["Check conditions and setup"]
-    start -->|Yes| report{"Valid report?"}
+    start -->|Yes| report{"Usable text or valid JSON?"}
     report -->|No| err["Inspect stderr and output"]
     report -->|Yes| complete{"Complete?"}
     complete -->|No| gaps["Check incomplete results below"]
@@ -18,24 +18,30 @@ flowchart TD
     summary -->|Yes| results["Check expected results below"]
 ```
 
+Save the [CLI exit status](outputs.md#exit-codes) or [Action statuses](github-actions.md#interpret-command-statuses). Even with an incomplete comparison, check [replay](#report-replay-failures) and [summary failures](#missing-job-summaries) separately.
+
 ## Find your symptom
 
 | Symptom | First check | Next action |
 | --- | --- | --- |
 | `No dependency changes.` | Did you expect changes? | Stop if the result matches expectations. Otherwise [check scope](#unexpected-results). |
-| Empty report or missing dependency | Is `complete` true? | Check [lock groups](#lockfile-comparison) too. |
+| Empty `changes` array | Are there [grouped updates](outputs.md#json-output)? | Review those groups. With no groups, check [completeness](outputs.md#quick-reference) before concluding there were no changes. |
+| Missing dependency | Did the comparison cover it? | [Verify the range and settings](#unexpected-results). |
+| Command failed without a report or code | What does stderr say? | [Look up the error](diagnostics.md#errors-without-diagnostic-codes). |
 | Empty JSON file | Did Git, parsing or writing fail? | Inspect [stderr](diagnostics.md#errors-without-diagnostic-codes) and discard partial files. |
 | `Comparison incomplete` | Which paths have diagnostics? | [Separate confirmed changes from gaps](#incomplete-comparisons). |
-| Unexpected result | Which snapshots did vee compare? | [Verify the range and settings](#unexpected-results). |
+| No code in text output | Do you have the JSON? | [Find the diagnostic code](diagnostics.md#how-to-identify-diagnostics). |
 | Missing lockfile change | Was the pair selected? | [Check both lockfiles](#lockfile-comparison). |
 | Missing Action outputs | Did the job or step run? | [Check filters and setup](#github-actions-failures). |
 | Both commands `skipped` | Did setup reject inputs or fail to build? | [Check SHAs and executables](#github-actions-failures). |
 | Step succeeded despite an error | Did the workflow allow failure? | Compare the outcome and [command statuses](github-actions.md#interpret-command-statuses). |
 | Missing job summary | Was a summary requested? | [Verify the writer and destination](#missing-job-summaries). |
-| Works locally but fails in CI | Compare builds, history and flags. | [Reproduce the CI range](#reproduce-a-comparison-locally) without `--config`. |
+| Works locally but fails in CI | Compare builds, history and flags. | [Reproduce the CI range](#reproduce-a-pull-request-comparison). |
 | Replay differs or fails | Is the reader compatible? | [Validate the original file](#report-replay-failures). |
 
 ## Incomplete comparisons
+
+Use this flow for `Comparison incomplete` or a report with `"complete":false`.
 
 ```mermaid
 flowchart TD
@@ -50,9 +56,11 @@ flowchart TD
     fix -->|No| manual["Review uncovered dependencies manually"]
 ```
 
-Read [diagnostic causes and scope](diagnostics.md#diagnostic-codes) for every affected path. Keep confirmed rows even in the same file. If you only have text, [recreate the JSON](#reproduce-a-comparison-locally).
+Read [diagnostic causes and scope](diagnostics.md#diagnostic-codes) for every affected path. Keep confirmed rows even in the same file. For [unknown codes](diagnostics.md#unknown-diagnostics), check the writer and reader versions. If you only have text, [recreate the JSON](#reproduce-a-comparison-locally).
 
 ## Unexpected results
+
+Use this flow to check a complete comparison against the changes you expected.
 
 ```mermaid
 flowchart TD
@@ -86,7 +94,7 @@ Compare the command with `vee diff --help` or `vee show --help`. Choose one targ
 
 ### Lockfile comparison
 
-Check the selected lock mode and directory first. Inspect the config and lockfile at both Git snapshots.
+Check the lock mode and each [selected directory](../specs/mise-lock.md#explicit-directories). If a directory is absent from both snapshots, check the spelling and repository-relative path. Inspect the config and lockfile at both Git snapshots.
 
 | Lockfile availability | Interpretation |
 | --- | --- |
@@ -98,7 +106,9 @@ For `miseLockIncomplete`, check `lockfile_version` and the tool's backend, optio
 
 ### Unsupported declarations
 
-Inspect both snapshots, including unchanged entries. In a disposable repository, assume the following illustrative `mise.toml` is committed in HEAD and nothing else is staged.
+Inspect both snapshots, including unchanged entries. Check that `min_version` is a string and inspect the named task's tool requests. Review unsupported values manually if changing them would alter their meaning.
+
+In a disposable repository, assume the following illustrative `mise.toml` is committed in HEAD and nothing else is staged.
 
 ```toml
 [tools]
@@ -208,9 +218,15 @@ To inspect codes before cleanup, insert `jq '.diagnostics[]? | {packageFile, cod
 
 ## Verify the fix
 
-1. Repeat the same command with the intended options. If a fix changed the input, select the corrected snapshots and record the new range.
-2. Expect `diff-status=0`, `show-status=0` and no diagnostics for a complete replay. The example prints statuses separately. Its final shell status does not represent the comparison.
-3. Check that the expected rows or lock groups appear exactly once. If coverage remains incomplete, inspect the remaining diagnostics. A successful rerun alone cannot establish that a PR is safe to merge.
+Repeat the command with the intended options. If you corrected the inputs, record the new snapshots.
+
+| What changed | What to verify |
+| --- | --- |
+| Arguments, range or manifest | The command accepts the target. Check the [changed files](#unexpected-results) and expected declarations. |
+| Complete comparison | Expect exit 0 and the expected rows and groups. For JSON, validate with `vee show` and check `"complete":true`. |
+| Intentional coverage gap | Check the remaining diagnostics and confirmed changes. Review uncovered inputs manually. A valid incomplete report still returns 1 on replay. |
+| Replay | `vee show` displays the saved result without read or write errors. |
+| Job summary | The requested [summary](github-actions.md#log-and-summary-messages) appears in the job with the expected review content. |
 
 ## Report an issue
 
