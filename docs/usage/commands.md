@@ -1,26 +1,29 @@
 # CLI commands
 
-[Install vee](getting-started.md#install), then run `vee --help`. The public commands are `diff` and `show`. No vee environment variable is required. Git uses the current repository and selected index for staged comparisons.
+[Install vee](getting-started.md#install), then run `vee --help`. No vee environment variable is required.
 
-| Command | Purpose | Input | Output | Example |
-| --- | --- | --- | --- | --- |
-| `vee diff` | Compare declarations | Git snapshots | Text or JSON | `vee diff --staged` |
-| `vee show` | Replay a saved comparison offline | One JSON file or standard input | Text | `vee show report.json` |
+| I want to… | Run | Result |
+| --- | --- | --- |
+| Review staged changes before committing | `vee diff --staged` | Changes staged with `git add` |
+| Review a pull request from `feature` into `main` | `vee diff main...feature` | Changes since the branches diverged |
+| Save the branch comparison | `vee diff main...feature --json > report.json` | JSON in `report.json` |
+| Display a saved report offline | `vee show report.json` | Text from the saved JSON |
+
+Choose a new filename when saving a report. The shell overwrites an existing file even if the comparison fails.
 
 ## Compare dependencies
+
+Run the command in your repository. Choose one comparison mode. Replace `[options]` with any flags you need, or omit it. Place flags before or after `--staged` or the branch range.
 
 ```text
 vee diff --staged [options]
 vee diff A...B [options]
 ```
 
-Choose one target. Options can precede or follow it.
+- `--staged` compares the current commit (`HEAD`) with the content staged with `git add` (the selected Git index). It ignores unstaged edits and starts from an empty state before the first commit. See [staged inputs](../specs/staged-diff.md).
+- In `A...B`, put the branch you want to review last, as in `main...feature`. Replace `main` and `feature` with your own branch names and keep the three dots. Both commits and enough history to find their [unique merge base](comparison-rules.md#what-vee-compares) must be available locally.
 
-- **Before committing**, use `vee diff --staged`. It compares HEAD with the index and ignores unstaged edits. With no initial commit, the baseline is empty. See [staged inputs](../specs/staged-diff.md).
-- **For a pull request**, use `vee diff origin/main...HEAD` if that is your base branch. The baseline is the unique merge base. The target is HEAD. Both commits and enough history must be available locally.
-- **To check the CLI**, run `vee diff HEAD...HEAD` in a repository with a commit. No files differ between the snapshots.
-
-Use HEAD, branch names, remote-tracking branches or full commit IDs. Tags, short IDs and revision expressions such as `HEAD~1` are unsupported. See [revision selection](../specs/revision-diff.md).
+For either revision, use `HEAD`, a local branch, a remote-tracking branch stored locally (such as `origin/main`) or a full commit ID. Tags, short IDs and revision expressions such as `HEAD~1` are unsupported. See [revision selection](../specs/revision-diff.md).
 
 ### Options
 
@@ -28,9 +31,9 @@ The defaults below assume no project settings. See [dependency coverage](depende
 
 | Flag | Type | Required | Default | Effect |
 | --- | --- | --- | --- | --- |
-| `--staged` | Switch | Unless using a range | Off | Compare the index. |
+| `--staged` | Switch | Unless using a range | Off | Compare staged changes. |
 | `--json` | Switch | No | Text | Write a JSON report to stdout. |
-| `--config` | Switch | No | Off | Read [baseline settings](../specs/project-settings.md) for both snapshots. |
+| `--config` | Switch | No | Off | Read [settings from the starting commit](../specs/project-settings.md) for both snapshots. |
 | `--mise-min-version` | Switch | No | Off | Include the minimum required mise version. |
 | `--mise-task-tools` | Switch | No | Off | Compare tool requests in tasks. |
 | `--mise-lock` | Switch | No | Off | Check the fixed config and lock pair. |
@@ -39,7 +42,7 @@ The defaults below assume no project settings. See [dependency coverage](depende
 
 Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-lock-expanded`. Only the directory flag can repeat. A switch takes no value. For example, `--json=true` is invalid.
 
-With `--config`, vee reads `.veerc.json` from HEAD or the merge base. Explicit flags override the corresponding settings. A proposed change to the file does not change that baseline. See [settings examples](dependency-coverage.md#project-settings-examples).
+With `--config`, vee reads `.veerc.json` from `HEAD` for staged changes or from the merge base for a branch review. Before the first commit, no settings apply. Explicit flags override the corresponding settings. Edits to the file under review do not affect this comparison. See [settings examples](dependency-coverage.md#project-settings-examples).
 
 ## Replay a report
 

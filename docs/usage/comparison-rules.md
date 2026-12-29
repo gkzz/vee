@@ -1,22 +1,36 @@
 # What a comparison establishes
 
-A complete comparison answers a narrow question. Which declarations changed in the selected snapshots and enabled checks? It can help you review a pull request. You still decide whether the update is safe to merge.
+Use vee to see which dependency entries changed before a commit or in a pull request. A complete result covers the checks you enabled. You still decide whether the update is safe to merge.
 
 ## What vee compares
 
-Review [Go requirements](../specs/staged-diff.md), [npm declarations](../specs/package-json.md) and [mise tools](../specs/mise.md) locally before committing or in CI. Both [comparison modes](commands.md#compare-dependencies) work offline with local Git objects. CI must supply both commits and enough history for a unique merge base.
+Both comparisons check [Go](../specs/staged-diff.md), [npm](../specs/package-json.md) and [mise](../specs/mise.md) dependencies offline using local Git data. Replace the example branch names `main` and `feature` with your own.
 
-| Comparison | `--staged` | `A...B` |
+| Comparison | Before committing | When reviewing a pull request |
 | --- | --- | --- |
-| Baseline | HEAD or an empty snapshot before the first commit | Unique merge base of A and B |
-| Target | Git index | Commit B |
-| Unstaged edits | Ignored | Ignored |
-| [Settings](../specs/project-settings.md) with `--config` | HEAD or no settings before the first commit | Merge base |
-| Typical use | Before a commit | Pull request review |
+| Command | `vee diff --staged` | `vee diff main...feature` |
+| Before | Last commit | Where `feature` and `main` diverged |
+| After | Files staged with `git add` | Latest commit on `feature` |
+
+**Before committing**, [stage a file](getting-started.md#run-your-first-comparison) such as `package.json` with `git add package.json`. If you edit it again, vee compares only the staged version (the Git index) with the last commit (`HEAD`). Before the first commit, vee starts from an empty state.
+
+**For a pull request**, vee compares committed changes only. It ignores staged and unstaged edits. You need both branches and enough local history to find a unique best common ancestor (the merge base). In this example, each branch has one new commit.
+
+```mermaid
+flowchart LR
+    shared["Merge base (before)"] --> mainTip["main"]
+    shared --> featureTip["feature (after)"]
+```
+
+`vee diff main...feature` compares the merge base with the tip of `feature`. It excludes changes made only on `main` after the branches split. Reverse the order (`vee diff feature...main`) to review changes on `main` instead.
+
+In `A...B`, replace `A` with the reference branch (`main`) and `B` with the branch under review (`feature`). Keep the three dots. Either side can also be a [supported revision](commands.md#compare-dependencies) such as a full commit ID.
+
+With [`--config`](../specs/project-settings.md), vee uses settings from `HEAD` for staged changes or from the merge base for a branch review. The same settings apply to both sides. No settings apply before the first commit.
 
 ## Key terms
 
-- A **snapshot** is one side of a comparison. Staged mode compares HEAD with the selected index. Revision mode compares the merge base with the target commit.
+- A **snapshot** is the repository state before (baseline) or after (target) a change.
 - **Scope** means the enabled checks and selected directories. A complete result can have zero changes even if an unsupported file changed.
 - **Replay** displays a saved report without reading Git. It cannot reconstruct unrecorded settings or the writer's exit status.
 - A **manifest** is a regular `go.mod`, `package.json` or supported mise configuration file at a repository-relative path.

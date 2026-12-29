@@ -3,7 +3,7 @@
 [![Lint](https://github.com/gkzz/vee/actions/workflows/lint.yml/badge.svg)](https://github.com/gkzz/vee/actions/workflows/lint.yml)
 [![Test](https://github.com/gkzz/vee/actions/workflows/test.yml/badge.svg)](https://github.com/gkzz/vee/actions/workflows/test.yml)
 
-Review dependency upgrades, downgrades and other edits before committing or merging a pull request. vee compares declarations in local Git snapshots without network access.
+Review dependency upgrades, downgrades and other edits before committing or merging a pull request. vee compares dependency entries using local Git data without network access.
 
 ## Install
 
@@ -13,11 +13,20 @@ Review dependency upgrades, downgrades and other edits before committing or merg
 
 ## Quickstart
 
-[Try a sample upgrade in a temporary repository](docs/usage/getting-started.md#run-your-first-comparison). In your Git project, compare staged changes against HEAD or review your branch since it diverged from `origin/main`. The branch comparison needs both refs and their history locally.
+[Try a sample upgrade in a temporary repository](docs/usage/getting-started.md#run-your-first-comparison). In your Git project, choose the command for your task. Replace `main` and `feature` with local branch names. For a branch comparison, you need enough local history to find where the branches diverged.
 
 ```sh
+# Review changes staged with git add before committing
 vee diff --staged
-vee diff origin/main...HEAD
+
+# Review dependency changes introduced by a branch since it diverged from main
+vee diff main...feature
+
+# Save a JSON report. Choose a new filename to avoid overwriting an existing report.
+vee diff main...feature --json > report.json
+
+# Read the saved report
+vee show report.json
 ```
 
 For example, staging a version bump for a fictional linter produces this output.
