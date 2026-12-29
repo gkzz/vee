@@ -13,19 +13,21 @@ Review dependency upgrades, downgrades and other edits before committing or merg
 
 ## Quickstart
 
-[Try a sample upgrade in a temporary repository](docs/usage/getting-started.md#run-your-first-comparison). In your Git project, choose the command for your task. Replace `main` and `feature` with local branch names. For a branch comparison, you need enough local history to find where the branches diverged.
+[Try a sample upgrade in a temporary repository](docs/usage/getting-started.md#run-your-first-comparison). For pull requests, replace `main` and `feature` with your branch names. You need both branches and enough Git history locally to find where they diverged.
+
+**Choose a new filename when saving a report.** Your shell can overwrite an existing file even if the comparison fails.
 
 ```sh
-# Review changes staged with git add before committing
+# Review changes staged with git add
 vee diff --staged
 
-# Review dependency changes introduced by a branch since it diverged from main
+# Review a pull request
 vee diff main...feature
 
-# Save a JSON report. Choose a new filename to avoid overwriting an existing report.
+# Save a report as JSON
 vee diff main...feature --json > report.json
 
-# Read the saved report
+# Show the saved report
 vee show report.json
 ```
 
