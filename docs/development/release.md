@@ -18,7 +18,7 @@ Configure Git with your author identity, a verified GitHub email address and a s
 
 Run `make release-pr SEMVER=patch` from the repository root. Choose `patch`, `minor` or `major`. Starting from `0.0.0`, a patch produces `v0.0.1`.
 
-The [local script](../utils/release/release-pr.sh) reads [VERSION](../VERSION) from a snapshot of remote main. It generates notes from the previous tag or [the archive boundary](adr/0018-release-labels.md#first-release-boundary) for the first release. It uses a temporary Git index to sign a commit that changes only VERSION on that snapshot. It pushes the commit to a new branch such as `release/0.0.1` and opens a PR under your GitHub account. Your branch, index and working files stay untouched.
+The [local script](../../utils/release/release-pr.sh) reads [VERSION](../../VERSION) from a snapshot of remote main. It generates notes from the previous tag or [the archive boundary](adr/0018-release-labels.md#first-release-boundary) for the first release. It uses a temporary Git index to sign a commit that changes only VERSION on that snapshot. It pushes the commit to a new branch such as `release/0.0.1` and opens a PR under your GitHub account. Your branch, index and working files stay untouched.
 
 If signing fails or you cancel it, the script stops before pushing or opening a PR. Check the signer and rerun the same command. On the first push, open the PR’s **Commits** tab and confirm that the VERSION commit shows **Verified** before merging.
 
@@ -36,7 +36,7 @@ If preparation stops after creating the branch, inspect it before opening the PR
 
 Protect main with required CI and human review. Restrict merges and bypass rights to maintainers who can approve releases. Review the final title, body and labels immediately before squash merging. A body edit can change the notes without changing the commit.
 
-The [release workflow](../.github/workflows/release.yml) runs on PR closure against main. Only a merged same-repository PR from `release/` with `Type: Release` and without `release: exclude` qualifies. Keep the latter label off any PR you intend to publish.
+The [release workflow](../../.github/workflows/release.yml) runs on PR closure against main. Only a merged same-repository PR from `release/` with `Type: Release` and without `release: exclude` qualifies. Keep the latter label off any PR you intend to publish.
 
 Both jobs check the merge SHA and compare it with its first parent. Only VERSION may change. It must advance by one patch, minor or major step, resetting lower components to zero. Use three decimal components without leading zeros. For version X.Y.Z, use branch `release/X.Y.Z` and title and tag `vX.Y.Z`. The marker must match the first parent. Actions strips it and uses the remaining nonempty notes from the merge event. Later PR edits have no effect.
 

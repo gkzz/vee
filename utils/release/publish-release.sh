@@ -7,7 +7,7 @@ Usage: bash utils/release/publish-release.sh <check|publish|-h|--help>
   Run in GitHub Actions with the PR event and HEAD's first parent.
   check      Validate the merged release PR and notes.
   publish    Repeat all checks, verify RUNNER_TEMP/dist, tag and publish via gh.
-See docs/release.md for release requirements and recovery.
+  See docs/development/release.md for release requirements and recovery.
 USAGE
 }
 

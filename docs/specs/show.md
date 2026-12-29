@@ -4,7 +4,7 @@
 
 ## Read a saved report
 
-Save a comparison as JSON. Later, display it offline from a file or standard input without a checkout. Both forms use only the saved report, as required by [ADR 0014](../adr/0014-report-consumers.md).
+Save a comparison as JSON. Later, display it offline from a file or standard input without a checkout. Both forms use only the saved report, as required by [ADR 0014](../development/adr/0014-report-consumers.md).
 
 ```sh
 vee diff origin/main...HEAD --json > report.json

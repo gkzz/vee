@@ -18,4 +18,4 @@ JSON alone makes small local edits harder to scan. Separate comparisons for each
 
 This decision changes the npm section matching rule from [Discussion #117](https://github.com/gkzz/vee/discussions/117). It preserves the file scope and ordering rules for versions in [ADR 0011](0011-package-json.md).
 
-We accept a one-time breaking change to the public pre-release v1 shape without a compatibility mode. Scripts must check the new key names, migrate filters and request JSON explicitly. See the [report contract](../specs/staged-diff.md#json-output).
+We accept a one-time breaking change to the public pre-release v1 shape without a compatibility mode. Scripts must check the new key names, migrate filters and request JSON explicitly. See the [report contract](../../specs/staged-diff.md#json-output).

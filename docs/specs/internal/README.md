@@ -16,7 +16,7 @@ The executable entry point is [`cmd/vee`](../../../cmd/vee/main.go). Tests are k
 
 ## Package dependencies
 
-The [dependency test](../../../internal/dependencies_test.go) checks direct and transitive imports against [ADR 0015](../../adr/0015-go-package-layout.md). It excludes test imports.
+The [dependency test](../../../internal/dependencies_test.go) checks direct and transitive imports against [ADR 0015](../../development/adr/0015-go-package-layout.md). It excludes test imports.
 
 - `actionrun`, `diff`, `compare` and `report` must stay independent of service adapters.
 - `report` must stay independent of all sibling packages under `internal/`.

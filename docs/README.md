@@ -2,31 +2,39 @@
 
 ## Using vee
 
-| Task | Documentation |
+| I want to… | Read |
 | --- | --- |
-| Run your first comparison | [Quickstart](../README.md#quickstart) |
-| Choose inputs and checks | [Dependency coverage](dependency-coverage.md) |
-| Investigate a missing update | [Troubleshoot an empty report](dependency-coverage.md#troubleshoot-an-empty-report) |
-| Configure a repository | [Settings examples](dependency-coverage.md#project-settings-examples), [precedence](specs/project-settings.md#precedence-and-examples) and [candidate validation](specs/project-settings.md#check-a-proposed-settings-file) |
-| Review pull requests in CI | [GitHub Actions](github-actions.md) |
+| Install vee and run my first comparison | [Getting started](usage/getting-started.md) |
+| Find a command or flag | [Commands](usage/commands.md) |
+| Understand CLI output and exit codes | [Outputs](usage/outputs.md) |
+| Look up an error or diagnostic code | [Diagnostics](usage/diagnostics.md) |
+| Investigate and resolve a problem | [Troubleshooting](usage/troubleshooting.md#find-your-symptom) |
+| Review pull requests in CI | [GitHub Actions](usage/github-actions.md) |
+| Check supported dependencies | [Dependency coverage](usage/dependency-coverage.md) |
+| Understand how comparisons work | [Comparison rules](usage/comparison-rules.md) |
+
+For a failed review, [reproduce the comparison](usage/troubleshooting.md#reproduce-a-comparison-locally) before [reporting an issue](usage/troubleshooting.md#report-an-issue).
+
+| Configuration and automation | Reference |
+| --- | --- |
+| Configure a repository | [Settings examples](usage/dependency-coverage.md#project-settings-examples), [precedence](specs/project-settings.md#precedence-and-examples) and [candidate validation](specs/project-settings.md#check-a-proposed-settings-file) |
 | Consume reports in scripts | [JSON output](specs/staged-diff.md#json-output) and [exit status](specs/staged-diff.md#output-and-exit-status) |
 | Display a saved report | [`vee show`](specs/show.md) |
 | Migrate existing scripts | [Breaking changes and migration](specs/staged-diff.md#breaking-changes-and-migration) |
 
 ## Development
 
-- [Development workflow](development.md)
-- [Specification-driven TDD](tdd.md)
-- [Testing strategy](testing.md)
-- [Release guide](release.md)
-- [Contributing](../CONTRIBUTING.md), [writing guide](writing.md) and [discussion guide](discussions.md)
+- [Development workflow](development/README.md)
+- [Specification-driven TDD](development/tdd.md)
+- [Testing strategy](development/testing.md)
+- [Release guide](development/release.md)
+- [Contributing](../CONTRIBUTING.md), [writing guide](development/writing.md) and [discussion guide](development/discussions.md)
 
 ## Product and design
 
-- [Product vision](product-vision.md)
+- [What vee compares](usage/comparison-rules.md#what-vee-compares)
 - [Specifications](specs/README.md) and [package contracts](specs/internal/README.md)
-- [Architecture](architecture.md), [domain model](domain-model.md) and [threat model](threat-model.md)
-- [Roadmap](roadmap.md)
-- [Non-goals](non-goals.md)
-- [Architecture decisions](adr/README.md) and [the switch to local comparisons](adr/0010-deterministic-dependency-diffs.md)
+- [Architecture](development/architecture.md), [domain model](usage/comparison-rules.md) and [threat model](development/architecture.md#threat-model)
+- [Roadmap](development/roadmap.md)
+- [Architecture decisions](development/adr/README.md) and [the switch to local comparisons](development/adr/0010-deterministic-dependency-diffs.md)
 - [GitHub Discussions](https://github.com/gkzz/vee/discussions)

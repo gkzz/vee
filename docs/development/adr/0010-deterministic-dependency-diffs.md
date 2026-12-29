@@ -24,4 +24,4 @@ This decision supersedes [ADR 0007](0007-online-review-flow.md) and [ADR 0008](0
 
 [ADR 0011](0011-package-json.md) added npm declarations. [ADR 0013](0013-mise.md) added mise tools. Both extend the original Go-only scope and keep local, deterministic comparison.
 
-[PR #108](https://github.com/gkzz/vee/pull/108) removed the review engine. The [archive tag](https://github.com/gkzz/vee/tree/archive/review-engine-v1) preserves the previous implementation. See the [comparison specifications](../specs/README.md) for the current contract.
+[PR #108](https://github.com/gkzz/vee/pull/108) removed the review engine. The [archive tag](https://github.com/gkzz/vee/tree/archive/review-engine-v1) preserves the previous implementation. See the [comparison specifications](../../specs/README.md) for the current contract.

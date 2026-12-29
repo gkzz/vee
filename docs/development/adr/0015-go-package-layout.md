@@ -30,6 +30,6 @@ Putting the builder in `diff/report.go` would save a package but make declaratio
 
 ## Consequences
 
-The flat layout preserves import paths but gives readers fewer clues about package roles. Mirror the package paths in the [package specifications](../specs/internal/README.md).
+The flat layout preserves import paths but gives readers fewer clues about package roles. Mirror the package paths in the [package specifications](../../specs/internal/README.md).
 
 Check direct and transitive imports in CI. Fail the check if `report` depends on the CLI, comparison code, optional features or GitHub. Preserve text, JSON v1, diagnostics, exit codes and snapshot checks in both diff modes.

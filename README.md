@@ -7,17 +7,13 @@ Review dependency upgrades, downgrades and other edits before committing or merg
 
 ## Install
 
-From the root of this repository, run the following command with Go 1.26 or later. Add your Go binary directory to `PATH`.
-
-```sh
-go install ./cmd/vee
-```
+[Install vee from source](docs/usage/getting-started.md#install) with Go 1.26 or later.
 
 <a name="use"></a>
 
 ## Quickstart
 
-In your Git project, compare staged changes against HEAD or review your branch since it diverged from `origin/main`. The branch comparison needs both refs and their history locally.
+[Try a sample upgrade in a temporary repository](docs/usage/getting-started.md#run-your-first-comparison). In your Git project, compare staged changes against HEAD or review your branch since it diverged from `origin/main`. The branch comparison needs both refs and their history locally.
 
 ```sh
 vee diff --staged
@@ -33,7 +29,7 @@ package.json
 1 changed requirement
 ```
 
-`No dependency changes.` means the enabled checks found no changes. vee skips lockfiles by default. See [dependency coverage](docs/dependency-coverage.md) to check what an update includes.
+`No dependency changes.` means the enabled checks found no changes. vee skips lockfiles by default. See [dependency coverage](docs/usage/dependency-coverage.md) to check what an update includes.
 
 <a name="use-project-settings"></a>
 <a name="check-a-proposed-settings-file"></a>
@@ -42,10 +38,20 @@ package.json
 
 ## Documentation
 
-- [Review pull requests with GitHub Actions](docs/github-actions.md)
-- [Choose a project settings example](docs/dependency-coverage.md#project-settings-examples) and [check proposed settings](docs/specs/project-settings.md#check-a-proposed-settings-file)
-- [Read a saved report](docs/specs/show.md) or [migrate scripts](docs/specs/staged-diff.md#breaking-changes-and-migration)
-- [Browse all documentation](docs/README.md)
+| I want to… | Read |
+| --- | --- |
+| Install vee and run my first comparison | [Getting started](docs/usage/getting-started.md) |
+| Find a command or flag | [Commands](docs/usage/commands.md) |
+| Understand CLI output and exit codes | [Outputs](docs/usage/outputs.md) |
+| Look up an error or diagnostic code | [Diagnostics](docs/usage/diagnostics.md) |
+| Investigate and resolve a problem | [Troubleshooting](docs/usage/troubleshooting.md#find-your-symptom) |
+| Review pull requests in CI | [GitHub Actions](docs/usage/github-actions.md) |
+| Check supported dependencies | [Dependency coverage](docs/usage/dependency-coverage.md) |
+| Understand how comparisons work | [Comparison rules](docs/usage/comparison-rules.md) |
+| Check a contract | [Specifications](docs/specs/README.md), [proposed settings](docs/specs/project-settings.md#check-a-proposed-settings-file) and [script migration](docs/specs/staged-diff.md#breaking-changes-and-migration) |
+| Contribute to vee | [Development](docs/development/README.md) |
+
+[Browse all documentation by task](docs/README.md).
 
 ## License
 

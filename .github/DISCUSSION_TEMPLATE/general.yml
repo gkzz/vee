@@ -8,7 +8,7 @@ body:
         Briefly explain why it matters, any constraints and the feedback you need.
         Compare alternatives and trade-offs if a decision is needed.
         Use bullets, tables or Mermaid diagrams when they improve clarity.
-        See the [discussion guide](https://github.com/gkzz/vee/blob/main/docs/discussions.md).
+        See the [discussion guide](https://github.com/gkzz/vee/blob/main/docs/development/discussions.md).
       placeholder: What should people understand or decide?
     validations:
       required: true

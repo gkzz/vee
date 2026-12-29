@@ -12,25 +12,25 @@ Keep tests independent of network services. Use temporary Git repositories and l
 
 ## Project settings regression tests
 
-Run the [settings examples](dependency-coverage.md#project-settings-examples) against local Git snapshots with cached dependencies.
+Run the [settings examples](../usage/dependency-coverage.md#project-settings-examples) against local Git snapshots with cached dependencies.
 
 ```sh
 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./internal/cli -run 'Test(ProjectSettingsExamplesAndScopeChanges|SettingsBaseline|SettingsReadFailure)$' -count=1
 ```
 
-The [use cases](../internal/cli/settings_examples_test.go) load the published files directly. Check the same edits before and after committing them. Compare single updates with checks off and on to distinguish edits outside the scope from unchanged inputs. The [baseline tests](../internal/cli/settings_test.go) also check invalid candidates and failures that produce no report.
+The [use cases](../../internal/cli/settings_examples_test.go) load the published files directly. Check the same edits before and after committing them. Compare single updates with checks off and on to distinguish edits outside the scope from unchanged inputs. The [baseline tests](../../internal/cli/settings_test.go) also check invalid candidates and failures that produce no report.
 
 ## Archive smoke test
 
-Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum, cmp and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds use this snapshot. Each archive includes README.md and LICENSE from the same commit. The check compares each extracted LICENSE byte for byte with the original. Commit local changes before testing them.
+Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum, cmp and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds use this snapshot. Each archive includes README.md and LICENSE from the same commit. The check compares each extracted LICENSE byte for byte with the original. Commit local changes before testing them.
 
-The [Test workflow](../.github/workflows/test.yml) runs the smoke test on Linux for PRs and manual runs. PR runs check the merge revision. Manual runs check the selected revision. The [Release workflow](../.github/workflows/release.yml) builds and tests the actual merge commit again before publication.
+The [Test workflow](../../.github/workflows/test.yml) runs the smoke test on Linux for PRs and manual runs. PR runs check the merge revision. Manual runs check the selected revision. The [Release workflow](../../.github/workflows/release.yml) builds and tests the actual merge commit again before publication.
 
 The build must produce exactly six nonempty archives for the checked-out commit. Linux and macOS use tarballs and Windows uses ZIP files, each for amd64 and arm64. The check rejects missing or unexpected names. It generates SHA-256 checksums from the expected files and checks them against the same build. This detects changes after checksum generation. It cannot establish the origin of the files.
 
 Set `VEE_RELEASE_DIR` to a destination directory to export the six verified archives and `checksums.txt`. The destination must not already exist. The check creates it and writes exactly these seven files after all builds and checks pass.
 
-The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. The check removes temporary files and never tags or publishes a release.
+The check tests archive integrity and reads `GOOS` and `GOARCH` from each extracted binary with `go version -m -json`. Only the Linux amd64 binary runs, outside the checkout. Expect [staged JSON](../specs/staged-diff.md) with one Go upgrade, no diagnostics and exit 0. Cross-compilation and metadata checks leave runtime behavior on the other five targets untested. The check removes temporary files and never tags or publishes a release.
 
 ### Native runners
 
@@ -38,9 +38,9 @@ Run `make smoke-test-native` from the repository root to build and test the curr
 
 To test a trusted archive instead, put it and `checksums.txt` in the same directory. Run `go run -buildvcs=false -mod=readonly ./utils/release/smoke -dir ./dist -revision <full-commit-sha>` with the directory and commit used to build the archive. The command selects the native archive and checks its SHA-256 before running it. For tarballs, it also checks that the owner can execute the archived binary. Both modes use a temporary Git repository and compare the staged upgrade with offline replay.
 
-The [Native smoke test workflow](../.github/workflows/native-smoke-test.yml) runs every Monday at 06:00 JST, on eligible release PRs and on manual dispatch. It uses the PR merge revision or the selected branch or tag. Ordinary PRs skip these jobs. The workflow has read-only access and does not publish releases.
+The [Native smoke test workflow](../../.github/workflows/native-smoke-test.yml) runs every Monday at 06:00 JST, on eligible release PRs and on manual dispatch. It uses the PR merge revision or the selected branch or tag. Ordinary PRs skip these jobs. The workflow has read-only access and does not publish releases.
 
-Linux builds all six archives once. Linux, macOS and Windows each [verify and run](../utils/release/smoke/) the archive for the runner's architecture outside the checkout. Each job checks the checksum and matches the binary’s embedded OS and architecture to the runner before starting it. It verifies the staged Go upgrade and compares offline `vee show` output with the direct comparison. Check the job summaries for the commit, archive SHA-256, compiler and targets that ran. The other targets have build and archive checks only.
+Linux builds all six archives once. Linux, macOS and Windows each [verify and run](../../utils/release/smoke) the archive for the runner's architecture outside the checkout. Each job checks the checksum and matches the binary’s embedded OS and architecture to the runner before starting it. It verifies the staged Go upgrade and compares offline `vee show` output with the direct comparison. Check the job summaries for the commit, archive SHA-256, compiler and targets that ran. The other targets have build and archive checks only.
 
 Go tests run independently on all three systems. Linux also runs `go vet`. Windows skips `TestRunPreservesConfirmedReplayAndStatuses` and CLI tests that use `installGitWrapper`. These fixtures execute POSIX shell scripts directly. Linux and macOS run them.
 
@@ -57,11 +57,11 @@ Run `make test-release` for offline checks of [release preparation and publicati
 | Manifest correspondence | Moves, duplicate module identities, ambiguous diagnostics, symlinks and obscured paths. Keep confirmed changes from unrelated manifests when correspondence elsewhere is ambiguous. Fail on malformed changed manifests. |
 | Output | Stable JSON fields, ordering, diagnostic codes, null semantics, empty arrays and exit statuses. |
 
-Run the full suite and static checks using the [development workflow](development.md). Use `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to verify offline operation when dependencies are cached.
+Run the full suite and static checks using the [development workflow](README.md). Use `GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off` to verify offline operation when dependencies are cached.
 
 ## Multi-pair report compatibility
 
-[Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) approved JSON v3 for expanded [root-level grouping](specs/mise-lock.md#root-level-grouping). Keep v1/v2 behavior and replay intact. The [v3 reader](https://github.com/gkzz/vee/pull/177) landed first. [Discussion #178](https://github.com/gkzz/vee/discussions/178) approved `--mise-lock-expanded`.
+[Discussion #176](https://github.com/gkzz/vee/discussions/176#discussioncomment-20647767) approved JSON v3 for expanded [root-level grouping](../specs/mise-lock.md#root-level-grouping). Keep v1/v2 behavior and replay intact. The [v3 reader](https://github.com/gkzz/vee/pull/177) landed first. [Discussion #178](https://github.com/gkzz/vee/discussions/178) approved `--mise-lock-expanded`.
 
 The [compatibility checks](https://github.com/gkzz/vee/discussions/172#discussioncomment-20646679) found a silent undercount in a v2 extension. The [reader experiment](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645853) put the only update in an unknown optional field. The v2 reader reported no changes. The approved contract uses a required `misePairs` array in v3 so older readers can reject the report version.
 
@@ -69,31 +69,31 @@ The [compatibility checks](https://github.com/gkzz/vee/discussions/172#discussio
 2. Test v3 with direct JSON consumers, CI scripts and offline `vee show`. Replay archived v1 and v2 reports unchanged. Check that a future job summary could display the same confirmed changes and gaps.
 3. Test identity and counting assumptions against pnpm workspaces, catalogs and shared resolutions, plus direct and indirect Go requirements and Go workspaces. Separate extraction and matching gaps from representation limits. These examples leave product scope unchanged.
 
-The [expanded CLI tests](../internal/cli/mise_expanded_test.go) compare the writer and offline replay in both diff modes. No schema number follows from the lockfile format. The Renovate trial continues independently.
+The [expanded CLI tests](../../internal/cli/mise_expanded_test.go) compare the writer and offline replay in both diff modes. No schema number follows from the lockfile format. The Renovate trial continues independently.
 
 ## Mise validation
 
 | Question | Evidence | Status |
 | --- | --- | --- |
-| Does the CLI follow the [matching rules](specs/mise-lock.md)? | [Synthetic matches](../internal/diff/mise_lock_test.go) and [temporary Git repositories](../internal/cli/mise_lock_test.go) | Includes a lock-only change from 22.13.0 to 22.14.0 with request `22`. |
+| Does the CLI follow the [matching rules](../specs/mise-lock.md)? | [Synthetic matches](../../internal/diff/mise_lock_test.go) and [temporary Git repositories](../../internal/cli/mise_lock_test.go) | Includes a lock-only change from 22.13.0 to 22.14.0 with request `22`. |
 | Does it handle real files? | Historical comparisons below | Limited to the listed paths and snapshots. |
 | Does it help reviewers? | Live Renovate reviews | Pending. Record missed, extra and duplicate updates, diagnostics, time spent, replay consistency and direct JSON use. |
 | Do the results extend to other workflows? | Independent public repositories | Pending. Check layout, pins, options and update policy before comparing results. |
 
 [Discussion #163](https://github.com/gkzz/vee/discussions/163) requires a real lock-only Renovate PR before declaring the trial successful. The historical replays below do not qualify. The [roadmap](roadmap.md#v010-release-review) records the accepted live trial. [dotfiles #89](https://github.com/gkzz/dotfiles/pull/89) disabled scheduled lock maintenance. Keep the existing pins and release policy during validation.
 
-On PRs, the [Test workflow](../.github/workflows/test.yml) runs the [settings check](specs/project-settings.md#check-a-proposed-settings-file) on the proposed merge commit. The repository's [settings](../.veerc.json) enable `min_version` and expanded lock checks. The Renovate trial uses a narrower lock scope.
+On PRs, the [Test workflow](../../.github/workflows/test.yml) runs the [settings check](../specs/project-settings.md#check-a-proposed-settings-file) on the proposed merge commit. The repository's [settings](../../.veerc.json) enable `min_version` and expanded lock checks. The Renovate trial uses a narrower lock scope.
 
 ### Renovate trial in vee
 
-The [non-blocking trial](../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It checks out the base revision with full history and `persist-credentials: false`, builds vee and the runner from that trusted base, then replays the saved comparison report. The job enables `--mise-min-version` and the fixed lock pair, and uses `continue-on-error: true` during the trial.
+The [non-blocking trial](../../.github/workflows/test.yml) runs only on same-repository Renovate PRs. It checks out the base revision with full history and `persist-credentials: false`, builds vee and the runner from that trusted base, then replays the saved comparison report. The job enables `--mise-min-version` and the fixed lock pair, and uses `continue-on-error: true` during the trial.
 
 <a name="selecting-mise-lockfiles"></a>
 <a name="choosing-the-vee-executable"></a>
 <a name="choosing-the-comparison-range"></a>
 <a name="external-job-summaries"></a>
 
-For [mise checks](github-actions.md#selecting-mise-checks), [executables](github-actions.md#choosing-the-vee-executable), [ranges](github-actions.md#comparison-range) and [summaries](github-actions.md#results-and-job-summaries), see the Action guide.
+For [mise checks](../usage/github-actions.md#selecting-mise-checks), [executables](../usage/github-actions.md#choosing-the-vee-executable), [ranges](../usage/github-actions.md#comparison-range) and [summaries](../usage/github-actions.md#results-and-job-summaries), see the Action guide.
 
 ### Composite Action verification
 
@@ -183,7 +183,7 @@ On GitHub, verify the trigger association, the trusted checkout and the resultin
 
 ## pnpm research checks
 
-The Linux `vee-pnpm-research` job in [Test](../.github/workflows/test.yml) runs independently of documentation lint and product tests.
+The Linux `vee-pnpm-research` job in [Test](../../.github/workflows/test.yml) runs independently of documentation lint and product tests.
 See [ADR 0019](adr/0019-research-checks.md) for the scope of this job.
 With the locked tools available, run these steps from the repository root.
 
