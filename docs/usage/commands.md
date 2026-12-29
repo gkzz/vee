@@ -18,7 +18,7 @@ Choose one target. Options can precede or follow it.
 
 - **Before committing**, use `vee diff --staged`. It compares HEAD with the index and ignores unstaged edits. With no initial commit, the baseline is empty. See [staged inputs](../specs/staged-diff.md).
 - **For a pull request**, use `vee diff origin/main...HEAD` if that is your base branch. The baseline is the unique merge base. The target is HEAD. Both commits and enough history must be available locally.
-- **To check the CLI**, run `vee diff HEAD...HEAD` in a repository with a commit. Expect `No dependency changes.` and exit 0. No files differ between the snapshots.
+- **To check the CLI**, run `vee diff HEAD...HEAD` in a repository with a commit. No files differ between the snapshots.
 
 Use HEAD, branch names, remote-tracking branches or full commit IDs. Tags, short IDs and revision expressions such as `HEAD~1` are unsupported. See [revision selection](../specs/revision-diff.md).
 
@@ -59,10 +59,10 @@ To try both commands in Bash without overwriting an existing report, run this in
 )
 ```
 
-Expect `No dependency changes.` and exit 0. For a real comparison, [save the original status and inspect incomplete reports](troubleshooting.md#reproduce-a-comparison-locally). A successful replay cannot recover the original process status.
+For other ranges, [capture the original status](troubleshooting.md#reproduce-a-comparison-locally) so you can replay incomplete reports too.
 
-## Help and results
+## Help
 
 Use `-h` or `--help` alone at the desired level. Run `vee --help`, `vee diff --help` or `vee show --help` to print usage without Git access. Combining help with other arguments is a usage error.
 
-See [outputs and exit codes](exit-codes.md) before automating a review. A downgrade can return 0. A valid incomplete report returns 1. Invalid arguments normally return 2.
+See [command outputs](outputs.md) for text markers, JSON examples and exit codes.

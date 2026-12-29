@@ -1,67 +1,90 @@
 # Troubleshooting
 
-## vee-diff
+## Quick diagnosis
 
-Read the first failed step or the CLI's stderr. Keep the original exit status. If a report exists, check its validity and completeness before using the result. A failed step can still contain useful changes.
+Read the first failed step or the CLI's stderr. Save the [original exit status](outputs.md#exit-codes). A failed command can still produce a valid incomplete report. Check replay and summary failures separately, even when the comparison is incomplete.
 
 ```mermaid
 flowchart TD
-    start{"Did vee diff start?"}
-    start -->|No| setup["Check job conditions, inputs and setup"]
-    start -->|Yes| report{"Valid report available?"}
-    report -->|No| failed["Look up the exit status and stderr"]
-    report -->|Yes| complete{"Complete comparison?"}
-    complete -->|No| rows{"Any confirmed changes?"}
-    rows -->|Yes| keep["Review confirmed changes without totals"]
-    rows -->|No| gap["Do not assume nothing changed"]
-    keep --> known{"Recognize the diagnostic?"}
-    gap --> known
-    known -->|Yes| fix{"Can you correct the cause?"}
-    known -->|No| reproduce["Reproduce locally and report persistent discrepancies"]
-    fix -->|Yes| retry["Correct the cause and rerun"]
-    fix -->|No| manual["Review uncovered dependencies manually"]
-    complete -->|Yes| displayed{"Replay and summary OK if requested?"}
-    displayed -->|No| output["Check reader, output and summary writer"]
-    displayed -->|Yes| changes{"Any changes including lock groups?"}
-    changes -->|No| wanted{"Were changes expected?"}
-    wanted -->|No| done["No action required"]
-    wanted -->|Yes| scope{"Correct Git range?"}
-    changes -->|Yes| expected{"Expected updates present?"}
-    expected -->|Yes| review["Review the changes"]
-    expected -->|No| scope
-    scope -->|No| adjust["Correct the range and rerun"]
-    scope -->|Yes| supported{"Missing change supported?"}
-    supported -->|Yes| enabled{"Check enabled?"}
-    enabled -->|Yes| reproduce
-    enabled -->|No| enable["Enable the check and rerun"]
-    supported -->|No| manual
-    setup --> retry
-    failed --> retry
+    start{"Did vee diff start?"} -->|No| setup["Check conditions and setup"]
+    start -->|Yes| report{"Valid report?"}
+    report -->|No| err["Inspect stderr and output"]
+    report -->|Yes| complete{"Complete?"}
+    complete -->|No| gaps["Check incomplete results below"]
+    complete -->|Yes| replay{"Replay OK or omitted?"}
+    replay -->|No| reader["Inspect replay failure"]
+    replay -->|Yes| summary{"Summary present or omitted?"}
+    summary -->|No| writer["Inspect summary writer"]
+    summary -->|Yes| results["Check expected results below"]
 ```
 
-### Find your symptom
+## Find your symptom
 
 | Symptom | First check | Next action |
 | --- | --- | --- |
-| No Action outputs | Did the job or step run? | Check event filters and conditions. A skipped job has no command results. |
-| Both statuses say `skipped` | Did setup reject inputs or fail to build? | Check [SHA inputs and executable paths](github-actions.md#failures-and-skipped-commands). |
-| Empty JSON file | Did Git, parsing or writing fail? | Inspect stderr and [failures without codes](diagnostic-codes.md#known-failures-without-a-diagnostic-code). Discard partial files. |
-| No changes or missing dependency | Did you expect an update? Are there grouped lock updates? | Stop if the report is complete and you expected no changes, including lock updates. Otherwise [check coverage](dependency-coverage.md#troubleshoot-an-empty-report) and the merge base. |
-| `Comparison incomplete` | Which paths have diagnostics? | [Look up each code](diagnostic-codes.md#known-diagnostic-codes). Review confirmed changes separately. |
-| Step succeeded despite an error | Was the error handled or only the summary affected? | Inspect `continue-on-error`, the step outcome and [both command statuses](exit-codes.md). |
-| Missing summary | Is `job-summary` enabled? Is a writer available? | Check the [destination and writer](github-actions.md#results-and-job-summaries). Read the full log. |
-| Works locally but fails in CI | Compare versions, history depth, flags and settings. | [Reproduce the CI range](#reproduce-a-comparison-locally). The Action does not load `.veerc.json`. |
-| Replay differs or fails | Is this the original JSON file? Is the reader compatible? | Use the writer's build. Check [input limits and validation](../specs/show.md#input). Compare the full log with the preview. |
+| `No dependency changes.` | Did you expect changes? | Stop if the result matches expectations. Otherwise [check scope](#unexpected-results). |
+| Empty report or missing dependency | Is `complete` true? | Check [lock groups](#lockfile-comparison) too. |
+| Empty JSON file | Did Git, parsing or writing fail? | Inspect [stderr](diagnostics.md#errors-without-diagnostic-codes) and discard partial files. |
+| `Comparison incomplete` | Which paths have diagnostics? | [Separate confirmed changes from gaps](#incomplete-comparisons). |
+| Unexpected result | Which snapshots did vee compare? | [Verify the range and settings](#unexpected-results). |
+| Missing lockfile change | Was the pair selected? | [Check both lockfiles](#lockfile-comparison). |
+| Missing Action outputs | Did the job or step run? | [Check filters and setup](#github-actions-failures). |
+| Both commands `skipped` | Did setup reject inputs or fail to build? | [Check SHAs and executables](#github-actions-failures). |
+| Step succeeded despite an error | Did the workflow allow failure? | Compare the outcome and [command statuses](github-actions.md#interpret-command-statuses). |
+| Missing job summary | Was a summary requested? | [Verify the writer and destination](#missing-job-summaries). |
+| Works locally but fails in CI | Compare builds, history and flags. | [Reproduce the CI range](#reproduce-a-comparison-locally) without `--config`. |
+| Replay differs or fails | Is the reader compatible? | [Validate the original file](#report-replay-failures). |
 
-### Check the result
+## Incomplete comparisons
 
-1. Find `diff-status` and `show-status` in the Action outputs or record the [CLI exit status](exit-codes.md). A failed replay cannot tell you whether the original comparison completed.
-2. If JSON is available, check it with `vee show`. For an incomplete report, keep confirmed rows and avoid estimating the total. Review excluded or unresolved dependencies by hand.
-3. For an unexpected complete result, compare the actual endpoints, enabled checks and [settings baseline](../specs/project-settings.md#precedence-and-examples). A newly edited settings file may not be the baseline.
+```mermaid
+flowchart TD
+    rows{"Confirmed changes?"} -->|Yes| keep["Review changes without totals"]
+    rows -->|No| gap["Do not assume nothing changed"]
+    keep --> path["Identify affected paths and tools"]
+    gap --> path
+    path --> code{"Known diagnostic code?"}
+    code -->|No| local["Reproduce locally and check builds"]
+    code -->|Yes| fix{"Correctable cause?"}
+    fix -->|Yes| retry["Correct input and rerun"]
+    fix -->|No| manual["Review uncovered dependencies manually"]
+```
 
-### Investigate common failures
+Read [diagnostic causes and scope](diagnostics.md#diagnostic-codes) for every affected path. Keep confirmed rows even in the same file. If you only have text, [recreate the JSON](#reproduce-a-comparison-locally).
 
-#### Lockfile comparison
+## Unexpected results
+
+```mermaid
+flowchart TD
+    match{"Result as expected?"} -->|Yes| any{"Any changes or groups?"}
+    any -->|No| done["No action required"]
+    any -->|Yes| review["Review confirmed changes"]
+    match -->|No| range{"Correct Git range?"}
+    range -->|No| adjust["Correct range and rerun"]
+    range -->|Yes| supported{"Dependency supported?"}
+    supported -->|No| manual["Review manually"]
+    supported -->|Yes| enabled{"Check enabled?"}
+    enabled -->|No| enable["Enable check and rerun"]
+    enabled -->|Yes| group{"Explained by lock group?"}
+    group -->|Yes| review
+    group -->|No| local["Reproduce locally"]
+    local --> bug{"Mismatch persists?"}
+    bug -->|Yes| issue["Report a reproducible issue"]
+    bug -->|No| compare["Compare builds and inputs"]
+```
+
+1. Run `git diff --cached --name-status` for staged changes or `git diff --name-status "$BASE_SHA...$HEAD_SHA"` for the PR range. Confirm the expected file appears.
+2. Match the path and declaration against [dependency coverage](dependency-coverage.md). For example, a change to `peerDependencies` alone needs manual review.
+3. Check [baseline settings](../specs/project-settings.md#precedence-and-examples) when using `--config`. A proposed settings change does not enable a check in the current review.
+4. Look for [grouped updates](outputs.md#json-output) before reporting a missing dependency.
+
+## Resolve common failures
+
+### Invalid arguments
+
+Compare the command with `vee diff --help` or `vee show --help`. Choose one target and at most one lock mode. Pair each `--mise-lock-dir` with a relative directory and enable `--mise-lock-expanded`. See [options](commands.md#options).
+
+### Lockfile comparison
 
 Check the selected lock mode and directory first. Inspect the config and lockfile at both Git snapshots.
 
@@ -73,9 +96,9 @@ Check the selected lock mode and directory first. Inspect the config and lockfil
 
 For `miseLockIncomplete`, check `lockfile_version` and the tool's backend, options and matching specifiers. Missing or duplicate matches can leave a gap. Expanded comparisons can also encounter an orphan lockfile or competing configs. Follow the [matching rules](../specs/mise-lock.md#scope-and-matching) and verify the grouped update after correcting the pair.
 
-#### Unsupported declaration or invalid manifest
+### Unsupported declarations
 
-Inspect the full before and after manifests. Suppose `mise.toml` contains an unsupported Python array and a separate task request.
+Inspect both snapshots, including unchanged entries. In a disposable repository, assume the following illustrative `mise.toml` is committed in HEAD and nothing else is staged.
 
 ```toml
 [tools]
@@ -85,19 +108,50 @@ python = ["3.12", "3.13"]
 node = "22"
 ```
 
-Change only the task's Node request to `"24"` and stage the file. Run `vee diff --staged --mise-task-tools --json`. Expect exit 1, `complete: false` and `unsupportedMiseDeclaration`. The [independent task update](../specs/mise-task-tools.md#partial-comparisons) from 22 to 24 remains confirmed.
+Change only the Node.js request for the build task.
 
-Review the top-level tools manually if the array is intentional. Otherwise use a [supported declaration](../specs/mise.md#tool-tables) where it represents the same request. A malformed `package.json`, `go.mod`, TOML file or invalid encoding can stop comparison before any report exists.
+```diff
+ [tasks.build.tools]
+-node = "22"
++node = "24"
+```
 
-#### Git and snapshot errors
+```bash
+git add mise.toml
+vee diff --staged --mise-task-tools --json
+```
 
-For revision comparisons, confirm both full commit IDs exist locally and share enough history for one merge base. For staged comparisons, wait for index writes to finish before retrying. Check [snapshot limits](../specs/git-snapshot.md#staged-resource-limits) if an object read or revalidation fails.
+Expect exit 1, `"complete":false` and `unsupportedMiseDeclaration`. The Python array excludes all top-level rows, including any `min_version`. The [independent task change](../specs/mise-task-tools.md#partial-comparisons) from 22 to 24 survives with unknown ordering. Compare the [example JSON](outputs.md#incomplete-reports).
 
-#### Action setup and replay
+If the array is intentional, review top-level requests manually. Only switch to a [supported form](../specs/mise.md#tool-tables) if it preserves the intended request.
 
-Check the required SHA inputs, lock options, temporary directory permissions and runner launch. Verify the Go toolchain for source builds or the absolute `vee-path` for a prebuilt CLI. For replay, check for an empty, truncated, oversized or incompatible report. [JSON v6](../specs/report-scope-v6.md) remains a future migration tracked in [#317](https://github.com/gkzz/vee/issues/317).
+### Invalid manifests and settings
 
-### Reproduce a comparison locally
+Read the path in stderr. For example, compare `git show HEAD:package.json` with `git show :package.json` for a staged edit. Check syntax and UTF-8 on both sides, including Go and TOML files. Correct malformed input and stage the fix.
+
+With `--config`, inspect `.veerc.json` at HEAD or the merge base. Follow [settings validation](../specs/project-settings.md#check-a-proposed-settings-file) before using the corrected baseline.
+
+### Git and snapshot failures
+
+Run `git merge-base --all "$BASE_SHA" "$HEAD_SHA"` with the full commit IDs. Expect one line. Fetch missing commits and deepen shallow history as needed. For two or more bases, select endpoints with a unique base.
+
+For staged comparisons, use `git ls-tree -r HEAD` and `git ls-files --stage` to check entries and conflicts. Finish pending index writes and retry. Check [snapshot limits](../specs/git-snapshot.md#staged-resource-limits) for read or revalidation failures.
+
+### Report replay failures
+
+With both statuses at `1`, look for `Comparison incomplete` and path diagnostics. A `Cannot read report:` error means replay failed. Check [reader limits](../specs/show.md#input), file access and compatibility. Retry `vee show report.json` with the writer's build. [JSON v6](../specs/report-scope-v6.md) remains a future migration tracked in [#317](https://github.com/gkzz/vee/issues/317).
+
+For write errors, check permissions, free space and closed pipes. Regenerate truncated files before using any rows.
+
+### GitHub Actions failures
+
+Check event filters, job and step conditions, the step ID and access to `GITHUB_OUTPUT`. If both commands were skipped, inspect [SHA inputs and lock modes](github-actions.md#inputs), checkout depth and temporary directory permissions. Verify the Go toolchain for source builds or the trusted absolute executable paths for prebuilt tools.
+
+### Missing job summaries
+
+Check [summary settings](github-actions.md#results-and-job-summaries), the writer's executable permissions and whether `GITHUB_STEP_SUMMARY` is writable. Rerun and look for the dependency review heading. Use the full replay log if the preview is missing or truncated. A writer failure alone leaves comparison completeness unchanged.
+
+## Reproduce a comparison locally
 
 Use Bash, Git, `jq` and the same trusted vee build as CI. In the checkout, set `BASE_SHA` and `HEAD_SHA` to the PR's full base and head commit IDs. Include enough local history to resolve their merge base.
 
@@ -132,15 +186,13 @@ The example uses `--mise-lock` and `--mise-min-version` from [vee's Renovate wor
 
 `jq` is a convenience for inspecting fields, not a substitute for `vee show` validation. The Action's report is temporary, so recreate it locally when you need its codes. Reports and replay output can contain private dependency names, versions and paths. Redact them before sharing.
 
-For example, `diff-status=0` and `show-status=0` mean comparison and replay succeeded. With `diff-status=1` and `show-status=1`, look for `Comparison incomplete` and confirmed rows. Check stderr for replay failures before relying on the output. See [other status combinations](exit-codes.md#action-outputs).
-
-### Verify the fix
+## Verify the fix
 
 1. Repeat the same command with the intended options. If a fix changed the input, select the corrected snapshots and record the new range.
 2. Expect `diff-status=0`, `show-status=0` and no diagnostics for a complete replay. The example prints statuses separately. Its final shell status does not represent the comparison.
 3. Check that the expected rows or lock groups appear exactly once. If coverage remains incomplete, inspect the remaining diagnostics. A successful rerun alone cannot establish that a PR is safe to merge.
 
-### When to report a bug
+## Report an issue
 
 Known limitations still need a user decision, such as correcting unsupported input or widening the selected scope. Check the documented coverage and run the same snapshots and flags again before filing an issue.
 

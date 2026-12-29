@@ -24,7 +24,15 @@ Review [Go requirements](../specs/staged-diff.md), [npm declarations](../specs/p
 - A mise **requested version** is the value declared in a configuration file. A **locked version** is the recorded resolution in its paired lockfile. The opt-in [mise lock comparison](../specs/mise-lock.md) matches these values within each selected pair. A grouped update counts once within a pair and is omitted from regular changes to avoid double counting.
 - A **diagnostic** describes why some input could not be compared completely.
 
-Within a matched file pair, vee matches names in the same declaration type first. A unique transition between Go declaration types or npm sections can produce one modification. A type change can leave the value unchanged. The npm sections are `dependencies` and `devDependencies`. mise tool entries use the `tools` declaration type. Their requested versions come from strings or [supported tool tables](../specs/mise.md#tool-tables). Exact numeric `x.y.z` values have an ordered result for npm and mise. Other distinct npm and mise values have unknown ordering. Go uses semantic version ordering.
+## Matching and version ordering
+
+Within a matched file pair, vee matches names in the same declaration type first. A unique transition between Go declaration types or npm sections can produce one modification. A type change can leave the value unchanged.
+
+Go uses semantic version ordering. For npm and mise, vee orders exact numeric `x.y.z` versions. Other distinct requests, including ranges and aliases, have unknown ordering.
+
+## Completeness
+
+Check [dependency coverage](dependency-coverage.md) to identify the selected inputs. A diagnostic marks a gap within that scope. Independent changes can still appear in [incomplete reports](outputs.md#incomplete-reports).
 
 ## What vee does not compare
 

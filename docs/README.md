@@ -1,26 +1,23 @@
 # vee documentation
 
-Start with a [first comparison](usage/getting-started.md#run-your-first-comparison). If CI failed, [find your symptom](usage/troubleshooting.md#find-your-symptom). If you have a report, [decide which results you can use](usage/exit-codes.md#trust-the-result).
-
 ## Using vee
 
-| Task | Documentation |
+| I want to… | Read |
 | --- | --- |
-| Install vee and run a first check | [Getting started](usage/getting-started.md) |
-| Read text, JSON or summary messages | [Output formats](usage/output-formats.md) |
-| Compare local edits or a pull request | [Commands and examples](usage/commands.md) |
-| Find a flag or its default | [Diff options](usage/commands.md#options) |
-| Interpret a message or exit code | [CLI output](usage/exit-codes.md#cli-output) and [Action statuses](usage/exit-codes.md#action-outputs) |
-| Look up a diagnostic code | [Known diagnostic codes](usage/diagnostic-codes.md#known-diagnostic-codes) |
-| Investigate a failure without a code | [Messages and recovery](usage/diagnostic-codes.md#known-failures-without-a-diagnostic-code) |
-| Reproduce a Renovate review | [Local replay and verification](usage/troubleshooting.md#reproduce-a-comparison-locally) |
-| Understand comparison terms and limits | [Key terms](usage/comparison-rules.md#key-terms) and [limits](usage/comparison-rules.md#what-vee-does-not-compare) |
-| Report a bug | [What to include and redact](usage/troubleshooting.md#when-to-report-a-bug) |
-| Choose inputs and checks | [Dependency coverage](usage/dependency-coverage.md) |
-| Investigate a missing update | [Troubleshoot an empty report](usage/dependency-coverage.md#troubleshoot-an-empty-report) |
-| Diagnose a failed dependency review | [Troubleshooting](usage/troubleshooting.md#vee-diff) |
-| Configure a repository | [Settings examples](usage/dependency-coverage.md#project-settings-examples), [precedence](specs/project-settings.md#precedence-and-examples) and [candidate validation](specs/project-settings.md#check-a-proposed-settings-file) |
+| Install vee and run my first comparison | [Getting started](usage/getting-started.md) |
+| Find a command or flag | [Commands](usage/commands.md) |
+| Understand CLI output and exit codes | [Outputs](usage/outputs.md) |
+| Look up an error or diagnostic code | [Diagnostics](usage/diagnostics.md) |
+| Investigate and resolve a problem | [Troubleshooting](usage/troubleshooting.md#find-your-symptom) |
 | Review pull requests in CI | [GitHub Actions](usage/github-actions.md) |
+| Check supported dependencies | [Dependency coverage](usage/dependency-coverage.md) |
+| Understand how comparisons work | [Comparison rules](usage/comparison-rules.md) |
+
+For a failed review, [reproduce the comparison](usage/troubleshooting.md#reproduce-a-comparison-locally) before [reporting an issue](usage/troubleshooting.md#report-an-issue).
+
+| Configuration and automation | Reference |
+| --- | --- |
+| Configure a repository | [Settings examples](usage/dependency-coverage.md#project-settings-examples), [precedence](specs/project-settings.md#precedence-and-examples) and [candidate validation](specs/project-settings.md#check-a-proposed-settings-file) |
 | Consume reports in scripts | [JSON output](specs/staged-diff.md#json-output) and [exit status](specs/staged-diff.md#output-and-exit-status) |
 | Display a saved report | [`vee show`](specs/show.md) |
 | Migrate existing scripts | [Breaking changes and migration](specs/staged-diff.md#breaking-changes-and-migration) |

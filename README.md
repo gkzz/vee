@@ -13,7 +13,7 @@ Review dependency upgrades, downgrades and other edits before committing or merg
 
 ## Quickstart
 
-In your Git project, compare staged changes against HEAD or review your branch since it diverged from `origin/main`. The branch comparison needs both refs and their history locally.
+[Try a sample upgrade in a temporary repository](docs/usage/getting-started.md#run-your-first-comparison). In your Git project, compare staged changes against HEAD or review your branch since it diverged from `origin/main`. The branch comparison needs both refs and their history locally.
 
 ```sh
 vee diff --staged
@@ -40,15 +40,14 @@ package.json
 
 | I want to… | Read |
 | --- | --- |
-| Install vee and run a first check | [Getting started](docs/usage/getting-started.md) |
-| Choose a command or flag | [Commands](docs/usage/commands.md) |
+| Install vee and run my first comparison | [Getting started](docs/usage/getting-started.md) |
+| Find a command or flag | [Commands](docs/usage/commands.md) |
+| Understand CLI output and exit codes | [Outputs](docs/usage/outputs.md) |
+| Look up an error or diagnostic code | [Diagnostics](docs/usage/diagnostics.md) |
+| Investigate and resolve a problem | [Troubleshooting](docs/usage/troubleshooting.md#find-your-symptom) |
 | Review pull requests in CI | [GitHub Actions](docs/usage/github-actions.md) |
-| Check supported files and options | [Dependency coverage](docs/usage/dependency-coverage.md) and [settings examples](docs/usage/dependency-coverage.md#project-settings-examples) |
-| Understand how vee compares dependencies | [Comparison rules](docs/usage/comparison-rules.md) |
-| Read text, JSON or a job summary | [Output formats](docs/usage/output-formats.md) and [saved reports](docs/specs/show.md) |
-| Decide which results I can use | [Exit codes and Action statuses](docs/usage/exit-codes.md) |
-| Look up a known error | [Diagnostic codes and errors without codes](docs/usage/diagnostic-codes.md) |
-| Investigate a failed or unexpected comparison | [Troubleshooting](docs/usage/troubleshooting.md#vee-diff) |
+| Check supported dependencies | [Dependency coverage](docs/usage/dependency-coverage.md) |
+| Understand how comparisons work | [Comparison rules](docs/usage/comparison-rules.md) |
 | Check a contract | [Specifications](docs/specs/README.md), [proposed settings](docs/specs/project-settings.md#check-a-proposed-settings-file) and [script migration](docs/specs/staged-diff.md#breaking-changes-and-migration) |
 | Contribute to vee | [Development](docs/development/README.md) |
 

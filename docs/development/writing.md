@@ -29,22 +29,13 @@ Distinguish confirmed changes from gaps in coverage. State the conditions for of
 
 ## Documentation ownership
 
-Keep each subject in its authoritative document. Other pages should link to that document instead of copying its rules.
+Give each usage page one primary user question. Keep one authoritative location per topic and link to details elsewhere. Describe observable behavior consistently with the public specifications. Keep diagnostic codes searchable as literal code spans. Distinguish human-readable messages from versioned machine interfaces.
 
 | Document | Owns |
 | --- | --- |
-| [README](../../README.md) | First comparison and project positioning |
-| [Documentation index](../README.md) | Routes readers to existing documentation |
-| [Dependency coverage](../usage/dependency-coverage.md) | Available inputs and checks |
+| [README](../../README.md) | Project positioning and a short usage example |
+| [Documentation index](../README.md) | Routes by task |
 | [Specifications](../specs/README.md) | Behavior, validation and compatibility |
-| [Getting started](../usage/getting-started.md) | Installation and first comparison |
-| [GitHub Actions guide](../usage/github-actions.md) | Action usage |
-| [Troubleshooting](../usage/troubleshooting.md) | Symptom lookup, recovery, reproduction and reporting |
-| [Commands](../usage/commands.md) | Public CLI usage, options and defaults |
-| [Output formats](../usage/output-formats.md) | Text and JSON examples, log and summary messages |
-| [Exit codes](../usage/exit-codes.md) | Command results and Action status interpretation |
-| [Diagnostics](../usage/diagnostic-codes.md) | Code lookup, impact and recovery for known failures |
-| [Comparison](../usage/comparison-rules.md) | Terms, scope and non-goals |
 | [Testing guide](testing.md) | Verification methods and results |
 | [ADRs](adr/README.md) | Accepted architectural decisions |
 | [Roadmap](roadmap.md) | Priorities, decision criteria, evidence and open questions |
@@ -58,14 +49,17 @@ Update the README only when the introduction or first comparison changes. Keep f
 
 Start with the relevant specification. Keep validation details there. Update the affected user pages in the same change. Link from other pages instead of maintaining parallel lists.
 
-| Change | User documentation | Verification |
+| Change | User documentation to update | Verification |
 | --- | --- | --- |
-| Command or flag | Commands and affected coverage rows | Compare help, defaults, valid and invalid arguments. |
-| Diagnostic code or meaning | Diagnostics | Exercise its producer, JSON and replay. Check unaffected rows. |
-| Exit status or message | Exit codes, output formats and affected symptom links | Capture stdout, stderr and status for success and failure. |
-| JSON format | Output formats and migration links | Replay old and new fixtures, including empty and incomplete reports. |
-| Action input or output | GitHub Actions guide for setup, exit codes for interpretation | Compare Action metadata, runner, Bash fallback and summary behavior. |
-| Dependency type or comparison rule | Dependency coverage and relevant limitations | Verify staged and revision results with the check enabled and disabled. |
+| Installation or first comparison | [Getting started](../usage/getting-started.md) | Run the sample inside and outside a repository. Check index isolation. |
+| Command, argument or flag | [Commands](../usage/commands.md) | Compare CLI help, defaults and argument tests. |
+| Exit code or CLI message | [Outputs](../usage/outputs.md) | Capture status, stdout and stderr for success and failure. |
+| JSON example or format | [Outputs](../usage/outputs.md#json-output) and [report contract](../specs/staged-diff.md#json-output) | Replay old and new fixtures, including empty and incomplete reports. |
+| Diagnostic code, cause or impact | [Diagnostics](../usage/diagnostics.md) | Match every producer to the table. Test JSON, replay and unaffected rows. |
+| Investigation or recovery | [Troubleshooting](../usage/troubleshooting.md) | Reproduce the symptom and verify the fix. |
+| Action input, output, log or summary | [GitHub Actions](../usage/github-actions.md) | Check metadata and test the Go runner and Bash fallback. |
+| Supported file, declaration or check | [Dependency coverage](../usage/dependency-coverage.md) | Test enabled and disabled checks and load the settings examples. |
+| Matching, ordering or completeness | [Comparison rules](../usage/comparison-rules.md) and [relevant contracts](../specs/README.md) | Verify staged and revision comparisons. |
 
 Keep approved plans out of current usage tables until users can exercise them. Check links from the index and contributor instructions after moving pages.
 
