@@ -2,6 +2,8 @@
 
 ## How to identify diagnostics
 
+A diagnostic code identifies why vee could not compare part of the input. An [exit code](outputs.md#exit-codes) tells you how the command finished. [Action statuses](github-actions.md#interpret-command-statuses) track comparison and replay separately.
+
 Find `diagnostics[].code` and `packageFile` in the JSON from `vee diff --json`. Text output and replay show paths and messages. To recover codes after an Action run, [reproduce the comparison](troubleshooting.md#reproduce-a-pull-request-comparison).
 
 ## Diagnostic codes
@@ -10,19 +12,19 @@ Each [diagnostic](../specs/staged-diff.md#diagnostics) marks a gap. Keep indepen
 
 | Code | Cause | Affected scope | Resolution |
 | --- | --- | --- | --- |
-| `ambiguousManifestMove` | Several paths could match a moved Go manifest. | The candidate files cannot be paired reliably. | [Match module names manually](troubleshooting.md#git-and-snapshot-failures). |
-| `nonRegularManifest` | A manifest is a symlink, gitlink or other nonregular entry. | All declarations at that path, including task tools, are excluded. | Inspect the [Git entries](troubleshooting.md#git-and-snapshot-failures) on both sides. |
-| `manifestAbsenceUnverified` | A parent path blocks lookup. | All rows at that path are excluded. The addition or removal is unconfirmed. | Check [parent paths](troubleshooting.md#git-and-snapshot-failures) for files or symlinks. |
+| `ambiguousManifestMove` | Several `go.mod` files could match the same module after a move. | The candidate files cannot be paired reliably. | [Match module names manually](troubleshooting.md#git-and-snapshot-failures). |
+| `nonRegularManifest` | Git records a dependency file as a symbolic link, a submodule reference (gitlink) or another nonregular entry. | All declarations at that path, including task tools, are excluded. | Inspect the [Git entries](troubleshooting.md#git-and-snapshot-failures) on both sides. |
+| `manifestAbsenceUnverified` | A parent path blocks access to the directory, so vee cannot confirm the file is absent. | All rows at that path are excluded. The addition or removal is unconfirmed. | Check [parent paths](troubleshooting.md#git-and-snapshot-failures) for files or symlinks. |
 | `moduleIdentityChanged` | The [Go module name](../specs/git-snapshot.md#manifest-correspondence) changed at the same path. | The module requirements cannot be paired. | [Compare both module directives](troubleshooting.md#git-and-snapshot-failures). |
-| `unsupportedMiseDeclaration` | Unsupported top-level tool declaration. | Excludes all top-level rows in the file, including `min_version`. With `--mise-task-tools`, [independent task changes](../specs/mise-task-tools.md#partial-comparisons) remain visible. | [Inspect both tool tables](troubleshooting.md#unsupported-declarations). |
+| `unsupportedMiseDeclaration` | A top-level tool uses an array or an [unsupported table](../specs/mise.md#tool-tables). | Excludes all top-level rows in the file, including `min_version`. With `--mise-task-tools`, [independent task changes](../specs/mise-task-tools.md#partial-comparisons) remain visible. | [Inspect both tool tables](troubleshooting.md#unsupported-declarations). |
 | `unsupportedMiseMinVersion` | Non-string [`min_version`](../specs/mise.md#minimum-required-mise-version) with the check enabled. | Excludes only the minimum version. | [Check both values](troubleshooting.md#unsupported-declarations). |
-| `miseTaskToolsUnsupported` | Unsupported task request or container. | Excludes that request or all tools in the affected container. [Independent requests](../specs/mise-task-tools.md#partial-comparisons) remain comparable. | [Inspect the affected task](troubleshooting.md#unsupported-declarations). |
+| `miseTaskToolsUnsupported` | A task tool request or the structure that holds it has an unsupported format. | Excludes that request or all tools in the affected structure. [Independent requests](../specs/mise-task-tools.md#partial-comparisons) remain comparable. | [Inspect the affected task](troubleshooting.md#unsupported-declarations). |
 | `miseLockIncomplete` | Missing or ambiguous [match](../specs/mise-lock.md#scope-and-matching), incompatible backend or unsupported lock data. | The affected tool or pair has a gap. Keep confirmed groups. | [Check pair matching](troubleshooting.md#lockfile-comparison). |
 | `miseLockDirectoryMissing` | A [selected directory](../specs/mise-lock.md#explicit-directories) is absent on both sides. | No pair in that directory. Other selections still apply. | [Verify each directory](troubleshooting.md#lockfile-comparison). |
 
 ## Errors without diagnostic codes
 
-Search CLI stderr first. For Action setup and summary errors, search the step log.
+A Git or input error can stop the command before vee produces a report. Search standard error (`stderr`) for the message. For Action setup and summary errors, search the step log.
 
 | Message or symptom | Cause | Resolution |
 | --- | --- | --- |

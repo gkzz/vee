@@ -2,6 +2,7 @@
 
 For discussions, issues, pull requests and documentation, lead with the question, result or change. Keep the context readers need to understand why it matters, which constraints apply and what trade-offs you considered.
 
+- Start usage instructions with the task and a concrete example. Explain placeholders and unfamiliar terms on first use. Keep commands, flags and output values exact.
 - Use bullets for independent points, tables to compare options and Mermaid diagrams to show flows or relationships.
 - Choose the simplest format that makes the point clear. Avoid decorative formatting and repeating the same point.
 - Link to the [discussion decision](discussions.md#record-the-outcome) or other source when readers need more detail.

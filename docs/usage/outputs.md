@@ -2,7 +2,9 @@
 
 ## Quick reference
 
-Read the command status alongside the report. Count both ordinary changes and grouped tool updates.
+The exit code is a number that tells you how the command finished. Check the report to see what changed. Count both individual entries and [grouped tool updates](comparison-rules.md#key-terms).
+
+A complete comparison covers the enabled checks. When a comparison is incomplete, review the changes vee could confirm and check the diagnostics for gaps.
 
 | Result | Exit code | Report | Interpretation |
 | --- | --- | --- | --- |
@@ -31,7 +33,7 @@ Read the command status alongside the report. Count both ordinary changes and gr
 
 ## Standard output and standard error
 
-Redirect stdout alone to save JSON. Keep stderr separate for Git errors and other failures. A write failure can leave partial output and return 1 even for help or usage. A closed pipe can stop the process on Unix. Check the destination before using the output.
+Standard output (`stdout`) carries the result. Standard error (`stderr`) carries errors and, for incomplete text results, diagnostic messages. Redirect only stdout to save JSON. The JSON includes its own diagnostics. A write failure can leave partial output and return 1 even for help or usage. A closed pipe can stop the process on Unix. Check the destination before using the output.
 
 ## Text output
 
@@ -45,8 +47,8 @@ These are display examples. Angle brackets mark variable values. Use [JSON field
 | `Selected mise lock directories: <paths>` | The report includes directory selections. |  |
 | `+` or `-` | A declaration appeared or disappeared. |  |
 | `↑` or `↓` | Upgrade or downgrade. Both can return 0. |  |
-| `= <row> (version unchanged)` or `= <row> (equal precedence)` | The declaration type changed or different version strings have equal precedence. |  |
-| `? <row> (version ordering unknown)` | The values differ but vee cannot order them. | [Version ordering](comparison-rules.md#matching-and-version-ordering) |
+| `= <row> (version unchanged)` or `= <row> (equal precedence)` | The entry changed declaration type without a version change, or two different version strings rank equally. |  |
+| `? <row> (version ordering unknown)` | The value changed, but vee cannot tell which is newer. This alone does not make the comparison incomplete. | [Version ordering](comparison-rules.md#matching-and-version-ordering) |
 | `1 changed requirement` or `<n> changed requirements` | Count of ordinary changes in a complete report. |  |
 | `1 tool update` or `<n> tool updates` | Each grouped update counts once. | [Grouped updates](#json-output) |
 | `Mise lock data unavailable.` or `Mise lock data unavailable for <path>.` | Both snapshots lack lock data for the pair. This alone does not make the report incomplete. | [Lockfile comparison](troubleshooting.md#lockfile-comparison) |
@@ -54,7 +56,7 @@ These are display examples. Angle brackets mark variable values. Use [JSON field
 
 ## JSON output
 
-These illustrative reports use synthetic inputs. Check `complete`, then inspect `changes` and any `miseLock.updates` or `misePairs[].updates`. Grouped updates can appear even when `changes` is empty.
+These illustrative reports use synthetic inputs. `schemaVersion` identifies the JSON format. Check `complete`, then inspect `changes` and any `miseLock.updates` or `misePairs[].updates`. Grouped updates can appear even when `changes` is empty.
 
 ### Complete reports
 
@@ -136,7 +138,7 @@ The task change is confirmed. The diagnostic identifies a gap in top-level tools
 
 ## Replay output
 
-`vee show report.json` validates a saved report and prints text. It cannot recover the original exit status or missing settings. For example, an empty v1 report cannot tell you whether `--mise-min-version` ran.
+`vee show report.json` validates a saved report and prints text without comparing Git snapshots again. It cannot recover the original exit status or missing settings. For example, an empty v1 report cannot tell you whether `--mise-min-version` ran.
 
 ## Related documentation
 

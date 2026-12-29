@@ -1,8 +1,8 @@
 # What `vee diff` checks
 
-Use this table to choose checks for a [staged comparison](../specs/staged-diff.md) or a [revision comparison](../specs/revision-diff.md). The defaults assume no flags or project settings.
+Find your file below. Go, npm and top-level mise tool checks run by default. The same flags work [before a commit](../specs/staged-diff.md) and [when reviewing a branch](../specs/revision-diff.md). The table assumes no project settings.
 
-| Input | What vee compares | How to enable it | JSON |
+| File or check | What vee compares | How to enable it | JSON format |
 | --- | --- | --- | --- |
 | [Go](../specs/staged-diff.md) · `go.mod` | Direct and indirect `require` versions | Default | v1 |
 | [npm](../specs/package-json.md) · `package.json` | String values in `dependencies` and `devDependencies` | Default | v1 |
@@ -10,12 +10,14 @@ Use this table to choose checks for a [staged comparison](../specs/staged-diff.m
 | Same mise files | Top-level `min_version` | `--mise-min-version` | v1 |
 | [Fixed mise pair](../specs/mise-lock.md) | `.config/mise/config.toml` and `.config/mise/mise.lock` | `--mise-lock` | v2 |
 | Expanded mise pairs | Fixed pair plus root `mise.toml` or `.mise.toml` with `mise.lock` | `--mise-lock-expanded` | v3 |
-| Selected nested mise pairs | Expanded pairs plus the config and lockfile in each selected directory | Repeat `--mise-lock-dir DIR` with `--mise-lock-expanded` | v4 |
+| Selected nested mise pairs | Expanded pairs plus each selected directory’s pair, such as `apps/web/mise.toml` and `apps/web/mise.lock` | Repeat `--mise-lock-dir DIR` with `--mise-lock-expanded` | v4 |
 | Same mise files | [Task tool versions](../specs/mise-task-tools.md) in `tasks.<task>.tools` | `--mise-task-tools` | v5 |
 
 The [tool table](../specs/mise.md#tool-tables) form requires a string `version`. Changes to `minimum_release_age` alone do not count. See [version ordering](comparison-rules.md#matching-and-version-ordering) for ranges and aliases.
 
-Choose at most one lock mode. Add directories only in expanded mode. Lock checks group top-level requests with locked versions. [Task checks](../specs/mise-task-tools.md) compare each task separately without running it or assigning locks to it.
+A mise pair consists of a configuration file and its lockfile. For example, the requested version in `mise.toml` might be `22` while the locked version in `mise.lock` is `22.1.0`. A [grouped update](../specs/mise-lock.md#scope-and-matching) counts changes to either or both once per tool in that pair.
+
+Choose at most one lock mode. Only expanded mode accepts extra directories. [Task checks](../specs/mise-task-tools.md) compare each task separately without running it or assigning locks to it.
 
 Task checks always select v5, even for an empty report. Otherwise, the lock options determine the report version for the entire comparison. You can combine `--mise-min-version` with any lock mode.
 
@@ -50,6 +52,8 @@ Flags override settings per feature. The file supports only `minVersion` and `lo
 ## Coverage limits
 
 For example, vee checks the Flutter request in `.config/flutter/mise.toml` by default. If only the adjacent lockfile changes, select the directory to see the locked version change.
+
+Replace `main` with your base branch if needed.
 
 ```sh
 vee diff main...HEAD --mise-lock-expanded --mise-lock-dir .config/flutter

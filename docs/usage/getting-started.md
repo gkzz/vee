@@ -2,7 +2,7 @@
 
 ## Install
 
-From the root of this repository, run the following command with Go 1.26 or later. Add your Go binary directory to `PATH`.
+From the root of this repository, run the following command with Go 1.26 or later. Include your Go binary directory in `PATH` so your shell can find `vee`.
 
 ```sh
 go install ./cmd/vee
@@ -10,7 +10,7 @@ go install ./cmd/vee
 
 ## Run your first comparison
 
-Run this Bash example with Git and `vee` on your `PATH`. It creates a temporary repository and removes it on exit. The subshell clears repository-specific Git variables before initialization. The sample commit supplies its own identity and skips signing. No npm install is needed.
+Use Bash, Git and `vee` to try an npm upgrade before committing. It creates a temporary repository and removes it on exit. The subshell clears repository-specific Git variables before initialization. The sample commit supplies its own identity and skips signing. No npm install is needed.
 
 ```bash
 (
@@ -35,9 +35,9 @@ Run this Bash example with Git and `vee` on your `PATH`. It creates a temporary 
 )
 ```
 
-1. Comparing `HEAD...HEAD` prints `No dependency changes.` and exits 0.
-2. The staged comparison reports one upgrade. Unstaged edits stay outside this comparison.
-3. The JSON command saves the report. `vee show` displays the same upgrade offline.
+1. Comparing the current commit with itself (`HEAD...HEAD`) prints `No dependency changes.` and exits 0.
+2. `vee diff --staged` reports the upgrade you staged with `git add`. It ignores later edits until you stage them.
+3. Redirecting the JSON output saves the comparison in `report.json`. Replay with `vee show` displays the upgrade offline without running the comparison again.
 
 Expect this output twice, once from the staged comparison and once from replay.
 

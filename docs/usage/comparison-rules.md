@@ -1,28 +1,42 @@
 # What a comparison establishes
 
-A complete comparison answers a narrow question. Which declarations changed in the selected snapshots and enabled checks? It can help you review a pull request. You still decide whether the update is safe to merge.
+Use vee to see which dependency entries changed before a commit or in a pull request. A complete result covers the checks you enabled. You still decide whether the update is safe to merge.
 
 ## What vee compares
 
-Review [Go requirements](../specs/staged-diff.md), [npm declarations](../specs/package-json.md) and [mise tools](../specs/mise.md) locally before committing or in CI. Both [comparison modes](commands.md#compare-dependencies) work offline with local Git objects. CI must supply both commits and enough history for a unique merge base.
+Both comparisons work offline with local Git data. Replace the example branch names `main` and `feature` with your own.
 
-| Comparison | `--staged` | `A...B` |
+| Comparison | Before committing | When reviewing a pull request |
 | --- | --- | --- |
-| Baseline | HEAD or an empty snapshot before the first commit | Unique merge base of A and B |
-| Target | Git index | Commit B |
+| Command | `vee diff --staged` | `vee diff main...feature` |
+| Changes to review | Staged changes | Committed changes on `feature` |
+| Before (baseline) | Current commit (`HEAD`), or an empty state before the first commit | Best common ancestor of both branches (merge base) |
+| After (target) | Content staged with `git add` (Git index) | Commit at the tip of `feature` |
 | Unstaged edits | Ignored | Ignored |
-| [Settings](../specs/project-settings.md) with `--config` | HEAD or no settings before the first commit | Merge base |
-| Typical use | Before a commit | Pull request review |
+| [Settings](../specs/project-settings.md) with `--config` | From `HEAD`, or none before the first commit | From the merge base |
+
+For a [staged comparison](getting-started.md#run-your-first-comparison), edit a file such as `package.json`, run `git add package.json`, then run `vee diff --staged`. If you edit the file again, vee sees only the version you staged.
+
+For a branch review, both commits and enough history to find a unique merge base must be available locally. Here the branches each have a new commit.
+
+```mermaid
+flowchart LR
+    shared["Merge base (before)"] --> mainTip["main"]
+    shared --> featureTip["feature (after)"]
+```
+
+`vee diff main...feature` compares the merge base with the tip of `feature`. It excludes changes made only on `main` after the branches split. Reverse the order (`vee diff feature...main`) to review changes on `main` instead.
+
+In `A...B`, replace `A` with the reference branch (`main`) and `B` with the branch under review (`feature`). Keep the three dots. Either side can also be a [supported revision](commands.md#compare-dependencies) such as a full commit ID.
 
 ## Key terms
 
-- A **snapshot** is one side of a comparison. Staged mode compares HEAD with the selected index. Revision mode compares the merge base with the target commit.
-- **Scope** means the enabled checks and selected directories. A complete result can have zero changes even if an unsupported file changed.
-- **Replay** displays a saved report without reading Git. It cannot reconstruct unrecorded settings or the writer's exit status.
-- A **manifest** is a regular `go.mod`, `package.json` or supported mise configuration file at a repository-relative path.
-- A **requirement change** or **dependency change** records the declaration before and after comparison. A missing value means an addition or removal.
-- A mise **requested version** is the value declared in a configuration file. A **locked version** is the recorded resolution in its paired lockfile. The opt-in [mise lock comparison](../specs/mise-lock.md) matches these values within each selected pair. A grouped update counts once within a pair and is omitted from regular changes to avoid double counting.
-- A **diagnostic** describes why some input could not be compared completely.
+- A **snapshot** is the repository state on either side of a comparison.
+- **Coverage** describes the [files and dependencies vee supports](dependency-coverage.md). **Scope** describes the checks and directories selected for this run.
+- A **manifest** is a dependency file such as [`go.mod`](../specs/staged-diff.md), [`package.json`](../specs/package-json.md) or a [mise configuration](../specs/mise.md). A **declaration** is one dependency entry in that file.
+- A **confirmed change** is an addition, removal or modification that vee could identify. A **diagnostic** explains a gap in the comparison.
+- A **grouped update** combines changes to a tool's requested version in the mise configuration and its locked version in the lockfile. It counts once per pair, even if both versions change.
+- **Replay** displays a saved report without reading Git. It cannot reconstruct unrecorded settings or the original exit status.
 
 ## Matching and version ordering
 

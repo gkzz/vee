@@ -8,12 +8,12 @@ Start here if a command fails or the result surprises you.
 flowchart TD
     start{"Did vee diff start?"} -->|No| setup["Check conditions and setup"]
     start -->|Yes| report{"Usable text or valid JSON?"}
-    report -->|No| err["Inspect stderr and output"]
-    report -->|Yes| complete{"Complete?"}
+    report -->|No| err["Check error messages and output"]
+    report -->|Yes| complete{"Comparison complete?"}
     complete -->|No| gaps["Check incomplete results below"]
-    complete -->|Yes| replay{"Replay OK or omitted?"}
+    complete -->|Yes| replay{"Replay succeeded or not requested?"}
     replay -->|No| reader["Inspect replay failure"]
-    replay -->|Yes| summary{"Summary present or omitted?"}
+    replay -->|Yes| summary{"Summary present or not requested?"}
     summary -->|No| writer["Inspect summary writer"]
     summary -->|Yes| results["Check expected results below"]
 ```
@@ -56,7 +56,7 @@ flowchart TD
     fix -->|No| manual["Review uncovered dependencies manually"]
 ```
 
-Read [diagnostic causes and scope](diagnostics.md#diagnostic-codes) for every affected path. Keep confirmed rows even in the same file. For [unknown codes](diagnostics.md#unknown-diagnostics), check the writer and reader versions. If you only have text, [recreate the JSON](#reproduce-a-comparison-locally).
+Read [diagnostic causes and scope](diagnostics.md#diagnostic-codes) for every affected path. Keep confirmed rows even in the same file. For [unknown codes](diagnostics.md#unknown-diagnostics), check which vee version saved the report and which version read it. If you only have text, [recreate the JSON](#reproduce-a-comparison-locally).
 
 ## Unexpected results
 
@@ -67,13 +67,13 @@ flowchart TD
     match{"Result as expected?"} -->|Yes| any{"Any changes or groups?"}
     any -->|No| done["No action required"]
     any -->|Yes| review["Review confirmed changes"]
-    match -->|No| range{"Correct Git range?"}
-    range -->|No| adjust["Correct range and rerun"]
+    match -->|No| range{"Correct commits or staged files?"}
+    range -->|No| adjust["Correct the inputs and rerun"]
     range -->|Yes| supported{"Dependency supported?"}
     supported -->|No| manual["Review manually"]
     supported -->|Yes| enabled{"Check enabled?"}
     enabled -->|No| enable["Enable check and rerun"]
-    enabled -->|Yes| group{"Explained by lock group?"}
+    enabled -->|Yes| group{"Included in a grouped update?"}
     group -->|Yes| review
     group -->|No| local["Reproduce locally"]
     local --> bug{"Mismatch persists?"}
@@ -81,9 +81,9 @@ flowchart TD
     bug -->|No| compare["Compare builds and inputs"]
 ```
 
-1. Run `git diff --cached --name-status` for staged changes or `git diff --name-status "$BASE_SHA...$HEAD_SHA"` for the PR range. Confirm the expected file appears.
+1. Run `git diff --cached --name-status` for staged changes or `git diff --name-status "$BASE_SHA...$HEAD_SHA"` for the [PR commit IDs](#reproduce-a-pull-request-comparison). Confirm the expected file appears.
 2. Match the path and declaration against [dependency coverage](dependency-coverage.md). For example, a change to `peerDependencies` alone needs manual review.
-3. Check [baseline settings](../specs/project-settings.md#precedence-and-examples) when using `--config`. A proposed settings change does not enable a check in the current review.
+3. Check [settings from the starting commit](../specs/project-settings.md#precedence-and-examples) when using `--config`. A proposed settings change does not enable a check in the current review.
 4. Look for [grouped updates](outputs.md#json-output) before reporting a missing dependency.
 
 ## Resolve common failures
@@ -102,7 +102,7 @@ Check the lock mode and each [selected directory](../specs/mise-lock.md#explicit
 | Neither side | Lock data is unavailable. Review declared requests. |
 | One side | Comparison is incomplete. Inspect the missing side before relying on the update. |
 
-For `miseLockIncomplete`, check `lockfile_version` and the tool's backend, options and matching specifiers. Missing or duplicate matches can leave a gap. Expanded comparisons can also encounter an orphan lockfile or competing configs. Follow the [matching rules](../specs/mise-lock.md#scope-and-matching) and verify the grouped update after correcting the pair.
+For `miseLockIncomplete`, check `lockfile_version` and the tool options. Look for exactly one entry whose `specifiers` include the requested version. Check that the tool provider (`backend`) matches on both sides. Missing or duplicate matches can leave a gap. Expanded comparisons can also encounter an orphan lockfile or competing configs. Follow the [matching rules](../specs/mise-lock.md#scope-and-matching) and verify the grouped update after correcting the pair.
 
 ### Unsupported declarations
 
@@ -143,7 +143,7 @@ If the baseline exists, inspect `.veerc.json` at HEAD or the merge base when usi
 
 ### Git and snapshot failures
 
-For a PR, run `git merge-base --all "$BASE_SHA" "$HEAD_SHA"` with the full commit IDs. Expect one line. Fetch missing commits and deepen shallow history as needed. For two or more bases, select endpoints with a unique base.
+Find the common starting commit with `git merge-base --all main feature`. Replace the example branches with your own or run `git merge-base --all "$BASE_SHA" "$HEAD_SHA"` with the [full PR commit IDs](#reproduce-a-pull-request-comparison). Expect one commit ID. If history is missing, fetch the commits or deepen a shallow clone (one with limited history). For two or more bases, select endpoints with a unique base.
 
 For staged comparisons, inspect entries and conflicts with `git ls-files --stage`. Compare them with `git ls-tree -r HEAD` only if a commit exists. Before the first commit, the baseline is empty. Use `git diff --cached --name-status` and skip commands that read HEAD.
 
@@ -153,7 +153,7 @@ Finish pending index writes and retry. Check [snapshot limits](../specs/git-snap
 
 ### Report replay failures
 
-With both statuses at `1`, look for `Comparison incomplete` and path diagnostics. A `Cannot read report:` error means replay failed. Check [reader limits](../specs/show.md#input), file access and compatibility. Retry `vee show report.json` with the writer's build. [JSON v6](../specs/report-scope-v6.md) remains a future migration tracked in [#317](https://github.com/gkzz/vee/issues/317).
+When `vee diff` and `vee show` both exit with `1`, look for `Comparison incomplete` and path diagnostics. A `Cannot read report:` error means replay failed. Check [reader limits](../specs/show.md#input), file access and compatibility. Retry `vee show report.json` with the same vee build that saved the file. [JSON v6](../specs/report-scope-v6.md) remains a future migration tracked in [#317](https://github.com/gkzz/vee/issues/317).
 
 For write errors, check permissions, free space and closed pipes. Regenerate truncated files before using any rows.
 
