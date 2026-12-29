@@ -10,19 +10,21 @@ go install ./cmd/vee
 
 ## Run your first comparison
 
-Run this Bash example with Git and `vee` on your `PATH`. It creates a temporary repository and removes it on exit. No package installation is required.
+Run this Bash example with Git and `vee` on your `PATH`. It creates a temporary repository and removes it on exit. The subshell clears repository-specific Git variables before initialization. The sample commit supplies its own identity and skips signing. No npm install is needed.
 
 ```bash
 (
   set -eu
-  workdir=$(mktemp -d)
+  local_vars=$(git rev-parse --local-env-vars)
+  while read -r name; do unset "$name"; done <<< "$local_vars"
+  workdir=$(mktemp -d /tmp/vee.XXXXXXXX)
   trap 'rm -rf "$workdir"' EXIT
   cd "$workdir"
   git init -q
   echo '{"dependencies":{"example":"1.0.0"}}' > package.json
   git add package.json
   git -c user.name=Example -c user.email=example@example.invalid \
-    commit -qm "Initial dependencies"
+    commit --no-gpg-sign -qm "Initial dependencies"
   vee diff HEAD...HEAD
 
   echo '{"dependencies":{"example":"2.0.0"}}' > package.json
@@ -46,4 +48,4 @@ package.json
 1 changed requirement
 ```
 
-For a pull request, fetch both revisions and their history. Choose a [revision range](commands.md#compare-dependencies) or [set up GitHub Actions](github-actions.md).
+See [command outputs](outputs.md#quick-reference) to interpret other results. For a pull request, fetch both revisions and their history. Choose a [revision range](commands.md#compare-dependencies) or [set up GitHub Actions](github-actions.md).
