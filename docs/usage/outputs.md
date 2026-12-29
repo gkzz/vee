@@ -37,24 +37,24 @@ Redirect stdout alone to save JSON. Keep stderr separate for Git errors and othe
 
 These are display examples. Angle brackets mark variable values. Use [JSON fields](../specs/staged-diff.md#reading-a-report) for automation.
 
-| Message or marker | Meaning | Next action |
+| Message or marker | Meaning | See also |
 | --- | --- | --- |
-| `No dependency changes.` | No confirmed changes in a complete comparison. Even a range without matching files can produce this line. | Check enabled inputs before concluding a dependency stayed the same. |
-| `Comparison incomplete` | Some inputs could not be compared. | Keep confirmed changes and inspect stderr. |
-| `Mise checks: task tools enabled, min_version <bool>, lock <mode>` | Task checks are on. | Check the scope. |
-| `Selected mise lock directories: <paths>` | The report includes directory selections. | Check the quoted paths. |
-| `+` or `-` | A declaration appeared or disappeared. | Check the file and declaration type. |
-| `↑` or `↓` | Upgrade or downgrade. Both can return 0. | Review direction and compatibility. |
-| `= <row> (version unchanged)` or `= <row> (equal precedence)` | The declaration type changed or different version strings have equal precedence. | Compare the original declarations. |
-| `? <row> (version ordering unknown)` | The values differ but vee cannot order them. | Inspect the literal values. |
-| `1 changed requirement` or `<n> changed requirements` | Count of ordinary changes in a complete report. | Check the separate tool count. |
-| `1 tool update` or `<n> tool updates` | Each grouped update counts once. | Review requested and locked values together. |
-| `Mise lock data unavailable.` or `Mise lock data unavailable for <path>.` | Both snapshots lack lock data for the pair. | Review declarations. This notice alone does not make a report incomplete. |
-| `Incomplete mise comparison for <path>.` or `Incomplete mise comparison for <path> (<configs>).` | An incomplete pair has no confirmed grouped updates. | Check [lock diagnostics](diagnostics.md#diagnostic-codes). |
+| `No dependency changes.` | No confirmed changes in a complete comparison. Even a range without matching files can produce this line. | [Unexpected results](troubleshooting.md#unexpected-results) |
+| `Comparison incomplete` | Some inputs could not be compared. | [Incomplete comparisons](troubleshooting.md#incomplete-comparisons) |
+| `Mise checks: task tools enabled, min_version <bool>, lock <mode>` | Task checks are on. |  |
+| `Selected mise lock directories: <paths>` | The report includes directory selections. |  |
+| `+` or `-` | A declaration appeared or disappeared. |  |
+| `↑` or `↓` | Upgrade or downgrade. Both can return 0. |  |
+| `= <row> (version unchanged)` or `= <row> (equal precedence)` | The declaration type changed or different version strings have equal precedence. |  |
+| `? <row> (version ordering unknown)` | The values differ but vee cannot order them. | [Version ordering](comparison-rules.md#matching-and-version-ordering) |
+| `1 changed requirement` or `<n> changed requirements` | Count of ordinary changes in a complete report. |  |
+| `1 tool update` or `<n> tool updates` | Each grouped update counts once. | [Grouped updates](#json-output) |
+| `Mise lock data unavailable.` or `Mise lock data unavailable for <path>.` | Both snapshots lack lock data for the pair. This alone does not make the report incomplete. | [Lockfile comparison](troubleshooting.md#lockfile-comparison) |
+| `Incomplete mise comparison for <path>.` or `Incomplete mise comparison for <path> (<configs>).` | An incomplete pair has no confirmed grouped updates. | [Lock diagnostics](diagnostics.md#diagnostic-codes) |
 
 ## JSON output
 
-These illustrative reports use synthetic inputs. Check `complete`, then inspect `changes` and any `miseLock.updates` or `misePairs[].updates`. Grouped updates appear separately to avoid double counting.
+These illustrative reports use synthetic inputs. Check `complete`, then inspect `changes` and any `miseLock.updates` or `misePairs[].updates`. Grouped updates can appear even when `changes` is empty.
 
 ### Complete reports
 

@@ -45,6 +45,8 @@ Only `--config` reads the file. Staged comparisons use HEAD. Revision comparison
 
 Flags override settings per feature. The file supports only `minVersion` and `lockfile`. Selected directories and task tools require explicit CLI options. In [GitHub Actions](github-actions.md#selecting-mise-checks), use the action inputs for all checks.
 
+<a id="why-an-update-can-show-zero-changes"></a>
+
 ## Coverage limits
 
 For example, vee checks the Flutter request in `.config/flutter/mise.toml` by default. If only the adjacent lockfile changes, select the directory to see the locked version change.

@@ -2,32 +2,32 @@
 
 ## How to identify diagnostics
 
-Find `diagnostics[].code` and `packageFile` in the JSON from `vee diff --json`. Text output and replay show paths and messages. To recover codes after an Action run, [reproduce the comparison](troubleshooting.md#reproduce-a-comparison-locally).
+Find `diagnostics[].code` and `packageFile` in the JSON from `vee diff --json`. Text output and replay show paths and messages. To recover codes after an Action run, [reproduce the comparison](troubleshooting.md#reproduce-a-pull-request-comparison).
 
 ## Diagnostic codes
 
-Each diagnostic marks a gap. Keep independently confirmed changes, including those from other files.
+Each [diagnostic](../specs/staged-diff.md#diagnostics) marks a gap. Keep independently confirmed changes, including those from other files.
 
 | Code | Cause | Affected scope | Resolution |
 | --- | --- | --- | --- |
-| `ambiguousManifestMove` | Several paths could match a moved Go manifest. | The candidate files cannot be paired reliably. | Compare module names in added and removed files. [Match moves manually](../specs/git-snapshot.md#manifest-correspondence). |
+| `ambiguousManifestMove` | Several paths could match a moved Go manifest. | The candidate files cannot be paired reliably. | [Match module names manually](troubleshooting.md#git-and-snapshot-failures). |
 | `nonRegularManifest` | A manifest is a symlink, gitlink or other nonregular entry. | All declarations at that path, including task tools, are excluded. | Inspect the [Git entries](troubleshooting.md#git-and-snapshot-failures) on both sides. |
-| `manifestAbsenceUnverified` | A parent path blocks lookup. | All rows at that path are excluded. The addition or removal is unconfirmed. | Check whether a file or symlink replaced a directory. |
-| `moduleIdentityChanged` | The Go module name changed at the same path. | The module requirements cannot be paired. | Compare both `module` directives and [review the migration](../specs/staged-diff.md#how-vee-matches-declarations). |
+| `manifestAbsenceUnverified` | A parent path blocks lookup. | All rows at that path are excluded. The addition or removal is unconfirmed. | Check [parent paths](troubleshooting.md#git-and-snapshot-failures) for files or symlinks. |
+| `moduleIdentityChanged` | The [Go module name](../specs/git-snapshot.md#manifest-correspondence) changed at the same path. | The module requirements cannot be paired. | [Compare both module directives](troubleshooting.md#git-and-snapshot-failures). |
 | `unsupportedMiseDeclaration` | Unsupported top-level tool declaration. | Excludes all top-level rows in the file, including `min_version`. With `--mise-task-tools`, [independent task changes](../specs/mise-task-tools.md#partial-comparisons) remain visible. | [Inspect both tool tables](troubleshooting.md#unsupported-declarations). |
-| `unsupportedMiseMinVersion` | Non-string `min_version` with the check enabled. | Excludes only the minimum version. | Check both [minimum values](../specs/mise.md#minimum-required-mise-version). |
-| `miseTaskToolsUnsupported` | Unsupported task request or container. | Excludes that request or all tools in the affected container. Independent requests remain comparable. | Check the [task and tool](../specs/mise-task-tools.md#partial-comparisons) in both snapshots. |
-| `miseLockIncomplete` | Missing or ambiguous match, incompatible backend or unsupported lock data. | The affected tool or pair has a gap. Keep confirmed groups. | [Check pair matching](troubleshooting.md#lockfile-comparison). |
-| `miseLockDirectoryMissing` | A selected directory is absent on both sides. | No pair in that directory. Other selections still apply. | Verify each [directory argument](../specs/mise-lock.md#explicit-directories). |
+| `unsupportedMiseMinVersion` | Non-string [`min_version`](../specs/mise.md#minimum-required-mise-version) with the check enabled. | Excludes only the minimum version. | [Check both values](troubleshooting.md#unsupported-declarations). |
+| `miseTaskToolsUnsupported` | Unsupported task request or container. | Excludes that request or all tools in the affected container. [Independent requests](../specs/mise-task-tools.md#partial-comparisons) remain comparable. | [Inspect the affected task](troubleshooting.md#unsupported-declarations). |
+| `miseLockIncomplete` | Missing or ambiguous [match](../specs/mise-lock.md#scope-and-matching), incompatible backend or unsupported lock data. | The affected tool or pair has a gap. Keep confirmed groups. | [Check pair matching](troubleshooting.md#lockfile-comparison). |
+| `miseLockDirectoryMissing` | A [selected directory](../specs/mise-lock.md#explicit-directories) is absent on both sides. | No pair in that directory. Other selections still apply. | [Verify each directory](troubleshooting.md#lockfile-comparison). |
 
 ## Errors without diagnostic codes
 
-Search stderr or the step log for these fragments. [Exit codes](outputs.md#exit-codes) describe processes. Git errors, snapshot identifiers and Action notices can appear without a JSON report.
+Search CLI stderr first. For Action setup and summary errors, search the step log.
 
 | Message or symptom | Cause | Resolution |
 | --- | --- | --- |
 | `Error: invalid diff option`, `expected a repository-relative mise subdirectory` or `expected one report path` | Invalid arguments. | [Check syntax](troubleshooting.md#invalid-arguments). |
-| `Cannot compare staged dependency declarations` or `Cannot compare committed dependency declarations` | Comparison stopped before output. | Read the following detail for a Git, input or resource error. |
+| `Cannot compare staged dependency declarations` or `Cannot compare committed dependency declarations` | Comparison stopped before output. | Match the next detail to a row below. |
 | `invalid package.json at` or `invalid UTF-8` | Manifest syntax or encoding problem. | [Inspect both versions](troubleshooting.md#invalid-manifests-and-settings). |
 | `invalid .veerc.json` or `.veerc.json must be a regular file` | Invalid baseline configuration. | [Check the baseline](troubleshooting.md#invalid-manifests-and-settings). |
 | `cannot resolve`, `cannot find a merge base` or `multiple merge bases` | Missing or ambiguous history. | [Check commits and ancestry](troubleshooting.md#git-and-snapshot-failures). |
@@ -36,7 +36,8 @@ Search stderr or the step log for these fragments. [Exit codes](outputs.md#exit-
 | `Cannot read report:` or `input exceeds the 32 MiB limit` | Unreadable, invalid, incompatible or oversized report. | [Check replay input](troubleshooting.md#report-replay-failures). |
 | Truncated output or `no space left on device` | The destination rejected a write. | [Check output and retry](troubleshooting.md#report-replay-failures). |
 | `Supply both commit SHAs` or both outputs `skipped` | Action setup or launch failed. | [Check the Action](troubleshooting.md#github-actions-failures). |
-| `No JSON report to display.` or `Summary unavailable.` | Empty input to replay or a summary failure. | [Check the log](github-actions.md#log-and-summary-messages). |
+| `No JSON report to display.` | The Action had no report to replay. | [Check the comparison status](github-actions.md#interpret-command-statuses) and stderr. |
+| `Summary unavailable.` | The Action writer or destination failed. | [Check the summary destination](troubleshooting.md#missing-job-summaries). |
 
 ## Unknown diagnostics
 
