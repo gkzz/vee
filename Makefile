@@ -2,7 +2,7 @@
 
 MISE := mise
 # Keep setup scoped to the docs tools even when mise loads user tools.
-DOCS_TOOLS := node pnpm
+DOCS_TOOLS := node pnpm go
 TASKS := docs-lint versions
 
 .PHONY: help install install-apply install-docs-apply install-go-apply tasks docs-ready docs-deps-ready $(TASKS)
@@ -19,7 +19,7 @@ help:
 	  'make smoke-test-archives Build six archives and smoke-test Linux amd64' \
 	  'make tasks               List available mise tasks' \
 	  'make versions            Show documentation tool versions' \
-	  'make docs-lint           Check English documentation with textlint'
+	  'make docs-lint           Check English, diagnostic codes, links and Mermaid syntax'
 
 .PHONY: test-release release-pr
 test-release:

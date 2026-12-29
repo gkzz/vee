@@ -16,8 +16,8 @@ run = "pnpm install --frozen-lockfile --prod=false"
 
 [tasks.versions]
 description = "Show the documentation tool versions"
-run = ["mise --version", "node --version", "pnpm --version"]
+run = ["mise --version", "node --version", "pnpm --version", "go version"]
 
 [tasks.docs-lint]
-description = "Check English documentation with textlint"
-run = "pnpm run lint:docs"
+description = "Check documentation, diagnostics, links and Mermaid"
+run = "node utils/docs-lint/run.mjs && node utils/docs-lint/check.test.mjs && pnpm run lint:docs"
