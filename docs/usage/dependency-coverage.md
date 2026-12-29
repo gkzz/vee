@@ -1,6 +1,6 @@
 # What `vee diff` checks
 
-Use this table to choose checks for a [staged comparison](../specs/staged-diff.md) or a [revision comparison](../specs/revision-diff.md). The defaults assume no flags or project settings.
+By default, vee checks Go requirements, npm dependencies and top-level mise tools. It skips all lockfiles. These defaults apply to both [staged changes](../specs/staged-diff.md) and [committed changes](../specs/revision-diff.md).
 
 | Input | What vee compares | How to enable it | JSON |
 | --- | --- | --- | --- |
@@ -23,7 +23,9 @@ vee does not resolve the build graph or assess upgrade safety.
 
 ## Project settings examples
 
-The default comparison needs no file. To share checks, copy one of these files to `.veerc.json` at the repository root and commit it.
+For a single review, use a flag. For example, if only `min_version` changed, run `vee diff --staged --mise-min-version` to include it.
+
+To share checks across reviews, copy an example to `.veerc.json` at the repository root and commit it. Add `--config` each time you want to use it.
 
 | Example file | Checks added with `--config` |
 | --- | --- |
@@ -31,7 +33,7 @@ The default comparison needs no file. To share checks, copy one of these files t
 | [Lockfiles](examples/project-settings/lockfiles/.veerc.json) | Expanded lock scope, including lock-only updates in the fixed and root pairs |
 | [Both](examples/project-settings/minimum-version-and-lockfiles/.veerc.json) | `min_version` and expanded locks |
 
-Only `--config` reads the file. Staged comparisons use HEAD. Revision comparisons use the merge base, so settings added in a PR do not apply to that review. See [selection, precedence and validation](../specs/project-settings.md).
+Staging the file or adding it in a pull request does not change that review. With `--config`, vee reads settings from the [starting commit](comparison-rules.md#choose-what-to-compare). You can [check a proposed file](../specs/project-settings.md#check-a-proposed-settings-file) separately.
 
 | Goal | Example | Command | With `--json` |
 | --- | --- | --- | --- |

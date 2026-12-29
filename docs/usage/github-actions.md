@@ -1,10 +1,10 @@
 # GitHub Actions
 
-Use the `vee-diff` composite action to compare the checked-out repository and replay its saved report. The action runs on Linux. Its source, inputs and outputs are defined in [action.yml](../../.github/actions/vee-diff/action.yml).
+Use [vee-diff](../../.github/actions/vee-diff/action.yml) to review dependency changes in the pull request job log.
 
 ## Minimal workflow
 
-Pin both actions to reviewed commits. The workflow needs only `contents: read`. The action compares the pull request head with the merge base of the two branches.
+Save this as `.github/workflows/vee.yml`. The example needs a Linux runner with Go 1.26 or later to build vee. Keep both actions pinned to reviewed commits.
 
 ```yaml
 name: Dependency review
@@ -26,7 +26,9 @@ jobs:
       - uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
 ```
 
-Checkout supplies local Git objects. Fetch both commits and enough history to find a unique merge base. The example fetches full history and disables credential persistence. The action neither checks out nor fetches commits.
+Checkout needs only `contents: read`. `fetch-depth: 0` fetches full history. `persist-credentials: false` disables credential persistence. vee uses the base and head commits from the pull request event to [compare changes since the branches diverged](comparison-rules.md#choose-what-to-compare). It does not fetch missing history.
+
+If the log says `Comparison incomplete`, review the reported changes and check the paths listed in the log. If no report appears, check the [command statuses](#interpret-command-statuses) and logs. If both commands were skipped, check the setup logs.
 
 ## Comparison range
 
