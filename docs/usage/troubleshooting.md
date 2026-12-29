@@ -167,7 +167,7 @@ Check [summary settings](github-actions.md#results-and-job-summaries), the write
 
 ## Reproduce a comparison locally
 
-Use the same repository and trusted CLI build. Keep the original target and flags, including `--config`, `--mise-task-tools`, `--mise-min-version`, lock mode and every selected lock directory. Changing the [snapshots or checks](comparison-rules.md#what-vee-compares) can change the result.
+Use the same repository and trusted CLI build. Keep the original target and flags, including `--config`, `--mise-task-tools`, `--mise-min-version`, lock mode and every selected lock directory. Changing the [snapshots or checks](comparison-rules.md#choose-what-to-compare) can change the result.
 
 In Bash, choose one argument list below, then run [the report example](#inspect-the-saved-report) in the same shell. Leave `--json` out of the list because the example adds it once.
 

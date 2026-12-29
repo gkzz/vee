@@ -32,7 +32,7 @@ For a failed review, [reproduce the comparison](usage/troubleshooting.md#reprodu
 
 ## Product and design
 
-- [What vee compares](usage/comparison-rules.md#what-vee-compares)
+- [Choose what to compare](usage/comparison-rules.md#choose-what-to-compare)
 - [Specifications](specs/README.md) and [package contracts](specs/internal/README.md)
 - [Architecture](development/architecture.md), [domain model](usage/comparison-rules.md) and [threat model](development/architecture.md#threat-model)
 - [Roadmap](development/roadmap.md)
