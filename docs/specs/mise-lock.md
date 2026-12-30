@@ -2,6 +2,8 @@
 
 **Approved** in [Discussion #160](https://github.com/gkzz/vee/discussions/160#discussioncomment-20569524) and [Discussion #163](https://github.com/gkzz/vee/discussions/163).
 
+The version selection and legacy replay rules here apply until the [v6 switch](report-scope-v6.md#migration-checks). See [v6 replay](show.md#json-v6-replay) for the mapping after migration.
+
 Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. With [task checks](mise-task-tools.md#json-v5), JSON v5 takes precedence over the lock-based versions below. Compare `min_version` when the caller passes `--mise-min-version` or uses `--config` with `minVersion.enabled` set to true in [project settings](project-settings.md).
 
 ## Scope and matching

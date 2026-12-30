@@ -2,6 +2,8 @@
 
 **Approved** scope in [Discussion #287](https://github.com/gkzz/vee/discussions/287#discussioncomment-20800254). [Issue #290](https://github.com/gkzz/vee/issues/290) defines the wire format for [CLI task comparison](https://github.com/gkzz/vee/issues/291).
 
+The version selection and legacy replay rules here apply until the [v6 switch](report-scope-v6.md#migration-checks). See [v6 replay](show.md#json-v6-replay) for the mapping after migration.
+
 ## Selection and identity
 
 Pass `--mise-task-tools` to staged or revision comparisons to include `tasks.<task>.tools` in the [same configuration files](mise.md) as top-level tools. Follow the [CLI rules](cli.md) for boolean options. Only this flag enables task comparison. Without it, preserve existing output and v1–v4 validation.
