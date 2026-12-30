@@ -1,0 +1,104 @@
+package compare
+
+import (
+	"path"
+	"slices"
+
+	"github.com/gkzz/vee/internal/diff"
+	"github.com/gkzz/vee/internal/report"
+)
+
+// BuildV6 uses effective comparison options, including checks with zero rows.
+// It only accepts fresh comparison results, never legacy saved reports.
+func BuildV6(result diff.Result) report.Report {
+	r := build(result, true)
+	r.SchemaVersion = 6
+	r.Scope = nil
+	scope := &report.ReplayScope{Enabled: []string{"gomod.requirements", "npm.dependencies", "mise.tools"}}
+	r.Replay = scope
+	if result.MiseMinVersion {
+		scope.Enabled = append(scope.Enabled, "mise.minimum")
+	}
+	if result.MiseTaskTools {
+		scope.Enabled = append(scope.Enabled, "mise.task-tools")
+	}
+	switch {
+	case result.MiseLock != nil:
+		scope.LockMode = "fixed"
+	case result.MisePairs != nil:
+		scope.LockMode = "expanded"
+	}
+	if scope.LockMode != "" {
+		scope.Enabled = append(scope.Enabled, "mise.lockfile")
+	}
+	for i := range r.Changes {
+		c := &r.Changes[i]
+		switch c.Manager {
+		case "gomod":
+			c.Check = "gomod.requirements"
+		case "npm":
+			c.Check = "npm.dependencies"
+		case "mise":
+			switch c.DisplayType() {
+			case "taskTools":
+				c.Check = "mise.task-tools"
+			case "minimum":
+				c.Check = "mise.minimum"
+			case "tools":
+				c.Check = "mise.tools"
+			}
+		}
+	}
+	// A blocked configuration can prevent lock comparison before the lock
+	// reader runs. V6 requires a separate explanation for every such group.
+	blocked := map[string]bool{}
+	explained := map[string]bool{}
+	for i := range r.Diagnostics {
+		d := &r.Diagnostics[i]
+		switch d.Code {
+		case "miseLockIncomplete":
+			explained[d.PackageFile] = true
+		case "nonRegularManifest", "manifestAbsenceUnverified", "unsupportedMiseDeclaration":
+			blocked[d.PackageFile] = true
+		}
+	}
+	checkLock := func(lock string, configs []string, status *string) {
+		if len(configs) != 1 || !blocked[configs[0]] || explained[lock] || explained[configs[0]] {
+			return
+		}
+		if *status != "incomplete" && !slices.ContainsFunc(result.ComparisonIssues[configs[0]], func(d diff.ComparisonIssue) bool { return d.Code == "unsupportedMiseDeclaration" }) {
+			return
+		}
+		*status = "incomplete"
+		r.Diagnostics = append(r.Diagnostics, report.Diagnostic{PackageFile: lock, Code: "miseLockIncomplete", Message: "Cannot compare the lockfile because its configuration is incomplete.", Context: &report.DiagnosticContext{Check: "mise.lockfile"}})
+	}
+	if l := r.MiseLock; l != nil {
+		checkLock(l.Path, []string{".config/mise/config.toml"}, &l.Status)
+	}
+	for i := range r.MisePairs {
+		p := &r.MisePairs[i]
+		checkLock(p.LockPath, p.ConfigPaths, &p.Status)
+	}
+	return r
+}
+
+func diagnosticOwner(file, code string) string {
+	switch code {
+	case "miseTaskToolsUnsupported":
+		return "mise.task-tools"
+	case "unsupportedMiseMinVersion":
+		return "mise.minimum"
+	case "miseLockIncomplete", "miseLockDirectoryMissing":
+		return "mise.lockfile"
+	}
+	switch path.Base(file) {
+	case "go.mod":
+		return "gomod.requirements"
+	case "package.json":
+		return "npm.dependencies"
+	case "mise.lock":
+		return "mise.lockfile"
+	default:
+		return "mise.tools"
+	}
+}

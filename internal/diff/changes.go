@@ -46,6 +46,8 @@ func (r RequirementChange) Manager() string {
 type ComparisonIssue struct {
 	Code    string
 	Message string
+	Task    *string
+	DepName *string
 }
 
 type Result struct {
@@ -157,17 +159,17 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		identityChanged := hadOld && hasNew && beforeManifest.owner != afterManifest.owner
 		// Keep causes in a stable order for both formats.
 		if matches.ambiguous[name] {
-			issues[name] = append(issues[name], ComparisonIssue{"ambiguousManifestMove", "ambiguous manifest move"})
+			issues[name] = append(issues[name], ComparisonIssue{Code: "ambiguousManifestMove", Message: "ambiguous manifest move"})
 		}
 		if beforeManifest.nonRegular || afterManifest.nonRegular {
-			issues[name] = append(issues[name], ComparisonIssue{"nonRegularManifest", "not a regular file"})
+			issues[name] = append(issues[name], ComparisonIssue{Code: "nonRegularManifest", Message: "not a regular file"})
 		}
 		if beforeManifest.obscured || afterManifest.obscured {
-			issues[name] = append(issues[name], ComparisonIssue{"manifestAbsenceUnverified", "cannot confirm manifest absence"})
+			issues[name] = append(issues[name], ComparisonIssue{Code: "manifestAbsenceUnverified", Message: "cannot confirm manifest absence"})
 		}
 		// A nonregular entry has no readable owner.
 		if identityChanged && oldEntry.Regular && newEntry.Regular {
-			issues[name] = append(issues[name], ComparisonIssue{"moduleIdentityChanged", "module identity changed"})
+			issues[name] = append(issues[name], ComparisonIssue{Code: "moduleIdentityChanged", Message: "module identity changed"})
 		}
 		pathBlocked := len(issues[name]) != 0
 		if unsupported := miseIssues(beforeManifest.unsupported, afterManifest.unsupported); len(unsupported) > 0 {
@@ -178,7 +180,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 			// Neither side is comparable. Do not turn a valid peer into a removal or addition.
 			delete(beforeManifest.versions, miseMinimum)
 			delete(afterManifest.versions, miseMinimum)
-			issues[name] = append(issues[name], ComparisonIssue{"unsupportedMiseMinVersion", "Cannot compare min_version because it is not a string."})
+			issues[name] = append(issues[name], ComparisonIssue{Code: "unsupportedMiseMinVersion", Message: "Cannot compare min_version because it is not a string."})
 		}
 		if lock := byConfig[name]; lock != nil {
 			if fileBlocked {
@@ -201,9 +203,9 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 			}
 		}
 	}
-	out := Result{Requirements: result, ComparisonIssues: issues}
-	if opts.MiseTaskTools {
-		out.MiseTaskTools, out.MiseMinVersion = true, opts.MiseMinVersion
+	out := Result{
+		Requirements: result, ComparisonIssues: issues,
+		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
 	}
 	if opts.MiseLockExpanded {
 		out.MiseLockDirs = opts.MiseLockDirs
