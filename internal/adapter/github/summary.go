@@ -4,6 +4,7 @@ package github
 import (
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,6 +83,9 @@ func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
 	if failed {
 		return ""
 	}
+	if r.Replay != nil {
+		return v6EmptyReviewNote(r, unavailable)
+	}
 	text := "**No changes detected in the enabled checks.**\n\n" +
 		"- Go requirements, npm `dependencies` and `devDependencies`, and mise tool requests are in scope.\n"
 	if r.Scope != nil {
@@ -144,6 +148,10 @@ func AppendDependencySummary(target string, replay io.Reader, failed bool, saved
 // ReadSavedReport returns nil when the report is unavailable or unsupported.
 // Callers can still display the original replay with an unverified notice.
 func ReadSavedReport(path string) *report.Report {
+	return readSavedReport(path, report.ReadJSON)
+}
+
+func readSavedReport(path string, read func([]byte) (report.Report, error)) *report.Report {
 	if path == "" {
 		return nil
 	}
@@ -157,9 +165,51 @@ func ReadSavedReport(path string) *report.Report {
 	if err != nil || len(data) > limit {
 		return nil
 	}
-	r, err := report.ReadJSON(data)
+	r, err := read(data)
 	if err != nil {
 		return nil
 	}
 	return &r
+}
+
+func v6EmptyReviewNote(r *report.Report, unavailable bool) string {
+	labels := map[string]string{
+		"gomod.requirements":    "Go requirements",
+		"npm.dependencies":      "npm `dependencies` and `devDependencies`",
+		"mise.tools":            "mise tool requests",
+		"mise.minimum":          "mise minimum version",
+		"mise.task-tools":       "mise task tools",
+		"mise.lockfile":         "mise lockfiles",
+		"github-actions.step":   "GitHub Actions steps",
+		"dockerfile.base-image": "Dockerfile base images",
+	}
+	checks := make([]string, 0, len(r.Replay.Enabled))
+	for _, check := range r.Replay.Enabled {
+		if label, ok := labels[check]; ok {
+			checks = append(checks, label)
+		}
+	}
+	text := "**No changes detected in the enabled checks.**\n\n- Enabled checks: " + strings.Join(checks, ", ") + ".\n"
+	if slices.Contains(r.Replay.Enabled, "mise.task-tools") {
+		text += "- mise task tool checks are enabled.\n"
+	}
+	if slices.Contains(r.Replay.Enabled, "mise.minimum") {
+		text += "- mise minimum version checks are enabled.\n"
+	} else {
+		text += "- mise minimum version checks are disabled.\n"
+	}
+	switch {
+	case !slices.Contains(r.Replay.Enabled, "mise.lockfile"):
+		text += "- This comparison excludes mise lockfiles."
+	case r.Replay.LockMode == "fixed":
+		text += "- Only `.config/mise/mise.lock` is in scope for lockfile checks."
+	case len(r.MiseLockDirs) == 0:
+		text += "- The root `mise.lock` and `.config/mise/mise.lock` are in scope. Nested lockfiles elsewhere are excluded."
+	default:
+		text += "- Lockfile checks cover the fixed pair, the root pair and selected directories listed in the report."
+	}
+	if unavailable {
+		text += " Lock data was unavailable for at least one pair."
+	}
+	return text + "\n\nExpected an update? Check the changed files and comparison flags in the vee-diff log."
 }
