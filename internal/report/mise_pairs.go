@@ -134,6 +134,10 @@ func (r *Report) readMisePairs(data []byte, explicit bool) error {
 	if err := object(d, first, rootFields, "miseLock"); err != nil {
 		return err
 	}
+	return r.validatePairs(explicit)
+}
+
+func (r Report) validatePairs(explicit bool) error {
 	if explicit {
 		if len(r.MiseLockDirs) == 0 {
 			return errors.New("expected nonempty miseLockDirs")
@@ -228,10 +232,14 @@ func (r Report) checkPairDiagnostics() error {
 					recordedPaths = append(recordedPaths, change.PackageFile)
 				}
 				for _, issue := range r.Diagnostics {
-					if r.SchemaVersion == 5 && issue.Code == "miseTaskToolsUnsupported" {
+					if r.SchemaVersion >= 5 && issue.Code == "miseTaskToolsUnsupported" {
 						recordedPaths = append(recordedPaths, issue.PackageFile)
 					}
 					switch issue.Code {
+					case "dockerfileImageUnsupported", "workflowUnreadable", "workflowReferenceUnsupported":
+						if r.SchemaVersion == 6 {
+							recordedPaths = append(recordedPaths, issue.PackageFile)
+						}
 					case "nonRegularManifest", "ambiguousManifestMove", "moduleIdentityChanged",
 						"unsupportedMiseDeclaration", "unsupportedMiseMinVersion":
 						recordedPaths = append(recordedPaths, issue.PackageFile)
@@ -248,6 +256,9 @@ func (r Report) checkPairDiagnostics() error {
 		}
 		// min_version is compared independently of tool and lock data.
 		if d.Code == "unsupportedMiseMinVersion" {
+			continue
+		}
+		if d.Context != nil && d.Context.Check != lockCheck {
 			continue
 		}
 		if lock, ok := incomplete[d.PackageFile]; ok {

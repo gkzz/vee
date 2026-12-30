@@ -6,7 +6,9 @@ The [CLI](../cli/README.md) checks the report encoding before output. For an inc
 
 See the [incomplete report test](../../../../internal/report/report_test.go) and [CLI encoding and output tests](../../../../internal/cli/diff_json_test.go).
 
-The [v6 contract](../../show.md#json-v6-replay) applies after the coordinated release. The current [JSON v1 through v5 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) and [v5 scope](../../mise-task-tools.md#json-v5) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go) and [pair checks](../../../../internal/report/mise_pairs_test.go).
+The [internal v6 reader](../../../../internal/report/v6.go) validates the [v6 contract](../../show.md#json-v6-replay) before rendering. The [replay tests](../../../../internal/cli/show_v6_reader_test.go) exercise files and standard input. Public replay switches to v6 with the writer in the same release.
+
+The current [JSON v1 through v5 reader](../../../../internal/report/read.go) checks the [saved report contract](../../show.md#validation) and [v5 scope](../../mise-task-tools.md#json-v5) before returning a report for display. See the [reader tests](../../../../internal/report/read_test.go) and [pair checks](../../../../internal/report/mise_pairs_test.go).
 
 `DeclarationTypes` lists the manager and declaration type pairs that a schema version supports. Only v5 includes `mise/taskTools`.
 

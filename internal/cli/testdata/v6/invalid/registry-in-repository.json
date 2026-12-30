@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {"manager":"mise","kind":"lockfile","enabled":false},
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":true}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "dockerfile",
+      "kind": "base-image",
+      "packageFile": "Dockerfile",
+      "depName": "ghcr.io/example/app",
+      "details": {"stage":null},
+      "before": null,
+      "after": {"value":"ghcr.io/example/app:1","details":{"repository":"ghcr.io/example/app","tag":"1"}},
+      "changeType": "added",
+      "versionChange": null
+    }
+  ],
+  "groups": [],
+  "diagnostics": []
+}
