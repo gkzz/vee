@@ -136,7 +136,7 @@ func readSide(name string, data raw) (*Declaration, *ImageReference, error) {
 }
 
 func parseImage(data raw, value string) (*ImageReference, error) {
-	parsed, err := parseImageReference(value)
+	parsed, err := ParseImageReference(value)
 	if err != nil {
 		return nil, err
 	}
@@ -171,9 +171,9 @@ var (
 	imageDomainLabel     = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 )
 
-// parseImageReference validates a literal without adding a default registry,
+// ParseImageReference validates a literal without adding a default registry,
 // namespace or tag.
-func parseImageReference(value string) (ImageReference, error) {
+func ParseImageReference(value string) (ImageReference, error) {
 	var image ImageReference
 	if value == "scratch" {
 		return image, errors.New("scratch is not an external image")

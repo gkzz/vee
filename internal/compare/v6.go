@@ -41,6 +41,10 @@ func BuildV6(result diff.Result) report.Report {
 	for i := range r.Changes {
 		c := &r.Changes[i]
 		switch c.Manager {
+		case "github-actions":
+			c.Check = "github-actions.step"
+		case "dockerfile":
+			c.Check = "dockerfile.base-image"
 		case "gomod":
 			c.Check = "gomod.requirements"
 		case "npm":
@@ -123,4 +127,26 @@ func diagnosticOwner(file, code string, workflowEnabled bool) string {
 	default:
 		return "mise.tools"
 	}
+}
+
+// Use the replay parser for both sides. The after side determines the
+// dependency name when a named stage switches repositories.
+func setImageDetails(c *report.Change) bool {
+	if c.Before != nil {
+		image, err := report.ParseImageReference(c.Before.Value)
+		if err != nil {
+			return false
+		}
+		c.BeforeImage = &image
+		c.DepName = image.Repository
+	}
+	if c.After != nil {
+		image, err := report.ParseImageReference(c.After.Value)
+		if err != nil {
+			return false
+		}
+		c.AfterImage = &image
+		c.DepName = image.Repository
+	}
+	return true
 }

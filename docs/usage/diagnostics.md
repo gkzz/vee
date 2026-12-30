@@ -19,6 +19,9 @@ Each [diagnostic](../specs/staged-diff.md#diagnostics) marks a gap. Keep indepen
 | `miseTaskToolsUnsupported` | Unsupported task request or container. | Excludes that request or all tools in the affected container. [Independent requests](../specs/mise-task-tools.md#partial-comparisons) remain comparable. | [Inspect the affected task](troubleshooting.md#unsupported-declarations). |
 | `miseLockIncomplete` | Missing or ambiguous [match](../specs/mise-lock.md#scope-and-matching), incompatible backend or unsupported lock data. | The affected tool or pair has a gap. Keep confirmed groups. | [Check pair matching](troubleshooting.md#lockfile-comparison). |
 | `miseLockDirectoryMissing` | A [selected directory](../specs/mise-lock.md#explicit-directories) is absent on both sides. | No pair in that directory. Other selections still apply. | [Verify each directory](troubleshooting.md#lockfile-comparison). |
+| `dockerfileImageUnsupported` | Unresolved or unsupported base image in a v6 comparison. | The affected declaration. | Inspect the [FROM instruction](../specs/dockerfile.md#inputs). |
+| `workflowUnreadable` | A v6 comparison could not read a workflow. | All steps in that file. | Check the workflow syntax on both sides. |
+| `workflowReferenceUnsupported` | A step uses an expression or unsupported reference in a v6 comparison. | The affected step. | Inspect the [step reference](../specs/workflow-actions.md#inputs). |
 
 ## Errors without diagnostic codes
 
