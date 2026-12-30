@@ -72,3 +72,11 @@ test("does not treat data-id or attribute text as an HTML anchor", async () => {
   assert.match(errors.join("\n"), /#fake/);
   assert.match(errors.join("\n"), /#quoted/);
 });
+
+test("slugs inline HTML headings by visible text and counts duplicate headings", async () => {
+  const markdown = "## <em>Overview</em>\n\n## Overview\n\n";
+  assert.deepEqual(await lint(markdown + "[first](#overview) [second](#overview-1)"), []);
+  const errors = await lint(markdown + "[raw tags](#emoverviewem)");
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /emoverviewem/);
+});

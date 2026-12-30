@@ -54,7 +54,7 @@ export async function check(files, codes) {
     }
     for (const node of walk(tree)) {
       const location = `${file}:${node.position.start.line}`;
-      if (node.type === "heading") ids.add(slugger.slug(toString(node)));
+      if (node.type === "heading") ids.add(slugger.slug(toString(node, { includeHtml: false })));
       if (node.type === "html") {
         for (const element of walk(parseFragment(node.value))) {
           for (const { name, value } of element.attrs ?? []) {
