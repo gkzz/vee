@@ -52,3 +52,18 @@ func TestSupportingInputDoesNotRunCheck(t *testing.T) {
 		t.Fatal("supporting file produced standalone results")
 	}
 }
+
+func TestDiagnosticOrder(t *testing.T) {
+	const name = ".github/workflows/Dockerfile.yml"
+	set := NewChecks(Settings{GitHubActions: true, Dockerfile: true})
+	evaluate := func() []Issue {
+		_, gaps := set.Select(name).Evaluate(name, nil, []byte("FROM ${BASE} AS build\n"))
+		return gaps
+	}
+	first := evaluate()
+	slices.Reverse(set.list)
+	second := evaluate()
+	if len(first) != 2 || first[0].Manager != "dockerfile" || first[1].Manager != "github-actions" || !slices.Equal(first, second) {
+		t.Fatalf("diagnostics in both registration orders: %+v and %+v", first, second)
+	}
+}

@@ -2,6 +2,11 @@
 // See docs/specs/internal/manager/README.md for the package contract.
 package manager
 
+import (
+	"cmp"
+	"slices"
+)
+
 // Settings holds effective check flags after baseline resolution.
 type Settings struct {
 	GitHubActions, Dockerfile bool
@@ -65,6 +70,10 @@ func (c Checks) Select(path string) Selection {
 			selected.supporting = true
 		}
 	}
+	// Order only the selected checks, leaving each parser's output intact.
+	slices.SortFunc(selected.direct, func(a, b check) int {
+		return cmp.Or(cmp.Compare(a.manager, b.manager), cmp.Compare(a.kind, b.kind))
+	})
 	return selected
 }
 
