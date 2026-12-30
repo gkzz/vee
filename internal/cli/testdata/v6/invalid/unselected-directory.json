@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {
+        "manager": "mise",
+        "kind": "lockfile",
+        "enabled": true,
+        "options": {"mode":"expanded","directories":["apps/api"]}
+      },
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":false}
+    ]
+  },
+  "changes": [],
+  "groups": [
+    {
+      "manager": "mise",
+      "kind": "lockfile",
+      "packageFile": "apps/web/mise.lock",
+      "status": "available",
+      "details": {"configPaths":["apps/web/mise.toml"]},
+      "updates": [
+        {
+          "name": "example",
+          "requested": {"before":"1","after":"2","changed":true},
+          "locked": {"before":"1.1.0","after":"2.0.0","changed":true}
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

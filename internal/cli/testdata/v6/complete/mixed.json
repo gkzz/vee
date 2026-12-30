@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":true},
+      {"manager":"mise","kind":"task-tools","enabled":true},
+      {
+        "manager": "mise",
+        "kind": "lockfile",
+        "enabled": true,
+        "options": {"mode":"expanded","directories":["apps/web"]}
+      },
+      {"manager":"github-actions","kind":"step","enabled":true},
+      {"manager":"dockerfile","kind":"base-image","enabled":true}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "gomod",
+      "kind": "requirements",
+      "packageFile": "go.mod",
+      "depName": "example.org/lib",
+      "before": null,
+      "after": {"value":"v1.0.0","details":{"depType":"require"}},
+      "changeType": "added",
+      "versionChange": null
+    },
+    {
+      "manager": "npm",
+      "kind": "dependencies",
+      "packageFile": "package.json",
+      "depName": "example-lint",
+      "before": {"value":"1.0.0","details":{"depType":"devDependencies"}},
+      "after": null,
+      "changeType": "removed",
+      "versionChange": null
+    },
+    {
+      "manager": "mise",
+      "kind": "tools",
+      "packageFile": "services/api/mise.toml",
+      "depName": "example",
+      "before": {"value":"1.0.0"},
+      "after": {"value":"2.0.0"},
+      "changeType": "modified",
+      "versionChange": "upgrade"
+    },
+    {
+      "manager": "mise",
+      "kind": "minimum",
+      "packageFile": "services/api/mise.toml",
+      "depName": "mise",
+      "before": {"value":"2026.1.0"},
+      "after": {"value":"2026.2.0"},
+      "changeType": "modified",
+      "versionChange": "upgrade"
+    },
+    {
+      "manager": "mise",
+      "kind": "task-tools",
+      "packageFile": "services/api/mise.toml",
+      "depName": "example",
+      "details": {"task":"build:web"},
+      "before": {"value":"1.0.0"},
+      "after": {"value":"2.0.0"},
+      "changeType": "modified",
+      "versionChange": "upgrade"
+    },
+    {
+      "manager": "github-actions",
+      "kind": "step",
+      "packageFile": ".github/workflows/ci.yml",
+      "depName": "example/actions/check",
+      "details": {"jobId":"lint"},
+      "before": {"value":"v1"},
+      "after": {"value":"v2"},
+      "changeType": "modified",
+      "versionChange": "unknown"
+    },
+    {
+      "manager": "dockerfile",
+      "kind": "base-image",
+      "packageFile": "Dockerfile",
+      "depName": "team/runtime",
+      "details": {"stage":"build"},
+      "before": {
+        "value": "registry.example.org:5000/team/runtime:1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "details": {
+          "registry": "registry.example.org",
+          "port": "5000",
+          "repository": "team/runtime",
+          "tag": "1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "after": {
+        "value": "registry.example.org:5000/team/runtime:2@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "details": {
+          "registry": "registry.example.org",
+          "port": "5000",
+          "repository": "team/runtime",
+          "tag": "2",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      "changeType": "modified",
+      "versionChange": "unknown"
+    }
+  ],
+  "groups": [
+    {
+      "manager": "mise",
+      "kind": "lockfile",
+      "packageFile": "apps/web/mise.lock",
+      "status": "available",
+      "details": {"configPaths":["apps/web/mise.toml"]},
+      "updates": [
+        {
+          "name": "example",
+          "requested": {"before":"1","after":"2","changed":true},
+          "locked": {"before":"1.1.0","after":"2.0.0","changed":true}
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

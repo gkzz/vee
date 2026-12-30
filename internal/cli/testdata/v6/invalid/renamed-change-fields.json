@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {"manager":"mise","kind":"lockfile","enabled":false},
+      {"manager":"github-actions","kind":"step","enabled":true},
+      {"manager":"dockerfile","kind":"base-image","enabled":false}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "github-actions",
+      "kind": "step",
+      "packageFile": ".github/workflows/ci.yml",
+      "depName": "example/actions/check",
+      "details": {"jobId":"lint"},
+      "before": {"value":"v1"},
+      "after": {"value":"v2"},
+      "operation": "modified",
+      "direction": "unknown"
+    }
+  ],
+  "groups": [],
+  "diagnostics": []
+}

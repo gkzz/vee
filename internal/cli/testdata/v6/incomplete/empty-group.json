@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 6,
+  "complete": false,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {
+        "manager": "mise",
+        "kind": "lockfile",
+        "enabled": true,
+        "options": {"mode":"fixed","directories":[]}
+      },
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":false}
+    ]
+  },
+  "changes": [],
+  "groups": [
+    {
+      "manager": "mise",
+      "kind": "lockfile",
+      "packageFile": ".config/mise/mise.lock",
+      "status": "incomplete",
+      "details": {"configPaths":[".config/mise/config.toml"]},
+      "updates": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "manager": "mise",
+      "kind": "lockfile",
+      "packageFile": ".config/mise/mise.lock",
+      "code": "miseLockIncomplete",
+      "message": "Missing lockfile in one snapshot."
+    }
+  ]
+}

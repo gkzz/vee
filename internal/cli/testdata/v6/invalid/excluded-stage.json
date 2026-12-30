@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 6,
+  "complete": false,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {"manager":"mise","kind":"lockfile","enabled":false},
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":true}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "dockerfile",
+      "kind": "base-image",
+      "packageFile": "Dockerfile",
+      "depName": "alpine",
+      "details": {"stage":"runner"},
+      "before": {"value":"alpine:3.20","details":{"repository":"alpine","tag":"3.20"}},
+      "after": {"value":"alpine:3.21","details":{"repository":"alpine","tag":"3.21"}},
+      "changeType": "modified",
+      "versionChange": "unknown"
+    },
+    {
+      "manager": "dockerfile",
+      "kind": "base-image",
+      "packageFile": "Dockerfile",
+      "depName": "node",
+      "details": {"stage":"builder"},
+      "before": {"value":"node:22","details":{"repository":"node","tag":"22"}},
+      "after": null,
+      "changeType": "removed",
+      "versionChange": null
+    }
+  ],
+  "groups": [],
+  "diagnostics": [
+    {
+      "manager": "dockerfile",
+      "kind": "base-image",
+      "packageFile": "Dockerfile",
+      "code": "dockerfileImageUnsupported",
+      "details": {"stage":"builder"},
+      "message": "Cannot compare a variable base image."
+    }
+  ]
+}
