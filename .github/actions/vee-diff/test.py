@@ -38,7 +38,11 @@ class Wiring(unittest.TestCase):
             go = Path(directory) / "go"
             go.write_text("""#!/bin/sh
 case "$*" in
-  *--action) exit "$COMPARE_STATUS" ;;
+  *--action)
+    echo "private comparison error" >&2
+    echo "$COMPARE_LOG"
+    echo "public summary"
+    exit "$COMPARE_STATUS" ;;
   *cmd/summary*)
     echo called > "$GITHUB_ACTION_PATH/writer"
     echo "private build path" >&2
@@ -48,18 +52,20 @@ case "$*" in
 esac
 """)
             go.chmod(0o700)
-            for status in (0, 2):
-                with self.subTest(status=status):
+            valid = "pnpm: inputs=changed coverage=partial"
+            for status, line in ((0, valid), (0, "::warning::private module"), (2, valid)):
+                with self.subTest(status=status, line=line):
                     writer = Path(directory) / "writer"
                     writer.unlink(missing_ok=True)
                     result = subprocess.run(["bash", "-ec", step["run"]],
                                             capture_output=True, text=True, env=dict(
                         PATH=directory + os.pathsep + os.environ["PATH"],
-                        COMPARE_STATUS=str(status), GITHUB_ACTION_PATH=directory))
+                        COMPARE_STATUS=str(status), COMPARE_LOG=line, GITHUB_ACTION_PATH=directory))
                     self.assertEqual(result.returncode, status)
                     self.assertTrue(writer.exists())
-                    self.assertEqual(result.stdout, "")
-                    self.assertEqual(result.stderr, "Summary unavailable.\n")
+                    self.assertEqual(result.stdout, valid + "\n" if not status and line == valid else "")
+                    failure = f"pnpm: comparison command failed (exit {status}).\n" if status else ""
+                    self.assertEqual(result.stderr, failure + "Summary unavailable.\n")
 
     def test_experimental_failure_summary(self):
         action = ACTION.parent / "vee-pnpm-experimental" / "action.yml"
