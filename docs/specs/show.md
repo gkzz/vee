@@ -22,7 +22,7 @@ In CI, capture the [original exit status](staged-diff.md#output-and-exit-status)
 
 ## Validation
 
-The current reader supports versions 1 through 5. See [JSON v6 replay](#json-v6-replay) for the next version under review.
+The following validation, directory and v5 rules describe current v1–v5 replay. [JSON v6 replay](#json-v6-replay) replaces them at the migration boundary.
 
 Check the entire [JSON v1 report](staged-diff.md#json-v1), [grouped JSON v2 report](mise-lock.md#saved-reports-and-acceptance-checks), [JSON v3 report](mise-lock.md#json-v3), [JSON v4 report](mise-lock.md#explicit-directories) or [JSON v5 report](#json-v5-replay) before writing to stdout.
 
@@ -44,11 +44,11 @@ Show enabled checks even for empty results. Preserve task identities, grouped up
 
 ## JSON v6 replay
 
-[Discussion #311](https://github.com/gkzz/vee/discussions/311#discussioncomment-20835513) approved the [scope and migration policy](report-scope-v6.md). The wire format below is for review in [#317](https://github.com/gkzz/vee/issues/317). Implementation and verification remain open.
+[Discussion #346](https://github.com/gkzz/vee/discussions/346#discussioncomment-20893049) approved [v6 as the sole format after migration](report-scope-v6.md). [Issue #317](https://github.com/gkzz/vee/issues/317) tracks the remaining field definitions, implementation and verification. The detailed record shapes below are under review.
 
 ### One format for all checks
 
-After migration, every new JSON report uses v6. Users choose snapshots and checks. vee chooses the format. Keep the same commands as checks grow, following [ADR 0022](../development/adr/0022-simplicity.md). Offer no version selector on the CLI or in [project settings](project-settings.md#configuration-responsibilities). Version the settings schema independently.
+After migration, vee reads and writes only JSON v6. Users choose snapshots and checks. vee chooses the format. Keep the same commands as checks grow, following [ADR 0022](../development/adr/0022-simplicity.md). Offer no version selector on the CLI or in [project settings](project-settings.md#configuration-responsibilities). Version the settings schema independently.
 
 Fixed switches and separate arrays per manager make individual checks easy to find but change the report structure for each new manager. A list of enabled checks alone leaves omissions ambiguous. Use explicit check records and identify each check by the pair of string values `manager` and `kind`. This keeps the envelope stable while requiring readers to understand each check.
 
@@ -80,13 +80,15 @@ This illustrative report has all optional checks off. The same selection produce
 
 Require the fields and types shown in this example, including integer `6`, the scope object and all arrays. Apply the [input limit](#input), single-object, UTF-8, surrogate and duplicate key checks from [validation](#validation). Require exact field names. Reject unknown fields in the envelope, scope and typed records. Reject null unless explicitly allowed. Never accept legacy top-level lock fields in v6.
 
-Require each of the eight initial checks exactly once, independent of order. The first three pairs shown always have `enabled: true`. Use the recorded boolean for every other pair. Keep the initial set fixed when adding future checks. Reject missing or duplicate pairs, unknown managers and unknown kinds, even when disabled or when no results exist.
+Require each of the eight initial checks exactly once, independent of order. The first three pairs shown always have `enabled: true`. Use the recorded boolean for every other pair. Reject missing initial checks and duplicate pairs.
+
+For checks added later, omit disabled checks and require `enabled: true` on every recorded extension. Absence cannot establish whether the writer supported that check. Always include enabled checks, even with no changes or incomplete results. Reject unknown managers and kinds anywhere before output, even when disabled or mixed with recognized results.
 
 An enabled `mise.lockfile` check requires an `options` object. Omit it everywhere else. Require `mode` and `directories`. Use `"fixed"` with an empty array or `"expanded"` with an empty array or [selected directories](mise-lock.md#explicit-directories). Preserve selected directories even with no updates. Reject duplicate, unordered or unsafe directories. Disabled means lock checks are off.
 
 ### Change records
 
-Each entry in `changes` requires `manager`, `kind`, `packageFile`, `depName`, `changeType`, `versionChange`, `before` and `after`. Require an enabled check and a valid repository-relative input path for that check. Use string names and exact recorded values. Each present side requires a string `value`. Require `details` objects exactly where listed below. Reject other shapes or keys. Require string values for task names, job IDs and named stages.
+Each entry in `changes` requires `manager`, `kind`, `packageFile`, `depName`, `changeType`, `versionChange`, `before` and `after`. Require an enabled check and a valid repository-relative input path for that check. Use string names and exact recorded values. Each present side requires a string `value`. The middle column defines `changes[].details`. The last column defines each present `before.details` and `after.details`. Require only the listed keys at each level. Omit the object where no keys apply. Reject misplaced or extra keys. Require string values for task names, job IDs and named stages.
 
 Use the [v1 operation and direction table](staged-diff.md#json-v1). Require explicit null for a missing side. Additions and removals have null direction. Modifications require two distinct sides. Reject unknown operations, directions and inconsistent combinations. Preserve classifications without rerunning the comparison.
 
@@ -128,9 +130,25 @@ Require `complete` to be true exactly when `diagnostics` is empty. Each diagnost
 }
 ```
 
-Require an enabled check and an applicable path. Keep [existing codes](../usage/diagnostics.md#diagnostic-codes) for existing failures. Apply [mise diagnostic consistency](mise-task-tools.md#diagnostic-consistency) using the corresponding check identities and selected directories. Only a matching lock diagnostic can explain an incomplete group.
+### Diagnostic exclusions
 
-Use `workflowReferenceUnsupported` for expressions, `workflowUnreadable` for unreadable workflows and `dockerfileImageUnsupported` for unresolved images or unsupported syntax. Reject known codes that contradict the check or path. Accept new reason codes for known checks without interpreting messages. Keep scripts and build argument values out of reports.
+Use one diagnostic per problem and the owning check below. Require an applicable path in `packageFile`. Never duplicate a shared failure across every enabled check. Require an enabled owner. Use the [existing codes](../usage/diagnostics.md#diagnostic-codes) for existing failures. Combine exclusions from both snapshots. Reject the entire report if a row or grouped update falls inside a known exclusion. Keep independent confirmed changes, even at the same path.
+
+| Code | Owner and excluded results |
+| --- | --- |
+| `nonRegularManifest`, `manifestAbsenceUnverified` | Use `gomod.requirements`, `npm.dependencies` or `mise.tools` for the corresponding manifest. For workflows, images or locks use their respective check. Exclude every declaration and grouped update relying on that file, including tasks. |
+| `ambiguousManifestMove`, `moduleIdentityChanged` | `gomod.requirements`. Exclude all requirements at the affected path. |
+| `unsupportedMiseDeclaration` | `mise.tools`. Exclude tools, `mise.minimum` rows and grouped updates relying on that configuration. Mark its affected lock group incomplete. Keep independent task rows. |
+| `unsupportedMiseMinVersion` | `mise.minimum`. Exclude only the `mise.minimum` row at that path. |
+| `miseTaskToolsUnsupported` | `mise.task-tools`. Require `diagnostics[].details.task` and include `details.depName` for a single unsupported request. Exclude that tool in that task, or the whole task for an unsupported container. |
+| `miseLockDirectoryMissing` | `mise.lockfile`. Require a selected directory. Reject rows or pairs proving its presence under the [directory rules](mise-lock.md#explicit-directories). |
+| `miseLockIncomplete` | `mise.lockfile`. Require a matching incomplete group. Preserve confirmed tools in that group. |
+| `workflowUnreadable` | `github-actions.step`. Exclude all steps in the unreadable workflow. |
+| `workflowReferenceUnsupported`, `dockerfileImageUnsupported` | `github-actions.step` for expressions or `dockerfile.base-image` for unresolved images or unsupported syntax. Keep independent literal changes in the same file. |
+
+Use string task and tool identifiers for `miseTaskToolsUnsupported`. Omit diagnostic `details` for other codes. Apply [lock diagnostic consistency](mise-task-tools.md#diagnostic-consistency) with v6 identities. Each incomplete group requires a lock diagnostic on its lock or configuration path. A declaration diagnostic alone cannot explain the group. Keep the separate lock failure distinct from the declaration failure.
+
+Reject a known code with the wrong check or path. Accept unknown reason codes for known enabled checks at valid paths. Infer no exclusions from free text. Keep scripts and build argument values out of reports.
 
 Check the entire report before rendering. Reject unknown checks in any array, including a final diagnostic after valid changes. Leave stdout empty and identify the failing field or check on stderr. For example, a reader without pnpm support must reject even an empty report declaring `pnpm.lockfile`.
 
@@ -143,13 +161,11 @@ Upgrade vee to read this report.
 
 Decode check options and details into validated types before passing them to a shared comparison model. Reuse rendering rules across direct output, offline replay and GitHub summaries. Preserve recorded order and escape control characters. Show enabled checks even with zero changes. Derive totals from ordinary changes and grouped updates.
 
-Keep v1–v5 validation and replay unchanged. Preserve unknown historical settings in the model. An empty v1 report leaves `--mise-min-version` unknown. A valid v5 report establishes that task tools ran. Never infer enabled checks from the presence of v6 scope.
-
-Ship reader support first. Keep writer defaults until [migration checks](report-scope-v6.md#migration-checks) establish acceptable costs for scripts, direct consumers and mixed-version CI. Switch all writers at an explicit release boundary. Keep v1–v5 for reading only after that switch.
+Build the reader first. Keep public behavior unchanged until the [migration checks](report-scope-v6.md#migration-checks) pass. Switch public readers and writers in the same release. After that switch, reject every `schemaVersion` other than 6 before rendering. Exit 1 with empty stdout and an explicit unsupported version error on stderr. Provide no conversion command.
 
 | Extension | Compatibility decision |
 | --- | --- |
-| New manager or kind | Keep v6 if older readers faithfully replay or reject before output. New readers must accept earlier v6 reports without that extension. Treat its absence as unrecorded. |
+| New manager or kind | Keep v6 if older readers faithfully replay or reject before output. New readers must accept earlier v6 reports without that extension. Writers omit disabled extensions. Readers cannot infer writer support from omission. |
 | Optional context | Only ignore data proven irrelevant to interpretation. [#316](https://github.com/gkzz/vee/issues/316) tracks metadata. This proposal reserves no unvalidated fields. |
 | Rename or remove required fields, change types, redefine completeness or change counting semantics | Introduce a new schema version. Always bump the version if a reader could silently misinterpret results. |
 
@@ -168,6 +184,9 @@ Apply the [output and exit rules](#output-and-acceptance-checks) to both file an
 | Only grouped lock updates | Include the updates in the total. Do not report an empty comparison. |
 | One matched stage with both tag and digest edits | Preserve both edits and count one change. |
 | Mixed incomplete results | Show confirmed changes and the incomplete label. Send diagnostics to stderr in order, omit the total and exit 1. |
+| Each of v1–v5 and an unknown version after migration | Reject from file and stdin with exit 1, empty stdout and an unsupported version error on stderr. |
+| Unsupported top-level mise declaration with a task update | Keep the independent task update. Reject the report if it also claims a tool update from that configuration. |
+| Future check absent or explicitly unknown | Accept omission. Reject an unknown entry even with zero changes or a valid earlier row. |
 | Invalid scope or contradictory results | Leave stdout empty, report the error on stderr and exit 1. |
 
 Compare effective checks and results across direct text, offline replay, Actions logs and job summaries. Allow formatting differences. Record stdout, stderr and exit status for each reader, including older readers that reject v6 before output.
