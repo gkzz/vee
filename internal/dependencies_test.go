@@ -7,7 +7,7 @@ import (
 )
 
 func TestPackageDependencies(t *testing.T) {
-	for _, pkg := range []string{"report", "diff", "compare", "actionrun"} {
+	for _, pkg := range []string{"report", "diff", "compare", "actionrun", "manager", "workflowrefs", "dockerrefs"} {
 		t.Run(pkg, func(t *testing.T) {
 			// .Deps includes transitive imports but excludes test-only dependencies.
 			cmd := exec.Command("go", "list", "-f", `{{join .Deps "\n"}}`, "./"+pkg)
@@ -34,6 +34,10 @@ func forbiddenDependency(pkg, group string) bool {
 		return true
 	}
 	switch pkg {
+	case "manager":
+		return group != "workflowrefs" && group != "dockerrefs"
+	case "workflowrefs", "dockerrefs":
+		return group != pkg
 	case "actionrun":
 		return group != "actionrun"
 	case "report":
