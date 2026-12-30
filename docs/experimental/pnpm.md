@@ -6,7 +6,9 @@
 
 On a pull request opened by Renovate from the same repository, the Test workflow runs the non-blocking `vee-pnpm-experimental` job. It checks `package.json` and `pnpm-lock.yaml` in the repository root, `tests/` and `.github/actions/publish-worker/`. The regular vee job continues to compare declared dependencies in `package.json`.
 
-Open the Test workflow run and select the `vee-pnpm-experimental` job to see its GitHub job summary. The summary reports whether selected inputs changed and whether dependency graph coverage is complete, partial or unavailable. Read both results together. A changed input does not guarantee a resolved version changed. Incomplete coverage means the summary cannot account for every path. Review the Git diff for the affected manifests and lockfiles. The job is non-blocking.
+Open the Test workflow run and look for the `vee-pnpm-experimental` job summary on the Summary page. The Action succeeds when it produces a report, even if coverage is `unavailable`. Setup errors and failures to run the comparison still fail the step.
+
+The summary reports whether selected inputs changed and whether dependency graph coverage is complete, partial or unavailable. Read both results together. A changed input does not guarantee a resolved version changed. Incomplete coverage means the summary cannot account for every path. Review the Git diff for the affected manifests and lockfiles.
 
 Counts are hidden by default. The action accepts `show-counts: 'true'` to show matched version changes after a blind review. Counts cover matched paths only when coverage is partial. The workflow does not enable this input.
 
