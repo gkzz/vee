@@ -1,6 +1,6 @@
 # Diff package
 
-[Shared path selection](../../../development/adr/0025-parser-selection.md) — [Select checks](../../../../internal/diff/selection.go) for both Git snapshots and comparison. Keep `go.work` and selected mise locks as supporting inputs. Run both reference checks when their scopes overlap. See the [selection tests](../../../../internal/diff/selection_test.go).
+[Manager factory](../manager/README.md) — Prepare the checks once from effective settings. Changes to the input or result directory list must not alter the plan’s mise lock selection. Use their selection for Git snapshots and their evaluation for comparison. Keep `go.work` and selected mise locks as supporting inputs. Run all overlapping checks and collect their findings and diagnostics independently. See the [plan tests](../../../../internal/diff/plan_test.go).
 
 [Opt-in mise lock comparison](../../mise-lock.md) — Match requested and locked versions by tool key, specifier, options and backend.
 
@@ -20,4 +20,4 @@ The comparison result records the effective `min_version` and task tool checks i
 
 ## Reference checks
 
-The [v6 comparison path](../../../../internal/diff/references.go) selects [base images](../../dockerfile.md) and [workflow steps](../../workflow-actions.md) independently. Both checks use captured Git blobs and preserve confirmed changes alongside diagnostics. [Snapshot tests](../../../../internal/cli/references_test.go) exercise the candidate flags and offline replay before the public switch.
+The [v6 comparison path](../../../../internal/diff/plan.go) selects [base images](../../dockerfile.md) and [workflow steps](../../workflow-actions.md) independently. Both checks use captured Git blobs and preserve confirmed changes alongside diagnostics. [Snapshot tests](../../../../internal/cli/references_test.go) exercise the candidate flags and offline replay before the public switch.

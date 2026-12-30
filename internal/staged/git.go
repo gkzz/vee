@@ -17,6 +17,7 @@ import (
 
 type gitReader struct {
 	options      diff.Options
+	plan         *diff.Plan
 	resolve      ResolveOptions
 	settingsPath string
 	ctx          context.Context
@@ -107,7 +108,7 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 		value := entry{mode: fields[0], oid: fields[2]}
 		if staged {
 			value.oid, value.stage = fields[1], fields[2]
-			if value.stage != "0" && g.options.NeedsSnapshotPath(name) {
+			if value.stage != "0" && g.plan.NeedsSnapshotPath(name) {
 				return nil, fmt.Errorf("unmerged path %q", name)
 			}
 		}
@@ -119,7 +120,7 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 // Check directory presence before discarding unrelated tracked files.
 // Revalidation includes the missing selections but not unrelated file contents.
 func (g gitReader) missingMiseDirs(before, after map[string]entry) []string {
-	dirs := g.options.MiseLockDirs
+	dirs := g.plan.MiseLockDirs()
 	if len(dirs) == 0 {
 		return nil
 	}
@@ -147,7 +148,7 @@ func (g gitReader) missingMiseDirs(before, after map[string]entry) []string {
 func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry) {
 	ancestors := make(map[string]bool)
 	for name := range opposite {
-		if !g.options.NeedsSnapshotPath(name) {
+		if !g.plan.NeedsSnapshotPath(name) {
 			continue
 		}
 		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
@@ -155,8 +156,16 @@ func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry)
 		}
 	}
 	maps.DeleteFunc(inventory, func(name string, _ entry) bool {
-		return !g.options.NeedsSnapshotPath(name) && !ancestors[name]
+		return !g.plan.NeedsSnapshotPath(name) && !ancestors[name]
 	})
+}
+
+func (g *gitReader) preparePlan() {
+	if g.plan != nil {
+		return
+	}
+	plan := diff.Prepare(g.options)
+	g.plan = &plan
 }
 
 func (g *gitReader) capture() (gitSnapshot, error) {
@@ -191,6 +200,7 @@ func (g *gitReader) capture() (gitSnapshot, error) {
 			return snapshot, err
 		}
 	}
+	g.preparePlan()
 	index, err := g.read("ls-files", "--stage", "--full-name", "-z", ":/")
 	if err != nil {
 		return snapshot, err

@@ -50,3 +50,16 @@ func forbiddenDependency(pkg, group string) bool {
 		panic("missing dependency rule for " + pkg)
 	}
 }
+
+func TestDiffUsesManagerForReferenceChecks(t *testing.T) {
+	out, err := exec.Command("go", "list", "-f", `{{join .Imports "\n"}}`, "./diff").CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list: %v\n%s", err, out)
+	}
+	for _, dep := range strings.Fields(string(out)) {
+		switch dep {
+		case "github.com/gkzz/vee/internal/workflowrefs", "github.com/gkzz/vee/internal/dockerrefs":
+			t.Errorf("diff imports %s directly (see ADR 0026)", dep)
+		}
+	}
+}

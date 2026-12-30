@@ -94,6 +94,12 @@ type Options struct {
 // Compare reads manifests on demand in the supplied changed-path order.
 // All paths must be slash-separated and relative to the repository root.
 func (opts Options) Compare(before, after Inventory, changed []string, read func(id string) (string, error)) (Result, error) {
+	return Prepare(opts).Compare(before, after, changed, read)
+}
+
+// Compare evaluates the checks prepared for these snapshots.
+func (plan Plan) Compare(before, after Inventory, changed []string, read func(id string) (string, error)) (Result, error) {
+	opts := plan.options
 	for _, name := range changed {
 		if err := validatePath(name); err != nil {
 			return Result{}, err
@@ -149,18 +155,18 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	result := []RequirementChange{}
 	taskMessageBytesLeft := taskDiagnosticLimit
 	for _, name := range changed {
-		checks := opts.checksFor(name)
-		if checks.workflow || checks.dockerfile {
-			rows, gaps, err := checks.compareReferences(name, before, after, read)
+		selection := plan.checks.Select(name)
+		if selection.Direct() {
+			rows, gaps, err := evaluateChecks(selection, name, before, after, read)
 			if err != nil {
 				return Result{}, err
 			}
 			result = append(result, rows...)
 			if len(gaps) > 0 {
-				issues[name] = gaps
+				issues[name] = append(issues[name], gaps...)
 			}
 		}
-		if !checks.manifest || matches.moved[name] {
+		if !isManifestPath(name) || matches.moved[name] {
 			continue
 		}
 		oldPath := name
@@ -230,7 +236,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
 	}
 	if opts.MiseLockExpanded {
-		out.MiseLockDirs = opts.MiseLockDirs
+		out.MiseLockDirs = plan.MiseLockDirs()
 		out.MisePairs = locks
 		for _, lock := range locks {
 			lock.reportPairingIssues(before, after, issues)

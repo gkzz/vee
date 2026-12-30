@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gkzz/vee/internal/diff"
+	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestRepositoryPreservesExternalGitConfig(t *testing.T) {
@@ -115,5 +118,25 @@ func TestRepositoryIgnoresInheritedIndex(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(repo, ".git", "index")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRevalidationKeepsMiseLockDirs(t *testing.T) {
+	initTestRepository(t)
+	if err := os.Mkdir("app", 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, "app/README.md", []byte("app"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+
+	dirs := []string{"app"}
+	changes, err := staged.ReadChanges(t.Context(), diff.Options{MiseLockExpanded: true, MiseLockDirs: dirs}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs[0] = "other"
+	if issue := changes.RevalidationIssue(); issue != "" {
+		t.Fatalf("unchanged Git snapshot: %s", issue)
 	}
 }
