@@ -130,3 +130,28 @@ func TestV6ReferenceDiagnostics(t *testing.T) {
 		})
 	}
 }
+
+func TestV6BlockedLockDiagnosticOrder(t *testing.T) {
+	const config = "apps/web/mise.toml"
+	const lock = "apps/web/mise.lock"
+	opts := diff.Options{MiseLockExpanded: true, MiseLockDirs: []string{"apps/web"}}
+	after := diff.Inventory{config: {Regular: false}, lock: {ID: "lock", Regular: true}}
+	result, err := opts.Compare(nil, after, []string{config, lock}, func(id string) (string, error) { return id, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := BuildV6(result)
+	output, err := r.JSONV6()
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay, err := report.ReadV6([]byte(output))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range []report.Report{r, replay} {
+		if len(got.Diagnostics) != 2 || got.Diagnostics[0].PackageFile != lock || got.Diagnostics[1].PackageFile != config {
+			t.Fatalf("diagnostics out of path order: %+v", got.Diagnostics)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package compare
 import (
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
@@ -68,6 +69,7 @@ func BuildV6(result diff.Result) report.Report {
 			blocked[d.PackageFile] = true
 		}
 	}
+	originalCount := len(r.Diagnostics)
 	checkLock := func(lock string, configs []string, status *string) {
 		if len(configs) != 1 || !blocked[configs[0]] || explained[lock] || explained[configs[0]] {
 			return
@@ -84,6 +86,10 @@ func BuildV6(result diff.Result) report.Report {
 	for i := range r.MisePairs {
 		p := &r.MisePairs[i]
 		checkLock(p.LockPath, p.ConfigPaths, &p.Status)
+	}
+	if len(r.Diagnostics) > originalCount {
+		// Restore package path order without changing the order within a file.
+		slices.SortStableFunc(r.Diagnostics, func(a, b report.Diagnostic) int { return strings.Compare(a.PackageFile, b.PackageFile) })
 	}
 	return r
 }
