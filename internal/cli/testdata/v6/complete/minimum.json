@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":true},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {"manager":"mise","kind":"lockfile","enabled":false},
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":false}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "mise",
+      "kind": "minimum",
+      "packageFile": "mise.toml",
+      "depName": "mise",
+      "before": {"value":"2026.1.0"},
+      "after": {"value":"2026.2.0"},
+      "changeType": "modified",
+      "versionChange": "upgrade"
+    }
+  ],
+  "groups": [],
+  "diagnostics": []
+}

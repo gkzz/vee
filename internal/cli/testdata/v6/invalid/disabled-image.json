@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":false},
+      {"manager":"mise","kind":"lockfile","enabled":false},
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":false}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "dockerfile",
+      "kind": "base-image",
+      "packageFile": "Dockerfile",
+      "depName": "team/runtime",
+      "details": {"stage":"build"},
+      "before": {
+        "value": "registry.example.org:5000/team/runtime:1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "details": {
+          "registry": "registry.example.org",
+          "port": "5000",
+          "repository": "team/runtime",
+          "tag": "1",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "after": {
+        "value": "registry.example.org:5000/team/runtime:2@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "details": {
+          "registry": "registry.example.org",
+          "port": "5000",
+          "repository": "team/runtime",
+          "tag": "2",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      "changeType": "modified",
+      "versionChange": "unknown"
+    }
+  ],
+  "groups": [],
+  "diagnostics": []
+}

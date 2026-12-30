@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 6,
+  "complete": true,
+  "scope": {
+    "checks": [
+      {"manager":"gomod","kind":"requirements","enabled":true},
+      {"manager":"npm","kind":"dependencies","enabled":true},
+      {"manager":"mise","kind":"tools","enabled":true},
+      {"manager":"mise","kind":"minimum","enabled":false},
+      {"manager":"mise","kind":"task-tools","enabled":true},
+      {"manager":"mise","kind":"lockfile","enabled":false},
+      {"manager":"github-actions","kind":"step","enabled":false},
+      {"manager":"dockerfile","kind":"base-image","enabled":false}
+    ]
+  },
+  "changes": [
+    {
+      "manager": "mise",
+      "kind": "task-tools",
+      "packageFile": "mise.toml",
+      "depName": "example",
+      "details": {"task":"build:web"},
+      "before": {"value":"1.0.0"},
+      "after": {"value":"2.0.0"},
+      "changeType": "modified",
+      "versionChange": "upgrade"
+    }
+  ],
+  "groups": [],
+  "diagnostics": [
+    {
+      "manager": "mise",
+      "kind": "tools",
+      "packageFile": "mise.toml",
+      "code": "unsupportedMiseDeclaration",
+      "message": "Unsupported top-level tool request."
+    }
+  ]
+}
