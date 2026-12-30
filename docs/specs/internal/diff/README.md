@@ -11,3 +11,7 @@
 | [Committed revision comparison](../../revision-diff.md) | [Shared comparison](../../../../internal/diff/changes.go) | [Garage UI fixture](../../../../internal/cli/garage_ui_test.go) |
 | [npm declarations](../../package-json.md) | [Implementation](../../../../internal/diff/package_json.go) | [CLI integration](../../../../internal/cli/package_json_test.go) |
 | [mise declarations](../../mise.md) | [TOML extraction and comparison](../../../../internal/diff/mise.go) | [Mise cases](../../../../internal/diff/mise_test.go), [CLI integration](../../../../internal/cli/mise_test.go) |
+
+## Effective scope and task diagnostics
+
+The comparison result records the effective `min_version` and task tool checks independently. For unsupported task tools, the diagnostic carries the task key and, for a single request, the tool name. The [snapshot tests](../../../../internal/cli/diff_v6_test.go) check both Git modes with baseline project settings.

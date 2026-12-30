@@ -95,7 +95,7 @@ func miseIssues(before, after []string) []ComparisonIssue {
 		if key != "" && strings.Trim(key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == "" {
 			label = key
 		}
-		issues = append(issues, ComparisonIssue{"unsupportedMiseDeclaration", fmt.Sprintf("Cannot compare tools.%s because its value is an array or an unsupported table.", label)})
+		issues = append(issues, ComparisonIssue{Code: "unsupportedMiseDeclaration", Message: fmt.Sprintf("Cannot compare tools.%s because its value is an array or an unsupported table.", label)})
 	}
 	return issues
 }
@@ -134,20 +134,25 @@ const taskDiagnosticLimit = 32 << 20
 func compareTasks(path string, before, after map[string]any, bytesLeft *int) ([]RequirementChange, []ComparisonIssue, error) {
 	var rows []RequirementChange
 	var issues []ComparisonIssue
-	unsupported := func(format string, names ...any) error {
+	unsupported := func(task string, depName *string, format string, names ...any) error {
 		message := fmt.Sprintf(format, names...)
 		if len(message) > *bytesLeft {
 			return fmt.Errorf("mise task diagnostic messages exceed the %d MiB limit", taskDiagnosticLimit>>20)
 		}
 		*bytesLeft -= len(message)
-		issues = append(issues, ComparisonIssue{"miseTaskToolsUnsupported", message})
+		issues = append(issues, ComparisonIssue{
+			Code:    "miseTaskToolsUnsupported",
+			Message: message,
+			Task:    &task,
+			DepName: depName,
+		})
 		return nil
 	}
 	for _, task := range orderedNames(before, after) {
 		old, okOld := taskTools(before[task])
 		next, okNext := taskTools(after[task])
 		if !okOld || !okNext {
-			if err := unsupported("Cannot compare task %q because tools must be a table.", task); err != nil {
+			if err := unsupported(task, nil, "Cannot compare task %q because tools must be a table.", task); err != nil {
 				return nil, nil, err
 			}
 			continue
@@ -156,7 +161,7 @@ func compareTasks(path string, before, after map[string]any, bytesLeft *int) ([]
 			a, okA := taskVersion(old[name])
 			b, okB := taskVersion(next[name])
 			if !okA || !okB {
-				if err := unsupported("Cannot compare task %q tool %q. Expected a version string or a table with string version and optional string minimum_release_age.", task, name); err != nil {
+				if err := unsupported(task, &name, "Cannot compare task %q tool %q. Expected a version string or a table with string version and optional string minimum_release_age.", task, name); err != nil {
 					return nil, nil, err
 				}
 				continue

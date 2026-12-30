@@ -17,6 +17,10 @@ import (
 
 // Build turns confirmed changes and comparison issues into a deterministic report.
 func Build(changes diff.Result) report.Report {
+	return build(changes, false)
+}
+
+func build(changes diff.Result, v6 bool) report.Report {
 	result := report.Report{
 		SchemaVersion: 1,
 		Complete:      len(changes.ComparisonIssues) == 0,
@@ -110,7 +114,13 @@ func Build(changes diff.Result) report.Report {
 	})
 	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
 		for _, issue := range changes.ComparisonIssues[name] {
-			result.Diagnostics = append(result.Diagnostics, report.Diagnostic{PackageFile: name, Code: issue.Code, Message: issue.Message})
+			diagnostic := report.Diagnostic{PackageFile: name, Code: issue.Code, Message: issue.Message}
+			if v6 {
+				diagnostic.Context = &report.DiagnosticContext{Check: diagnosticOwner(name, issue.Code, changes.GitHubActions), Task: issue.Task, DepName: issue.DepName,
+					JobID: issue.JobID, Stage: issue.Stage,
+				}
+			}
+			result.Diagnostics = append(result.Diagnostics, diagnostic)
 		}
 	}
 	return result

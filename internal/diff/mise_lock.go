@@ -121,7 +121,7 @@ func (tools lockTools) match(name, request string) (lockedTool, string) {
 func (l *LockComparison) compare(r manifestReader, before, after Inventory, old, next map[dependency]string, issues map[string][]ComparisonIssue) error {
 	fail := func(reason string) {
 		l.Status = "incomplete"
-		issues[l.LockPath] = append(issues[l.LockPath], ComparisonIssue{"miseLockIncomplete", reason})
+		issues[l.LockPath] = append(issues[l.LockPath], ComparisonIssue{Code: "miseLockIncomplete", Message: reason})
 	}
 	a, hasA := before[l.LockPath]
 	b, hasB := after[l.LockPath]
@@ -239,7 +239,7 @@ func (opts Options) planLocks(before, after Inventory, isChanged func(string) bo
 // has a confirmed removal and addition at the two distinct paths.
 func (l LockComparison) reportPairingIssues(before, after Inventory, issues map[string][]ComparisonIssue) {
 	add := func(path, message string) {
-		issues[path] = append(issues[path], ComparisonIssue{"miseLockIncomplete", message})
+		issues[path] = append(issues[path], ComparisonIssue{Code: "miseLockIncomplete", Message: message})
 	}
 	switch len(l.ConfigPaths) {
 	case 0:
