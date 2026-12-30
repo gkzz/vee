@@ -24,6 +24,7 @@ Use [ADR 0022](0022-simplicity.md) to assess how much users need to learn to use
 | [0022](0022-simplicity.md) | Design vee for simplicity. | [GitHub Actions](../../usage/github-actions.md) | [#328](https://github.com/gkzz/vee/discussions/328) |
 | [0023](0023-experimental-docs.md) | Keep experimental instructions separate from supported usage. | [pnpm experiment](../../experimental/pnpm.md) | [#340](https://github.com/gkzz/vee/discussions/340) |
 | [0024](0024-json-v6.md) | Switch JSON readers and writers to v6 together. | [Migration checks](../../specs/report-scope-v6.md#migration-checks) | [#346](https://github.com/gkzz/vee/discussions/346#discussioncomment-20893049) |
+| [0025](0025-parser-selection.md) | Share path selection between Git capture and comparison. | [Diff package](../../specs/internal/diff/README.md) | [#358](https://github.com/gkzz/vee/discussions/358#discussioncomment-20913857) |
 
 ## Superseded decisions
 

@@ -5,11 +5,7 @@ import (
 	"github.com/gkzz/vee/internal/workflowrefs"
 )
 
-func (o Options) IsReferencePath(name string) bool {
-	return o.GitHubActions && workflowrefs.InScope(name) || o.Dockerfile && dockerrefs.InScope(name)
-}
-
-func (o Options) compareReferences(name string, before, after Inventory, read func(string) (string, error)) ([]RequirementChange, []ComparisonIssue, error) {
+func (checks pathChecks) compareReferences(name string, before, after Inventory, read func(string) (string, error)) ([]RequirementChange, []ComparisonIssue, error) {
 	var blobs [2][]byte
 	for i, files := range []Inventory{before, after} {
 		entry, ok := files[name]
@@ -40,7 +36,7 @@ func (o Options) compareReferences(name string, before, after Inventory, read fu
 		}
 		rows = append(rows, row)
 	}
-	if o.GitHubActions && workflowrefs.InScope(name) {
+	if checks.workflow {
 		changes, gaps := workflowrefs.CompareDetailed(name, blobs[0], blobs[1])
 		for _, c := range changes {
 			add("step", c.Action, c.Job, "", c.Before, c.After)
@@ -53,7 +49,7 @@ func (o Options) compareReferences(name string, before, after Inventory, read fu
 			}
 		}
 	}
-	if o.Dockerfile && dockerrefs.InScope(name) {
+	if checks.dockerfile {
 		changes, gaps := dockerrefs.CompareDetailed(name, blobs[0], blobs[1])
 		for _, c := range changes {
 			add("base-image", "", "", c.Stage, c.Before, c.After)
