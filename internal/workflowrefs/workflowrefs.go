@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -254,8 +255,10 @@ func splitReference(reference string) (action, ref string, ok bool) {
 	return action, ref, true
 }
 
+var actionIdentity = regexp.MustCompile(`^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+(/|$)`)
+
 func validAction(action string) bool {
-	return strings.Contains(action, "/") && fs.ValidPath(action) && !strings.ContainsAny(action, "@$\\\\") && strings.IndexFunc(action, unicode.IsSpace) < 0
+	return actionIdentity.MatchString(action) && fs.ValidPath(action) && !strings.ContainsAny(action, "@$\\") && strings.IndexFunc(action, unicode.IsSpace) < 0
 }
 
 func compareSnapshots(before, after snapshot) []Change {

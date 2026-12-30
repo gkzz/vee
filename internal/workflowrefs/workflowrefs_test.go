@@ -310,3 +310,18 @@ func TestUnresolvedReferencesAcrossSnapshots(t *testing.T) {
 		}
 	}
 }
+
+func TestMalformedActionIdentityKeepsIndependentEdit(t *testing.T) {
+	for _, bad := range []string{"owner:bad/repo@v1", "owner/repo:bad@v1", "owner/repo/../step@v1", "owner//step@v1", "owner/repo@release@candidate"} {
+		t.Run(bad, func(t *testing.T) {
+			const action = "org-name/repo_1.2/.github/actions/build"
+			before := workflow(step(action + "@v1"))
+			after := workflow(step(action+"@v2") + step(bad))
+			got, issues := CompareDetailed(workflowPath, before, after)
+			want := []Change{{Job: "test", Action: action, Before: "v1", After: "v2"}}
+			if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(issues, []Issue{{Job: "test"}}) {
+				t.Fatalf("changes %v, issues %v", got, issues)
+			}
+		})
+	}
+}
