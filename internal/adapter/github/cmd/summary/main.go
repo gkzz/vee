@@ -28,7 +28,7 @@ func run(args []string) error {
 	switch args[0] {
 	case "diff":
 		saved := github.ReadSavedReport(os.Getenv("VEE_REVIEW_REPORT"))
-		minimum := os.Getenv("MISE_MIN_VERSION")
+		minimum := github.MinimumVersionHint(os.Getenv("MISE_MIN_VERSION"), os.Getenv("CONFIG_PATH"))
 		if err := github.AppendDependencySummary(os.Getenv("GITHUB_STEP_SUMMARY"), os.Stdin, failed, saved, minimum); err != nil {
 			return err
 		}
