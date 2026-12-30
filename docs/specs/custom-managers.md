@@ -42,6 +42,59 @@ Group observations by rule name and repository-relative path. For each snapshot,
 
 Do not infer which declaration changed or guess the direction of an unfamiliar version change. Keep counts separate across rules. Two separate declarations can have the same path and version. Preserve rule identity and report built-in and custom findings with separate attribution and totals.
 
+### Partial match loss
+
+The following example uses a rule that matches only quoted version values. The same file contains two declarations before and after.
+
+```yaml
+# Before
+- version: "2026.12.6"
+- version: "2026.12.7"
+
+# After
+- version: 2026.12.6
+- version: "2026.12.10"
+```
+
+The first declaration no longer matches after its quotes are removed. The second remains a captured observation. Report incomplete coverage for this rule and path, and preserve the available version distributions. For example, if the same comparison changes `example.org/lib` in `go.mod` from `v1.0.0` to `v1.1.0`, keep that confirmed Go result in the output.
+
+### Rule order
+
+Two rules can capture the same version text. Given these rules:
+
+```json
+[
+  {
+    "name": "node-first",
+    "filePattern": "^mise\\.toml$",
+    "matchPattern": "node = '(?P<version>[^']+)'"
+  },
+  {
+    "name": "node-second",
+    "filePattern": "^mise\\.toml$",
+    "matchPattern": "node = '(?P<version>[^']+)'"
+  }
+]
+```
+
+For a `mise.toml` changing from `node = '24.24.0'` to `node = '24.25.0'`, swapping the two array entries produces the same observations. Each rule keeps its own before and after counts. Do not suppress either result or combine them into a unique-declaration count.
+
+### Invalid patterns and symlinks
+
+This rule has an invalid regular expression because the named group is not closed:
+
+```json
+{
+  "name": "broken",
+  "filePattern": "^mise\\.toml$",
+  "matchPattern": "(?P<version>"
+}
+```
+
+Reject the configuration before scanning repository files. Do not execute or partially apply the other rules.
+
+If `.github/workflows/ci.yml` is a symlink on either side, do not follow its target. Report incomplete coverage for the selected input and preserve findings from other regular files and checks.
+
 ## Coverage
 
 - Read only changed regular Git blobs selected by the rule.
@@ -54,9 +107,11 @@ Do not infer which declaration changed or guess the direction of an unfamiliar v
 ## Acceptance checks
 
 - In staged and revision modes, match both mise version inputs in tari. Ignore the Go input, unrelated files and changes to the action tag alone.
-- Show the same observations when rule order or declaration order changes.
+- With two rules matching the same text, reverse their order and verify identical, separately attributed results.
+- Change a quoted version declaration to unquoted text while another declaration or built-in check has a confirmed change. Report the possible match loss and preserve the confirmed result.
 - Keep two rules that match the same text separately attributed. Do not combine their counts into a unique-declaration total.
-- Cover no matches, file addition and deletion, loss of all matches in a file that remains, malformed patterns, missing captures, duplicate names and symlinks.
+- Cover no matches, file addition and deletion, partial and total match loss in a file that remains, malformed patterns, missing captures, duplicate names and symlinks.
+- Reject an invalid regular expression before scanning files. Do not follow a symlink selected by a rule. Report incomplete coverage for that input and preserve findings from other checks.
 - Preserve built-in results when custom rules overlap a path. Keep confirmed results when another rule or parser has incomplete coverage.
 - Verify output and replay behavior under [the report contract](report-scope-v6.md). Reject unsupported report modes explicitly.
 
