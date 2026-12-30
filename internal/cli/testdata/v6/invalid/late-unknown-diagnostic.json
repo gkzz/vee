@@ -39,8 +39,8 @@
       "manager": "mise",
       "kind": "future",
       "packageFile": "mise.toml",
-      "code": "unsupportedMiseDeclaration",
-      "message": "Unsupported top-level tool request."
+      "code": "futureDiagnostic",
+      "message": "Unsupported future check."
     }
   ]
 }
