@@ -33,7 +33,7 @@ To share checks across reviews, copy an example to `.veerc.json` at the reposito
 | [Lockfiles](examples/project-settings/lockfiles/.veerc.json) | Expanded lock scope, including lock-only updates in the fixed and root pairs |
 | [Both](examples/project-settings/minimum-version-and-lockfiles/.veerc.json) | `min_version` and expanded locks |
 
-Staging the file or adding it in a pull request does not change that review. With `--config`, vee reads settings from the [starting commit](comparison-rules.md#choose-what-to-compare). You can [check a proposed file](../specs/project-settings.md#check-a-proposed-settings-file) separately.
+Staging the file or adding it in a pull request does not change that review. With `--config`, vee reads settings from the [starting commit](comparison-rules.md#choose-what-to-compare). See [how to review a settings change](#review-a-settings-change).
 
 | Goal | Example | Command | With `--json` |
 | --- | --- | --- | --- |
@@ -46,6 +46,28 @@ Staging the file or adding it in a pull request does not change that review. Wit
 | Include task tools | Both | `vee diff --staged --config --mise-task-tools` | v5 |
 
 Flags override settings per feature. The file supports only `minVersion` and `lockfile`. Selected directories and task tools require explicit CLI options. In [GitHub Actions](github-actions.md#selecting-mise-checks), use the action inputs for all checks.
+
+### Review a settings change
+
+Suppose a pull request keeps the `min_version` check but turns off lockfile checks. With the proposed file committed at `HEAD`, [validate the settings](../specs/project-settings.md#check-a-proposed-settings-file) first.
+
+```sh
+vee diff HEAD...HEAD --config --json
+```
+
+Check the exit status and stderr. A missing file also passes. Comparing a commit with itself cannot show which updates would disappear.
+
+Now compare the same pull request twice. Assume the merge base enables both checks.
+
+```sh
+# Review the pull request with the existing settings.
+vee diff origin/main...HEAD --config
+
+# Model the proposed checks with explicit flags.
+vee diff origin/main...HEAD --mise-min-version
+```
+
+The second command omits `--config` so the existing settings cannot turn locks back on. A lock-only update visible in the first review would disappear in the second. Check both comparisons for incomplete results before drawing conclusions. Keep the first review when deciding whether to merge.
 
 <a id="why-an-update-can-show-zero-changes"></a>
 

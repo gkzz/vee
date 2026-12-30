@@ -6,6 +6,8 @@ For discussions, issues, pull requests and documentation, lead with the question
 - Choose the simplest format that makes the point clear. Avoid decorative formatting and repeating the same point.
 - Link to the [discussion decision](discussions.md#record-the-outcome) or other source when readers need more detail.
 
+For experimental features, follow [ADR 0023](adr/0023-experimental-docs.md). Keep the instructions on one page per experiment by default.
+
 ## Language and structure
 
 Use plain English, specific verbs, short sentences, and descriptive headings. Keep existing heading anchors stable. Use consistent terms from the [domain model](../usage/comparison-rules.md). Put product rules in the [authoritative specifications](../specs/README.md) and link to the relevant section from guides and examples.

@@ -22,6 +22,7 @@ Use [ADR 0022](0022-simplicity.md) to assess how much users need to learn to use
 | [0020](0020-pnpm-traversal.md) | Share pnpm research traversal in Go. | [Traversal baseline](../../../research/pnpm/testdata/traversal/README.md) | [#248](https://github.com/gkzz/vee/discussions/248) |
 | [0021](0021-pnpm-graph-package.md) | Extract pnpm graph traversal within the research module. | [Traversal baseline](../../../research/pnpm/testdata/traversal/README.md) | [#310](https://github.com/gkzz/vee/discussions/310) |
 | [0022](0022-simplicity.md) | Design vee for simplicity. | [GitHub Actions](../../usage/github-actions.md) | [#328](https://github.com/gkzz/vee/discussions/328) |
+| [0023](0023-experimental-docs.md) | Keep experimental instructions separate from supported usage. | [pnpm experiment](../../experimental/pnpm.md) | [#340](https://github.com/gkzz/vee/discussions/340) |
 
 ## Superseded decisions
 
