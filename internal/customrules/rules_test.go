@@ -29,3 +29,23 @@ func TestValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestFileMatcher(t *testing.T) {
+	match, err := CompileFileMatcher(`ci|ci\.ya?ml|\.github/workflows/ci\.ya?ml`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"ci", "ci.yml", ".github/workflows/ci.yaml"} {
+		if !match(path) {
+			t.Errorf("missed %q", path)
+		}
+	}
+	for _, path := range []string{"app/ci.yml", "ci.yaml.bak", ".github/workflows/ci.yml.old"} {
+		if match(path) {
+			t.Errorf("partial match for %q", path)
+		}
+	}
+	if _, err := CompileFileMatcher("private["); err == nil || strings.Contains(err.Error(), "private") {
+		t.Errorf("expected a redacted pattern error, got %v", err)
+	}
+}

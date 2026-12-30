@@ -21,8 +21,8 @@ func Validate(rules []Rule) error {
 			return fmt.Errorf("customManagers[%d].name must be nonempty and unique", i)
 		}
 		names[rule.Name] = true
-		if _, err := regexp.Compile(rule.FilePattern); err != nil {
-			return fmt.Errorf("customManagers[%d].filePattern is not a valid Go regular expression", i)
+		if _, err := CompileFileMatcher(rule.FilePattern); err != nil {
+			return fmt.Errorf("customManagers[%d].filePattern %w", i, err)
 		}
 		pattern, err := regexp.Compile(rule.MatchPattern)
 		if err != nil {
@@ -39,4 +39,18 @@ func Validate(rules []Rule) error {
 		}
 	}
 	return nil
+}
+
+// CompileFileMatcher builds a whole-path predicate for repository-relative Git paths.
+func CompileFileMatcher(pattern string) (func(string) bool, error) {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("is not a valid Go regular expression")
+	}
+	// A shorter alternative can match a prefix before a full match.
+	re.Longest()
+	return func(path string) bool {
+		loc := re.FindStringIndex(path)
+		return loc != nil && loc[0] == 0 && loc[1] == len(path)
+	}, nil
 }
