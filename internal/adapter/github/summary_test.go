@@ -147,6 +147,62 @@ func TestEmptyReviewOmitsUnknownMinimumSetting(t *testing.T) {
 	}
 }
 
+func TestV6ReaderSummaryScopeAndFindings(t *testing.T) {
+	for _, tc := range []struct {
+		fixture string
+		want    []string
+		avoid   []string
+	}{
+		{"complete/defaults", []string{"No changes detected", "Go requirements", "npm", "mise tool requests", "minimum version checks are disabled", "excludes mise lockfiles"}, []string{"task tool checks are enabled", "selected directories"}},
+		{"complete/expanded-empty", []string{"root `mise.lock`", "Nested lockfiles elsewhere are excluded"}, nil},
+		{"complete/workflow-empty", []string{"GitHub Actions steps", "No changes detected"}, []string{".github/workflows/ci.yml"}},
+		{"complete/image-empty", []string{"Dockerfile base images", "No changes detected"}, []string{"stage \"build\"", "team/runtime"}},
+		{"complete/workflow", []string{"github-actions.step", ".github/workflows/ci.yml"}, []string{"No changes detected"}},
+		{"complete/image", []string{"dockerfile.base-image", "Dockerfile"}, []string{"No changes detected"}},
+		{"complete/mixed", []string{"1 tool update", "7 changed requirements"}, []string{"No changes detected"}},
+		{"incomplete/mixed", []string{"Comparison or replay needs attention", "Comparison incomplete", "requested  1 → 2", "locked     1.1.0 → 2.0.0"}, []string{"No changes detected", "No changes confirmed"}},
+	} {
+		t.Run(tc.fixture, func(t *testing.T) {
+			path := filepath.Join("..", "..", "cli", "testdata", "v6", tc.fixture+".json")
+			if public := ReadSavedReport(path); public != nil {
+				t.Fatal("production reader accepted v6 before cutover")
+			}
+			saved := readSavedReport(path, report.ReadV6)
+			if saved == nil || saved.SchemaVersion != 6 {
+				t.Fatalf("v6 report not read: %#v", saved)
+			}
+			got, err := DependencySummary(strings.NewReader(saved.Text()), !saved.Complete, saved, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("summary missing %q: %s", want, got)
+				}
+			}
+			for _, avoid := range tc.avoid {
+				if strings.Contains(got, avoid) {
+					t.Errorf("summary unexpectedly contains %q: %s", avoid, got)
+				}
+			}
+			if tc.fixture == "complete/mixed" && strings.Count(got, "1 tool update") != 1 {
+				t.Errorf("grouped update count was not preserved exactly once: %s", got)
+			}
+		})
+	}
+}
+
+func TestEmptyReviewReportsUnavailableLockDataOnce(t *testing.T) {
+	r := &report.Report{Complete: true, MiseLock: &report.MiseLock{Status: "unavailable"}}
+	for _, scope := range []*report.ReplayScope{nil, {Enabled: []string{"gomod.requirements", "npm.dependencies", "mise.tools", "mise.lockfile"}, LockMode: "fixed"}} {
+		r.Replay = scope
+		got := ReviewLog(r, false, "")
+		if strings.Count(got, "Lock data was unavailable") != 1 || !strings.Contains(got, "devDependencies") {
+			t.Error(got)
+		}
+	}
+}
+
 func TestTaskScopeSummary(t *testing.T) {
 	const empty = `{"schemaVersion":5,"scope":{"miseTaskTools":true,"miseMinVersion":false,"miseLock":"off"},"changes":[],"complete":true,"diagnostics":[]}`
 	const row = `{"manager":"mise","packageFile":"mise.toml","task":"test:install","depName":"node","before":null,"after":{"depType":"taskTools","value":"22"},"changeType":"added","versionChange":null}`

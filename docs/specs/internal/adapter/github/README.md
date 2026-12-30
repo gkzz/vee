@@ -14,7 +14,7 @@ See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 
 The [runner](../../../../../internal/adapter/github/cmd/runner) resolves explicit or pull request inputs, validates the executable and options, and calls [the review package](../../actionrun/README.md). It suspends workflow commands around untrusted output, restores them on exit and reports the raw comparison and replay statuses. A failed summary must preserve both statuses.
 
-Both paths enable [task comparison](../../../mise-task-tools.md) only with `mise-task-tools: 'true'`. The default is `false`. Pass `--mise-task-tools` when enabled. Use the saved v5 scope for summary checks, including empty reports.
+Both paths enable [task comparison](../../../mise-task-tools.md) only with `mise-task-tools: 'true'`. The default is `false`. Pass `--mise-task-tools` when enabled. Use the saved v5 scope for summary checks, including empty reports. The saved-report reader accepts versions 1–5. Tests can use the v6 reader to check job-summary formatting before [the migration checks](../../../report-scope-v6.md#migration-checks) pass. This leaves `vee show` and the report writer on v1–v5.
 
 Both paths accept either `mise-lock` or `mise-lock-expanded`. Only expanded mode accepts `mise-lock-dirs`. Pass each line as a separate `--mise-lock-dir` argument in input order. Quote or escape directory arguments in the comparison log so spaces and control characters cannot obscure their boundaries. Accept LF or CRLF and an optional final newline. Reject blank lines. Preserve a final bare carriage return for the CLI to reject. The CLI validates and normalizes the paths.
 
@@ -47,7 +47,7 @@ For [#299](https://github.com/gkzz/vee/issues/299), use the same scope and diagn
 For [#202](https://github.com/gkzz/vee/issues/202#issuecomment-8112695945), explain the scope of a zero-change result in the job summary. Preserve the literal replay and the original command statuses.
 
 - Use the validated saved report. Count both regular changes and grouped mise updates in every schema with lock checks. Missing output or invalid data cannot establish zero changes.
-- After the [v6 switch](../../../report-scope-v6.md#migration-checks), use explicit enabled checks and count each update in `groups` once. Never infer task checks from the presence of `scope`.
+- For v6 replay context, use the validated explicit enabled checks and count each update in `groups` once. Never infer task checks from the presence of `scope`. Keep workflow-step and Dockerfile base-image checks in the enabled-check list and preserve their report rows in the literal replay.
 - Read the report once per formatter process. Use the same checked result for the log and summary. An external writer reads the file independently.
 - If the saved report is missing or invalid, label any replay as unverified before the preview. Point readers to the log for diagnostics even when both commands succeed.
 - For a complete comparison, limit the finding to enabled checks. Explain which package.json sections and mise locks are in scope. Keep unavailable lock data visible.
