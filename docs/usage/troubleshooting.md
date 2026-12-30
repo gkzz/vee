@@ -159,7 +159,7 @@ For write errors, check permissions, free space and closed pipes. Regenerate tru
 
 ### GitHub Actions failures
 
-Check event filters, job and step conditions, the step ID and access to `GITHUB_OUTPUT`. If both commands were skipped, inspect [SHA inputs and lock modes](github-actions.md#inputs), checkout depth and temporary directory permissions. Verify the Go toolchain for source builds or the trusted absolute executable paths for prebuilt tools.
+Check event filters, job and step conditions, the step ID and access to `GITHUB_OUTPUT`. If both commands were skipped, inspect [SHA inputs and lock modes](github-actions.md#usage), checkout depth and temporary directory permissions. Verify the Go toolchain for source builds or the trusted absolute executable paths for prebuilt tools.
 
 ### Missing job summaries
 

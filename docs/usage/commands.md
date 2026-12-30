@@ -26,7 +26,9 @@ For either side, use `HEAD`, a local branch, a remote-tracking branch stored loc
 
 ### Options
 
-The defaults below assume no project settings. See [dependency coverage](dependency-coverage.md) for file patterns, limitations and the resulting JSON version.
+Start with `--staged` or a branch range. Use `--json > report.json` to save the result. No settings file is required.
+
+To repeat a branch review, use the same commit IDs, checks and directories. Changing the checks can also change the [JSON version](dependency-coverage.md) a script must handle.
 
 | Flag | Type | Required | Default | Effect |
 | --- | --- | --- | --- | --- |
@@ -35,13 +37,13 @@ The defaults below assume no project settings. See [dependency coverage](depende
 | `--config` | Switch | No | Off | Apply [project settings](../specs/project-settings.md) to both sides. |
 | `--mise-min-version` | Switch | No | Off | Include the minimum required mise version. |
 | `--mise-task-tools` | Switch | No | Off | Compare tool requests in tasks. |
-| `--mise-lock` | Switch | No | Off | Check the fixed config and lock pair. |
-| `--mise-lock-expanded` | Switch | No | Off | Include the root pair alongside the fixed pair. |
-| `--mise-lock-dir DIR` | Directory | No | None | Add a repository-relative subdirectory to expanded mode. |
+| `--mise-lock` | Switch | No | Off | Check the mise configuration and lockfile in `.config/mise/`. |
+| `--mise-lock-expanded` | Switch | No | Off | Check both `.config/mise/` and the repository root. |
+| `--mise-lock-dir DIR` | Directory | No | None | Also check a directory such as `apps/web` relative to the repository root. |
 
 Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-lock-expanded`. Only the directory flag can repeat. A switch takes no value. For example, `--json=true` is invalid.
 
-Explicit flags override [settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
+The table shows defaults without `--config`. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
 
 <a name="replay-a-report"></a>
 
