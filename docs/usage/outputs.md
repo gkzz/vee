@@ -2,7 +2,7 @@
 
 ## Quick reference
 
-Read the command status alongside the report. Count both ordinary changes and grouped tool updates.
+A complete comparison returns `0` even when vee finds changes. Count grouped tool updates as well as individual changes.
 
 | Result | Exit code | Report | Interpretation |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Read the command status alongside the report. Count both ordinary changes and gr
 | Incomplete without confirmed changes | 1 | Diagnostics, no confirmed rows or groups | Other changes may exist. |
 | Comparison failed before output | 1 | None | Inspect stderr. An empty file gives no result. |
 | Invalid arguments | 2 | None | Check usage. |
-| Invalid replay input | 1 | No replay | Check the original file and reader. |
+| Invalid saved report | 1 | No results | Check the file and the version of vee used to show it. |
 | Output write failure | 1 | Possibly truncated | Discard partial output. |
 
 ## Exit codes
@@ -39,8 +39,8 @@ These are display examples. Angle brackets mark variable values. Use [JSON field
 
 | Message or marker | Meaning | See also |
 | --- | --- | --- |
-| `No dependency changes.` | No confirmed changes in a complete comparison. Even a range without matching files can produce this line. | [Unexpected results](troubleshooting.md#unexpected-results) |
-| `Comparison incomplete` | Some inputs could not be compared. | [Incomplete comparisons](troubleshooting.md#incomplete-comparisons) |
+| `No dependency changes.` | No changes within the enabled checks. For example, changing only a mise lockfile produces this result by default. | [Choose a lockfile check](dependency-coverage.md#coverage-limits) |
+| `Comparison incomplete` | Some inputs could not be compared. Review any confirmed changes and check the paths on stderr. | [Incomplete comparisons](troubleshooting.md#incomplete-comparisons) |
 | `Mise checks: task tools enabled, min_version <bool>, lock <mode>` | Task checks are on. |  |
 | `Selected mise lock directories: <paths>` | The report includes directory selections. |  |
 | `+` or `-` | A declaration appeared or disappeared. |  |

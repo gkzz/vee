@@ -7,7 +7,7 @@ These specifications describe the local dependency comparison contract. For the 
 | Behavior | Specification |
 | --- | --- |
 | Command arguments, help, output and exit codes | [CLI conventions](cli.md) |
-| Optional comparison settings and precedence | [Project settings](project-settings.md) |
+| Configuration responsibilities, opt-in settings and precedence | [Project settings](project-settings.md) |
 | Group requested and locked mise versions | [Mise lock comparison](mise-lock.md) |
 | Compare tools in mise tasks and record JSON v5 scope | [Mise task tools](mise-task-tools.md) |
 | Display a saved JSON report | [Show](show.md) |

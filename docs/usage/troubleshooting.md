@@ -159,7 +159,7 @@ For write errors, check permissions, free space and closed pipes. Regenerate tru
 
 ### GitHub Actions failures
 
-Check event filters, job and step conditions, the step ID and access to `GITHUB_OUTPUT`. If both commands were skipped, inspect [SHA inputs and lock modes](github-actions.md#inputs), checkout depth and temporary directory permissions. Verify the Go toolchain for source builds or the trusted absolute executable paths for prebuilt tools.
+Check event filters, job and step conditions, the step ID and access to `GITHUB_OUTPUT`. If both commands were skipped, inspect [SHA inputs and lock modes](github-actions.md#usage), checkout depth and temporary directory permissions. Verify the Go toolchain for source builds or the trusted absolute executable paths for prebuilt tools.
 
 ### Missing job summaries
 
@@ -167,7 +167,7 @@ Check [summary settings](github-actions.md#results-and-job-summaries), the write
 
 ## Reproduce a comparison locally
 
-Use the same repository and trusted CLI build. Keep the original target and flags, including `--config`, `--mise-task-tools`, `--mise-min-version`, lock mode and every selected lock directory. Changing the [snapshots or checks](comparison-rules.md#what-vee-compares) can change the result.
+Use the same repository and trusted CLI build. Keep the original target and flags, including `--config`, `--mise-task-tools`, `--mise-min-version`, lock mode and every selected lock directory. Changing the [snapshots or checks](comparison-rules.md#choose-what-to-compare) can change the result.
 
 In Bash, choose one argument list below, then run [the report example](#inspect-the-saved-report) in the same shell. Leave `--json` out of the list because the example adds it once.
 

@@ -1,52 +1,64 @@
-# What a comparison establishes
+<a name="what-a-comparison-establishes"></a>
 
-A complete comparison answers a narrow question. Which declarations changed in the selected snapshots and enabled checks? It can help you review a pull request. You still decide whether the update is safe to merge.
+# How vee compares dependencies
 
-## What vee compares
+vee checks [Go](../specs/staged-diff.md), [npm](../specs/package-json.md) and [mise](../specs/mise.md) dependencies offline using local Git data.
 
-Review [Go requirements](../specs/staged-diff.md), [npm declarations](../specs/package-json.md) and [mise tools](../specs/mise.md) locally before committing or in CI. Both [comparison modes](commands.md#compare-dependencies) work offline with local Git objects. CI must supply both commits and enough history for a unique merge base.
+<a name="what-vee-compares"></a>
 
-| Comparison | `--staged` | `A...B` |
+## Choose what to compare
+
+Replace the example branch names `main` and `feature` with your own.
+
+| Comparison | Before committing | When reviewing a pull request |
 | --- | --- | --- |
-| Baseline | HEAD or an empty snapshot before the first commit | Unique merge base of A and B |
-| Target | Git index | Commit B |
-| Unstaged edits | Ignored | Ignored |
-| [Settings](../specs/project-settings.md) with `--config` | HEAD or no settings before the first commit | Merge base |
-| Typical use | Before a commit | Pull request review |
+| Command | `vee diff --staged` | `vee diff main...feature` |
+| Before | Current commit | Where `feature` and `main` diverged |
+| After | Changes staged with `git add` | Latest commit on `feature` |
+
+**Before committing**, [try staging a change](getting-started.md#run-your-first-comparison) with `git add package.json`. vee compares the current commit (`HEAD`) with the staged content (Git index). It ignores unstaged edits, including later edits to the same file. Before the first commit, vee starts from an empty state.
+
+**For a pull request**, vee ignores staged and unstaged edits. You need both branches and enough local history to find a unique best common ancestor (the merge base). In this example, each branch has one new commit.
+
+```mermaid
+flowchart LR
+    shared["Merge base (before)"] --> mainTip["main"]
+    shared --> featureTip["feature (after)"]
+```
+
+`vee diff main...feature` compares the merge base with the tip of `feature`. It excludes changes made only on `main` after the branches split. Reverse the order (`vee diff feature...main`) to review changes on `main` instead.
+
+With [`--config`](../specs/project-settings.md), vee uses settings from `HEAD` for staged changes or from the merge base for a branch review. The same settings apply to both sides, even if you edit `.veerc.json`. No settings apply before the first commit.
 
 ## Key terms
 
-- A **snapshot** is one side of a comparison. Staged mode compares HEAD with the selected index. Revision mode compares the merge base with the target commit.
-- **Scope** means the enabled checks and selected directories. A complete result can have zero changes even if an unsupported file changed.
-- **Replay** displays a saved report without reading Git. It cannot reconstruct unrecorded settings or the writer's exit status.
-- A **manifest** is a regular `go.mod`, `package.json` or supported mise configuration file at a repository-relative path.
-- A **requirement change** or **dependency change** records the declaration before and after comparison. A missing value means an addition or removal.
-- A mise **requested version** is the value declared in a configuration file. A **locked version** is the recorded resolution in its paired lockfile. The opt-in [mise lock comparison](../specs/mise-lock.md) matches these values within each selected pair. A grouped update counts once within a pair and is omitted from regular changes to avoid double counting.
-- A **diagnostic** describes why some input could not be compared completely.
+- A **manifest** is a dependency file such as `go.mod` or `package.json`. A **declaration** is one dependency entry in the file.
+- A **dependency change** shows an entry before and after the change. A missing value indicates an addition or removal.
+- A **grouped update** pairs a tool’s requested version in a mise configuration with its locked version in the [matching lockfile](../specs/mise-lock.md). vee counts it once per pair and leaves it out of the individual changes.
 
 ## Matching and version ordering
 
-Within a matched file pair, vee matches names in the same declaration type first. A unique transition between Go declaration types or npm sections can produce one modification. A type change can leave the value unchanged.
+For each pair of files, vee first matches entries by name and type. If an entry moves between Go declaration types or npm sections and the match is unique, vee can report one change even when the value stays the same.
 
 Go uses semantic version ordering. For npm and mise, vee orders exact numeric `x.y.z` versions. Other distinct requests, including ranges and aliases, have unknown ordering.
 
 ## Completeness
 
-Check [dependency coverage](dependency-coverage.md) to identify the selected inputs. A diagnostic marks a gap within that scope. Independent changes can still appear in [incomplete reports](outputs.md#incomplete-reports).
+A complete report covers only the checks you enabled in the selected directories. Changes to [unsupported files](dependency-coverage.md#coverage-limits) can still yield `No dependency changes.`
+
+A [diagnostic](diagnostics.md) explains what vee could not compare. An [incomplete report](outputs.md#incomplete-reports) can still show confirmed changes.
 
 ## What vee does not compare
 
-vee compares Go, npm and mise dependency declarations across local Git snapshots. The following tasks fall outside its scope.
+vee reports changes to dependency entries. It cannot tell you which versions a build selects or whether a change is safe to commit.
 
-- scan for vulnerabilities or assess security risk
-- query external services or read release metadata
-- resolve dependency graphs or identify available updates
-- decide whether a change is safe or should be committed
-- resolve npm ranges, read lockfiles beyond the [supported mise pairs](../specs/mise-lock.md) or run package managers
-- add policy engines or plugins
+- It does not scan for vulnerabilities, query external services or read release metadata.
+- It does not run package managers, resolve dependency graphs or npm ranges, or check for available updates.
+- It reads lockfiles only for the [supported mise pairs](../specs/mise-lock.md) you enable.
+- It does not run policy engines or plugins.
 
 ## Related specifications and design decisions
 
-See the [comparison specifications](../specs/README.md) for supported declarations. Optional project settings apply only when a caller passes `--config`. The [roadmap](../development/roadmap.md) covers planned report output. [Discussion #124](https://github.com/gkzz/vee/discussions/124) records the earlier deferral.
+See the [comparison specifications](../specs/README.md) for supported entries. The [roadmap](../development/roadmap.md) covers planned report output. [Discussion #124](https://github.com/gkzz/vee/discussions/124) records the earlier deferral.
 
 See [ADR 0010](../development/adr/0010-deterministic-dependency-diffs.md) for product scope, [ADR 0011](../development/adr/0011-package-json.md) for npm and [ADR 0013](../development/adr/0013-mise.md) for mise.

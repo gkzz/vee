@@ -1,53 +1,59 @@
 # CLI commands
 
-[Install vee](getting-started.md#install), then run `vee --help`. The public commands are `diff` and `show`. No vee environment variable is required. Git uses the current repository and selected index for staged comparisons.
+After you [install vee](getting-started.md#install), run comparisons in your repository. Replace `main` and `feature` with your branch names.
 
-| Command | Purpose | Input | Output | Example |
-| --- | --- | --- | --- | --- |
-| `vee diff` | Compare declarations | Git snapshots | Text or JSON | `vee diff --staged` |
-| `vee show` | Replay a saved comparison offline | One JSON file or standard input | Text | `vee show report.json` |
+**Choose a new filename for each report.** The shell can overwrite an existing file even if the comparison fails.
+
+| I want to… | Run | Result |
+| --- | --- | --- |
+| Review staged changes | `vee diff --staged` | Changes staged with `git add` |
+| Review a pull request | `vee diff main...feature` | Changes on `feature` since it diverged from `main` |
+| Save a JSON report | `vee diff main...feature --json > report.json` | JSON in `report.json` |
+| Show a saved report | `vee show report.json` | Text from the saved JSON |
 
 ## Compare dependencies
+
+Choose `--staged` or a range. Place any [options](#options) before or after it.
 
 ```text
 vee diff --staged [options]
 vee diff A...B [options]
 ```
 
-Choose one target. Options can precede or follow it.
+In `A...B`, put the branch under review last and keep all three dots, as in `main...feature`. You need both commits and enough local history to [find where the branches diverged](comparison-rules.md#choose-what-to-compare).
 
-- **Before committing**, use `vee diff --staged`. It compares HEAD with the index and ignores unstaged edits. With no initial commit, the baseline is empty. See [staged inputs](../specs/staged-diff.md).
-- **For a pull request**, use `vee diff origin/main...HEAD` if that is your base branch. The baseline is the unique merge base. The target is HEAD. Both commits and enough history must be available locally.
-- **To check the CLI**, run `vee diff HEAD...HEAD` in a repository with a commit. No files differ between the snapshots.
-
-Use HEAD, branch names, remote-tracking branches or full commit IDs. Tags, short IDs and revision expressions such as `HEAD~1` are unsupported. See [revision selection](../specs/revision-diff.md).
+For either side, use `HEAD`, a local branch, a remote-tracking branch stored locally (such as `origin/main`) or a full commit ID. Tags, short IDs and revision expressions such as `HEAD~1` are unsupported. See [revision selection](../specs/revision-diff.md).
 
 ### Options
 
-The defaults below assume no project settings. See [dependency coverage](dependency-coverage.md) for file patterns, limitations and the resulting JSON version.
+Start with `--staged` or a branch range. Use `--json > report.json` to save the result. No settings file is required.
+
+To repeat a branch review, use the same commit IDs, checks and directories. Changing the checks can also change the [JSON version](dependency-coverage.md) a script must handle.
 
 | Flag | Type | Required | Default | Effect |
 | --- | --- | --- | --- | --- |
-| `--staged` | Switch | Unless using a range | Off | Compare the index. |
+| `--staged` | Switch | Unless using a range | Off | Compare staged changes. |
 | `--json` | Switch | No | Text | Write a JSON report to stdout. |
-| `--config` | Switch | No | Off | Read [baseline settings](../specs/project-settings.md) for both snapshots. |
+| `--config` | Switch | No | Off | Apply [project settings](../specs/project-settings.md) to both sides. |
 | `--mise-min-version` | Switch | No | Off | Include the minimum required mise version. |
 | `--mise-task-tools` | Switch | No | Off | Compare tool requests in tasks. |
-| `--mise-lock` | Switch | No | Off | Check the fixed config and lock pair. |
-| `--mise-lock-expanded` | Switch | No | Off | Include the root pair alongside the fixed pair. |
-| `--mise-lock-dir DIR` | Directory | No | None | Add a repository-relative subdirectory to expanded mode. |
+| `--mise-lock` | Switch | No | Off | Check the mise configuration and lockfile in `.config/mise/`. |
+| `--mise-lock-expanded` | Switch | No | Off | Check both `.config/mise/` and the repository root. |
+| `--mise-lock-dir DIR` | Directory | No | None | Also check a directory such as `apps/web` relative to the repository root. |
 
 Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-lock-expanded`. Only the directory flag can repeat. A switch takes no value. For example, `--json=true` is invalid.
 
-With `--config`, vee reads `.veerc.json` from HEAD or the merge base. Explicit flags override the corresponding settings. A proposed change to the file does not change that baseline. See [settings examples](dependency-coverage.md#project-settings-examples).
+The table shows defaults without `--config`. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
 
-## Replay a report
+<a name="replay-a-report"></a>
+
+## Show a saved report
 
 ```text
 vee show <path|->
 ```
 
-Use `vee show report.json` for a saved file or `vee show - < report.json` for standard input. Provide exactly one argument. Replay needs no checkout, original command or settings. It validates the [saved report](../specs/show.md) before displaying the recorded changes.
+Pass one file path (`vee show report.json`) or `-` for standard input (`vee show - < report.json`). vee validates the [saved report](../specs/show.md) and shows the results offline without a checkout.
 
 To try both commands in Bash without overwriting an existing report, run this in a repository with a commit.
 
@@ -59,10 +65,10 @@ To try both commands in Bash without overwriting an existing report, run this in
 )
 ```
 
-For other ranges, [capture the original status](troubleshooting.md#reproduce-a-comparison-locally) so you can replay incomplete reports too.
+In scripts, [save the exit code](troubleshooting.md#reproduce-a-comparison-locally) of `vee diff`. `vee show` cannot recover it or any settings missing from the report.
 
 ## Help
 
-Use `-h` or `--help` alone at the desired level. Run `vee --help`, `vee diff --help` or `vee show --help` to print usage without Git access. Combining help with other arguments is a usage error.
+Run `vee --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
 
 See [command outputs](outputs.md) for text markers, JSON examples and exit codes.

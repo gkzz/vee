@@ -1,6 +1,6 @@
 # What `vee diff` checks
 
-Use this table to choose checks for a [staged comparison](../specs/staged-diff.md) or a [revision comparison](../specs/revision-diff.md). The defaults assume no flags or project settings.
+By default, vee checks Go requirements, npm dependencies and top-level mise tools. It skips all lockfiles. These defaults apply to both [staged changes](../specs/staged-diff.md) and [committed changes](../specs/revision-diff.md).
 
 | Input | What vee compares | How to enable it | JSON |
 | --- | --- | --- | --- |
@@ -23,7 +23,9 @@ vee does not resolve the build graph or assess upgrade safety.
 
 ## Project settings examples
 
-The default comparison needs no file. To share checks, copy one of these files to `.veerc.json` at the repository root and commit it.
+For a single review, use a flag. For example, if only `min_version` changed, run `vee diff --staged --mise-min-version` to include it.
+
+To share checks across reviews, copy an example to `.veerc.json` at the repository root and commit it. Add `--config` each time you want to use it.
 
 | Example file | Checks added with `--config` |
 | --- | --- |
@@ -31,7 +33,7 @@ The default comparison needs no file. To share checks, copy one of these files t
 | [Lockfiles](examples/project-settings/lockfiles/.veerc.json) | Expanded lock scope, including lock-only updates in the fixed and root pairs |
 | [Both](examples/project-settings/minimum-version-and-lockfiles/.veerc.json) | `min_version` and expanded locks |
 
-Only `--config` reads the file. Staged comparisons use HEAD. Revision comparisons use the merge base, so settings added in a PR do not apply to that review. See [selection, precedence and validation](../specs/project-settings.md).
+Staging the file or adding it in a pull request does not change that review. With `--config`, vee reads settings from the [starting commit](comparison-rules.md#choose-what-to-compare). See [how to review a settings change](#review-a-settings-change).
 
 | Goal | Example | Command | With `--json` |
 | --- | --- | --- | --- |
@@ -44,6 +46,28 @@ Only `--config` reads the file. Staged comparisons use HEAD. Revision comparison
 | Include task tools | Both | `vee diff --staged --config --mise-task-tools` | v5 |
 
 Flags override settings per feature. The file supports only `minVersion` and `lockfile`. Selected directories and task tools require explicit CLI options. In [GitHub Actions](github-actions.md#selecting-mise-checks), use the action inputs for all checks.
+
+### Review a settings change
+
+Suppose a pull request keeps the `min_version` check but turns off lockfile checks. With the proposed file committed at `HEAD`, [validate the settings](../specs/project-settings.md#check-a-proposed-settings-file) first.
+
+```sh
+vee diff HEAD...HEAD --config --json
+```
+
+Check the exit status and stderr. A missing file also passes. Comparing a commit with itself cannot show which updates would disappear.
+
+Now compare the same pull request twice. Assume the merge base enables both checks.
+
+```sh
+# Review the pull request with the existing settings.
+vee diff origin/main...HEAD --config
+
+# Model the proposed checks with explicit flags.
+vee diff origin/main...HEAD --mise-min-version
+```
+
+The second command omits `--config` so the existing settings cannot turn locks back on. A lock-only update visible in the first review would disappear in the second. Check both comparisons for incomplete results before drawing conclusions. Keep the first review when deciding whether to merge.
 
 <a id="why-an-update-can-show-zero-changes"></a>
 
