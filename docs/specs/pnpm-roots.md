@@ -27,7 +27,7 @@ removal and addition. If nothing applies, report no applicable inputs.
   and matched. Any remaining uncertainty makes the result indeterminate.
 - Compare reachable versions within each usable pair. Keep the
   [single-document boundary](../../research/pnpm/testdata/documents/README.md)
-  and the [existing traversal limits](../../research/pnpm/README.md#experimental-ci-summary).
+  and the [traversal bounds](#graph-comparison-bounds).
   Missing history, unsafe or incomplete pairs, ambiguous ownership and new
   or removed pairs leave gaps.
 - Coverage is complete if all applicable pairs compare fully. With gaps,
@@ -39,6 +39,12 @@ removal and addition. If nothing applies, report no applicable inputs.
 - Hide counts by default. When enabled, sum matched changes after applying
   the existing counting rules within each pair. Label partial totals as
   covering matched paths only.
+
+## Graph comparison bounds
+
+Accept lockfiles with one YAML document, format 9.0 and one importer. Reject YAML aliases, empty documents, duplicate keys, symlinks and blobs larger than 16 MiB. Stop traversal after 100 levels or 50,000 edges per side. Missing snapshots, conflicting references and paths present on only one side leave coverage gaps. Counts include matched paths only.
+
+Count each transitive change once per package and version pair within a root. Sum the counts across roots. If either version is invalid or both have equal SemVer precedence, count the change with unknown direction. Omit zero counts for unknown direction.
 
 ## Acceptance cases
 
