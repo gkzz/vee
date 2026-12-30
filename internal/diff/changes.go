@@ -236,7 +236,7 @@ func (plan Plan) Compare(before, after Inventory, changed []string, read func(id
 		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
 	}
 	if opts.MiseLockExpanded {
-		out.MiseLockDirs = slices.Clone(opts.MiseLockDirs)
+		out.MiseLockDirs = plan.MiseLockDirs()
 		out.MisePairs = locks
 		for _, lock := range locks {
 			lock.reportPairingIssues(before, after, issues)

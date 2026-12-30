@@ -1,6 +1,6 @@
 # Staged package
 
-[Project settings](../../project-settings.md) — Read the selected baseline blob only when `--config` or `--config-path` is present. [Mise lock comparison](../../mise-lock.md) — Capture and revalidate only the lock paths selected by the caller.
+[Project settings](../../project-settings.md) — Read the selected baseline blob only when `--config` or `--config-path` is present. [Mise lock comparison](../../mise-lock.md) — Capture and revalidate only the lock paths selected by the caller. Use the same directory selection from the comparison plan when checking for missing directories during revalidation.
 
 `staged` reads HEAD, the selected Git index or resolved committed snapshots, then passes captured manifests to [`diff`](../diff/README.md). Staged comparisons revalidate the snapshot before output. With `--config`, use the optional root `.veerc.json`. With `--config-path`, require the selected regular Git blob. Read it from HEAD for staged comparisons or the merge base for revisions and apply the same options to both sides. Reject paths that are absolute, non-canonical, or traverse outside the repository. Git reads do not fetch missing objects or change the index and worktree.
 

@@ -120,7 +120,7 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 // Check directory presence before discarding unrelated tracked files.
 // Revalidation includes the missing selections but not unrelated file contents.
 func (g gitReader) missingMiseDirs(before, after map[string]entry) []string {
-	dirs := g.options.MiseLockDirs
+	dirs := g.plan.MiseLockDirs()
 	if len(dirs) == 0 {
 		return nil
 	}

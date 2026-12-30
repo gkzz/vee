@@ -27,6 +27,11 @@ func Prepare(options Options) Plan {
 	}
 }
 
+// MiseLockDirs returns a private copy of the directories selected for this comparison.
+func (p Plan) MiseLockDirs() []string {
+	return slices.Clone(p.options.MiseLockDirs)
+}
+
 // NeedsSnapshotPath includes supporting files even when they have no
 // standalone check.
 func (p Plan) NeedsSnapshotPath(name string) bool {
