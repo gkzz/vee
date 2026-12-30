@@ -8,6 +8,8 @@ On a pull request opened by Renovate from the same repository, the Test workflow
 
 Open the Test workflow run and look for the `vee-pnpm-experimental` job summary on the Summary page. The Action succeeds when it produces a report, even if coverage is `unavailable`. Setup errors and failures to run the comparison still fail the step.
 
+The job log shows the input state and graph coverage together. For example, `pnpm: inputs=changed coverage=partial` means at least one selected input changed and some paths could not be compared. Counts appear only in the summary when enabled.
+
 If the summary says “No applicable pnpm input pairs were found in selected locations,” coverage is `none`. The Action skipped graph comparison because it found no applicable pairs. This result cannot tell you whether dependencies changed.
 
 When pairs exist, the summary reports whether selected inputs changed and whether dependency graph coverage is complete, partial or unavailable. Read both results together. If only `package.json` changes in a selected pair, the summary still reports an input change. With `pnpm-lock.yaml` unchanged, that edit adds no resolved version changes to the counts.
