@@ -22,6 +22,7 @@ The implementation entry points are [CLI](../../internal/cli), [Git snapshot han
 
 - [GitHub Actions step references](workflow-actions.md)
 - [Dockerfile base images](dockerfile.md)
+- [Custom version rules](custom-managers.md)
 - [JSON v6 as the sole format after migration](report-scope-v6.md) and [replay rules](show.md#json-v6-replay)
 
 ## Research experiments
