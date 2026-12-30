@@ -1,6 +1,21 @@
 # Project comparison settings
 
-Status — **Approved** in [Discussion #185](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034). See [ADR 0017](../development/adr/0017-project-settings.md) for the decision.
+Status — **Approved** for explicit opt-in in [Discussion #185](https://github.com/gkzz/vee/discussions/185#discussioncomment-20654034) and for configuration responsibilities in [Discussion #339](https://github.com/gkzz/vee/discussions/339#discussioncomment-20877191). See [ADR 0017](../development/adr/0017-project-settings.md) for the opt-in decision.
+
+## Configuration responsibilities
+
+Use `.veerc.json` as the primary place to select recurring dependency checks. The CLI selects what to compare and how to display results. The CI workflow decides when to run a review.
+
+Keep vee usable without a settings file and preserve explicit overrides for one-off reviews. Local and CI reviews should be able to share the same settings. When project settings can express a check, avoid adding a manager-specific CLI flag or Action input. Version the JSON report independently of the settings schema. A proposed settings change must never weaken its own review.
+
+### Rollout
+
+The current [input and selection rules](#input-and-selection) remain in effect until each migration is approved. The GitHub Action still uses explicit inputs. CI integration and schema changes require separate decisions.
+
+1. Extend the opt-in settings to cover the remaining checks, including mise task tools and extra lockfile directories.
+2. Preview proposed settings against the baseline so reviewers can see which checks and dependency updates would disappear.
+3. Establish compatibility, an opt-out and a migration path before enabling automatic discovery.
+4. Review redundant flags and Action inputs once project settings cover the same checks.
 
 ## Input and selection
 
