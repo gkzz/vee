@@ -4,6 +4,8 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 
 ## Accepted decisions
 
+Use [ADR 0022](0022-simplicity.md) to assess how much users need to learn to use a feature.
+
 | ADR | Decision | Current specification | Discussion |
 | --- | --- | --- | --- |
 | [0009](0009-package-boundaries.md) | Keep local comparison independent from update discovery and service adapters. | [Current comparison packages](../../specs/internal/README.md). Discovery and adapter details are historical. | [#98](https://github.com/gkzz/vee/discussions/98) |
