@@ -1,9 +1,19 @@
 package staged
 
-import "fmt"
+import (
+	"fmt"
+	"io/fs"
+	"strings"
+)
 
-// Resolve scope before index conflict checks and lock path filtering. An
-// exact root lookup also sees empty trees omitted by recursive ls-tree.
+// ValidSettingsPath reports whether path is a canonical repository-relative
+// Git path that does not escape the worktree.
+func ValidSettingsPath(value string) bool {
+	return value != "." && fs.ValidPath(value) && !strings.ContainsAny(value, "\\:\x00")
+}
+
+// Resolve scope before index conflict checks and lock path filtering. The
+// literal path lookup also detects tree entries and symlinked files.
 func (g *gitReader) baseline(id string) (map[string]entry, error) {
 	if g.resolve != nil {
 		if err := g.resolveBaseline(id); err != nil {
@@ -14,7 +24,14 @@ func (g *gitReader) baseline(id string) (map[string]entry, error) {
 }
 
 func (g *gitReader) resolveBaseline(id string) error {
-	const file = ".veerc.json"
+	file := g.settingsPath
+	required := file != ""
+	if file == "" {
+		file = ".veerc.json"
+	}
+	if !ValidSettingsPath(file) {
+		return fmt.Errorf("invalid project settings path %q", file)
+	}
 	settings := *g
 	// Only staged comparisons already have a shared Git budget. Bound
 	// revision settings reads without changing unrelated revision reads.
@@ -22,11 +39,14 @@ func (g *gitReader) resolveBaseline(id string) error {
 		settings.budget = stagedBudget()
 	}
 	settings.phase = "project settings"
-	raw, err := settings.read("ls-tree", "--full-tree", "-z", id, "--", file)
+	raw, err := settings.read("ls-tree", "--full-tree", "-z", id, "--", ":(literal)"+file)
 	if err != nil {
 		return fmt.Errorf("locate %s: %w", file, err)
 	}
 	if raw == "" {
+		if required {
+			return fmt.Errorf("read %s: file not found in baseline snapshot", file)
+		}
 		return nil
 	}
 	entries, err := settings.inventory(raw, false)

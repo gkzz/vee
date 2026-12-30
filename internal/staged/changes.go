@@ -21,12 +21,20 @@ type Changes struct {
 type ResolveOptions func(diff.Options, string) (diff.Options, error)
 
 func ReadChanges(ctx context.Context, options diff.Options, resolve ResolveOptions) (Changes, error) {
+	return ReadChangesWithSettingsPath(ctx, options, resolve, "")
+}
+
+// ReadChangesWithSettingsPath captures and compares staged changes. If resolve
+// is non-nil, settingsPath selects the baseline Git blob to resolve options
+// from. An empty path preserves optional root .veerc.json behavior.
+func ReadChangesWithSettingsPath(ctx context.Context, options diff.Options, resolve ResolveOptions, settingsPath string) (Changes, error) {
 	reader, err := newGitReader(ctx, stagedBudget())
 	if err != nil {
 		return Changes{}, err
 	}
 	reader.options = options
 	reader.resolve = resolve
+	reader.settingsPath = settingsPath
 	reader.phase = "capture"
 	snapshot, err := reader.capture()
 	if err != nil {

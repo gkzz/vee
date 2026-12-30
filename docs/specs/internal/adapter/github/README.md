@@ -18,6 +18,10 @@ Both paths enable [task comparison](../../../mise-task-tools.md) only with `mise
 
 Both paths accept either `mise-lock` or `mise-lock-expanded`. Only expanded mode accepts `mise-lock-dirs`. Pass each line as a separate `--mise-lock-dir` argument in input order. Quote or escape directory arguments in the comparison log so spaces and control characters cannot obscure their boundaries. Accept LF or CRLF and an optional final newline. Reject blank lines. Preserve a final bare carriage return for the CLI to reject. The CLI validates and normalizes the paths.
 
+Both execution paths pass the optional `config-path` input to `vee diff --config-path` as one literal argument. An empty input skips project settings. The CLI validates the repository-relative path and reads its baseline snapshot. Per-check Action inputs only add their flags when set to `true`. A value of `false` leaves project settings unchanged.
+
+For empty comparisons, use the recorded scope in both the log and job summary. When the report lacks scope, an explicit `mise-min-version: 'true'` still confirms the check ran. With `config-path` and a false input, omit the check status because the settings may have enabled it.
+
 If either path rejects the commit IDs, vee executable or mise flags, the action fails before running vee. It reports `skipped` for both `diff-status` and `show-status`.
 
 The action rejects a missing or empty internal runner. If the runner cannot start or temporary directory creation fails, the action fails and reports `skipped` for both commands.

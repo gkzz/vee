@@ -60,6 +60,12 @@ func TestReferenceChecks(t *testing.T) {
 			if runDiffWithFormat(t.Context(), args, &out, &diag, true) != 0 || out.String() != r.Text() {
 				t.Fatal(out.String(), diag.String())
 			}
+			if tc.flags != "" {
+				out.Reset()
+				if runDiff(t.Context(), args, &out, &diag) != 0 || out.String() != r.Text() {
+					t.Fatalf("public text %v: %s %s", args, out.String(), diag.String())
+				}
+			}
 			out.Reset()
 			if runShowWithReader([]string{"-"}, strings.NewReader(saved), &out, &diag, report.ReadV6) != 0 || out.String() != r.Text() {
 				t.Fatal(out.String(), diag.String())
@@ -231,9 +237,10 @@ func TestReferenceNodeUpdates(t *testing.T) {
 }
 
 func TestReferenceFlagsBeforeCutover(t *testing.T) {
+	initTestRepository(t)
 	for _, flag := range []string{"--github-actions", "--dockerfile"} {
 		var out, diag bytes.Buffer
-		if runDiff(t.Context(), []string{"--staged", flag}, &out, &diag) != 2 || out.Len() != 0 {
+		if runDiff(t.Context(), []string{"--staged", flag, "--json"}, &out, &diag) != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "JSON v6") {
 			t.Fatalf("public flag %s: %s", flag, diag.String())
 		}
 	}

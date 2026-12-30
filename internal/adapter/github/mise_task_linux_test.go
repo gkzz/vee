@@ -28,7 +28,10 @@ version=%q
 		git("commit", "--allow-empty", "-qm", "task snapshot")
 		return git("rev-parse", "HEAD")
 	}
+	const settings = ".config/mise/review settings.json"
+	write(settings, `{"managers":{"mise":{"taskTools":{"enabled":true}}}}`)
 	base := snapshot(`"22.0.0"`, "22.0.0", "22.1.0")
+	write(settings, "{}")
 	emptyHead := snapshot(`"22.0.0"`, "22.0.0", "22.1.0")
 	taskHead := snapshot(`"23.0.0"`, "22.0.0", "22.1.0")
 	unsupportedHead := snapshot(`["22"]`, "22.0.0", "22.1.0")
@@ -51,11 +54,16 @@ version=%q
 	for _, tc := range cases {
 		var previous string
 		for _, mode := range modes {
+			// Compare configured and explicit selection across execution paths.
+			path := ""
+			if tc.enabled && mode.name != "built_in" {
+				path = settings
+			}
 			t.Run(tc.name+"/"+mode.name, func(t *testing.T) {
 				summary, outputs := filepath.Join(t.TempDir(), "summary"), filepath.Join(t.TempDir(), "outputs")
 				log, status := f.invoke(t, mode.runner, map[string]string{
 					"VEE_PATH": diffActionCLI, "BASE_SHA": base, "HEAD_SHA": tc.head,
-					"MISE_MIN_VERSION": "false", "MISE_TASK_TOOLS": fmt.Sprintf("%t", tc.enabled), "MISE_LOCK": fmt.Sprintf("%t", tc.lock),
+					"MISE_MIN_VERSION": "false", "CONFIG_PATH": path, "MISE_TASK_TOOLS": fmt.Sprintf("%t", tc.enabled && path == ""), "MISE_LOCK": fmt.Sprintf("%t", tc.lock),
 					"JOB_SUMMARY": "true", "VEE_GITHUB_SUMMARY": mode.writer,
 					"GITHUB_STEP_SUMMARY": summary, "GITHUB_OUTPUT": outputs,
 				})

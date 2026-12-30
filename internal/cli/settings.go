@@ -3,14 +3,21 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"io"
+	"slices"
 	"strings"
 
 	"github.com/gkzz/vee/internal/diff"
+	"github.com/gkzz/vee/internal/report"
 )
 
 type projectSettings struct {
-	mise struct{ minVersion, lockfile bool }
+	mise struct {
+		taskTools, minVersion, lockfile bool
+		hasLockfileDirectories          bool
+		lockfileDirectories             []string
+	}
+	githubActionsStep   bool
+	dockerfileBaseImage bool
 }
 
 func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
@@ -19,8 +26,14 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 		return diff.Options{}, err
 	}
 	options.MiseMinVersion = options.MiseMinVersion || settings.mise.minVersion
+	options.MiseTaskTools = options.MiseTaskTools || settings.mise.taskTools
+	options.GitHubActions = options.GitHubActions || settings.githubActionsStep
+	options.Dockerfile = options.Dockerfile || settings.dockerfileBaseImage
 	if !options.MiseLock {
 		options.MiseLockExpanded = options.MiseLockExpanded || settings.mise.lockfile
+		if len(options.MiseLockDirs) == 0 {
+			options.MiseLockDirs = slices.Clone(settings.mise.lockfileDirectories)
+		}
 	}
 	return options, nil
 }
@@ -28,13 +41,16 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 // Struct unmarshalling accepts case variants, duplicate keys and null booleans.
 // Check exact keys while reading each object.
 func parseSettings(raw string) (projectSettings, error) {
+	if err := diff.ValidateJSONText(raw); err != nil {
+		return projectSettings{}, err
+	}
 	dec := json.NewDecoder(strings.NewReader(raw))
 	var settings projectSettings
 	if err := readSettingsObject(dec, "root", &settings); err != nil {
 		return projectSettings{}, err
 	}
-	if _, err := dec.Token(); err != io.EOF {
-		return projectSettings{}, fmt.Errorf("unexpected content after settings")
+	if settings.mise.hasLockfileDirectories && !settings.mise.lockfile {
+		return projectSettings{}, fmt.Errorf("mise.lockfile.directories requires mise.lockfile.enabled to be true")
 	}
 	return settings, nil
 }
@@ -60,11 +76,15 @@ func readSettingsObject(dec *json.Decoder, name string, settings *projectSetting
 		switch {
 		case name == "root" && key == "managers",
 			name == "managers" && key == "mise",
-			name == "mise" && (key == "minVersion" || key == "lockfile"):
+			name == "managers" && key == "github-actions",
+			name == "managers" && key == "dockerfile",
+			name == "mise" && (key == "taskTools" || key == "minVersion" || key == "lockfile"),
+			name == "github-actions" && key == "step",
+			name == "dockerfile" && key == "baseImage":
 			if err := readSettingsObject(dec, key, settings); err != nil {
 				return err
 			}
-		case (name == "minVersion" || name == "lockfile") && key == "enabled":
+		case (name == "taskTools" || name == "minVersion" || name == "lockfile" || name == "step" || name == "baseImage") && key == "enabled":
 			value, err := dec.Token()
 			if err != nil {
 				return err
@@ -73,15 +93,57 @@ func readSettingsObject(dec *json.Decoder, name string, settings *projectSetting
 			if !ok {
 				return fmt.Errorf("%s.enabled must be boolean", name)
 			}
-			if name == "lockfile" {
+			switch name {
+			case "lockfile":
 				settings.mise.lockfile = flag
-			} else {
+			case "minVersion":
 				settings.mise.minVersion = flag
+			case "taskTools":
+				settings.mise.taskTools = flag
+			case "step":
+				settings.githubActionsStep = flag
+			case "baseImage":
+				settings.dockerfileBaseImage = flag
 			}
+		case name == "lockfile" && key == "directories":
+			directories, err := readSettingsDirectories(dec)
+			if err != nil {
+				return err
+			}
+			settings.mise.hasLockfileDirectories = true
+			settings.mise.lockfileDirectories = directories
 		default:
 			return fmt.Errorf("unknown %s key %q", name, key)
 		}
 	}
 	_, err := dec.Token()
 	return err
+}
+
+func readSettingsDirectories(dec *json.Decoder) ([]string, error) {
+	token, err := dec.Token()
+	if err != nil || token != json.Delim('[') {
+		return nil, fmt.Errorf("mise.lockfile.directories must be an array of repository-relative directories")
+	}
+	var directories []string
+	for dec.More() {
+		token, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		directory, ok := token.(string)
+		if !ok {
+			return nil, fmt.Errorf("mise.lockfile.directories entries must be strings")
+		}
+		directory = strings.TrimSuffix(directory, "/")
+		if !report.ValidMiseLockDir(directory) {
+			return nil, fmt.Errorf("invalid mise.lockfile directory %q", directory)
+		}
+		directories = append(directories, directory)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	slices.Sort(directories)
+	return slices.Compact(directories), nil
 }

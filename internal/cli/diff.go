@@ -14,13 +14,13 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 by default)."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Use --config-path PATH instead to require a repository-relative settings file.\n       Add --github-actions for workflow steps or --dockerfile for base images (text only).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 by default)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return runDiffWithFormat(ctx, args, stdout, stderr, false)
 }
 
-// Keep the candidate checks and writer off the public path until the v6 cutover.
+// Keep the candidate JSON writer internal until the v6 cutover.
 func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Writer, v6 bool) int {
 	if helpRequested(args) {
 		return printHelp(stdout, diffUsage)
@@ -28,7 +28,7 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	invalid := func(reason string) int {
 		return usageError(stderr, diffUsage, reason)
 	}
-	var target string
+	var target, settingsPath string
 	var asJSON bool
 	var resolve staged.ResolveOptions
 	var options diff.Options
@@ -37,9 +37,6 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 		args = args[1:]
 		switch arg {
 		case "--github-actions", "--dockerfile":
-			if !v6 {
-				return invalid("invalid diff option")
-			}
 			enabled := &options.GitHubActions
 			if arg == "--dockerfile" {
 				enabled = &options.Dockerfile
@@ -48,9 +45,15 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 				return invalid("duplicate " + arg + " option")
 			}
 			*enabled = true
-		case "--config":
+		case "--config", "--config-path":
 			if resolve != nil {
-				return invalid("duplicate --config option")
+				return invalid("choose only one settings option")
+			}
+			if arg == "--config-path" {
+				if len(args) == 0 || !staged.ValidSettingsPath(args[0]) {
+					return invalid("--config-path requires a repository-relative file path")
+				}
+				settingsPath, args = args[0], args[1:]
 			}
 			resolve = resolveSettings
 		case "--mise-lock":
@@ -117,21 +120,27 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	var err error
 	source := "staged"
 	if target == "--staged" {
-		changes, err = staged.ReadChanges(ctx, options, resolve)
+		changes, err = staged.ReadChangesWithSettingsPath(ctx, options, resolve, settingsPath)
 	} else {
 		a, b, ok := strings.Cut(target, "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
 			return invalid("invalid revision range, expected A...B")
 		}
 		source = "committed"
-		changes, err = staged.ReadRevisionChanges(ctx, a, b, options, resolve)
+		changes, err = staged.ReadRevisionChangesWithSettingsPath(ctx, a, b, options, resolve, settingsPath)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, report.QuoteText(err.Error()))
 		return 1
 	}
+	// Legacy JSON cannot record these checks, even when no changes match.
+	references := changes.GitHubActions || changes.Dockerfile
+	if references && asJSON && !v6 {
+		fmt.Fprintln(stderr, "Workflow and Dockerfile checks require JSON v6. Run without --json for text output.")
+		return 1
+	}
 	build := compare.Build
-	if v6 {
+	if v6 || references {
 		build = compare.BuildV6
 	}
 	result := build(changes.Result)

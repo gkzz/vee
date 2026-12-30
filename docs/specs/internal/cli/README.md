@@ -7,6 +7,7 @@ Both diff modes resolve [project settings](../../project-settings.md) and explic
 | Contract | Implementation | Tests |
 | --- | --- | --- |
 | [CLI conventions](../../cli.md) | [Dispatch](../../../../internal/cli/cli.go) and [usage output](../../../../internal/cli/args.go) | [Help, usage and option order](../../../../internal/cli/usage_test.go) |
+| [Shared project settings](../../project-settings.md) | [Settings parser](../../../../internal/cli/settings.go) | [Baseline and flag parity](../../../../internal/cli/shared_config_test.go) |
 | [Opt-in mise comparison](../../mise.md#minimum-required-mise-version) | [Diff options](../../../../internal/cli/diff.go) | [Both modes, saved reports and diagnostics](../../../../internal/cli/mise_min_version_test.go) |
 | [Expanded mise grouping](../../mise-lock.md#root-level-grouping) | [Diff options](../../../../internal/cli/diff.go) | [Git comparisons and offline replay](../../../../internal/cli/mise_expanded_test.go) |
 | [Explicit mise directories](../../mise-lock.md#explicit-directories) | [Diff options](../../../../internal/cli/diff.go) | [Selection and replay](../../../../internal/cli/mise_lock_dirs_test.go) |

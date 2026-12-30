@@ -28,6 +28,7 @@ type Config struct {
 	MiseLock         bool
 	MiseLockExpanded bool
 	MiseLockDirs     []string
+	ConfigPath       string
 	Replay           io.Writer // Optional copy of the text printed by vee show.
 }
 
@@ -86,6 +87,9 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	}
 
 	args := []string{"diff", revisions}
+	if cfg.ConfigPath != "" {
+		args = append(args, "--config-path", cfg.ConfigPath)
+	}
 	if cfg.MiseTaskTools {
 		args = append(args, "--mise-task-tools")
 	}
@@ -114,7 +118,7 @@ func Run(ctx context.Context, cfg Config, stdout, stderr io.Writer) (Result, err
 	fmt.Fprint(stdout, "vee diff")
 	flags := args[2:]
 	for i, arg := range flags {
-		if i > 0 && flags[i-1] == "--mise-lock-dir" {
+		if i > 0 && (flags[i-1] == "--mise-lock-dir" || flags[i-1] == "--config-path") {
 			// Bash ANSI-C quotes keep whitespace and shell metacharacters literal.
 			quoted := strconv.Quote(arg)
 			arg = "$'" + strings.ReplaceAll(quoted[1:len(quoted)-1], "'", `\'`) + "'"

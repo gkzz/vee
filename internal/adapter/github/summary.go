@@ -14,6 +14,15 @@ import (
 // PreviewLimit leaves room for indentation on every line of the summary.
 const PreviewLimit = 128 << 10
 
+// MinimumVersionHint supplies a fallback for reports without recorded scope.
+// A false Action input leaves the choice to project settings.
+func MinimumVersionHint(input, configPath string) string {
+	if configPath != "" && input == "false" {
+		return ""
+	}
+	return input
+}
+
 // DependencySummary treats repository-controlled text as an indented code block.
 func DependencySummary(replay io.Reader, failed bool, saved *report.Report, minimum string) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(replay, PreviewLimit+1))

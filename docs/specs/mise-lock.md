@@ -4,7 +4,7 @@
 
 The version selection and legacy replay rules here apply until the [v6 switch](report-scope-v6.md#migration-checks). See [v6 replay](show.md#json-v6-replay) for the mapping after migration.
 
-Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. With [task checks](mise-task-tools.md#json-v5), JSON v5 takes precedence over the lock-based versions below. Compare `min_version` when the caller passes `--mise-min-version` or uses `--config` with `minVersion.enabled` set to true in [project settings](project-settings.md).
+Use `--mise-lock` once before or after the target in either [diff mode](cli.md). It works with `--json` and `--mise-min-version`. With [task checks](mise-task-tools.md#json-v5), JSON v5 takes precedence over the lock-based versions below. Compare `min_version` when the caller passes `--mise-min-version` or opts into settings with `minVersion.enabled` set to true in [project settings](project-settings.md).
 
 ## Scope and matching
 
@@ -34,9 +34,9 @@ Test the Maestro joint update, Node lock-only update, ambiguous match and unrela
 
 **Approved** in [Discussion #168](https://github.com/gkzz/vee/discussions/168#discussioncomment-20631302). [Discussion #170](https://github.com/gkzz/vee/discussions/170#discussioncomment-20645901) approved scope selection and compatibility. [Discussion #178](https://github.com/gkzz/vee/discussions/178) approved `--mise-lock-expanded`. See the [JSON v3 contract](#json-v3).
 
-Keep existing invocations unchanged unless they pass `--config`. That option can enable expanded scope from the baseline settings. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
+Both `--config` and `--config-path PATH` can enable expanded scope from baseline settings. `--mise-lock` alone continues to group only the fixed pair above. Callers explicitly select expanded scope independently of text or JSON output. Use the same scope in both diff modes. For a given scope and options, keep the JSON format predictable even when no matching files change.
 
-Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. Without task checks, use JSON v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope without [explicit directories](#explicit-directories), including empty results. `--config` selects the version from the effective scope. See [project settings](project-settings.md).
+Use `--mise-lock-expanded` once before or after the target in either diff mode to include all three combinations below. Keep text as the default and allow `--mise-min-version` independently. Without task checks, use JSON v1 without lock comparison, v2 for the fixed-pair scope and v3 for expanded scope without [explicit directories](#explicit-directories), including empty results. The effective scope determines the version. See [project settings](project-settings.md).
 
 Reject both lock flags together in either order before accessing Git. Follow the [CLI conventions](cli.md) for repeated flags and explicit boolean values. Return exit code 2, empty stdout and one usage message on stderr for invalid arguments. List the supported pairs in `vee diff --help`. Treat future scope changes as separate compatibility decisions.
 
@@ -79,7 +79,7 @@ Keep external validation read-only and leave Renovate policies unchanged. The tr
 **Approved** in [Discussion #275](https://github.com/gkzz/vee/discussions/275#discussioncomment-20795648).
 [Track implementation and verification](https://github.com/gkzz/vee/issues/276).
 
-In either diff mode, repeat `--mise-lock-dir` alongside `--mise-lock-expanded` to add repository-relative directories to the fixed and root pairs.
+In either diff mode, repeat `--mise-lock-dir` alongside `--mise-lock-expanded` to add repository-relative directories to the fixed and root pairs. These directories replace any list in [project settings](project-settings.md#check-selection).
 
 ```sh
 vee diff main...HEAD --mise-lock-expanded --mise-lock-dir .config/flutter --mise-lock-dir .config/android

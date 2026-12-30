@@ -130,3 +130,55 @@ func TestDiffActionV4Summary(t *testing.T) {
 		})
 	}
 }
+
+func TestConfiguredMinimumSummary(t *testing.T) {
+	f := newDiffActionFixture(t)
+	git, write := miseSummaryFiles(t, f)
+	write(".veerc.json", `{"managers":{"mise":{"minVersion":{"enabled":true}}}}`)
+	git("add", ".veerc.json")
+	git("commit", "-qm", "enable minimum version checks")
+	base := git("rev-parse", "HEAD")
+	git("commit", "--allow-empty", "-qm", "no changes")
+	head := git("rev-parse", "HEAD")
+	cache, err := exec.Command("go", "env", "GOCACHE", "GOMODCACHE").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := strings.Split(strings.TrimSpace(string(cache)), "\n")
+	if len(paths) != 2 {
+		t.Fatalf("unexpected cache paths: %q", cache)
+	}
+	for _, tc := range []struct {
+		name, runner, cli, writer string
+		taskTools, minimum        bool
+	}{
+		{"source", "", "", "", false, false},
+		{"prebuilt", "", diffActionCLI, diffActionSummary, false, false},
+		{"runner_external", diffActionRunner, diffActionCLI, diffActionSummary, false, false},
+		{"recorded_scope", "", diffActionCLI, diffActionSummary, true, false},
+		{"explicit_flag", diffActionRunner, diffActionCLI, "", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			summary := filepath.Join(t.TempDir(), "summary")
+			log, status := f.invoke(t, tc.runner, map[string]string{
+				"BASE_SHA": base, "HEAD_SHA": head, "CONFIG_PATH": ".veerc.json",
+				"MISE_MIN_VERSION": fmt.Sprint(tc.minimum), "MISE_LOCK": "false",
+				"MISE_TASK_TOOLS": fmt.Sprint(tc.taskTools),
+				"JOB_SUMMARY":     "true", "GITHUB_STEP_SUMMARY": summary,
+				"VEE_PATH": tc.cli, "VEE_GITHUB_SUMMARY": tc.writer,
+				"GOCACHE": paths[0], "GOMODCACHE": paths[1],
+			})
+			if status != 0 {
+				t.Fatal(log)
+			}
+			for _, text := range []string{log, readDiffActionFile(t, summary, true)} {
+				wantEnabled := tc.taskTools || tc.minimum
+				if !strings.Contains(text, "No changes detected in the enabled checks") ||
+					strings.Contains(text, "minimum version checks are disabled") ||
+					strings.Contains(text, "minimum version checks are enabled") != wantEnabled {
+					t.Errorf("unexpected review context: %s", text)
+				}
+			}
+		})
+	}
+}

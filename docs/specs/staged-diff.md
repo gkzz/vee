@@ -2,7 +2,7 @@
 
 **Approved** · [Discussion #120](https://github.com/gkzz/vee/discussions/120). This revises the output contracts in [#89](https://github.com/gkzz/vee/discussions/89), [#93](https://github.com/gkzz/vee/discussions/93) and [#95](https://github.com/gkzz/vee/discussions/95), and the npm matching rule in [#117](https://github.com/gkzz/vee/discussions/117). The [staged limits in #112](https://github.com/gkzz/vee/discussions/112) stay in force. Approval covers the behavior below. Implementation and verification follow separately.
 
-Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. Add `--config` to apply the optional settings selected from HEAD. Without it, comparison behavior stays unchanged. Text is the default. For JSON v1, place `--json` before or after `--staged`. The help and usage text show both forms. The same format defaults apply to terminals, pipes and files. The former `--format` option is invalid.
+Run `vee diff --staged` to compare dependency declarations in HEAD and the selected Git index. Add `--config` or `--config-path PATH` to apply [project settings](project-settings.md) from HEAD. Text is the default. For JSON v1, place `--json` before or after `--staged`. The help and usage text show both forms. The same format defaults apply to terminals, pipes and files. The former `--format` option is invalid.
 
 The report covers Go `require` entries in `go.mod`, [npm declarations in package.json](package-json.md), and the approved [mise declarations](mise.md).
 
@@ -21,7 +21,7 @@ Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes, i
 
 These rules describe current output. After the [v6 migration](report-scope-v6.md#migration-checks), both comparison modes will use JSON v6 for every selection of checks.
 
-With `--mise-task-tools`, use [JSON v5](mise-task-tools.md#json-v5) in every lock mode. Otherwise, the [mise lock comparison](mise-lock.md) uses JSON v2 with `--mise-lock` and JSON v3 with `--mise-lock-expanded` in both diff modes. Adding [explicit directories](mise-lock.md#explicit-directories) selects JSON v4. With `--config`, project settings can select expanded scope unless `--mise-lock` selects the fixed pair. The settings opt-in and report selection are specified in [project settings](project-settings.md).
+With `--mise-task-tools`, use [JSON v5](mise-task-tools.md#json-v5) in every lock mode. Otherwise, the [mise lock comparison](mise-lock.md) uses JSON v2 with `--mise-lock` and JSON v3 with `--mise-lock-expanded` in both diff modes. Adding [explicit directories](mise-lock.md#explicit-directories) selects JSON v4. With either settings option, project settings can select expanded scope unless `--mise-lock` selects the fixed pair. The settings opt-in and report selection are specified in [project settings](project-settings.md).
 
 ### Reading a report
 

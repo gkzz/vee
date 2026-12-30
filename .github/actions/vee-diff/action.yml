@@ -16,6 +16,10 @@ inputs:
     description: Head commit SHA. Omit both SHAs to use the pull_request event.
     required: false
     default: ''
+  config-path:
+    description: Optional repository-relative project settings file. Omit to skip settings.
+    required: false
+    default: ''
   mise-task-tools:
     description: Compare tool versions declared in mise tasks (requires JSON v5 support)
     default: 'false'
@@ -48,6 +52,7 @@ runs:
         JOB_SUMMARY: ${{ inputs.job-summary }}
         BASE_SHA: ${{ inputs.base-sha }}
         HEAD_SHA: ${{ inputs.head-sha }}
+        CONFIG_PATH: ${{ inputs.config-path }}
         PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         MISE_TASK_TOOLS: ${{ inputs.mise-task-tools }}

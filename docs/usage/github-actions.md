@@ -32,6 +32,15 @@ If the log says `Comparison incomplete`, review the reported changes and check t
 
 For optional checks, see [mise inputs](#selecting-mise-checks). See [all inputs and defaults](#usage) to customize the step.
 
+To use project settings, set `config-path` to a repository-relative file. The Action passes it to `vee diff` as one literal argument. Omit it to skip settings lookup. A check input set to `'false'` leaves project settings unchanged.
+
+```yaml
+with:
+  config-path: .veerc.json
+```
+
+The file path selects settings and does not limit the review to that directory. The CLI reads the file from the comparison baseline. Workflow and Dockerfile checks require JSON v6 support. Before the public JSON v6 cutover, requests for those checks fail explicitly.
+
 ## Scenarios
 
 - [Compare two commits](#comparison-range)
@@ -89,6 +98,10 @@ Add this step after checkout on a Linux runner. The example shows all inputs wit
     # Full head commit SHA. Defaults to the pull request's head SHA.
     head-sha: ''
 
+    # Optional project settings file, relative to the repository root.
+    # Omit to skip settings lookup.
+    config-path: ''
+
     # Absolute path to a trusted vee executable.
     # By default, the action builds vee from its source.
     vee-path: ''
@@ -116,7 +129,7 @@ Add this step after checkout on a Linux runner. The example shows all inputs wit
     job-summary: 'false'
 ```
 
-The action does not read `.veerc.json`. Use the inputs above to configure [checks](dependency-coverage.md).
+Use `config-path` to share [checks](dependency-coverage.md) with the CLI. The selected file must exist at the merge base.
 
 ## Recommended permissions
 

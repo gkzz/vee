@@ -76,6 +76,7 @@ func run() int {
 		return setupFailure()
 	}
 	defer os.RemoveAll(scratch)
+	configPath := os.Getenv("CONFIG_PATH")
 	var preview previewBuffer
 	result, err := actionrun.Run(context.Background(), actionrun.Config{
 		BaseSHA: base, HeadSHA: head, VeePath: os.Getenv("VEE_PATH"),
@@ -84,6 +85,7 @@ func run() int {
 		MiseTaskTools:  taskTools == "true",
 		MiseMinVersion: minimum == "true", MiseLock: lock == "true",
 		MiseLockExpanded: expanded == "true", MiseLockDirs: dirs,
+		ConfigPath: configPath,
 	}, os.Stdout, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -96,11 +98,12 @@ func run() int {
 		status = 1
 	}
 	saved := github.ReadSavedReport(result.ReportPath)
-	if note := github.ReviewLog(saved, status != 0, minimum); note != "" {
+	hint := github.MinimumVersionHint(minimum, configPath)
+	if note := github.ReviewLog(saved, status != 0, hint); note != "" {
 		fmt.Println(note)
 	}
 	if target := os.Getenv("GITHUB_STEP_SUMMARY"); target != "" {
-		if err := writeSummary(target, result.ReportPath, preview, status, saved); err != nil {
+		if err := writeSummary(target, result.ReportPath, preview, status, saved, hint); err != nil {
 			fmt.Fprintln(os.Stderr, "Summary unavailable.")
 		}
 	}
@@ -117,7 +120,7 @@ func setupFailure() int {
 	return finish(actionrun.Result{DiffStatus: actionrun.Skipped, ShowStatus: actionrun.Skipped}, 1)
 }
 
-func writeSummary(target, reportPath string, preview previewBuffer, status int, saved *report.Report) error {
+func writeSummary(target, reportPath string, preview previewBuffer, status int, saved *report.Report, hint string) error {
 	if path := os.Getenv("VEE_GITHUB_SUMMARY"); path != "" {
 		if !filepath.IsAbs(path) {
 			return os.ErrInvalid
@@ -135,7 +138,7 @@ func writeSummary(target, reportPath string, preview previewBuffer, status int, 
 	if os.Getenv("JOB_SUMMARY") != "true" {
 		return nil
 	}
-	return github.AppendDependencySummary(target, bytes.NewReader(preview), status != 0, saved, os.Getenv("MISE_MIN_VERSION"))
+	return github.AppendDependencySummary(target, bytes.NewReader(preview), status != 0, saved, hint)
 }
 
 func finish(result actionrun.Result, status int) int {
