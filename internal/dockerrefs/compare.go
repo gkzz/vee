@@ -4,6 +4,8 @@ package dockerrefs
 import (
 	"bufio"
 	"path"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -140,11 +142,12 @@ func parse(data []byte) ([]imageRef, []Issue, bool) {
 }
 
 func logicalLines(data []byte) ([]string, bool) {
-	scanner := bufio.NewScanner(strings.NewReader(string(data)))
+	scanner := bufio.NewScanner(strings.NewReader(strings.TrimPrefix(string(data), "\uFEFF")))
 	scanner.Buffer(make([]byte, 4096), 4<<20)
 	var result []string
 	var current strings.Builder
 	var heredocs []heredocEnd
+	var continued bool
 	for scanner.Scan() {
 		raw := scanner.Text()
 		line := strings.TrimSpace(raw)
@@ -165,7 +168,7 @@ func logicalLines(data []byte) ([]string, bool) {
 		if current.Len() > 0 {
 			current.WriteByte(' ')
 		}
-		continued := strings.HasSuffix(line, "\\")
+		continued = strings.HasSuffix(line, "\\")
 		if continued {
 			line = strings.TrimSpace(strings.TrimSuffix(line, "\\"))
 		}
@@ -178,10 +181,7 @@ func logicalLines(data []byte) ([]string, bool) {
 		heredocs = heredocTerminators(logical)
 		current.Reset()
 	}
-	if current.Len() > 0 {
-		result = append(result, current.String())
-	}
-	return result, scanner.Err() == nil && len(heredocs) == 0
+	return result, !continued && scanner.Err() == nil && len(heredocs) == 0
 }
 
 func heredocTerminators(line string) []heredocEnd {
@@ -286,16 +286,31 @@ func parseFrom(fields []string, aliases map[string]bool) (imageRef, bool) {
 	return ref, true
 }
 
+var (
+	imageTag    = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$`)
+	imageDigest = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*(?:[+._-][A-Za-z][A-Za-z0-9]*)*:[a-fA-F0-9]{32,}$`)
+)
+
 func repository(image string) string {
-	base := image
-	if at := strings.IndexByte(base, '@'); at >= 0 {
-		base = base[:at]
+	base, digest, hasDigest := strings.Cut(image, "@")
+	if hasDigest {
+		if !imageDigest.MatchString(digest) {
+			return ""
+		}
+		algorithm, encoded, _ := strings.Cut(digest, ":")
+		if size := map[string]int{"sha256": 64, "sha384": 96, "sha512": 128}[algorithm]; size != 0 && len(encoded) != size {
+			return ""
+		}
 	}
+	// Only a colon after the last slash can introduce a tag.
 	lastSlash := strings.LastIndexByte(base, '/')
 	if colon := strings.LastIndexByte(base, ':'); colon > lastSlash {
+		if !imageTag.MatchString(base[colon+1:]) {
+			return ""
+		}
 		base = base[:colon]
 	}
-	if base == "" || strings.HasPrefix(base, "/") || strings.HasSuffix(base, "/") {
+	if base == "" || strings.HasPrefix(base, "/") || strings.HasSuffix(base, "/") || strings.Contains(base, "//") || strings.Contains(base[lastSlash+1:], ":") {
 		return ""
 	}
 	return base
@@ -355,20 +370,25 @@ func match(left, right []imageRef) []Change {
 			rightByRepo[ref.repo] = append(rightByRepo[ref.repo], j)
 		}
 	}
+	// An unresolved FROM may be another occurrence of any unnamed image.
+	unknown := func(ref imageRef) bool { return !ref.named && ref.image == "" }
+	leftUnknown, rightUnknown := slices.ContainsFunc(left, unknown), slices.ContainsFunc(right, unknown)
 	for repo, oldIndexes := range leftByRepo {
 		newIndexes := rightByRepo[repo]
+		if (leftUnknown || rightUnknown) && len(newIndexes) > 0 {
+			for _, i := range oldIndexes {
+				usedLeft[i] = true
+			}
+			for _, j := range newIndexes {
+				usedRight[j] = true
+			}
+			continue
+		}
 		if len(oldIndexes) == 1 && len(newIndexes) == 1 {
 			i, j := oldIndexes[0], newIndexes[0]
 			usedLeft[i], usedRight[j] = true, true
 			changes = append(changes, Change{Before: left[i].image, After: right[j].image})
 		}
-	}
-	leftUnknown, rightUnknown := false, false
-	for i, ref := range left {
-		leftUnknown = leftUnknown || (!usedLeft[i] && !ref.named && ref.image == "")
-	}
-	for j, ref := range right {
-		rightUnknown = rightUnknown || (!usedRight[j] && !ref.named && ref.image == "")
 	}
 	for i, ref := range left {
 		if !usedLeft[i] && ref.image != "" && (ref.named || !rightUnknown) {

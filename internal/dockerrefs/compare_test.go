@@ -21,16 +21,16 @@ func TestCompareImageChanges(t *testing.T) {
 		},
 		{
 			name:       "digest only update",
-			before:     "FROM node:24@sha256:aaa\n",
-			after:      "FROM node:24@sha256:bbb\n",
-			want:       []Change{{Before: "node:24@sha256:aaa", After: "node:24@sha256:bbb"}},
+			before:     "FROM node:24@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+			after:      "FROM node:24@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+			want:       []Change{{Before: "node:24@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", After: "node:24@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},
 			incomplete: false,
 		},
 		{
 			name:       "platform selector and continuation",
-			before:     "FROM --platform=linux/amd64 registry.example:5000/node:22@sha256:aaa AS build\n",
-			after:      "FROM --platform linux/amd64 \\\n registry.example:5000/node:22@sha256:bbb AS build\n",
-			want:       []Change{{Stage: "build", Before: "registry.example:5000/node:22@sha256:aaa", After: "registry.example:5000/node:22@sha256:bbb"}},
+			before:     "FROM --platform=linux/amd64 registry.example:5000/node:22@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa AS build\n",
+			after:      "FROM --platform linux/amd64 \\\n registry.example:5000/node:22@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb AS build\n",
+			want:       []Change{{Stage: "build", Before: "registry.example:5000/node:22@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", After: "registry.example:5000/node:22@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},
 			incomplete: false,
 		},
 		{
@@ -266,5 +266,47 @@ func TestIncompleteDockerfileCannotConfirmRemoval(t *testing.T) {
 	changes, issues := CompareDetailed("Dockerfile", []byte("FROM node AS build\n"), []byte("RUN <<EOF\nFROM node AS build\n"))
 	if len(issues) != 1 || len(changes) != 0 {
 		t.Fatalf("%v %v", changes, issues)
+	}
+}
+
+func TestDockerfileFirstLineAndHeredoc(t *testing.T) {
+	for _, prefix := range []string{"\ufeff", "RUN <<EOF\r\nFROM fake\r\nEOF\r\n"} {
+		before := []byte(prefix + "FROM node:22 AS build\r\n")
+		after := []byte(prefix + "FROM node:24 AS build\r\n")
+		changes, issues := CompareDetailed("Dockerfile", before, after)
+		if len(issues) != 0 || !reflect.DeepEqual(changes, []Change{{Stage: "build", Before: "node:22", After: "node:24"}}) {
+			t.Errorf("prefix %q: %v %v", prefix, changes, issues)
+		}
+	}
+}
+
+func TestInvalidImageKeepsIndependentStage(t *testing.T) {
+	for _, image := range []string{"node:", "alpine@", "node:@sha256:abc", "node@sha256:", "node@sha256:abc", "node:22:24", "node@sha256:abc@other"} {
+		before := []byte("FROM node:22 AS build\nFROM alpine:3.20 AS runtime\n")
+		after := []byte("FROM " + image + " AS build\nFROM alpine:3.21 AS runtime\n")
+		changes, issues := CompareDetailed("Dockerfile", before, after)
+		if !reflect.DeepEqual(issues, []Issue{{Stage: "build"}}) || !reflect.DeepEqual(changes, []Change{{Stage: "runtime", Before: "alpine:3.20", After: "alpine:3.21"}}) {
+			t.Errorf("%q: %v %v", image, changes, issues)
+		}
+	}
+}
+
+func TestDanglingContinuation(t *testing.T) {
+	before := []byte("FROM node:22 AS build\nFROM alpine AS runtime\n")
+	after := []byte("FROM node:24 AS build \\")
+	changes, issues := CompareDetailed("Dockerfile", before, after)
+	if len(issues) == 0 || len(changes) != 0 {
+		t.Fatalf("%v %v", changes, issues)
+	}
+}
+
+func TestUnresolvedUnnamedStagePreventsAmbiguousPair(t *testing.T) {
+	a := []byte("FROM alpine:3.20\nFROM node:22 AS build\n")
+	b := []byte("FROM alpine:3.21\nFROM ${BASE}\nFROM node:24 AS build\n")
+	for _, pair := range [][2][]byte{{a, b}, {b, a}} {
+		changes, issues := CompareDetailed("Dockerfile", pair[0], pair[1])
+		if len(issues) != 1 || len(changes) != 1 || changes[0].Stage != "build" {
+			t.Errorf("%v %v", changes, issues)
+		}
 	}
 }
