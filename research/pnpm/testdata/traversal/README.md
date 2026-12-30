@@ -19,7 +19,7 @@ A missing root file is a Git input failure. The [Action tests](../../summary/act
 
 ## Replay inputs
 
-These are the observations from [Discussion #248](https://github.com/gkzz/vee/discussions/248) with vee at `e5f008c50068ca60821f24811cf2f326eb29539f`. Use local clones of the gkzz repositories containing both commits. The [migration replay](#migration-parity) passes these IDs to the historical summary and the current binary in `--root-only` mode. The [default summary](../../README.md#experimental-ci-summary) checks selected roots. The last two rows exercise changed textlint inputs. Keep private output local.
+These are the observations from [Discussion #248](https://github.com/gkzz/vee/discussions/248) with vee at `e5f008c50068ca60821f24811cf2f326eb29539f`. Use local clones of the gkzz repositories containing both commits. The [migration replay](#migration-parity) passes these IDs to the historical summary and the current binary in `--root-only` mode. The [default summary](../../../../docs/experimental/pnpm.md#github-actions) checks selected roots. The last two rows exercise changed textlint inputs. Keep private output local.
 
 | Repository | Base | Head | Public result |
 | --- | --- | --- | --- |

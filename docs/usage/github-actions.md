@@ -2,6 +2,79 @@
 
 Use [vee-diff](../../.github/actions/vee-diff/action.yml) to review dependency changes in the pull request job log.
 
+## Review dependency changes in a pull request
+
+Save this workflow as `.github/workflows/vee.yml`. Pin both actions to reviewed commits. The runner needs Go 1.26 or later on `PATH` to build vee. The action compares the pull request head with the merge base of the two branches.
+
+```yaml
+name: Dependency review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  vee:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
+```
+
+Checkout needs only `contents: read`. `fetch-depth: 0` fetches full history. `persist-credentials: false` disables credential persistence. vee uses the base and head commits from the pull request event to [compare changes since the branches diverged](comparison-rules.md#choose-what-to-compare). It does not fetch missing history.
+
+If the log says `Comparison incomplete`, review the reported changes and check the paths listed in the log. If no report appears, check the [command statuses](#interpret-command-statuses) and logs. If both commands were skipped, check the setup logs.
+
+For optional checks, see [mise inputs](#selecting-mise-checks). See [all inputs and defaults](#usage) to customize the step.
+
+## Scenarios
+
+- [Compare two commits](#comparison-range)
+- [Use a prebuilt vee executable](#choosing-the-vee-executable)
+- [Check mise task tools and lockfiles in a monorepo](#selecting-mise-checks)
+
+### Comparison range
+
+On `pull_request`, omit both SHA inputs to use the event commits. To override them or run on another event, supply both. For example, on a push to an existing branch with both commits available locally, use this step.
+
+```yaml
+- uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
+  with:
+    base-sha: ${{ github.event.before }}
+    head-sha: ${{ github.sha }}
+```
+
+See [revision comparison](../specs/revision-diff.md) for the three-dot range rules.
+
+### Choosing the vee executable
+
+Omit `vee-path` to build vee from the action source. An external action uses its pinned revision. A local action uses the checkout containing the action. Never load a local action from an untrusted PR checkout, even with a trusted binary.
+
+Put a compatible Go toolchain on `PATH` (Go 1.26 or later for the example). The build disables automatic toolchain selection, ignores Go workspaces and overrides `GOFLAGS`. It uses configured proxies and caches. A cold cache can require module downloads.
+
+To skip the build, set `vee-path` to the absolute path of a trusted executable. This uses Bash unless you also supply a compatible [Go runner](../../internal/adapter/github/cmd/runner) through `VEE_ACTION_RUNNER`. Review all executables and match their versions to the action. vee reads configuration as data and never runs mise tasks.
+
+### Selecting mise checks
+
+This example compares task tools and adds two directories to the expanded lockfile checks.
+
+```yaml
+- uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
+  with:
+    mise-task-tools: 'true'
+    mise-lock-expanded: 'true'
+    mise-lock-dirs: |
+      apps/web
+      apps/api
+```
+
+Use `mise-min-version: 'true'` for `min_version`. For the fixed pair alone, replace expanded mode with `mise-lock: 'true'` and remove the directory list. Expanded mode accepts one directory per line, preserves spaces and rejects blank lines. Omit the list to check only the fixed and root pairs. Use a CLI that supports [JSON v5](../specs/mise-task-tools.md#json-v5) for task comparison and replay.
+
 ## Usage
 
 Add this step after checkout on a Linux runner. The example shows all inputs with their default values. For a pull request, you can omit the entire `with` block. See the [complete workflow](#review-dependency-changes-in-a-pull-request).
@@ -53,78 +126,6 @@ Checkout needs read access to the repository contents.
 permissions:
   contents: read
 ```
-
-## Scenarios
-
-- [Review dependency changes in a pull request](#review-dependency-changes-in-a-pull-request)
-- [Compare two commits](#comparison-range)
-- [Use a prebuilt vee executable](#choosing-the-vee-executable)
-- [Check mise task tools and lockfiles in a monorepo](#selecting-mise-checks)
-
-### Review dependency changes in a pull request
-
-Save this workflow as `.github/workflows/vee.yml`. Pin both actions to reviewed commits. The runner needs Go 1.26 or later on `PATH` to build vee. The action compares the pull request head with the merge base of the two branches.
-
-```yaml
-name: Dependency review
-
-on:
-  pull_request:
-
-permissions:
-  contents: read
-
-jobs:
-  vee:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
-```
-
-Checkout needs only `contents: read`. `fetch-depth: 0` fetches full history. `persist-credentials: false` disables credential persistence. vee uses the base and head commits from the pull request event to [compare changes since the branches diverged](comparison-rules.md#choose-what-to-compare). It does not fetch missing history.
-
-If the log says `Comparison incomplete`, review the reported changes and check the paths listed in the log. If no report appears, check the [command statuses](#interpret-command-statuses) and logs. If both commands were skipped, check the setup logs.
-
-### Comparison range
-
-On `pull_request`, omit both SHA inputs to use the event commits. To override them or run on another event, supply both. For example, on a push to an existing branch with both commits available locally, use this step.
-
-```yaml
-- uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
-  with:
-    base-sha: ${{ github.event.before }}
-    head-sha: ${{ github.sha }}
-```
-
-See [revision comparison](../specs/revision-diff.md) for the three-dot range rules.
-
-### Choosing the vee executable
-
-Omit `vee-path` to build vee from the action source. An external action uses its pinned revision. A local action uses the checkout containing the action. Never load a local action from an untrusted PR checkout, even with a trusted binary.
-
-Put a compatible Go toolchain on `PATH` (Go 1.26 or later for the example). The build disables automatic toolchain selection, ignores Go workspaces and overrides `GOFLAGS`. It uses configured proxies and caches. A cold cache can require module downloads.
-
-To skip the build, set `vee-path` to the absolute path of a trusted executable. This uses Bash unless you also supply a compatible [Go runner](../../internal/adapter/github/cmd/runner) through `VEE_ACTION_RUNNER`. Review all executables and match their versions to the action. vee reads configuration as data and never runs mise tasks.
-
-### Selecting mise checks
-
-This example compares task tools and adds two directories to the expanded lockfile checks.
-
-```yaml
-- uses: gkzz/vee/.github/actions/vee-diff@adcd3fe92ffe9b9a121b9e4d2c364086459f1e86
-  with:
-    mise-task-tools: 'true'
-    mise-lock-expanded: 'true'
-    mise-lock-dirs: |
-      apps/web
-      apps/api
-```
-
-Use `mise-min-version: 'true'` for `min_version`. For the fixed pair alone, replace expanded mode with `mise-lock: 'true'` and remove the directory list. Expanded mode accepts one directory per line, preserves spaces and rejects blank lines. Omit the list to check only the fixed and root pairs. Use a CLI that supports [JSON v5](../specs/mise-task-tools.md#json-v5) for task comparison and replay.
 
 ## Outputs
 
