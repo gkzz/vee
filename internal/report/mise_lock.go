@@ -47,6 +47,10 @@ func (r *Report) readMiseLock(data []byte) error {
 	if err != nil {
 		return err
 	}
+	return r.setFixedLock(lock)
+}
+
+func (r *Report) setFixedLock(lock MiseLock) error {
 	if lock.Path != ".config/mise/mise.lock" {
 		return errors.New("invalid mise lock path")
 	}
@@ -91,6 +95,10 @@ func readToolUpdate(d *json.Decoder, first json.Token, u *ToolUpdate) error {
 	if err != nil {
 		return err
 	}
+	return u.validateRequest()
+}
+
+func (u ToolUpdate) validateRequest() error {
 	switch u.VersionChange {
 	case VersionUnchanged:
 		if u.RequestedBefore == u.RequestedAfter && u.LockedBefore != u.LockedAfter {

@@ -111,7 +111,7 @@ In the following table, the middle column defines `changes[].details`. The last 
 | `github-actions.step` | Action path including any subpath in `depName` and job ID in `details.jobId` | Literal ref without the separating `@`, no details |
 | `dockerfile.base-image` | Repository from the after side if present, otherwise the before side. Use `details.stage` for the alias or null for an unnamed stage. | Literal image reference and the image fields below |
 
-Preserve repeated [workflow steps](workflow-actions.md#matching) and exact refs. A job move or [stage rename](dockerfile.md#matching) produces a removal and an addition.
+Preserve repeated [workflow steps](workflow-actions.md#matching) and exact refs. Reject duplicate changes for the same named stage in one Dockerfile. Allow repeated unnamed stages and the same alias in different files. A job move or [stage rename](dockerfile.md#matching) produces a removal and an addition.
 
 For each image side require `details.repository`. Include `registry`, `port`, `tag` and `digest` in that object only when explicit. Use nonempty strings, a decimal port with a registry and a digest including its algorithm. Require the components to reconstruct `value` exactly. Never infer `latest`. An unnamed modification keeps the registry, port and repository. Count a combined tag and digest edit once.
 

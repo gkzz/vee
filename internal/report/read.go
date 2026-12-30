@@ -154,6 +154,10 @@ func readChange(d *json.Decoder, first json.Token, c *Change, version int) error
 	if c.Manager == "mise" && c.Before != nil && c.After != nil && c.Before.DepType != c.After.DepType {
 		return errors.New("inconsistent mise declaration types")
 	}
+	return c.validateClassification()
+}
+
+func (c Change) validateClassification() error {
 	switch c.ChangeType {
 	case ChangeAdded:
 		if c.Before == nil && c.After != nil && c.VersionChange == nil {

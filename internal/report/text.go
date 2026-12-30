@@ -22,6 +22,12 @@ func QuoteText(value string) string {
 // if any required pointer is nil.
 func (report Report) Text() string {
 	var out strings.Builder
+	if report.Replay != nil {
+		fmt.Fprintf(&out, "Enabled checks: %s\n", strings.Join(report.Replay.Enabled, ", "))
+		if mode := report.Replay.LockMode; mode != "" {
+			fmt.Fprintf(&out, "Mise lock mode: %s\n", mode)
+		}
+	}
 	if scope := report.Scope; scope != nil {
 		fmt.Fprintf(&out, "Mise checks: task tools enabled, min_version %t, lock %s\n", scope.MiseMinVersion, scope.MiseLock)
 	}
@@ -37,6 +43,13 @@ func (report Report) Text() string {
 		out.WriteString("Comparison incomplete\n")
 	}
 	lockByConfig := make(map[string]string)
+	if lock := report.MiseLock; report.Replay != nil && lock != nil {
+		if len(lock.Updates) > 0 {
+			lockByConfig[groupedConfig] = lock.Path
+		} else if lock.Status == "incomplete" {
+			fmt.Fprintf(&out, "Incomplete mise comparison for %s.\n", QuoteText(lock.Path))
+		}
+	}
 	for _, pair := range report.MisePairs {
 		if len(pair.ConfigPaths) == 1 && len(pair.Updates) > 0 {
 			lockByConfig[pair.ConfigPaths[0]] = pair.LockPath
@@ -66,6 +79,13 @@ func (report Report) Text() string {
 		name := QuoteText(row.DepName)
 		if row.Task != nil {
 			name = fmt.Sprintf("task %q tool %q", *row.Task, row.DepName)
+		} else if row.Check == workflowCheck {
+			name = fmt.Sprintf("job %q action %q", row.JobID, row.DepName)
+		} else if row.Check == imageCheck {
+			name = fmt.Sprintf("image %q", row.DepName)
+			if row.Stage != "" {
+				name = fmt.Sprintf("stage %q %s", row.Stage, name)
+			}
 		} else if typ := row.DisplayType(); typ != "require" {
 			name = typ + ":" + name
 		}
