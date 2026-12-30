@@ -41,7 +41,7 @@ func TestImageReferenceGrammar(t *testing.T) {
 		{"host:abc/app:1", false},
 	} {
 		t.Run(tc.value, func(t *testing.T) {
-			_, err := parseImageReference(tc.value)
+			_, err := ParseImageReference(tc.value)
 			if (err == nil) != tc.valid {
 				t.Errorf("valid=%t, err=%v", tc.valid, err)
 			}

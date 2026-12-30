@@ -27,12 +27,19 @@ type Inventory map[string]Entry
 
 // A missing declaration has no type. The value itself may be an empty string.
 type RequirementChange struct {
+	JobID, Stage          string
 	Path, Module, Task    string
 	BeforeType, AfterType string
 	Before, After         string
 }
 
 func (r RequirementChange) Manager() string {
+	if r.BeforeType == "step" || r.AfterType == "step" {
+		return "github-actions"
+	}
+	if r.BeforeType == "base-image" || r.AfterType == "base-image" {
+		return "dockerfile"
+	}
 	if IsMisePath(r.Path) {
 		return "mise"
 	}
@@ -76,11 +83,12 @@ func validatePath(name string) error {
 
 // Options selects additional declarations to compare. The zero value uses the defaults.
 type Options struct {
-	MiseTaskTools    bool
-	MiseMinVersion   bool
-	MiseLock         bool
-	MiseLockExpanded bool
-	MiseLockDirs     []string // Sorted, unique subdirectories selected with expanded scope.
+	GitHubActions, Dockerfile bool
+	MiseTaskTools             bool
+	MiseMinVersion            bool
+	MiseLock                  bool
+	MiseLockExpanded          bool
+	MiseLockDirs              []string // Sorted, unique subdirectories selected with expanded scope.
 }
 
 // Compare reads manifests on demand in the supplied changed-path order.
@@ -141,6 +149,17 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	result := []RequirementChange{}
 	taskMessageBytesLeft := taskDiagnosticLimit
 	for _, name := range changed {
+		if opts.IsReferencePath(name) {
+			rows, gaps, err := opts.compareReferences(name, before, after, read)
+			if err != nil {
+				return Result{}, err
+			}
+			result = append(result, rows...)
+			if len(gaps) > 0 {
+				issues[name] = gaps
+			}
+			continue
+		}
 		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name)) || matches.moved[name] {
 			continue
 		}
@@ -206,6 +225,7 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 		}
 	}
 	out := Result{
+		GitHubActions: opts.GitHubActions, Dockerfile: opts.Dockerfile,
 		Requirements: result, ComparisonIssues: issues,
 		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
 	}

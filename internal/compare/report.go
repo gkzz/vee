@@ -71,6 +71,7 @@ func build(changes diff.Result, v6 bool) report.Report {
 	}
 	for _, row := range changes.Requirements {
 		c := report.Change{Manager: row.Manager(), PackageFile: row.Path, DepName: row.Module}
+		c.JobID, c.Stage = row.JobID, row.Stage
 		if row.BeforeType == "taskTools" || row.AfterType == "taskTools" {
 			c.Task = &row.Task
 		}
@@ -90,9 +91,14 @@ func build(changes diff.Result, v6 bool) report.Report {
 			direction := classifyVersionChange(row)
 			c.VersionChange = &direction
 		}
+		if c.Manager == "dockerfile" && !setImageDetails(&c) {
+			result.Complete = false
+			result.Diagnostics = append(result.Diagnostics, report.Diagnostic{PackageFile: c.PackageFile, Code: "dockerfileImageUnsupported", Message: "Cannot compare a Dockerfile base image.", Context: &report.DiagnosticContext{Check: "dockerfile.base-image", Stage: c.Stage}})
+			continue
+		}
 		result.Changes = append(result.Changes, c)
 	}
-	slices.SortFunc(result.Changes, func(a, b report.Change) int {
+	slices.SortStableFunc(result.Changes, func(a, b report.Change) int {
 		if a.Task != nil && b.Task != nil {
 			return cmp.Or(cmp.Compare(a.PackageFile, b.PackageFile), cmp.Compare(*a.Task, *b.Task), cmp.Compare(a.DepName, b.DepName))
 		}
@@ -121,6 +127,11 @@ func build(changes diff.Result, v6 bool) report.Report {
 				}
 			}
 			result.Diagnostics = append(result.Diagnostics, diagnostic)
+			// A blocked Dockerfile.yml under .github/workflows prevents both checks.
+			if v6 && changes.GitHubActions && changes.Dockerfile && (issue.Code == "nonRegularManifest" || issue.Code == "manifestAbsenceUnverified") && report.IsWorkflowPath(name) && report.IsDockerfilePath(name) {
+				diagnostic.Context = &report.DiagnosticContext{Check: "dockerfile.base-image"}
+				result.Diagnostics = append(result.Diagnostics, diagnostic)
+			}
 		}
 	}
 	return result
@@ -133,6 +144,9 @@ func pairVersions(before, after string) report.PairVersions {
 var exactTriple = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func classifyVersionChange(row diff.RequirementChange) report.VersionChange {
+	if row.Manager() == "dockerfile" || row.Manager() == "github-actions" {
+		return report.VersionUnknown
+	}
 	return classifyVersions(row.Manager(), row.Before, row.After)
 }
 

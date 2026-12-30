@@ -15,3 +15,7 @@
 ## Effective scope and task diagnostics
 
 The comparison result records the effective `min_version` and task tool checks independently. For unsupported task tools, the diagnostic carries the task key and, for a single request, the tool name. The [snapshot tests](../../../../internal/cli/diff_v6_test.go) check both Git modes with baseline project settings.
+
+## Reference checks
+
+The [v6 comparison path](../../../../internal/diff/references.go) selects [base images](../../dockerfile.md) and [workflow steps](../../workflow-actions.md) independently. Both checks use captured Git blobs and preserve confirmed changes alongside diagnostics. [Snapshot tests](../../../../internal/cli/references_test.go) exercise the candidate flags and offline replay before the public switch.

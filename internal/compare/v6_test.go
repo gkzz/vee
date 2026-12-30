@@ -155,3 +155,21 @@ func TestV6BlockedLockDiagnosticOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestV6BlockedOverlappingManifest(t *testing.T) {
+	const file = ".github/workflows/Dockerfile.yaml"
+	for _, before := range []diff.Inventory{{file: {}}, {".github": {}}} {
+		result, err := (diff.Options{GitHubActions: true, Dockerfile: true}).Compare(before, diff.Inventory{file: {Regular: true, ID: "blob"}}, []string{file}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := BuildV6(result).JSONV6()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := report.ReadV6([]byte(data))
+		if err != nil || len(r.Diagnostics) != 2 || r.Diagnostics[0].Context.Check != "github-actions.step" || r.Diagnostics[1].Context.Check != "dockerfile.base-image" {
+			t.Fatalf("missing ownership: %v %s", err, data)
+		}
+	}
+}

@@ -1,0 +1,265 @@
+package cli
+
+import (
+	"bytes"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/gkzz/vee/internal/report"
+)
+
+func TestReferenceChecks(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+		t.Fatal(err)
+	}
+	stage := func(ref, image string) {
+		writeFile(t, ".github/workflows/label-pr.yml", []byte("jobs:\n  label:\n    steps:\n      - uses: actions/github-script@"+ref+"\n"))
+		writeFile(t, "Dockerfile.dev", []byte("FROM "+image+" AS build\n"))
+		writeFile(t, "Dockerfile.dev.dockerignore", []byte("FROM "+image+"\nFROM ${SECRET}\n"))
+		writeFile(t, ".github/workflows/actions.lock", []byte(ref))
+		testGit(t, "add", ".")
+	}
+	stage("v8.0.0", "registry.example/image:22")
+	commitRevision(t, "base")
+	stage("v9.0.0", "registry.example:5000/image:22")
+	for _, mode := range []string{"--staged", strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD"))) + "...HEAD"} {
+		if mode != "--staged" {
+			commitRevision(t, "head")
+		}
+		for _, tc := range []struct {
+			flags string
+			count int
+		}{
+			{"", 0}, {"--github-actions", 1}, {"--dockerfile", 1}, {"--github-actions --dockerfile --mise-lock-expanded --mise-min-version --mise-task-tools", 2},
+		} {
+			args := append([]string{mode}, strings.Fields(tc.flags)...)
+			var out, diag bytes.Buffer
+			if runDiffWithFormat(t.Context(), append(args, "--json"), &out, &diag, true) != 0 {
+				t.Fatalf("%v: %s", args, diag.String())
+			}
+			r, err := report.ReadV6(out.Bytes())
+			if err != nil || len(r.Changes) != tc.count {
+				t.Fatalf("%v: %s, %v", args, out.String(), err)
+			}
+			for _, row := range r.Changes {
+				if row.VersionChange == nil || *row.VersionChange != report.VersionUnknown || row.Manager == "github-actions" && row.JobID != "label" || row.Manager == "dockerfile" && row.Stage != "build" {
+					t.Fatal(r.Text())
+				}
+			}
+			if strings.Contains(tc.flags, "--dockerfile") && !strings.Contains(r.Text(), "registry.example:5000/image:22") {
+				t.Fatal(r.Text())
+			}
+			if strings.Contains(tc.flags, "--github-actions") && !strings.Contains(r.Text(), "v9.0.0") {
+				t.Fatal(r.Text())
+			}
+			saved := out.String()
+			out.Reset()
+			if runDiffWithFormat(t.Context(), args, &out, &diag, true) != 0 || out.String() != r.Text() {
+				t.Fatal(out.String(), diag.String())
+			}
+			out.Reset()
+			if runShowWithReader([]string{"-"}, strings.NewReader(saved), &out, &diag, report.ReadV6) != 0 || out.String() != r.Text() {
+				t.Fatal(out.String(), diag.String())
+			}
+		}
+	}
+}
+
+func TestDockerStageTransitions(t *testing.T) {
+	for _, tc := range []struct {
+		before, after            string
+		added, removed, modified int
+	}{
+		{"node:22 AS build", "node:24 AS build", 0, 0, 1},
+		{"node:22 AS builder", "node:22 AS build", 1, 1, 0},
+		{"node:22 AS builder", "node:24 AS build", 1, 1, 0},
+		{"node:22 AS build", "node:22", 1, 1, 0},
+		{"node:22 AS build", "previous AS build", 0, 1, 0},
+	} {
+		t.Run(tc.before+" to "+tc.after, func(t *testing.T) {
+			initTestRepository(t)
+			stage := func(image string) {
+				writeFile(t, "Dockerfile", []byte("FROM alpine AS previous\nFROM "+image+"\n"))
+				testGit(t, "add", "Dockerfile")
+			}
+			stage(tc.before)
+			commitRevision(t, "base")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+			stage(tc.after)
+			for _, mode := range []string{"--staged", base + "...HEAD"} {
+				if mode != "--staged" {
+					commitRevision(t, "head")
+				}
+				var out, diag bytes.Buffer
+				if runDiffWithFormat(t.Context(), []string{mode, "--dockerfile", "--json"}, &out, &diag, true) != 0 {
+					t.Fatal(diag.String())
+				}
+				r, err := report.ReadV6(out.Bytes())
+				if err != nil {
+					t.Fatal(err)
+				}
+				counts := map[report.ChangeType]int{}
+				for _, row := range r.Changes {
+					counts[row.ChangeType]++
+				}
+				if counts[report.ChangeAdded] != tc.added || counts[report.ChangeRemoved] != tc.removed || counts[report.ChangeModified] != tc.modified {
+					t.Fatal(out.String())
+				}
+			}
+		})
+	}
+}
+
+func TestReferenceIncompleteAndEmptyReplay(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, "Dockerfile", []byte("FROM node:20 AS build\n"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+	for _, tc := range []struct {
+		body        string
+		code, count int
+	}{
+		{"FROM node:20 AS build\n# only a comment\n", 0, 0},
+		{"FROM node:22 AS build\nFROM ${PRIVATE_BASE} AS run\n", 1, 1},
+	} {
+		writeFile(t, "Dockerfile", []byte(tc.body))
+		testGit(t, "add", "Dockerfile")
+		var out, diag bytes.Buffer
+		if runDiffWithFormat(t.Context(), []string{"--staged", "--dockerfile", "--json"}, &out, &diag, true) != tc.code {
+			t.Fatalf("%s %s", out.String(), diag.String())
+		}
+		r, err := report.ReadV6(out.Bytes())
+		if err != nil || len(r.Changes) != tc.count || strings.Contains(out.String()+diag.String(), "PRIVATE_BASE") || !slices.Contains(r.Replay.Enabled, "dockerfile.base-image") {
+			t.Fatalf("%v %s", err, out.String())
+		}
+	}
+}
+
+func TestIncompleteWorkflowKeepsIndependentChanges(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+		t.Fatal(err)
+	}
+	stage := func(ref string) {
+		writeFile(t, ".github/workflows/review.yaml", []byte("jobs:\n  review:\n    steps:\n      - uses: org/example@"+ref+"\n      - uses: ${{ inputs.SECRET }}\n      - run: echo PRIVATE\n"))
+		testGit(t, "add", ".github")
+	}
+	stage("v1")
+	commitRevision(t, "base")
+	base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	stage("v2")
+	for _, mode := range []string{"--staged", base + "...HEAD"} {
+		if mode != "--staged" {
+			commitRevision(t, "head")
+		}
+		var out, diag bytes.Buffer
+		if runDiffWithFormat(t.Context(), []string{mode, "--github-actions", "--json", "--mise-lock"}, &out, &diag, true) != 1 {
+			t.Fatalf("%s %s", out.String(), diag.String())
+		}
+		r, err := report.ReadV6(out.Bytes())
+		if err != nil || r.Complete || len(r.Changes) != 1 || len(r.Diagnostics) != 1 || r.Diagnostics[0].Code != "workflowReferenceUnsupported" {
+			t.Fatalf("%v %s", err, out.String())
+		}
+		for _, private := range []string{"PRIVATE", "SECRET"} {
+			if strings.Contains(out.String()+diag.String(), private) {
+				t.Fatal("workflow contents leaked")
+			}
+		}
+	}
+}
+
+func TestReferenceSnapshotSelection(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll("services/api", 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, "services/api/Dockerfile.prod", []byte("FROM node:22\n"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+	base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	writeFile(t, "services/api/Dockerfile.prod", []byte("FROM node:24\n"))
+	writeFile(t, "services/api/Dockerfile.dockerignore", []byte("FROM ${UNRESOLVED}\n"))
+	writeFile(t, "services/api/Containerfile", []byte("FROM ignored:1\n"))
+	testGit(t, "add", ".")
+	writeFile(t, "services/api/Dockerfile.prod", []byte("FROM node:26\n"))
+	for _, mode := range []string{"--staged", base + "...HEAD"} {
+		if mode != "--staged" {
+			commitRevision(t, "head")
+		}
+		var out, diag bytes.Buffer
+		if runDiffWithFormat(t.Context(), []string{mode, "--dockerfile", "--json", "--mise-lock-expanded", "--mise-lock-dir", "services/api"}, &out, &diag, true) != 0 {
+			t.Fatalf("%s %s", out.String(), diag.String())
+		}
+		r, err := report.ReadV6(out.Bytes())
+		if err != nil || len(r.Changes) != 1 || r.Changes[0].After.Value != "node:24" || len(r.MiseLockDirs) != 1 || r.MiseLockDirs[0] != "services/api" {
+			t.Fatalf("%v %s", err, out.String())
+		}
+	}
+}
+
+// Reduced inputs from dotfiles #166. The Docker tag and mise version differ.
+func TestReferenceNodeUpdates(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll(".config/textlint", 0700); err != nil {
+		t.Fatal(err)
+	}
+	stage := func(image, version string) {
+		writeFile(t, ".config/textlint/Dockerfile", []byte("FROM "+image+"\n"))
+		writeFile(t, "mise.toml", []byte("[tools]\nnode = \""+version+"\"\n"))
+		testGit(t, "add", ".")
+	}
+	stage("node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530", "24.22.3")
+	commitRevision(t, "base")
+	base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	stage("node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f", "24.24.0")
+	for _, mode := range []string{"--staged", base + "...HEAD"} {
+		if mode != "--staged" {
+			commitRevision(t, "head")
+		}
+		var out, diag bytes.Buffer
+		if runDiffWithFormat(t.Context(), []string{mode, "--dockerfile", "--json"}, &out, &diag, true) != 0 {
+			t.Fatal(diag.String())
+		}
+		r, err := report.ReadV6(out.Bytes())
+		if err != nil || len(r.Changes) != 2 || r.Changes[0].AfterImage == nil || r.Changes[0].AfterImage.Tag != "24.23.0-bookworm-slim" || r.Changes[0].AfterImage.Digest == "" || r.Changes[1].After.Value != "24.24.0" {
+			t.Fatalf("%s: %v %s", mode, err, out.String())
+		}
+	}
+}
+
+func TestReferenceFlagsBeforeCutover(t *testing.T) {
+	for _, flag := range []string{"--github-actions", "--dockerfile"} {
+		var out, diag bytes.Buffer
+		if runDiff(t.Context(), []string{"--staged", flag}, &out, &diag) != 2 || out.Len() != 0 {
+			t.Fatalf("public flag %s: %s", flag, diag.String())
+		}
+	}
+}
+
+func TestReferenceOverlappingPath(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, ".github/workflows/Dockerfile.yml", []byte("FROM node:22\n"))
+	testGit(t, "add", ".")
+	for _, both := range []bool{false, true} {
+		args := []string{"--staged", "--json", "--dockerfile"}
+		want := 0
+		if both {
+			args = append(args, "--github-actions")
+			want = 1
+		}
+		var out, diag bytes.Buffer
+		if code := runDiffWithFormat(t.Context(), args, &out, &diag, true); code != want {
+			t.Fatalf("code %d: %s %s", code, out.String(), diag.String())
+		}
+		r, err := report.ReadV6(out.Bytes())
+		if err != nil || len(r.Changes) != 1 || r.Changes[0].Manager != "dockerfile" || len(r.Diagnostics) != want {
+			t.Fatalf("%v %s", err, out.String())
+		}
+	}
+}

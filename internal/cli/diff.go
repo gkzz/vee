@@ -17,6 +17,11 @@ import (
 const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 by default)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return runDiffWithFormat(ctx, args, stdout, stderr, false)
+}
+
+// Keep the candidate checks and writer off the public path until the v6 cutover.
+func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Writer, v6 bool) int {
 	if helpRequested(args) {
 		return printHelp(stdout, diffUsage)
 	}
@@ -31,6 +36,18 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		arg := args[0]
 		args = args[1:]
 		switch arg {
+		case "--github-actions", "--dockerfile":
+			if !v6 {
+				return invalid("invalid diff option")
+			}
+			enabled := &options.GitHubActions
+			if arg == "--dockerfile" {
+				enabled = &options.Dockerfile
+			}
+			if *enabled {
+				return invalid("duplicate " + arg + " option")
+			}
+			*enabled = true
 		case "--config":
 			if resolve != nil {
 				return invalid("duplicate --config option")
@@ -113,14 +130,22 @@ func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, report.QuoteText(err.Error()))
 		return 1
 	}
-	result := compare.Build(changes.Result)
+	build := compare.Build
+	if v6 {
+		build = compare.BuildV6
+	}
+	result := build(changes.Result)
 	if err := result.ValidateEncoding(); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	var output string
 	if asJSON {
-		output, err = result.JSON()
+		if v6 {
+			output, err = result.JSONV6()
+		} else {
+			output, err = result.JSON()
+		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1

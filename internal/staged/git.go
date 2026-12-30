@@ -117,7 +117,7 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 
 func (g gitReader) isManifestPath(name string) bool {
 	base := path.Base(name)
-	return g.options.IsMiseLockPath(name) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
+	return g.options.IsReferencePath(name) || g.options.IsMiseLockPath(name) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
 }
 
 // Check directory presence before discarding unrelated tracked files.
