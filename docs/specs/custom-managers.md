@@ -1,6 +1,10 @@
 # Compare versions with custom managers
 
-**Approved** in [Discussion #358](https://github.com/gkzz/vee/discussions/358#discussioncomment-20913857) and [decision #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). [Issue #362](https://github.com/gkzz/vee/issues/362) tracks custom-rule comparison. This contract describes planned behavior. The [settings parser at e5de7fe](https://github.com/gkzz/vee/blob/e5de7fe79aa42d41de567d44454d9aa5963b1d88/internal/cli/settings.go#L77-L116) rejects the `customManagers` key even for an empty array. [Validation](https://github.com/gkzz/vee/issues/363) and [extraction](https://github.com/gkzz/vee/issues/364) ship separately.
+**Approved** in [Discussion #358](https://github.com/gkzz/vee/discussions/358#discussioncomment-20913857) and [decision #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893).
+
+[Local validation](project-settings.md#check-a-proposed-settings-file) checks `customManagers` in the current directory’s `.veerc.json`. It accepts an empty array or valid rules without scanning candidate files.
+
+When `vee diff` reads baseline settings, an empty array adds no checks. A nonempty array stops the comparison with an error until [extraction](https://github.com/gkzz/vee/issues/364) ships. The comparison and coverage sections below describe planned behavior.
 
 ## Configuration
 
