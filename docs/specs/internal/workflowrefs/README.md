@@ -8,7 +8,7 @@ Callers select regular files. The package accepts only direct paths under `.gith
 
 ## Extraction
 
-Read one YAML document and inspect only `jobs.<job-id>.steps[*].uses`. Preserve the job ID and literal action identity and ref. Require one `@` separator between `owner/repo[/path]` and the literal ref. Check the owner and repository separately from the optional subpath. Reject unsupported identities with a job-scoped issue. Do not normalize case, tags, branches or commit IDs.
+Read one YAML document and inspect only `jobs.<job-id>.steps[*].uses`. Follow YAML aliases for jobs, step lists, steps and literal `uses` values. Count each occurrence under the job ID that uses it. If repeated traversal exceeds the parser budget, report an unreadable workflow. Preserve the job ID and literal action identity and ref. Require one `@` separator between `owner/repo[/path]` and the literal ref. Check the owner and repository separately from the optional subpath. Reject unsupported identities with a job-scoped issue. Do not normalize case, tags, branches or commit IDs.
 
 Ignore comments and strings outside a step's `uses` field, job-level reusable workflow references, local actions and Docker steps. A step reference containing an expression or unsupported external reference returns a job-scoped issue. Malformed YAML or more than one document returns an unreadable issue and no changes for the file. Continue comparing other jobs when a step reference is indeterminate. When the action is unknown, keep unique literal edits in that job. If the expression identifies an action, limit uncertainty to that action in the same job.
 

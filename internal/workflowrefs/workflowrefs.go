@@ -131,10 +131,17 @@ func parseSnapshot(data []byte) (snapshot, bool) {
 	if duplicate || !found || jobs.Kind != yaml.MappingNode {
 		return snapshot{}, true
 	}
+	// Bound repeated traversal of shared nodes. A small YAML file can alias
+	// one large job or action many times.
+	budget := max(1<<20, 16*len(data))
 	seenJobs := make(map[string]bool)
 	for index := 0; index+1 < len(jobs.Content); index += 2 {
 		jobName := jobs.Content[index]
-		job := jobs.Content[index+1]
+		job := aliasTarget(jobs.Content[index+1])
+		budget -= len(job.Content)
+		if budget < 0 {
+			return snapshot{}, true
+		}
 		if jobName.Kind != yaml.ScalarNode || jobName.Tag != "!!str" || jobName.Value == "" {
 			return snapshot{}, true
 		}
@@ -172,6 +179,11 @@ func parseSnapshot(data []byte) (snapshot, bool) {
 			continue
 		}
 		for _, item := range steps.Content {
+			item = aliasTarget(item)
+			budget -= 1 + len(item.Content)
+			if budget < 0 {
+				return snapshot{}, true
+			}
 			if item.Kind != yaml.MappingNode {
 				result.issues = append(result.issues, Issue{Job: jobName.Value})
 				result.unknownJobs[jobName.Value] = true
@@ -192,6 +204,10 @@ func parseSnapshot(data []byte) (snapshot, bool) {
 				continue
 			}
 			reference := uses.Value
+			budget -= len(reference)
+			if budget < 0 {
+				return snapshot{}, true
+			}
 			if isExcluded(reference) {
 				continue
 			}
@@ -219,6 +235,15 @@ func parseSnapshot(data []byte) (snapshot, bool) {
 	return result, false
 }
 
+// Follow a single YAML alias at a structural boundary. The caller checks
+// the target kind without recursively expanding its children.
+func aliasTarget(node *yaml.Node) *yaml.Node {
+	if node.Kind == yaml.AliasNode && node.Alias != nil {
+		return node.Alias
+	}
+	return node
+}
+
 func mappingValue(node *yaml.Node, name string) (*yaml.Node, bool, bool) {
 	var value *yaml.Node
 	found := false
@@ -230,7 +255,7 @@ func mappingValue(node *yaml.Node, name string) (*yaml.Node, bool, bool) {
 		if found {
 			return value, true, true
 		}
-		value = node.Content[index+1]
+		value = aliasTarget(node.Content[index+1])
 		found = true
 	}
 	return value, found, false

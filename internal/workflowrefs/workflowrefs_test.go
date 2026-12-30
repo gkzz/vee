@@ -2,6 +2,7 @@ package workflowrefs
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -323,5 +324,31 @@ func TestMalformedActionIdentityKeepsIndependentEdit(t *testing.T) {
 				t.Fatalf("changes %v, issues %v", got, issues)
 			}
 		})
+	}
+}
+
+func TestWorkflowAliases(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		want       []Change
+	}{
+		{"job", "jobs:\n  base: &job\n    steps:\n      - uses: org/action@REF\n  copy: *job\n", []Change{{Job: "base", Action: "org/action", Before: "v1", After: "v2"}, {Job: "copy", Action: "org/action", Before: "v1", After: "v2"}}},
+		{"scalar", "jobs:\n  base:\n    steps:\n      - uses: &action org/action@REF\n  copy:\n    steps:\n      - uses: *action\n", []Change{{Job: "base", Action: "org/action", Before: "v1", After: "v2"}, {Job: "copy", Action: "org/action", Before: "v1", After: "v2"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snapshot := func(ref string) []byte { return []byte(strings.ReplaceAll(tc.body, "REF", ref)) }
+			got, issues := CompareDetailed(workflowPath, snapshot("v1"), snapshot("v2"))
+			if !reflect.DeepEqual(got, tc.want) || len(issues) != 0 {
+				t.Fatalf("%v %v", got, issues)
+			}
+		})
+	}
+}
+
+func TestWorkflowAliasExpansionLimit(t *testing.T) {
+	data := "jobs:\n  base:\n    steps:\n      - uses: &action org/action@" + strings.Repeat("x", 4096) + "\n" + strings.Repeat("      - uses: *action\n", 512)
+	got, issues := CompareDetailed(workflowPath, nil, []byte(data))
+	if len(got) != 0 || !reflect.DeepEqual(issues, []Issue{{Unreadable: true}}) {
+		t.Fatalf("got %d changes and %v", len(got), issues)
 	}
 }
