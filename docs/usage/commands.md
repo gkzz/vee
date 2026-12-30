@@ -6,10 +6,19 @@ After you [install vee](getting-started.md#install), run comparisons in your rep
 
 | I want to… | Run | Result |
 | --- | --- | --- |
+| Check local settings | `vee config validate` | [Validation result](#check-local-settings) for `.veerc.json` |
 | Review staged changes | `vee diff --staged` | Changes staged with `git add` |
 | Review a pull request | `vee diff main...feature` | Changes on `feature` since it diverged from `main` |
 | Save a JSON report | `vee diff main...feature --json > report.json` | JSON in `report.json` |
 | Show a saved report | `vee show report.json` | Text from the saved JSON |
+
+## Check local settings
+
+Run `vee config validate` in the directory containing `.veerc.json`. It reads the file on disk, including unstaged edits. It requires a regular file of at most 1 MiB. It does not use Git or scan dependency files.
+
+A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
+
+The command checks [custom rule definitions](../specs/custom-managers.md#configuration). It cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
 
 ## Compare dependencies
 
@@ -72,6 +81,6 @@ In scripts, [save the exit code](troubleshooting.md#reproduce-a-comparison-local
 
 ## Help
 
-Run `vee --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
+Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
 
 See [command outputs](outputs.md) for text markers, JSON examples and exit codes.

@@ -6,6 +6,8 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 
 | Result | Exit code | Report | Interpretation |
 | --- | --- | --- | --- |
+| Local settings valid | 0 | None | The settings passed validation. |
+| Local settings unreadable or invalid | 1 | None | Check [settings errors](diagnostics.md#errors-without-diagnostic-codes). |
 | Complete with changes | 0 | Complete | Review the confirmed changes. |
 | Complete without changes | 0 | Complete, no rows or groups | No changes within the enabled checks. |
 | Incomplete with changes | 1 | Confirmed rows or groups and diagnostics | Review those changes without totals. |
@@ -20,6 +22,8 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 | Command | Condition | stdout | stderr | Exit code |
 | --- | --- | --- | --- | ---: |
 | Any | Help alone | Usage once | Empty | 0 |
+| `config validate` | Valid settings | `Valid .veerc.json` | Empty | 0 |
+| `config validate` | Missing, unreadable or invalid settings | Empty | `Error: .veerc.json: <detail>` | 1 |
 | `diff` or `show` | Complete text | Changes and totals, or `No dependency changes.` | Empty | 0 |
 | `diff --json` | Complete | One report with `"complete":true` and `"diagnostics":[]` | Empty | 0 |
 | `diff` or `show` | Incomplete text | `Comparison incomplete` and any confirmed rows, without totals | One `<path>: <message>` line per diagnostic | 1 |
