@@ -2,6 +2,7 @@ package diff
 
 import (
 	"path"
+	"slices"
 
 	"github.com/gkzz/vee/internal/manager"
 )
@@ -16,6 +17,7 @@ type Plan struct {
 
 // Prepare builds checks from the effective settings for both snapshots.
 func Prepare(options Options) Plan {
+	options.MiseLockDirs = slices.Clone(options.MiseLockDirs)
 	return Plan{
 		options: options,
 		checks: manager.NewChecks(manager.Settings{

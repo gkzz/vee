@@ -1,6 +1,6 @@
 # Diff package
 
-[Manager factory](../manager/README.md) — Prepare the checks once from effective settings. Use their selection for Git snapshots and their evaluation for comparison. Keep `go.work` and selected mise locks as supporting inputs. Run all overlapping checks and collect their findings and diagnostics independently. See the [plan tests](../../../../internal/diff/plan_test.go).
+[Manager factory](../manager/README.md) — Prepare the checks once from effective settings. Changes to the input or result directory list must not alter the plan’s mise lock selection. Use their selection for Git snapshots and their evaluation for comparison. Keep `go.work` and selected mise locks as supporting inputs. Run all overlapping checks and collect their findings and diagnostics independently. See the [plan tests](../../../../internal/diff/plan_test.go).
 
 [Opt-in mise lock comparison](../../mise-lock.md) — Match requested and locked versions by tool key, specifier, options and backend.
 

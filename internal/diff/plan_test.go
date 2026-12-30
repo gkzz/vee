@@ -74,3 +74,24 @@ func TestPlanOptionalPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanOwnsMiseLockDirs(t *testing.T) {
+	dirs := []string{"app"}
+	plan := Prepare(Options{MiseLockExpanded: true, MiseLockDirs: dirs})
+	dirs[0] = "other"
+	if !plan.NeedsSnapshotPath("app/mise.lock") || plan.NeedsSnapshotPath("other/mise.lock") {
+		t.Error("mutating the input changed the plan")
+	}
+
+	result, err := plan.Compare(nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.MiseLockDirs) != 1 || result.MiseLockDirs[0] != "app" {
+		t.Fatalf("unexpected selection: %v", result.MiseLockDirs)
+	}
+	result.MiseLockDirs[0] = "third"
+	if !plan.NeedsSnapshotPath("app/mise.lock") || plan.NeedsSnapshotPath("third/mise.lock") {
+		t.Error("mutating the result changed the plan")
+	}
+}
