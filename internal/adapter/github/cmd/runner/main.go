@@ -84,6 +84,7 @@ func run() int {
 		MiseTaskTools:  taskTools == "true",
 		MiseMinVersion: minimum == "true", MiseLock: lock == "true",
 		MiseLockExpanded: expanded == "true", MiseLockDirs: dirs,
+		ConfigPath: os.Getenv("CONFIG_PATH"),
 	}, os.Stdout, os.Stderr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

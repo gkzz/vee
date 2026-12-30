@@ -83,7 +83,7 @@ flowchart TD
 
 1. Run `git diff --cached --name-status` for staged changes or `git diff --name-status "$BASE_SHA...$HEAD_SHA"` for the PR range. Confirm the expected file appears.
 2. Match the path and declaration against [dependency coverage](dependency-coverage.md). For example, a change to `peerDependencies` alone needs manual review.
-3. Check [baseline settings](../specs/project-settings.md#precedence-and-examples) when using `--config`. A proposed settings change does not enable a check in the current review.
+3. Check [baseline settings](../specs/project-settings.md#precedence-and-examples) when using `--config` or `--config-path PATH`. A proposed settings change does not enable a check in the current review.
 4. Look for [grouped updates](outputs.md#json-output) before reporting a missing dependency.
 
 ## Resolve common failures
@@ -139,7 +139,7 @@ If the array is intentional, review top-level requests manually. Only switch to 
 
 Read the path in stderr. For a repository with a commit, compare `git show HEAD:package.json` with `git show :package.json` for a staged edit. Before the first commit, inspect only `git show :package.json`. Check syntax and UTF-8 on both sides, including Go and TOML files. Correct malformed input and stage the fix.
 
-If the baseline exists, inspect `.veerc.json` at HEAD or the merge base when using `--config`. Follow [settings validation](../specs/project-settings.md#check-a-proposed-settings-file) before using the corrected baseline.
+Inspect the settings file at HEAD or the merge base. A missing root `.veerc.json` is optional with `--config`. An explicit `--config-path` requires the file to exist in that commit. Follow [settings validation](../specs/project-settings.md#check-a-proposed-settings-file) before using the corrected baseline.
 
 ### Git and snapshot failures
 

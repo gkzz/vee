@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
 )
 
@@ -122,10 +123,37 @@ func TestInvalidSettings(t *testing.T) {
 		`{"managers":{"mise":{"lockfile":{"enabled":true,"enabled":false}}}}`,
 		`{"managers":{},"mana\u0067ers":{}}`, `{"schemaVersion":3}`, `{"Managers":{}}`,
 		`{"managers":{"mise":{"lockfile":{"scope":"root"}}}}`,
+		`{"managers":{"mise":{"lockfile":{"directories":"apps/web"}}}}`,
+		`{"managers":{"mise":{"lockfile":{"enabled":false,"directories":[]}}}}`,
+		`{"managers":{"mise":{"lockfile":{"enabled":false,"directories":["apps/web"]}}}}`,
+		`{"managers":{"mise":{"lockfile":{"directories":["apps/../web"]}}}}`,
+		`{"managers":{"mise":{"taskTools":{"enabled":1}}}}`,
+		`{"managers":{"github-actions":{"step":{"enabled":null}}}}`,
+		`{"managers":{"dockerfile":{"baseImage":{"enabled":"true"}}}}`,
 	} {
 		if _, err := parseSettings(bad); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
+	}
+}
+
+func TestResolveSettingsScope(t *testing.T) {
+	settings := `{"managers":{"mise":{"taskTools":{"enabled":true},"minVersion":{"enabled":true},"lockfile":{"enabled":true,"directories":["services/api","apps/web","apps/web"]}},"github-actions":{"step":{"enabled":true}},"dockerfile":{"baseImage":{"enabled":true}}}}`
+	resolved, err := resolveSettings(diff.Options{}, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resolved.MiseTaskTools || !resolved.MiseMinVersion || !resolved.MiseLockExpanded || !resolved.GitHubActions || !resolved.Dockerfile || !slices.Equal(resolved.MiseLockDirs, []string{"apps/web", "services/api"}) {
+		t.Fatalf("resolved settings %#v", resolved)
+	}
+
+	resolved, err = resolveSettings(diff.Options{MiseLockExpanded: true, MiseLockDirs: []string{"custom"}, GitHubActions: true}, settings)
+	if err != nil || !slices.Equal(resolved.MiseLockDirs, []string{"custom"}) || !resolved.GitHubActions {
+		t.Fatalf("explicit options did not take precedence: %#v, %v", resolved, err)
+	}
+	resolved, err = resolveSettings(diff.Options{MiseLock: true}, settings)
+	if err != nil || resolved.MiseLockExpanded || len(resolved.MiseLockDirs) != 0 {
+		t.Fatalf("fixed lock mode inherited expanded settings: %#v, %v", resolved, err)
 	}
 }
 
@@ -293,5 +321,21 @@ func TestSettingsIgnoreNestedFiles(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestSettingsDirectoryUnicode(t *testing.T) {
+	const prefix = `{"managers":{"mise":{"lockfile":{"enabled":true,"directories":["apps/`
+	const suffix = `"]}}}}`
+	for _, invalid := range []string{"\xff", `\ud800`, `\udc00`, `\ud800\u0041`} {
+		if _, err := parseSettings(prefix + invalid + suffix); err == nil {
+			t.Errorf("accepted malformed directory %q", invalid)
+		}
+	}
+	for input, want := range map[string]string{`\ud83d\ude80`: "apps/🚀", "�": "apps/�"} {
+		got, err := resolveSettings(diff.Options{}, prefix+input+suffix)
+		if err != nil || !slices.Equal(got.MiseLockDirs, []string{want}) {
+			t.Errorf("directory %q: got %q, %v, want %q", input, got.MiseLockDirs, err, want)
+		}
 	}
 }

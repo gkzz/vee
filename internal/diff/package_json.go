@@ -8,9 +8,9 @@ import (
 	"unicode/utf8"
 )
 
-// Walk every object so duplicate keys cannot silently replace earlier values.
-// Only retain declarations from the two supported top-level sections.
-func packageDeclarations(raw string, versions map[dependency]string) error {
+// ValidateJSONText checks one JSON document before encoding/json can replace
+// malformed Unicode in dependency names or project settings paths.
+func ValidateJSONText(raw string) error {
 	if !utf8.ValidString(raw) {
 		return fmt.Errorf("invalid UTF-8")
 	}
@@ -19,6 +19,15 @@ func packageDeclarations(raw string, versions map[dependency]string) error {
 	}
 	if !validSurrogates(raw) {
 		return fmt.Errorf("unpaired UTF-16 surrogate escape")
+	}
+	return nil
+}
+
+// Walk every object so duplicate keys cannot silently replace earlier values.
+// Only retain declarations from the two supported top-level sections.
+func packageDeclarations(raw string, versions map[dependency]string) error {
+	if err := ValidateJSONText(raw); err != nil {
+		return err
 	}
 	d := json.NewDecoder(strings.NewReader(raw))
 	d.UseNumber()

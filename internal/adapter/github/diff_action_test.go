@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -99,7 +100,8 @@ func newDiffActionFixture(t *testing.T) diffActionFixture {
 			"RUNNER_TEMP": root, "GITHUB_OUTPUT": filepath.Join(root, "outputs"),
 			"GITHUB_ACTION_PATH": filepath.Join(repo, ".github/actions/vee-diff"),
 			"BASE_SHA":           base, "HEAD_SHA": head, "VEE_PATH": cli,
-			"MISE_LOCK": "true", "MISE_MIN_VERSION": "true",
+			"CONFIG_PATH": "",
+			"MISE_LOCK":   "true", "MISE_MIN_VERSION": "true",
 			"GOWORK": "off", "GOTOOLCHAIN": "local", "GOENV": "/dev/null",
 			"GOFLAGS": "-mod=readonly", "GOPROXY": "off", "GOSUMDB": "off",
 			"CALLS": filepath.Join(root, "calls"),
@@ -424,6 +426,23 @@ func TestDiffActionRunnerInputsAndFlags(t *testing.T) {
 				}
 			})
 		}
+	}
+	for _, mode := range modes {
+		t.Run(mode.name+"/config_path_is_forwarded_literally", func(t *testing.T) {
+			f := newDiffActionFixture(t)
+			path := "config dir/vee settings.json"
+			_, status := f.invoke(t, mode.runner, map[string]string{
+				"CONFIG_PATH": path, "REPORT": `{"complete":true,"changes":[]}`, "DIFF": "0", "SHOW": "0",
+			})
+			if status != 0 {
+				t.Fatalf("action failed: %d", status)
+			}
+			calls := readDiffActionLines(t, filepath.Join(f.root, "calls"))
+			want := []string{"diff", f.base + "..." + f.head, "--config-path", path, "--mise-min-version", "--mise-lock", "--json"}
+			if len(calls) != len(want)+2 || !slices.Equal(calls[:len(want)], want) || calls[len(want)] != "show" || filepath.Base(calls[len(want)+1]) != "report.json" {
+				t.Fatalf("argv = %#v, want %#v", calls, want)
+			}
+		})
 	}
 }
 

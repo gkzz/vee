@@ -35,6 +35,9 @@ To repeat a branch review, use the same commit IDs, checks and directories. Chan
 | `--staged` | Switch | Unless using a range | Off | Compare staged changes. |
 | `--json` | Switch | No | Text | Write a JSON report to stdout. |
 | `--config` | Switch | No | Off | Apply [project settings](../specs/project-settings.md) to both sides. |
+| `--config-path PATH` | File | No | None | Require settings at a repository-relative path. Omit `--config`. |
+| `--github-actions` | Switch | No | Off | Compare workflow step references in text output. |
+| `--dockerfile` | Switch | No | Off | Compare Dockerfile base images in text output. |
 | `--mise-min-version` | Switch | No | Off | Include the minimum required mise version. |
 | `--mise-task-tools` | Switch | No | Off | Compare tool requests in tasks. |
 | `--mise-lock` | Switch | No | Off | Check the mise configuration and lockfile in `.config/mise/`. |
@@ -43,7 +46,7 @@ To repeat a branch review, use the same commit IDs, checks and directories. Chan
 
 Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-lock-expanded`. Only the directory flag can repeat. A switch takes no value. For example, `--json=true` is invalid.
 
-The table shows defaults without `--config`. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
+The table shows defaults without project settings. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
 
 <a name="replay-a-report"></a>
 

@@ -2,7 +2,7 @@
 
 **Approved** · [Discussion #95](https://github.com/gkzz/vee/discussions/95)
 
-Run `vee diff A...B` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Add `--config` to apply [project settings](project-settings.md) from that merge base to both snapshots. Text is the default. The [CLI conventions](cli.md) allow `--json` before or after the range.
+Run `vee diff A...B` to compare dependency declarations in the unique best common ancestor of A and B with those in B. Add `--config` or `--config-path PATH` to apply [project settings](project-settings.md) from that merge base to both snapshots. Text is the default. The [CLI conventions](cli.md) allow `--json` before or after the range.
 
 Both diff modes use the same [inputs and optional checks](../usage/dependency-coverage.md) and [report contract](staged-diff.md#json-output), including matching, diagnostics and exit status.
 

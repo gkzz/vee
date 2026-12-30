@@ -13,12 +13,19 @@ import (
 
 // ReadRevisionChanges compares the unique merge base with the right commit.
 func ReadRevisionChanges(ctx context.Context, left, right string, options diff.Options, resolve ResolveOptions) (Changes, error) {
+	return ReadRevisionChangesWithSettingsPath(ctx, left, right, options, resolve, "")
+}
+
+// ReadRevisionChangesWithSettingsPath compares the unique merge base with the
+// right commit and resolves settings from the same baseline snapshot.
+func ReadRevisionChangesWithSettingsPath(ctx context.Context, left, right string, options diff.Options, resolve ResolveOptions, settingsPath string) (Changes, error) {
 	g, err := newGitReader(ctx, nil)
 	if err != nil {
 		return Changes{}, err
 	}
 	g.options = options
 	g.resolve = resolve
+	g.settingsPath = settingsPath
 	a, err := g.commitID(left)
 	if err != nil {
 		return Changes{}, err

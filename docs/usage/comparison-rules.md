@@ -28,7 +28,7 @@ flowchart LR
 
 `vee diff main...feature` compares the merge base with the tip of `feature`. It excludes changes made only on `main` after the branches split. Reverse the order (`vee diff feature...main`) to review changes on `main` instead.
 
-With [`--config`](../specs/project-settings.md), vee uses settings from `HEAD` for staged changes or from the merge base for a branch review. The same settings apply to both sides, even if you edit `.veerc.json`. No settings apply before the first commit.
+With [`--config`](../specs/project-settings.md), vee uses settings from `HEAD` for staged changes or from the merge base for a branch review. The same settings apply to both sides, even if you edit `.veerc.json`. Before the first commit, `--config` uses defaults. To require a file, use `--config-path .config/vee/config.json` instead. This fails if the baseline lacks that file. The path starts at the repository root and does not limit which files vee compares.
 
 ## Key terms
 

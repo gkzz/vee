@@ -16,13 +16,14 @@ import (
 )
 
 type gitReader struct {
-	options diff.Options
-	resolve ResolveOptions
-	ctx     context.Context
-	dir     string
-	index   string
-	budget  *readBudget
-	phase   string
+	options      diff.Options
+	resolve      ResolveOptions
+	settingsPath string
+	ctx          context.Context
+	dir          string
+	index        string
+	budget       *readBudget
+	phase        string
 }
 
 func newGitReader(ctx context.Context, budget *readBudget) (gitReader, error) {
@@ -184,6 +185,9 @@ func (g *gitReader) capture() (gitSnapshot, error) {
 		}
 		if lookupErr == nil || status.ExitCode() != 2 {
 			return snapshot, err
+		}
+		if g.resolve != nil && g.settingsPath != "" {
+			return snapshot, fmt.Errorf("read %s: no HEAD baseline snapshot", g.settingsPath)
 		}
 	} else {
 		snapshot.head = strings.TrimSpace(head)

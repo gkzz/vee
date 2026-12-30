@@ -35,6 +35,10 @@ if [[ $expanded == true && $MISE_LOCK == true || $expanded == false && -n $dirs 
   exit 1
 fi
 flags=()
+config_path=${CONFIG_PATH-}
+if [[ -n $config_path ]]; then
+  flags+=(--config-path "$config_path")
+fi
 if [[ $task_tools == true ]]; then flags+=(--mise-task-tools); fi
 if [[ $MISE_MIN_VERSION == true ]]; then flags+=(--mise-min-version); fi
 if [[ $MISE_LOCK == true ]]; then flags+=(--mise-lock); fi
