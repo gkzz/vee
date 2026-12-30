@@ -14,19 +14,30 @@ func TestCollectComparisonIssueCodes(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name:   "keyed code after another field",
+			name: "keyed code after another field",
 			source: `package sample
 var _ = diff.ComparisonIssue{Message: "details", Code: "keyedCode"}`,
 			want: []string{"keyedCode"},
 		},
 		{
-			name:   "positional code",
+			name: "manager diagnostic",
+			source: `package manager
+var _ = Issue{Code: "managerGap"}`,
+			want: []string{"managerGap"},
+		},
+		{
+			name: "unrelated issue",
+			source: `package workflowrefs
+var _ = Issue{Job: "build"}`,
+		},
+		{
+			name: "positional code",
 			source: `package sample
 var _ = ComparisonIssue{"positionalCode", "details"}`,
 			want: []string{"positionalCode"},
 		},
 		{
-			name:   "nonliteral code",
+			name: "nonliteral code",
 			source: `package sample
 var code = "computedCode"
 var _ = ComparisonIssue{Code: code}`,

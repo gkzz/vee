@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
+	"github.com/gkzz/vee/internal/staged"
 )
 
 func TestReferenceChecks(t *testing.T) {
@@ -268,5 +270,28 @@ func TestReferenceOverlappingPath(t *testing.T) {
 		if err != nil || len(r.Changes) != 1 || r.Changes[0].Manager != "dockerfile" || len(r.Diagnostics) != want {
 			t.Fatalf("%v %s", err, out.String())
 		}
+	}
+}
+
+func TestReferencePlanRevalidatesBaselineSelection(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(`{"managers":{"dockerfile":{"baseImage":{"enabled":true}}}}`))
+	writeFile(t, "Dockerfile", []byte("FROM node:20\n"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+	writeFile(t, ".veerc.json", []byte("{}"))
+	writeFile(t, "Dockerfile", []byte("FROM node:22\n"))
+	testGit(t, "add", ".")
+	changes, err := staged.ReadChanges(t.Context(), diff.Options{}, resolveSettings)
+	if err != nil || len(changes.Requirements) != 1 {
+		t.Fatalf("baseline check: %+v, %v", changes.Requirements, err)
+	}
+	if issue := changes.RevalidationIssue(); issue != "" {
+		t.Fatal(issue)
+	}
+	writeFile(t, "Dockerfile", []byte("FROM node:24\n"))
+	testGit(t, "add", "Dockerfile")
+	if got := changes.RevalidationIssue(); got != "snapshot_changed_during_review" {
+		t.Fatalf("expected changed Dockerfile in revalidation, got %q", got)
 	}
 }

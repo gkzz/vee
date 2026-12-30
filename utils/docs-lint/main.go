@@ -54,7 +54,12 @@ func collectComparisonIssueCodes(path string, src any) ([]string, error) {
 		if selector, ok := typ.(*ast.SelectorExpr); ok {
 			typ = selector.Sel
 		}
-		if id, ok := typ.(*ast.Ident); !ok || id.Name != "ComparisonIssue" {
+		id, ok := typ.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		managerIssue := file.Name.Name == "manager" && id.Name == "Issue"
+		if id.Name != "ComparisonIssue" && !managerIssue {
 			continue
 		}
 		code := lit.Elts[0]
@@ -69,7 +74,7 @@ func collectComparisonIssueCodes(path string, src any) ([]string, error) {
 		}
 		value, ok := code.(*ast.BasicLit)
 		if !ok || value.Kind != token.STRING {
-			return nil, fmt.Errorf("%s: expected a literal ComparisonIssue code", files.Position(code.Pos()))
+			return nil, fmt.Errorf("%s: expected a literal %s code", files.Position(code.Pos()), id.Name)
 		}
 		name, err := strconv.Unquote(value.Value)
 		if err != nil {

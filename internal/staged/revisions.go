@@ -45,6 +45,7 @@ func ReadRevisionChangesWithSettingsPath(ctx context.Context, left, right string
 	if err != nil {
 		return Changes{}, err
 	}
+	g.preparePlan()
 	after, err := g.tree(b)
 	if err != nil {
 		return Changes{}, err
