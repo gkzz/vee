@@ -106,26 +106,46 @@ func ReadV6(data []byte) (Report, error) {
 	if r.Complete != (len(diagnostics) == 0) {
 		return Report{}, errors.New("complete conflicts with diagnostics")
 	}
-	seenTasks := map[[3]string]bool{}
+	type identity struct{ check, file, name, qualifier string }
+	seen := map[identity]bool{}
 	seenStages := map[[2]string]bool{}
 	for i, item := range changes {
 		c, err := r.readV6Change(item)
 		if err != nil {
 			return Report{}, fmt.Errorf("changes[%d]: %w", i, err)
 		}
-		if c.Task != nil {
-			key := [3]string{c.PackageFile, *c.Task, c.DepName}
-			if seenTasks[key] {
-				return Report{}, errors.New("duplicate task tool change")
+		key := identity{check: c.Check, file: c.PackageFile, name: c.DepName}
+		switch c.Check {
+		case workflowCheck:
+		// Repeated steps are distinct occurrences.
+		case imageCheck:
+			if c.Stage != "" {
+				stage := [2]string{c.PackageFile, c.Stage}
+				if seenStages[stage] {
+					return Report{}, fmt.Errorf("changes[%d]: duplicate stage %q in %q", i, c.Stage, c.PackageFile)
+				}
+				seenStages[stage] = true
 			}
-			seenTasks[key] = true
-		}
-		if c.Stage != "" {
-			key := [2]string{c.PackageFile, c.Stage}
-			if seenStages[key] {
-				return Report{}, fmt.Errorf("changes[%d]: duplicate stage %q in %q", i, c.Stage, c.PackageFile)
+		case npmCheck:
+			// A section move occupies both declaration identities.
+			for _, side := range []*Declaration{c.Before, c.After} {
+				if side == nil || side == c.After && c.Before != nil && c.Before.DepType == side.DepType {
+					continue
+				}
+				key.qualifier = side.DepType
+				if seen[key] {
+					return Report{}, fmt.Errorf("changes[%d]: duplicate npm.dependencies entry in %s", i, side.DepType)
+				}
+				seen[key] = true
 			}
-			seenStages[key] = true
+		default:
+			if c.Task != nil {
+				key.qualifier = *c.Task
+			}
+			if seen[key] {
+				return Report{}, fmt.Errorf("changes[%d]: duplicate %s change for %q in %q", i, c.Check, c.DepName, c.PackageFile)
+			}
+			seen[key] = true
 		}
 		r.Changes = append(r.Changes, c)
 	}

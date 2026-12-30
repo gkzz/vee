@@ -134,55 +134,82 @@ func readSide(name string, data raw) (*Declaration, *ImageReference, error) {
 }
 
 func parseImage(data raw, value string) (*ImageReference, error) {
-	var image ImageReference
-	var registry, port, tag, digest *string
-	if err := decodeRecord(data, targets{"repository": &image.Repository}, targets{"registry": &registry, "port": &port, "tag": &tag, "digest": &digest}); err != nil {
+	parsed, err := parseImageReference(value)
+	if err != nil {
 		return nil, err
 	}
-	for _, component := range []*string{&image.Repository, registry, port, tag, digest} {
-		if component != nil && (*component == "" || strings.ContainsAny(*component, " $\r\n\t")) {
-			return nil, errors.New("invalid image component")
-		}
+	var recorded ImageReference
+	fields := targets{"repository": &recorded.Repository}
+	if parsed.Registry != "" {
+		fields["registry"] = &recorded.Registry
 	}
-	if !fs.ValidPath(image.Repository) || image.Repository == "." || strings.ContainsAny(image.Repository, "@:") {
-		return nil, errors.New("invalid repository")
+	if parsed.Port != "" {
+		fields["port"] = &recorded.Port
 	}
-	var ref string
-	if registry != nil {
-		image.Registry = *registry
-		ref = *registry
-		if strings.ContainsAny(ref, "/@") || strings.Contains(ref, ":") && !(strings.HasPrefix(ref, "[") && strings.HasSuffix(ref, "]")) {
-			return nil, errors.New("invalid registry")
-		}
+	if parsed.Tag != "" {
+		fields["tag"] = &recorded.Tag
 	}
-	if port != nil {
-		if registry == nil || strings.Trim(*port, "0123456789") != "" {
-			return nil, errors.New("invalid port")
-		}
-		image.Port = *port
-		ref += ":" + *port
+	if parsed.Digest != "" {
+		fields["digest"] = &recorded.Digest
 	}
-	if registry != nil {
-		ref += "/"
+	if err := decodeRecord(data, fields, nil); err != nil {
+		return nil, fmt.Errorf("image details do not match value: %w", err)
 	}
-	ref += image.Repository
-	if tag != nil {
-		if strings.ContainsAny(*tag, "@:/") {
-			return nil, errors.New("invalid tag")
-		}
-		image.Tag = *tag
-		ref += ":" + *tag
-	}
-	if digest != nil {
-		algorithm, hash, _ := strings.Cut(*digest, ":")
-		if algorithm == "" || hash == "" || strings.ContainsAny(hash, ":@/") {
-			return nil, errors.New("invalid digest")
-		}
-		image.Digest = *digest
-		ref += "@" + *digest
-	}
-	if ref != value {
+	if parsed != recorded {
 		return nil, errors.New("image details do not match value")
 	}
-	return &image, nil
+	return &parsed, nil
+}
+
+// Parse the literal independently of the recorded fields. Preserve explicit
+// components without adding a default registry, namespace or tag.
+func parseImageReference(value string) (ImageReference, error) {
+	var image ImageReference
+	if value == "scratch" {
+		return image, errors.New("scratch is not an external image")
+	}
+	if strings.ContainsAny(value, " $\\\r\n\t") {
+		return image, errors.New("invalid image component")
+	}
+	name, digest, hasDigest := strings.Cut(value, "@")
+	if hasDigest {
+		algorithm, hash, _ := strings.Cut(digest, ":")
+		if algorithm == "" || hash == "" || strings.ContainsAny(digest, "@/") || strings.Contains(hash, ":") {
+			return image, errors.New("invalid digest")
+		}
+		image.Digest = digest
+	}
+	// A colon in the final path component separates a tag, not a port.
+	if i := strings.LastIndexByte(name, ':'); i > strings.LastIndexByte(name, '/') {
+		image.Tag = name[i+1:]
+		if image.Tag == "" {
+			return image, errors.New("invalid tag")
+		}
+		name = name[:i]
+	}
+	first, rest, hasPath := strings.Cut(name, "/")
+	if hasPath && (first == "localhost" || strings.ContainsAny(first, ".:") || first != strings.ToLower(first)) {
+		host, port, hasPort := strings.Cut(first, ":")
+		if strings.HasPrefix(first, "[") {
+			literal, suffix, closed := strings.Cut(first, "]")
+			if !closed || !strings.Contains(literal, ":") || suffix != "" && !strings.HasPrefix(suffix, ":") {
+				return image, errors.New("invalid registry")
+			}
+			host = literal + "]"
+			port, hasPort = strings.CutPrefix(suffix, ":")
+		}
+		if host == "" || host == "." || host == ".." {
+			return image, errors.New("invalid registry")
+		}
+		if hasPort && (port == "" || strings.Trim(port, "0123456789") != "") {
+			return image, errors.New("invalid port")
+		}
+		image.Registry, image.Port = host, port
+		name = rest
+	}
+	if !fs.ValidPath(name) || name == "." || strings.Contains(name, ":") {
+		return image, errors.New("invalid repository")
+	}
+	image.Repository = name
+	return image, nil
 }

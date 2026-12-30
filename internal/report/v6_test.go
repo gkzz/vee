@@ -155,3 +155,81 @@ func stageAlias(alias string) *string {
 	}
 	return &alias
 }
+
+func TestImageReferenceComponents(t *testing.T) {
+	for _, tc := range []struct {
+		value, details string
+		valid          bool
+	}{
+		{"example.com/team/scratch:1", `{"registry":"example.com","repository":"team/scratch","tag":"1"}`, true},
+		{"ghcr.io/example/app:1", `{"registry":"ghcr.io","repository":"example/app","tag":"1"}`, true},
+		{"team/app:1", `{"repository":"team/app","tag":"1"}`, true},
+		{"team/app:1", `{"registry":"team","repository":"app","tag":"1"}`, false},
+		{"localhost/app", `{"repository":"localhost/app"}`, false},
+		{"localhost/app", `{"registry":"localhost","repository":"app"}`, true},
+		{"host:5000/app", `{"registry":"host","port":"5000","repository":"app"}`, true},
+		{"[::1]:5000/app:2", `{"registry":"[::1]","port":"5000","repository":"app","tag":"2"}`, true},
+		{"team/app.v2", `{"repository":"team/app.v2"}`, true},
+		{"app.v2", `{"repository":"app.v2"}`, true},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			_, err := parseImage([]byte(tc.details), tc.value)
+			if (err == nil) != tc.valid {
+				t.Errorf("details %s: valid=%t, error=%v", tc.details, tc.valid, err)
+			}
+		})
+	}
+}
+
+func TestV6DeclarationIdentities(t *testing.T) {
+	data, err := os.ReadFile("../cli/testdata/v6/complete/mixed.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		kind, variant string
+		valid         bool
+	}{
+		{"requirements", "other file", true},
+		{"requirements", "other type", false},
+		{"dependencies", "same", false},
+		{"dependencies", "other type", true},
+		{"minimum", "same", false},
+		{"tools", "same", false},
+	} {
+		t.Run(tc.kind+"/"+tc.variant, func(t *testing.T) {
+			var doc map[string]any
+			if err := json.Unmarshal(data, &doc); err != nil {
+				t.Fatal(err)
+			}
+			for _, item := range doc["changes"].([]any) {
+				row := item.(map[string]any)
+				if row["kind"] != tc.kind {
+					continue
+				}
+				other := maps.Clone(row)
+				switch tc.variant {
+				case "other file":
+					other["packageFile"] = "nested/go.mod"
+				case "other type":
+					if tc.kind == "requirements" {
+						other["after"] = map[string]any{"value": "v1.0.0", "details": map[string]string{"depType": "indirect"}}
+					} else {
+						other["before"] = map[string]any{"value": "1.0.0", "details": map[string]string{"depType": "dependencies"}}
+					}
+				}
+				doc["changes"] = []any{row, other}
+				input, err := json.Marshal(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = ReadV6(input)
+				if (err == nil) != tc.valid || err != nil && !strings.Contains(err.Error(), "duplicate") {
+					t.Fatalf("valid=%t, got %v", tc.valid, err)
+				}
+				return
+			}
+			t.Fatal("missing fixture row")
+		})
+	}
+}
