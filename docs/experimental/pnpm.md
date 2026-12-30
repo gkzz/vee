@@ -10,7 +10,9 @@ Open the Test workflow run and look for the `vee-pnpm-experimental` job summary 
 
 If the summary says “No applicable pnpm input pairs were found in selected locations,” coverage is `none`. The Action skipped graph comparison because it found no applicable pairs. This result cannot tell you whether dependencies changed.
 
-When pairs exist, the summary reports whether selected inputs changed and whether dependency graph coverage is complete, partial or unavailable. Read both results together. A changed input does not guarantee a resolved version changed. Incomplete coverage means the summary cannot account for every path. Review the Git diff for the affected manifests and lockfiles.
+When pairs exist, the summary reports whether selected inputs changed and whether dependency graph coverage is complete, partial or unavailable. Read both results together. If only `package.json` changes in a selected pair, the summary still reports an input change. With `pnpm-lock.yaml` unchanged, that edit adds no resolved version changes to the counts.
+
+ Incomplete coverage means the summary cannot account for every path. Review the Git diff for the affected manifests and lockfiles.
 
 Counts are hidden by default. The action accepts `show-counts: 'true'` to show matched version changes after a blind review. Counts cover matched paths only when coverage is partial. The workflow does not enable this input.
 
@@ -33,7 +35,7 @@ The local command prints the summary and returns a failure status for unavailabl
 
 The experiment reads local Git blobs at the merge base and pull request head. It does not install dependencies from the reviewed project. It assumes independent package roots with one local importer in each lockfile. It does not infer workspace membership.
 
-The graph comparison supports one YAML document, lockfile format 9.0 and one importer. Ambiguous references, missing snapshots, unsupported files and path changes can leave coverage gaps. Counts describe matched paths and are not package totals. The experiment does not analyze package metadata, declaration-only changes, override matching, platform filtering or security.
+The graph comparison supports one YAML document, lockfile format 9.0 and one importer. Ambiguous references, missing snapshots, unsupported files and path changes can leave coverage gaps. Counts describe matched paths and are not package totals. The graph comparison does not analyze individual declarations in `package.json`, package metadata, override matching, platform filtering or security.
 
 See the [selected roots contract](../specs/pnpm-roots.md) for input selection and coverage rules. The experimental Action does not change the supported vee CLI contract.
 
