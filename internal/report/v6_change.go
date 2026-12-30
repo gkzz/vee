@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
+	"regexp"
 	"strings"
 )
 
@@ -161,55 +163,135 @@ func parseImage(data raw, value string) (*ImageReference, error) {
 	return &parsed, nil
 }
 
-// Parse the literal independently of the recorded fields. Preserve explicit
-// components without adding a default registry, namespace or tag.
+var (
+	imagePathComponent   = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$`)
+	imageTag             = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+	imageDigestAlgorithm = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*(?:[+._-][A-Za-z][A-Za-z0-9]*)*$`)
+	imageDigestEncoded   = regexp.MustCompile(`^[A-Fa-f0-9]+$`)
+	imageDomainLabel     = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+)
+
+// parseImageReference validates a literal without adding a default registry,
+// namespace or tag.
 func parseImageReference(value string) (ImageReference, error) {
 	var image ImageReference
 	if value == "scratch" {
 		return image, errors.New("scratch is not an external image")
 	}
-	if strings.ContainsAny(value, " $\\\r\n\t") {
-		return image, errors.New("invalid image component")
+	if value == "" || strings.ContainsAny(value, " $\\\r\n\t") {
+		return image, errors.New("invalid image reference")
 	}
 	name, digest, hasDigest := strings.Cut(value, "@")
+	if strings.Contains(digest, "@") {
+		return image, errors.New("invalid digest")
+	}
 	if hasDigest {
-		algorithm, hash, _ := strings.Cut(digest, ":")
-		if algorithm == "" || hash == "" || strings.ContainsAny(digest, "@/") || strings.Contains(hash, ":") {
+		algorithm, encoded, ok := strings.Cut(digest, ":")
+		if !ok || !imageDigestAlgorithm.MatchString(algorithm) || !validImageDigest(algorithm, encoded) {
 			return image, errors.New("invalid digest")
 		}
 		image.Digest = digest
 	}
-	// A colon in the final path component separates a tag, not a port.
+	// A colon in the final path component separates a tag, not a registry port.
 	if i := strings.LastIndexByte(name, ':'); i > strings.LastIndexByte(name, '/') {
 		image.Tag = name[i+1:]
-		if image.Tag == "" {
+		if !imageTag.MatchString(image.Tag) {
 			return image, errors.New("invalid tag")
 		}
 		name = name[:i]
 	}
 	first, rest, hasPath := strings.Cut(name, "/")
-	if hasPath && (first == "localhost" || strings.ContainsAny(first, ".:") || first != strings.ToLower(first)) {
-		host, port, hasPort := strings.Cut(first, ":")
-		if strings.HasPrefix(first, "[") {
-			literal, suffix, closed := strings.Cut(first, "]")
-			if !closed || !strings.Contains(literal, ":") || suffix != "" && !strings.HasPrefix(suffix, ":") {
-				return image, errors.New("invalid registry")
-			}
-			host = literal + "]"
-			port, hasPort = strings.CutPrefix(suffix, ":")
-		}
-		if host == "" || host == "." || host == ".." {
+	if hasPath && isRegistryComponent(first) {
+		host, port, hasPort, err := splitRegistry(first)
+		if err != nil || !validRegistryHost(host) || hasPort && !validRegistryPort(port) {
 			return image, errors.New("invalid registry")
 		}
-		if hasPort && (port == "" || strings.Trim(port, "0123456789") != "") {
-			return image, errors.New("invalid port")
+		image.Registry = host
+		if hasPort {
+			image.Port = port
 		}
-		image.Registry, image.Port = host, port
 		name = rest
 	}
-	if !fs.ValidPath(name) || name == "." || strings.Contains(name, ":") {
+	if !fs.ValidPath(name) || name == "." {
 		return image, errors.New("invalid repository")
+	}
+	for _, component := range strings.Split(name, "/") {
+		if !imagePathComponent.MatchString(component) {
+			return image, errors.New("invalid repository")
+		}
 	}
 	image.Repository = name
 	return image, nil
+}
+
+func isRegistryComponent(value string) bool {
+	return value == "localhost" || strings.ContainsAny(value, ".:") || value != strings.ToLower(value)
+}
+
+func splitRegistry(value string) (host, port string, hasPort bool, err error) {
+	if strings.HasPrefix(value, "[") {
+		close := strings.IndexByte(value, ']')
+		if close < 0 {
+			return "", "", false, errors.New("invalid registry")
+		}
+		host = "[" + value[1:close] + "]"
+		suffix := value[close+1:]
+		if suffix == "" {
+			return host, "", false, nil
+		}
+		if !strings.HasPrefix(suffix, ":") {
+			return "", "", false, errors.New("invalid registry")
+		}
+		return host, suffix[1:], true, nil
+	}
+	if strings.Count(value, ":") > 1 {
+		return "", "", false, errors.New("invalid registry")
+	}
+	host, port, hasPort = strings.Cut(value, ":")
+	return host, port, hasPort, nil
+}
+
+func validRegistryHost(host string) bool {
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		ip, err := netip.ParseAddr(host[1 : len(host)-1])
+		return err == nil && ip.Is6()
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Is4()
+	}
+	if host == "localhost" {
+		return true
+	}
+	if len(host) == 0 || len(host) > 253 {
+		return false
+	}
+	for _, label := range strings.Split(host, ".") {
+		if !imageDomainLabel.MatchString(label) {
+			return false
+		}
+	}
+	return true
+}
+
+func validImageDigest(algorithm, encoded string) bool {
+	if !imageDigestEncoded.MatchString(encoded) {
+		return false
+	}
+	want := map[string]int{"sha256": 64, "sha384": 96, "sha512": 128}[algorithm]
+	if want != 0 {
+		return len(encoded) == want
+	}
+	return len(encoded) >= 32
+}
+
+func validRegistryPort(port string) bool {
+	if port == "" {
+		return false
+	}
+	for _, c := range port {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }

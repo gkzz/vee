@@ -8,6 +8,47 @@ import (
 	"testing"
 )
 
+func TestImageReferenceGrammar(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		valid bool
+	}{
+		{"example.com/team/app:tag?", false},
+		{"example.com/team/app", true},
+		{"example.com/team/scratch:1", true},
+		{"scratch", false},
+		{"ghcr.io/example/app:1", true},
+		{"team/app:1", true},
+		{"team//app:1", false},
+		{"team/app..x:1", false},
+		{"Team/app:1", true},
+		{"team/app:bad?tag", false},
+		{"team/app:1@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true},
+		{"team/app:1@sha256:bad?digest", false},
+		{"team/app@sha256:abc", false},
+		{"team/app@sha256:" + strings.Repeat("a", 63), false},
+		{"team/app@sha256:" + strings.Repeat("a", 64), true},
+		{"team/app@sha384:" + strings.Repeat("a", 95), false},
+		{"team/app@sha384:" + strings.Repeat("a", 96), true},
+		{"team/app@sha512:" + strings.Repeat("a", 127), false},
+		{"team/app@sha512:" + strings.Repeat("a", 128), true},
+		{"team/app@sha256:" + strings.Repeat("g", 64), false},
+		{"Registry.Example/app:1", true},
+		{"team/App:1", false},
+		{"team/app@@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false},
+		{"[::1]:5000/app:1", true},
+		{"[not-ip]:5000/app:1", false},
+		{"host:abc/app:1", false},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			_, err := parseImageReference(tc.value)
+			if (err == nil) != tc.valid {
+				t.Errorf("valid=%t, err=%v", tc.valid, err)
+			}
+		})
+	}
+}
+
 func TestV6Envelope(t *testing.T) {
 	data, err := os.ReadFile("../cli/testdata/v6/complete/defaults.json")
 	if err != nil {
