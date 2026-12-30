@@ -149,8 +149,9 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 	result := []RequirementChange{}
 	taskMessageBytesLeft := taskDiagnosticLimit
 	for _, name := range changed {
-		if opts.IsReferencePath(name) {
-			rows, gaps, err := opts.compareReferences(name, before, after, read)
+		checks := opts.checksFor(name)
+		if checks.workflow || checks.dockerfile {
+			rows, gaps, err := checks.compareReferences(name, before, after, read)
 			if err != nil {
 				return Result{}, err
 			}
@@ -158,9 +159,8 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 			if len(gaps) > 0 {
 				issues[name] = gaps
 			}
-			continue
 		}
-		if (path.Base(name) != "go.mod" && path.Base(name) != "package.json" && !IsMisePath(name)) || matches.moved[name] {
+		if !checks.manifest || matches.moved[name] {
 			continue
 		}
 		oldPath := name

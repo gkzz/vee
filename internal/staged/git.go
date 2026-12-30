@@ -107,18 +107,13 @@ func (g gitReader) inventory(raw string, staged bool) (map[string]entry, error) 
 		value := entry{mode: fields[0], oid: fields[2]}
 		if staged {
 			value.oid, value.stage = fields[1], fields[2]
-			if value.stage != "0" && g.isManifestPath(name) {
+			if value.stage != "0" && g.options.NeedsSnapshotPath(name) {
 				return nil, fmt.Errorf("unmerged path %q", name)
 			}
 		}
 		entries[name] = value
 	}
 	return entries, nil
-}
-
-func (g gitReader) isManifestPath(name string) bool {
-	base := path.Base(name)
-	return g.options.IsReferencePath(name) || g.options.IsMiseLockPath(name) || base == "go.mod" || base == "go.work" || base == "package.json" || diff.IsMisePath(name)
 }
 
 // Check directory presence before discarding unrelated tracked files.
@@ -152,7 +147,7 @@ func (g gitReader) missingMiseDirs(before, after map[string]entry) []string {
 func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry) {
 	ancestors := make(map[string]bool)
 	for name := range opposite {
-		if !g.isManifestPath(name) {
+		if !g.options.NeedsSnapshotPath(name) {
 			continue
 		}
 		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
@@ -160,7 +155,7 @@ func (g gitReader) retainManifestAncestors(inventory, opposite map[string]entry)
 		}
 	}
 	maps.DeleteFunc(inventory, func(name string, _ entry) bool {
-		return !g.isManifestPath(name) && !ancestors[name]
+		return !g.options.NeedsSnapshotPath(name) && !ancestors[name]
 	})
 }
 
