@@ -57,6 +57,27 @@ Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-l
 
 The table shows defaults without project settings. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
 
+### Review a GitHub Actions update offline
+
+With both commits in your local vee clone, replay [vee #285](https://github.com/gkzz/vee/pull/285) against its parent.
+
+```sh
+vee diff f4b84cc506acfb6e86c165b246b51e956e8e6e37...304758b55cb729713e30c46d3e498f47740c4c98 --github-actions
+```
+
+The update changed `actions/github-script` from `v8.0.0` to `v9.0.0` in the `label` job. The command exits with status 0. The check reads workflow steps, so `.github/workflows/actions.lock` adds no row.
+
+```text
+Enabled checks: gomod.requirements, npm.dependencies, mise.tools, github-actions.step
+
+.github/workflows/label-pr.yml
+  ? job "label" action "actions/github-script"  v8.0.0 → v9.0.0 (version ordering unknown)
+
+1 changed requirement
+```
+
+The comparison reads local Git snapshots. It does not run the workflow or contact GitHub.
+
 <a name="replay-a-report"></a>
 
 ## Show a saved report
