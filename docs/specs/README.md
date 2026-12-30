@@ -15,6 +15,7 @@ These specifications describe the local dependency comparison contract. For the 
 | Go, npm and mise declaration matching, text and JSON v1 reports, diagnostics and exit status | [Shared diff contract](staged-diff.md), [package.json](package-json.md) and [mise](mise.md) |
 | Staged dependency comparison | [Shared diff contract](staged-diff.md) |
 | Comparison between committed revisions | [Revision diff](revision-diff.md) |
+| Compare version strings in selected files with named regular-expression rules | [Custom managers](custom-managers.md) |
 
 The implementation entry points are [CLI](../../internal/cli), [Git snapshot handling](../../internal/staged) and [dependency comparison](../../internal/diff). Tests live beside the Go implementation.
 
