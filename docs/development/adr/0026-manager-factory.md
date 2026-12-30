@@ -18,6 +18,12 @@ Extend [ADR 0015](0015-go-package-layout.md) and [ADR 0025](0025-parser-selectio
 
 Registration in `diff` would keep parser dependencies in generic dispatch. Asking each caller to assemble checks could give preview and comparison different scopes. A shared factory avoids both risks without mutable global state or executable plugins.
 
-Register the future regex implementation once and expand each named rule into an independent check. Validation can reuse rule definitions without reading files. Preview can reuse selection on proposed settings. See [#360](https://github.com/gkzz/vee/issues/360).
+## Custom rule consumers
+
+Register the future regex implementation once and expand each named rule into an independent check. The work under [#360](https://github.com/gkzz/vee/issues/360) shares rule definitions across three consumers.
+
+- [Validation #363](https://github.com/gkzz/vee/issues/363) checks rule names, patterns and captures without scanning repository files.
+- [Extraction #364](https://github.com/gkzz/vee/issues/364) uses the validated baseline rules to select paths and capture versions from the snapshot bytes supplied by the caller.
+- [Preview #365](https://github.com/gkzz/vee/issues/365) applies the same validation and path selection to proposed settings. Preview does not change the baseline used for comparison.
 
 Defer a common parsed representation and migration of Go, npm and mise until their needs are clear. Keep pnpm research separate.
