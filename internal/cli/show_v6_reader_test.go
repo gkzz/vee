@@ -63,6 +63,8 @@ var v6ReplayCases = []v6ReplayCase{
 	{fixture: "invalid/registry-in-repository.json", invalidReason: "details do not match value"},
 	{fixture: "invalid/scratch-image.json", invalidReason: "scratch"},
 	{fixture: "invalid/renamed-change-fields.json", invalidReason: "changeType"},
+	{fixture: "invalid/injected-total.json", invalidReason: "unexpected field total"},
+	{fixture: "invalid/unknown-group-owner.json", invalidReason: "invalid group owner"},
 	{fixture: "invalid/unknown-disabled.json", invalidReason: "unsupported check"},
 	{fixture: "invalid/unknown-enabled-empty.json", invalidReason: "unsupported check"},
 	{fixture: "invalid/unknown-scope-key.json", invalidReason: "scope"},
