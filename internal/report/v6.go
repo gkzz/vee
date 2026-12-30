@@ -226,6 +226,18 @@ func (r *Report) readChecks(scope raw) error {
 	return nil
 }
 
+// IsWorkflowPath identifies workflow files accepted by the v6 reader.
+func IsWorkflowPath(file string) bool {
+	ext := path.Ext(file)
+	return path.Dir(file) == ".github/workflows" && (ext == ".yml" || ext == ".yaml")
+}
+
+// IsDockerfilePath excludes Dockerfile-specific ignore files.
+func IsDockerfilePath(file string) bool {
+	base := path.Base(file)
+	return base == "Dockerfile" || strings.HasPrefix(base, "Dockerfile.") && !strings.HasSuffix(base, ".dockerignore")
+}
+
 func (r Report) owner(manager, kind, file string) (string, error) {
 	name, err := checkName(manager, kind)
 	if err != nil {
@@ -245,9 +257,9 @@ func (r Report) owner(manager, kind, file string) (string, error) {
 	case npmCheck:
 		valid = base == "package.json"
 	case workflowCheck:
-		valid = path.Dir(file) == ".github/workflows" && (path.Ext(base) == ".yml" || path.Ext(base) == ".yaml")
+		valid = IsWorkflowPath(file)
 	case imageCheck:
-		valid = base == "Dockerfile" || strings.HasPrefix(base, "Dockerfile.") && !strings.HasSuffix(base, ".dockerignore")
+		valid = IsDockerfilePath(file)
 	case lockCheck:
 		valid = true // Group and diagnostic paths depend on lock selection.
 	default:

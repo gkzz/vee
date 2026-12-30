@@ -93,6 +93,12 @@ func TestV6ReferenceDiagnostics(t *testing.T) {
 		{".github/workflows/check.yml", "workflowUnreadable", "github-actions.step"},
 		{".github/workflows/check.yml", "workflowReferenceUnsupported", "github-actions.step"},
 		{"app/Dockerfile", "dockerfileImageUnsupported", "dockerfile.base-image"},
+		{".github/workflows/check.yml", "nonRegularManifest", "github-actions.step"},
+		{".github/workflows/check.yaml", "manifestAbsenceUnverified", "github-actions.step"},
+		{"Dockerfile", "nonRegularManifest", "dockerfile.base-image"},
+		{"app/Dockerfile.prod", "manifestAbsenceUnverified", "dockerfile.base-image"},
+		{".github/workflows/check.yml", "futureDiagnostic", "github-actions.step"},
+		{"Dockerfile.dev", "futureDiagnostic", "dockerfile.base-image"},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			result := diff.Result{ComparisonIssues: map[string][]diff.ComparisonIssue{tc.file: {{Code: tc.code, Message: "Cannot compare reference."}}}}

@@ -139,6 +139,10 @@ func lockGroup(file, status string, configs []string, updates any) record {
 // JSONV6 encodes an internal report without changing the public writer.
 // Keep output private until the replay reader accepts the entire document.
 func (r Report) JSONV6() (string, error) {
+	return r.jsonV6(ReplayLimit)
+}
+
+func (r Report) jsonV6(limit int) (string, error) {
 	checks, err := r.v6Checks()
 	if err != nil {
 		return "", err
@@ -147,14 +151,15 @@ func (r Report) JSONV6() (string, error) {
 		return "", err
 	}
 	var buf bytes.Buffer
+	limitError := fmt.Errorf("JSON v6 report exceeds the %d MiB replay limit", ReplayLimit>>20)
 	// Encode one record at a time to bound memory for repeated long task keys.
 	put := func(v any) error {
 		data, err := json.Marshal(v)
 		if err != nil {
 			return err
 		}
-		if buf.Len()+len(data) > ReplayLimit {
-			return fmt.Errorf("JSON v6 report exceeds the %d MiB replay limit", ReplayLimit>>20)
+		if buf.Len()+len(data) > limit {
+			return limitError
 		}
 		buf.Write(data)
 		return nil
@@ -204,6 +209,10 @@ func (r Report) JSONV6() (string, error) {
 		}
 	}
 	buf.WriteString("]}\n")
+	// Include array separators, closing delimiters and the final newline.
+	if buf.Len() > limit {
+		return "", limitError
+	}
 	replayed, err := ReadV6(buf.Bytes())
 	if err != nil {
 		return "", fmt.Errorf("invalid v6 report: %w", err)

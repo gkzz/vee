@@ -88,7 +88,7 @@ func BuildV6(result diff.Result) report.Report {
 	return r
 }
 
-func diagnosticOwner(file, code string) string {
+func diagnosticOwner(file, code string, workflowEnabled bool) string {
 	switch code {
 	case "workflowUnreadable", "workflowReferenceUnsupported":
 		return "github-actions.step"
@@ -100,6 +100,12 @@ func diagnosticOwner(file, code string) string {
 		return "mise.minimum"
 	case "miseLockIncomplete", "miseLockDirectoryMissing":
 		return "mise.lockfile"
+	}
+	if report.IsWorkflowPath(file) && (!report.IsDockerfilePath(file) || workflowEnabled) {
+		return "github-actions.step"
+	}
+	if report.IsDockerfilePath(file) {
+		return "dockerfile.base-image"
 	}
 	switch path.Base(file) {
 	case "go.mod":

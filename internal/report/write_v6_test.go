@@ -118,3 +118,25 @@ func TestV6EmptyPairsRequireExpandedScope(t *testing.T) {
 		})
 	}
 }
+
+func TestV6WriterReplayBoundary(t *testing.T) {
+	r := Report{SchemaVersion: 6, Replay: &ReplayScope{Enabled: []string{goCheck, npmCheck, "mise.tools"}}, Diagnostics: []Diagnostic{{PackageFile: "go.mod", Code: "nonRegularManifest", Message: "Not regular.", Context: &DiagnosticContext{Check: goCheck}}}}
+	for _, complete := range []bool{false, true} {
+		if complete {
+			r.Diagnostics = nil
+			r.Complete = true
+		}
+		doc, err := r.JSONV6()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := r.jsonV6(len(doc)); err != nil || got != doc {
+			t.Fatalf("exact limit: %v", err)
+		}
+		for n := 1; n <= 3; n++ {
+			if got, err := r.jsonV6(len(doc) - n); err == nil || !strings.Contains(err.Error(), "replay limit") || got != "" {
+				t.Errorf("complete=%v, %d bytes over limit: got %d bytes, %v", complete, n, len(got), err)
+			}
+		}
+	}
+}
