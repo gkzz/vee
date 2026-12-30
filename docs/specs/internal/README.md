@@ -10,6 +10,7 @@ Package specifications link responsibilities to implementation and tests. Produc
 | [`compare`](../../../internal/compare) | [Change classification and report construction](compare/README.md) |
 | [`dockerrefs`](../../../internal/dockerrefs) | [Dockerfile base images](dockerrefs/README.md) |
 | [`report`](../../../internal/report) | [Report model and output](report/README.md) |
+| [`workflowrefs`](../../../internal/workflowrefs) | [Workflow reference comparison](workflowrefs/README.md) |
 | [`staged`](../../../internal/staged) | [Git snapshots and revalidation](staged/README.md) |
 | [`diff`](../../../internal/diff) | [Manifest correspondence and dependency comparison](diff/README.md) |
 
