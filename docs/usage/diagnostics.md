@@ -29,6 +29,10 @@ Search CLI stderr first. For Action setup and summary errors, search the step lo
 
 | Message or symptom | Cause | Resolution |
 | --- | --- | --- |
+| `config validate takes no arguments` | The command received an extra argument or flag. | Run [`vee config validate`](commands.md#check-local-settings) without a path. |
+| `Error: .veerc.json:` | Local settings failed validation. | Check the current directory, file type, 1 MiB limit and JSON fields. |
+| `customManagers[0].matchPattern` | The first rule has an invalid pattern, type or capture group. | Check the Go regular expression and require exactly one named `version` group. Indexes start at zero. |
+| `customManagers are not supported by diff yet` | The comparison baseline enables custom rules. | Keep custom rules out of comparison settings until extraction is available. |
 | `Error: invalid diff option`, `expected a repository-relative mise subdirectory` or `expected one report path` | Invalid arguments. | [Check syntax](troubleshooting.md#invalid-arguments). |
 | `Cannot compare staged dependency declarations` or `Cannot compare committed dependency declarations` | Comparison stopped before output. | Match the next detail to a row below. |
 | `invalid package.json at` or `invalid UTF-8` | Manifest syntax or encoding problem. | [Inspect both versions](troubleshooting.md#invalid-manifests-and-settings). |

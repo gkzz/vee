@@ -49,9 +49,17 @@ Explicit CLI options override project settings per feature. Use the built-in def
 
 See the [project settings examples](../usage/dependency-coverage.md#project-settings-examples) for commands and report versions. With `minVersion` and `lockfile` checks disabled, `--config --mise-min-version --mise-lock-expanded` still enables both. An absent optional file or `{}` leaves the built-in defaults in effect unless flags override them.
 
-A PR adding settings for the first time does not apply or check them until they reach the baseline. Preview comparison scope with the matching flags. Disabling or deleting settings in a target cannot suppress a lock update in that comparison.
+`vee diff` reads only baseline settings. Use `vee config validate` to check a proposed local file before it reaches the baseline. Preview comparison scope with the matching flags. Disabling or deleting settings in a target cannot suppress a lock update in that comparison.
 
 ## Check a proposed settings file
+
+Run `vee config validate` in the directory containing the proposed `.veerc.json`. It checks that one regular file, including unstaged edits, without consulting Git, scanning dependency files or running repository code. Missing files, links and files larger than 1 MiB fail validation.
+
+The command shares the comparison parser and checks [custom rules](custom-managers.md#configuration) as agreed in [Discussion #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). It prints `Valid .veerc.json` on success. Invalid settings return 1 with a diagnostic on stderr. Invalid arguments return 2.
+
+Validation checks the settings only. Until [extraction](https://github.com/gkzz/vee/issues/364) ships, a comparison with nonempty `customManagers` in its baseline fails explicitly. An empty array adds no checks.
+
+### Check committed settings
 
 Check out the commit containing the proposed file. Choose one command for its location.
 
@@ -79,7 +87,7 @@ Reject invalid UTF-8 and unpaired UTF-16 surrogate escapes before decoding setti
 
 ## Compatibility and acceptance
 
-Preserve [existing pair rules](mise-lock.md), including lock-only updates. Select the report version by effective scope even for empty results. The input lock format, report schema, settings grammar and CLI release evolve independently. No schema pin, file patterns, workspace ownership, inheritance, policy or validation command.
+Preserve [existing pair rules](mise-lock.md), including lock-only updates. Select the report version by effective scope even for empty results. The input lock format, report schema, settings grammar and CLI release evolve independently. Settings do not support schema pins, workspace ownership, inheritance or policy rules. The [local validation command](#check-a-proposed-settings-file) checks file patterns only inside custom rules. These patterns do not select settings files.
 
 | Compatibility | What to check before adding `--config` |
 | --- | --- |

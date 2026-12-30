@@ -10,7 +10,7 @@ import (
 func TestDispatchWithoutGit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	installGitWrapper(t, "touch called; exit 99")
-	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  diff  Compare dependency declarations\n  show  Display a saved JSON v1, v2, v3, v4 or v5 report\n"
+	const root = "Usage: vee <command> [arguments]\n\nCommands:\n  config  Check project settings\n  diff    Compare dependency declarations\n  show    Display a saved JSON v1, v2, v3, v4 or v5 report\n"
 	const diff = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Use --config-path PATH instead to require a repository-relative settings file.\n       Add --github-actions for workflow steps or --dockerfile for base images (text only).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 by default).\n"
 	for _, tc := range []struct {
 		args []string

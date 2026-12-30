@@ -2,12 +2,13 @@
 
 Both diff modes resolve [project settings](../../project-settings.md) and explicit options before comparison. [Replay](../../show.md) uses the saved report alone.
 
-`cli` validates arguments, dispatches `diff` and `show`, and writes text or JSON from the [shared report](../report/README.md). It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
+`cli` validates arguments, dispatches `config`, `diff` and `show`, and writes text or JSON from the [shared report](../report/README.md). It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
 
 | Contract | Implementation | Tests |
 | --- | --- | --- |
 | [CLI conventions](../../cli.md) | [Dispatch](../../../../internal/cli/cli.go) and [usage output](../../../../internal/cli/args.go) | [Help, usage and option order](../../../../internal/cli/usage_test.go) |
 | [Shared project settings](../../project-settings.md) | [Settings parser](../../../../internal/cli/settings.go) | [Baseline and flag parity](../../../../internal/cli/shared_config_test.go) |
+| [Local settings validation](../../project-settings.md#check-a-proposed-settings-file) | [Config command](../../../../internal/cli/config.go) | [Local validation tests](../../../../internal/cli/config_test.go) |
 | [Opt-in mise comparison](../../mise.md#minimum-required-mise-version) | [Diff options](../../../../internal/cli/diff.go) | [Both modes, saved reports and diagnostics](../../../../internal/cli/mise_min_version_test.go) |
 | [Expanded mise grouping](../../mise-lock.md#root-level-grouping) | [Diff options](../../../../internal/cli/diff.go) | [Git comparisons and offline replay](../../../../internal/cli/mise_expanded_test.go) |
 | [Explicit mise directories](../../mise-lock.md#explicit-directories) | [Diff options](../../../../internal/cli/diff.go) | [Selection and replay](../../../../internal/cli/mise_lock_dirs_test.go) |
