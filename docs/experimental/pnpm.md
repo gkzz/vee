@@ -14,6 +14,21 @@ When pairs exist, the summary reports whether selected inputs changed and whethe
 
 Counts are hidden by default. The action accepts `show-counts: 'true'` to show matched version changes after a blind review. Counts cover matched paths only when coverage is partial. The workflow does not enable this input.
 
+## Run the comparison locally
+
+Starting the Test workflow manually skips this job. To check a pull request locally, run the following commands from a trusted vee checkout with Git, make and Go 1.26 or later. The first command downloads the Go dependencies if needed.
+
+```sh
+make -C research/pnpm/summary deps
+make -s -C research/pnpm summary REPO="$PWD" \
+  BASE="$(git rev-parse origin/main)" HEAD_SHA="$(git rev-parse HEAD)" \
+  SHOW_COUNTS=false
+```
+
+This example checks the current branch against `origin/main` in vee. To reproduce a specific run, set `REPO` to the absolute path of the repository under review and use the full base and head commit IDs from the pull request event. Both commits and their shared history must be available locally.
+
+The local command prints the summary and returns a failure status for unavailable coverage. The Action accepts a completed report with that outcome.
+
 ## Scope and limitations
 
 The experiment reads local Git blobs at the merge base and pull request head. It does not install dependencies from the reviewed project. It assumes independent package roots with one local importer in each lockfile. It does not infer workspace membership.
