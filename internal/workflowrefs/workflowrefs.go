@@ -280,17 +280,21 @@ func compareSnapshots(before, after snapshot) []Change {
 	changes := make([]Change, 0)
 	for _, key := range ordered {
 		oldRefs, newRefs := unmatchedRefs(before.refs[key], after.refs[key])
-		if before.opaque[key] || after.opaque[key] {
-			continue
-		}
 		if len(oldRefs) == 1 && len(newRefs) == 1 {
+			if before.opaque[key] || after.opaque[key] {
+				continue
+			}
 			changes = append(changes, Change{
 				Job: key.job, Action: key.action, Before: oldRefs[0], After: newRefs[0],
 			})
 			continue
 		}
-		if before.unknownJobs[key.job] || after.unknownJobs[key.job] {
-			continue
+		// Only the opposite snapshot can hide a match for an unmatched literal.
+		if after.unknownJobs[key.job] || after.opaque[key] {
+			oldRefs = nil
+		}
+		if before.unknownJobs[key.job] || before.opaque[key] {
+			newRefs = nil
 		}
 		for _, ref := range oldRefs {
 			changes = append(changes, Change{Job: key.job, Action: key.action, Before: ref})

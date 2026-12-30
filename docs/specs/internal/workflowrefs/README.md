@@ -10,7 +10,9 @@ Callers select regular files. The package accepts only direct paths under `.gith
 
 Read one YAML document and inspect only `jobs.<job-id>.steps[*].uses`. Preserve the job ID and literal action identity and ref. An action identity has the form `owner/repo[/path]`, and a ref is the exact suffix after `@`. Do not normalize case, tags, branches or commit IDs.
 
-Ignore comments and strings outside a step's `uses` field, job-level reusable workflow references, local actions and Docker steps. A step reference containing an expression or unsupported external reference returns a job-scoped issue. Malformed YAML or more than one document returns an unreadable issue and no changes for the file. Continue comparing other jobs when a step reference is indeterminate. When the action is unknown, keep unique literal edits in that job and suppress uncertain additions and removals. If the expression identifies an action, suppress unmatched references only in that job/action group. If a whole snapshot cannot be parsed, return no changes for that file and mark coverage incomplete.
+Ignore comments and strings outside a step's `uses` field, job-level reusable workflow references, local actions and Docker steps. A step reference containing an expression or unsupported external reference returns a job-scoped issue. Malformed YAML or more than one document returns an unreadable issue and no changes for the file. Continue comparing other jobs when a step reference is indeterminate. When the action is unknown, keep unique literal edits in that job. If the expression identifies an action, limit uncertainty to that action in the same job.
+
+Suppress an addition only if an unresolved reference in the earlier snapshot could match it. Apply the same rule to removals using the later snapshot. Keep literal additions in new files and literal removals in deleted files alongside the job issue. If a whole snapshot cannot be parsed, return no changes for that file and mark coverage incomplete.
 
 ## Matching and output
 

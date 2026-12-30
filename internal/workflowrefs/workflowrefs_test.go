@@ -283,3 +283,30 @@ func TestWorkflowRejectsInvalidPathsAndDuplicateJobs(t *testing.T) {
 		t.Fatalf("ambiguous job: %v %v", changes, issues)
 	}
 }
+
+func TestUnresolvedReferencesAcrossSnapshots(t *testing.T) {
+	const action = "actions/checkout"
+	literal := step(action + "@v4")
+	for _, expr := range []string{"${{ inputs.action }}", "actions/checkout@${{ inputs.ref }}"} {
+		mixed := workflow(literal + step(expr))
+		unresolved := workflow(step(expr))
+		known := workflow(literal)
+		for _, tc := range []struct {
+			name          string
+			before, after []byte
+			want          []Change
+		}{
+			{"new file", nil, mixed, []Change{{Job: "test", Action: action, After: "v4"}}},
+			{"deleted file", mixed, nil, []Change{{Job: "test", Action: action, Before: "v4"}}},
+			{"uncertain addition", unresolved, known, nil},
+			{"uncertain removal", known, unresolved, nil},
+		} {
+			t.Run(expr+"/"+tc.name, func(t *testing.T) {
+				got, issues := CompareDetailed(workflowPath, tc.before, tc.after)
+				if !reflect.DeepEqual(got, tc.want) || !reflect.DeepEqual(issues, []Issue{{Job: "test"}}) {
+					t.Fatalf("got %v, issues %v; want %v and one job issue", got, issues, tc.want)
+				}
+			})
+		}
+	}
+}
