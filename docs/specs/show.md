@@ -88,9 +88,19 @@ An enabled `mise.lockfile` check requires an `options` object. Omit it everywher
 
 ### Change records
 
-Each entry in `changes` requires `manager`, `kind`, `packageFile`, `depName`, `changeType`, `versionChange`, `before` and `after`. Require an enabled check and a valid repository-relative input path for that check. Use string names and exact recorded values. Each present side requires a string `value`. The middle column defines `changes[].details`. The last column defines each present `before.details` and `after.details`. Require only the listed keys at each level. Omit the object where no keys apply. Reject misplaced or extra keys. Require string values for task names, job IDs and named stages.
+Each entry in `changes` requires `manager`, `kind`, `packageFile`, `depName`, `changeType`, `versionChange`, `before` and `after`. Require an enabled check and a valid repository-relative input path for that check. Use string names and exact recorded values. Each present side requires a string `value`.
 
-Use the [v1 operation and direction table](staged-diff.md#json-v1). Require explicit null for a missing side. Additions and removals have null direction. Modifications require two distinct sides. Reject unknown operations, directions and inconsistent combinations. Preserve classifications without rerunning the comparison.
+Use the [declaration classifications](staged-diff.md#json-v1) below. Require both `changeType` and `versionChange`. Reject other values, omitted keys and inconsistent combinations. Preserve recorded classifications without rerunning the comparison.
+
+| `changeType` | `before` | `after` | `versionChange` |
+| --- | --- | --- | --- |
+| `"added"` | `null` | Object | `null` |
+| `"removed"` | Object | `null` | `null` |
+| `"modified"` | Object | Different object | `"upgrade"`, `"downgrade"`, `"equalPrecedence"`, `"unchanged"` or `"unknown"` |
+
+Use `"unchanged"` for a declaration type change with the same value. For workflow and image modifications, require `versionChange: "unknown"` even for version-like tags.
+
+In the following table, the middle column defines `changes[].details`. The last column defines each present `before.details` and `after.details`. Require only the listed keys at each level. Omit the object where no keys apply. Reject misplaced or extra keys. Require string values for task names, job IDs and named stages.
 
 | Check | Row identity and details | Present side |
 | --- | --- | --- |
@@ -101,7 +111,7 @@ Use the [v1 operation and direction table](staged-diff.md#json-v1). Require expl
 | `github-actions.step` | Action path including any subpath in `depName` and job ID in `details.jobId` | Literal ref without the separating `@`, no details |
 | `dockerfile.base-image` | Repository from the after side if present, otherwise the before side. Use `details.stage` for the alias or null for an unnamed stage. | Literal image reference and the image fields below |
 
-For [workflow steps](workflow-actions.md#matching) and [base images](dockerfile.md#matching), require `"unknown"` direction for modifications. Preserve repeated action occurrences and exact refs. A job move or stage rename produces a removal and an addition. Never infer ordering from a tag.
+Preserve repeated [workflow steps](workflow-actions.md#matching) and exact refs. A job move or [stage rename](dockerfile.md#matching) produces a removal and an addition.
 
 For each image side require `details.repository`. Include `registry`, `port`, `tag` and `digest` in that object only when explicit. Use nonempty strings, a decimal port with a registry and a digest including its algorithm. Require the components to reconstruct `value` exactly. Never infer `latest`. An unnamed modification keeps the registry, port and repository. Count a combined tag and digest edit once.
 
@@ -126,6 +136,7 @@ Require `complete` to be true exactly when `diagnostics` is empty. Each diagnost
   "kind": "base-image",
   "packageFile": "services/api/Dockerfile",
   "code": "dockerfileImageUnsupported",
+  "details": {"stage": "builder"},
   "message": "Cannot compare a variable base image."
 }
 ```
@@ -144,9 +155,14 @@ Use one diagnostic per problem and the owning check below. Require an applicable
 | `miseLockDirectoryMissing` | `mise.lockfile`. Require a selected directory. Reject rows or pairs proving its presence under the [directory rules](mise-lock.md#explicit-directories). |
 | `miseLockIncomplete` | `mise.lockfile`. Require a matching incomplete group. Preserve confirmed tools in that group. |
 | `workflowUnreadable` | `github-actions.step`. Exclude all steps in the unreadable workflow. |
-| `workflowReferenceUnsupported`, `dockerfileImageUnsupported` | `github-actions.step` for expressions or `dockerfile.base-image` for unresolved images or unsupported syntax. Keep independent literal changes in the same file. |
+| `dockerfileImageUnsupported` | `dockerfile.base-image`. For an unresolved image or unsupported syntax, record `diagnostics[].details.stage` if the stage alias is known. Reject any image change with that alias in the same file, including a removal. Keep independent stages. |
+| `workflowReferenceUnsupported` | `github-actions.step`. For an expression, record `diagnostics[].details.jobId` if known. Exclude the unsupported occurrence. A job ID and even a repeated action path cannot identify a single step. Keep confirmed literal changes in that job. |
 
-Use string task and tool identifiers for `miseTaskToolsUnsupported`. Omit diagnostic `details` for other codes. Apply [lock diagnostic consistency](mise-task-tools.md#diagnostic-consistency) with v6 identities. Each incomplete group requires a lock diagnostic on its lock or configuration path. A declaration diagnostic alone cannot explain the group. Keep the separate lock failure distinct from the declaration failure.
+Require nonempty string aliases and job IDs in diagnostics. Omit `details` for unnamed or unidentified stages and unknown jobs. Without a stage identity, the reader cannot prove a conflict with a specific image row. Never infer an identity from the message.
+
+Use string task and tool identifiers for `miseTaskToolsUnsupported`. Allow only the diagnostic keys specified for each code. Omit `details` for all other codes.
+
+Apply [lock diagnostic consistency](mise-task-tools.md#diagnostic-consistency) with v6 identities. Each incomplete group requires a lock diagnostic on its lock or configuration path. A declaration diagnostic alone cannot explain the group. Keep the separate lock failure distinct from the declaration failure.
 
 Reject a known code with the wrong check or path. Accept unknown reason codes for known enabled checks at valid paths. Infer no exclusions from free text. Keep scripts and build argument values out of reports.
 
@@ -180,9 +196,11 @@ Apply the [output and exit rules](#output-and-acceptance-checks) to both file an
 | Report | Expected result |
 | --- | --- |
 | All optional checks disabled | Show no optional check as enabled. Keep the default dependency checks. |
-| One enabled check with no changes | Identify that check even when the result is empty. Do not infer that a matching file existed. |
+| One optional check enabled with no changes | Identify that check even when the result is empty. Do not infer that a matching file existed. |
 | Only grouped lock updates | Include the updates in the total. Do not report an empty comparison. |
 | One matched stage with both tag and digest edits | Preserve both edits and count one change. |
+| Unresolved `builder` image and a confirmed `runner` edit | Keep the `runner` edit. Reject a report that also claims a `builder` removal in the same file. |
+| Expression and an independent literal ref edit in one job | Keep the literal change and the diagnostic. Reject step rows for a workflow marked unreadable. |
 | Mixed incomplete results | Show confirmed changes and the incomplete label. Send diagnostics to stderr in order, omit the total and exit 1. |
 | Each of v1–v5 and an unknown version after migration | Reject from file and stdin with exit 1, empty stdout and an unsupported version error on stderr. |
 | Unsupported top-level mise declaration with a task update | Keep the independent task update. Reject the report if it also claims a tool update from that configuration. |
