@@ -12,6 +12,7 @@ vee compares Go, npm and mise declarations in locally available Git snapshots. T
 - `internal/report` defines the report types, checks [saved JSON reports](../specs/show.md) and produces text and JSON. It can render a report without Git or the comparison core. See [ADR 0014](adr/0014-report-consumers.md).
 - `internal/staged` reads Git snapshots and revalidates the staged snapshot. With `--config`, it reads [project settings](../specs/project-settings.md) from HEAD for staged comparisons or the merge base for revision comparisons.
 - `internal/diff` matches manifests, matches declarations across types and compares their values.
+- `internal/manager` builds [independent checks](../specs/internal/manager/README.md) from effective settings. See [ADR 0026](adr/0026-manager-factory.md).
 
 See [ADR 0015](adr/0015-go-package-layout.md) for the layout and the [report dependency check](../specs/internal/report/README.md#package-dependencies) for the import rules.
 
