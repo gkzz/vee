@@ -44,13 +44,15 @@ func (r RequirementChange) Manager() string {
 
 // ComparisonIssue pairs a stable diagnostic code with its display text.
 type ComparisonIssue struct {
-	Code    string
-	Message string
-	Task    *string
-	DepName *string
+	Code         string
+	Message      string
+	Task         *string
+	DepName      *string
+	JobID, Stage string
 }
 
 type Result struct {
+	GitHubActions, Dockerfile     bool
 	MiseTaskTools, MiseMinVersion bool
 	MiseLockDirs                  []string
 	MiseLock                      *LockComparison

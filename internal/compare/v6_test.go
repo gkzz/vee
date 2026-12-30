@@ -87,3 +87,40 @@ func TestV6LockGroups(t *testing.T) {
 		}
 	}
 }
+
+func TestV6ReferenceDiagnostics(t *testing.T) {
+	for _, tc := range []struct{ file, code, check string }{
+		{".github/workflows/check.yml", "workflowUnreadable", "github-actions.step"},
+		{".github/workflows/check.yml", "workflowReferenceUnsupported", "github-actions.step"},
+		{"app/Dockerfile", "dockerfileImageUnsupported", "dockerfile.base-image"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			result := diff.Result{ComparisonIssues: map[string][]diff.ComparisonIssue{tc.file: {{Code: tc.code, Message: "Cannot compare reference."}}}}
+			if output, err := BuildV6(result).JSONV6(); err == nil || output != "" {
+				t.Fatal("diagnostic enabled a disabled check")
+			}
+			result.GitHubActions = tc.check == "github-actions.step"
+			result.Dockerfile = tc.check == "dockerfile.base-image"
+			issue := &result.ComparisonIssues[tc.file][0]
+			if tc.code == "workflowReferenceUnsupported" {
+				issue.JobID = "lint"
+			}
+			if tc.code == "dockerfileImageUnsupported" {
+				issue.Stage = "builder"
+			}
+			r := BuildV6(result)
+			output, err := r.JSONV6()
+			if err != nil {
+				t.Fatal(err)
+			}
+			replay, err := report.ReadV6([]byte(output))
+			if err != nil || replay.Complete || len(replay.Diagnostics) != 1 || replay.Diagnostics[0].Context.Check != tc.check {
+				t.Fatalf("invalid replay: %s %v", output, err)
+			}
+			ctx := replay.Diagnostics[0].Context
+			if ctx.JobID != issue.JobID || ctx.Stage != issue.Stage {
+				t.Fatalf("lost diagnostic identity: %s", output)
+			}
+		})
+	}
+}

@@ -116,7 +116,9 @@ func build(changes diff.Result, v6 bool) report.Report {
 		for _, issue := range changes.ComparisonIssues[name] {
 			diagnostic := report.Diagnostic{PackageFile: name, Code: issue.Code, Message: issue.Message}
 			if v6 {
-				diagnostic.Context = &report.DiagnosticContext{Check: diagnosticOwner(name, issue.Code), Task: issue.Task, DepName: issue.DepName}
+				diagnostic.Context = &report.DiagnosticContext{Check: diagnosticOwner(name, issue.Code), Task: issue.Task, DepName: issue.DepName,
+					JobID: issue.JobID, Stage: issue.Stage,
+				}
 			}
 			result.Diagnostics = append(result.Diagnostics, diagnostic)
 		}

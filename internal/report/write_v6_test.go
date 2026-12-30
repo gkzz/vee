@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -43,6 +44,16 @@ func TestV6WriterFixtures(t *testing.T) {
 				if err != nil || r.Text() != replay.Text() {
 					t.Fatalf("replay mismatch: %v", err)
 				}
+				switch filepath.Base(file) {
+				case "fixed.json", "empty-group.json":
+					if !strings.Contains(replay.Text(), "Mise lock mode: fixed\n") {
+						t.Fatal(replay.Text())
+					}
+				case "expanded-empty.json", "directories-empty.json", "mixed.json":
+					if !strings.Contains(replay.Text(), "Mise lock mode: expanded\n") {
+						t.Fatal(replay.Text())
+					}
+				}
 				again, err := replay.JSONV6()
 				if err != nil || again != output || !bytes.HasSuffix([]byte(output), []byte("\n")) {
 					t.Fatalf("unstable output: %v", err)
@@ -79,6 +90,30 @@ func TestV6WriterRejectsInvalidReports(t *testing.T) {
 			tc.mutate(&r)
 			if output, err := r.JSONV6(); err == nil || output != "" {
 				t.Fatalf("expected rejection, got %q, %v", output, err)
+			}
+		})
+	}
+}
+
+func TestV6EmptyPairsRequireExpandedScope(t *testing.T) {
+	for _, name := range []string{"defaults", "fixed", "expanded-empty"} {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile("../cli/testdata/v6/complete/" + name + ".json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := ReadV6(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.MisePairs = []MisePair{}
+			output, err := r.JSONV6()
+			if name == "expanded-empty" {
+				if err != nil || output == "" {
+					t.Fatalf("expanded: %v", err)
+				}
+			} else if err == nil || output != "" {
+				t.Fatal("accepted expanded pairs outside expanded scope")
 			}
 		})
 	}

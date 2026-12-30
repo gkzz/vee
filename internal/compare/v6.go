@@ -31,6 +31,12 @@ func BuildV6(result diff.Result) report.Report {
 	if scope.LockMode != "" {
 		scope.Enabled = append(scope.Enabled, "mise.lockfile")
 	}
+	if result.GitHubActions {
+		scope.Enabled = append(scope.Enabled, "github-actions.step")
+	}
+	if result.Dockerfile {
+		scope.Enabled = append(scope.Enabled, "dockerfile.base-image")
+	}
 	for i := range r.Changes {
 		c := &r.Changes[i]
 		switch c.Manager {
@@ -84,6 +90,10 @@ func BuildV6(result diff.Result) report.Report {
 
 func diagnosticOwner(file, code string) string {
 	switch code {
+	case "workflowUnreadable", "workflowReferenceUnsupported":
+		return "github-actions.step"
+	case "dockerfileImageUnsupported":
+		return "dockerfile.base-image"
 	case "miseTaskToolsUnsupported":
 		return "mise.task-tools"
 	case "unsupportedMiseMinVersion":

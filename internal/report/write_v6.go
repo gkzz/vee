@@ -38,7 +38,7 @@ func (r Report) v6Checks() ([]record, error) {
 	if !enabled[lockCheck] && (r.Replay.LockMode != "" || len(r.MiseLockDirs) > 0) {
 		return nil, errors.New("lock options without enabled check")
 	}
-	if (r.MiseLock != nil) != (r.Replay.LockMode == "fixed") || len(r.MisePairs) > 0 && r.Replay.LockMode != "expanded" {
+	if (r.MiseLock != nil) != (r.Replay.LockMode == "fixed") || r.MisePairs != nil && r.Replay.LockMode != "expanded" {
 		return nil, errors.New("lock groups conflict with scope")
 	}
 	checks := make([]record, 0, len(initialChecks))
