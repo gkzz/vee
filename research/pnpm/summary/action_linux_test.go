@@ -31,28 +31,56 @@ func TestActionEntryPoint(t *testing.T) {
 	}
 
 	repo, commit := actionFixture(t)
-	for _, tc := range []struct {
-		head string
-		code int
-		want string
-	}{
-		{commit, 0, "All reachable dependency paths in scope were compared."},
-		{"invalid", 1, "**Comparison failed.**"},
-	} {
-		summary := filepath.Join(t.TempDir(), "summary")
+	actionGit(t, repo, "rm", "pnpm-lock.yaml")
+	missing := snapshot(t, repo)
+	actionGit(t, repo, "rm", "package.json")
+	empty := snapshot(t, repo)
+	writeInput(t, repo, "package.json", "{}")
+	writeInput(t, repo, "pnpm-lock.yaml", historyLock)
+	base := snapshot(t, repo)
+	writeInput(t, repo, "tests/package.json", "{}")
+	partial := snapshot(t, repo)
+	unknown := strings.Repeat("0", 40)
+	run := func(base, head, counts, summary string) *exec.Cmd {
 		cmd := exec.Command("bash", "-eo", "pipefail", "-c", config.Runs.Steps[0].Run)
 		cmd.Dir = repo
 		cmd.Env = append(os.Environ(), "GOPROXY=off", "GOSUMDB=off", "REPO=",
 			"GITHUB_WORKSPACE="+repo, "GITHUB_ACTION_PATH="+action, "GITHUB_STEP_SUMMARY="+summary,
-			"BASE="+commit, "HEAD_SHA="+tc.head, "SHOW_COUNTS=false")
+			"BASE="+base, "HEAD_SHA="+head, "SHOW_COUNTS="+counts)
+		return cmd
+	}
+	for _, tc := range []struct {
+		base, head, counts string
+		code               int
+		want, log          string
+	}{
+		{commit, commit, "false", 0, "All reachable dependency paths in scope were compared.", "pnpm: inputs=unchanged coverage=complete"},
+		{commit, commit, "true", 0, "Version changes on matched paths:", "pnpm: inputs=unchanged coverage=complete"},
+		{commit, missing, "false", 0, "No dependency paths could be compared.", "pnpm: inputs=changed coverage=unavailable"},
+		{empty, empty, "false", 0, "No applicable pnpm input pairs", "pnpm: inputs=none coverage=none"},
+		{base, partial, "false", 0, "Some dependency paths could not be compared.", "pnpm: inputs=changed coverage=partial"},
+		{base, unknown, "false", 0, "Could not determine", "pnpm: inputs=indeterminate coverage=unavailable"},
+		{commit, "invalid", "false", 1, "**Comparison failed.**", "pnpm: comparison command failed (exit 1)."},
+	} {
+		summary := filepath.Join(t.TempDir(), "summary")
+		cmd := run(tc.base, tc.head, tc.counts, summary)
 		log, err := cmd.CombinedOutput()
 		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != tc.code {
 			t.Fatalf("head %q: expected exit %d, got %v: %s", tc.head, tc.code, err, log)
 		}
 		body, err := os.ReadFile(summary)
+		if string(log) != tc.log+"\n" || strings.Contains(string(body), "pnpm: inputs=") {
+			t.Errorf("expected log %q, got %q, summary %q", tc.log, log, body)
+		}
 		if err != nil || !strings.Contains(string(body), tc.want) || strings.Contains(string(body)+string(log), "private-root") {
 			t.Fatalf("head %q: unexpected summary %q, error %v", tc.head, body, err)
 		}
+	}
+
+	// A directory cannot accept a summary. The comparison result still reaches the log.
+	log, err := run(base, partial, "false", t.TempDir()).CombinedOutput()
+	if err != nil || string(log) != "pnpm: inputs=changed coverage=partial\nSummary unavailable.\n" {
+		t.Fatalf("summary write failure: log %q, error %v", log, err)
 	}
 }
 

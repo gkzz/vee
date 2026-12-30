@@ -58,6 +58,8 @@ func actionSummary(repo, base, head, showCounts string) (string, int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	report := selectedRoots(ctx, repo, base, head, showCounts == "true")
+	// The Action logs only this first line and sends the rest to the summary writer.
+	fmt.Printf("pnpm: inputs=%s coverage=%s\n", report.Inputs, report.Coverage)
 	// An unavailable comparison is reported to reviewers but does not gate this trial.
 	return report.summary(showCounts == "true"), 0
 }

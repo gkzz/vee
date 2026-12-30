@@ -36,6 +36,10 @@ removal and addition. If nothing applies, report no applicable inputs.
 - Public output uses fixed wording for the selected roots only. Show both
   outcomes together. Never infer repository-wide equality or zero changes
   from missing coverage. Keep paths and diagnostics private.
+- Log the selected input state and graph coverage together in the Action
+  log. Keep counts in the opt-in summary only. Distinguish a failed
+  comparison command from a failed summary write without printing raw
+  errors. Preserve the comparison exit status in either case.
 - Hide counts by default. When enabled, sum matched changes after applying
   the existing counting rules within each pair. Label partial totals as
   covering matched paths only.

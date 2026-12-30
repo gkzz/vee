@@ -17,6 +17,15 @@ runs:
         status=0
         public=$(GOWORK=off GOTOOLCHAIN=local go run -C "$GITHUB_ACTION_PATH/../../../research/pnpm/summary" \
           -mod=readonly -buildvcs=false . --action 2>/dev/null) || status=$?
+        if (( status == 0 )); then
+          outcome=${public%%$'\n'*}
+          if [[ $outcome =~ ^pnpm:\ inputs=(changed|unchanged|indeterminate|none)\ coverage=(complete|partial|unavailable|none)$ ]]; then
+            printf '%s\n' "$outcome"
+          fi
+          public=${public#*$'\n'}
+        else
+          printf 'pnpm: comparison command failed (exit %s).\n' "$status" >&2
+        fi
         GOWORK=off GOTOOLCHAIN=local go run -C "$GITHUB_ACTION_PATH/../../.." \
           -mod=readonly -buildvcs=false ./internal/adapter/github/cmd/summary pnpm "$status" <<< "$public" >/dev/null 2>&1 \
           || echo 'Summary unavailable.' >&2
