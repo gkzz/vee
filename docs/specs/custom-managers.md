@@ -1,10 +1,10 @@
 # Compare versions with custom managers
 
-**Approved** in [Discussion #358](https://github.com/gkzz/vee/discussions/358#discussioncomment-20913857). [Issue #362](https://github.com/gkzz/vee/issues/362) tracks the specification work. This contract describes planned behavior. The current CLI rejects the new key.
+**Approved** in [Discussion #358](https://github.com/gkzz/vee/discussions/358#discussioncomment-20913857) and [decision #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). [Issue #362](https://github.com/gkzz/vee/issues/362) tracks custom-rule comparison. This contract describes planned behavior. The current `vee diff` rejects nonempty custom rules.
 
 ## Configuration
 
-Each rule needs a unique name, a file pattern and a version pattern. The example illustrates the proposed JSON spelling.
+The top-level `customManagers` array contains rules with three required string fields. Give each rule a unique, nonempty `name`, a `filePattern` for paths and a `matchPattern` for file contents.
 
 ```json
 {
@@ -23,11 +23,13 @@ This rule targets the two mise version inputs in [tari #10](https://github.com/g
 - Match `filePattern` against the whole repository-relative Git path.
 - Use Go regular expressions for both patterns.
 - Search the contents of changed regular Git blobs for non-overlapping `matchPattern` matches.
-- Each `matchPattern` must contain one named `version` capture.
+- Each `matchPattern` must contain exactly one named `version` capture.
 - Read rules from the settings baseline and apply the same rules to both snapshots. CLI and Action settings precedence follows [project settings](project-settings.md).
 - Run every applicable custom rule independently of array order. Keep built-in checks enabled according to their existing settings.
+- Reject unknown fields, invalid patterns, missing or duplicate `version` captures, and duplicate rule names before scanning repository files. Settings validation follows [project settings](project-settings.md).
+- Count each non-overlapping full match separately by rule, path and captured version. Identical captures count as separate occurrences. If a match has an empty or unmatched `version` group, mark that rule and path incomplete. Do not count it or infer a removal.
 
-Invalid patterns, missing captures and duplicate rule names make the settings invalid. Validation must not scan repository files or execute repository code. Validation diagnostics, command interface and resource-limit values are not defined here.
+Validation must not scan repository files or execute repository code.
 
 ## Compare observations
 
@@ -95,6 +97,10 @@ Reject the configuration before scanning repository files. Do not execute or par
 
 If `.github/workflows/ci.yml` is a symlink on either side, do not follow its target. Report incomplete coverage for the selected input and preserve findings from other regular files and checks.
 
+### Match threshold
+
+Start with an internal threshold of 10,000 full matches per rule, file and snapshot in staged and revision modes. Count full matches before inspecting captures. If either snapshot has a 10,001st match, skip that rule and path and report incomplete coverage; do not report count changes from truncated results. Keep the threshold out of user configuration.
+
 ## Coverage
 
 - Read only changed regular Git blobs selected by the rule.
@@ -102,10 +108,12 @@ If `.github/workflows/ci.yml` is a symlink on either side, do not follow its tar
 - When a file exists on both sides and some or all matches disappear, report incomplete coverage if a removal cannot be established. Formatting changes can make a declaration stop matching. Preserve confirmed observations from other paths and checks.
 - Keep regex patterns, source lines and raw captured content out of diagnostics.
 - If a symlink or an input limit prevents comparison, report incomplete coverage. Preserve confirmed observations.
-- Apply resource bounds both per rule and across all custom rules. The limits and their failure diagnostics require a separate decision before implementation.
+- Apply the per-rule, per-file, per-snapshot threshold above. A separate cumulative scan budget across rules, files and snapshots is required before release. Rule order must not determine which findings survive. Prefer a preflight check where possible.
 
 ## Acceptance checks
 
+- Test 9,999, 10,000 and 10,001 matches in both modes. Include overflow on just one side and reverse two overlapping rules when only one exceeds the threshold.
+- Check an empty capture (`(?P<version>[0-9]*)` on empty input) and an unmatched group (`v(?P<version>[0-9]+)?` on `v`). Both leave coverage incomplete.
 - In staged and revision modes, match both mise version inputs in tari. Ignore the Go input, unrelated files and changes to the action tag alone.
 - With two rules matching the same text, reverse their order and verify identical, separately attributed results.
 - Change a quoted version declaration to unquoted text while another declaration or built-in check has a confirmed change. Report the possible match loss and preserve the confirmed result.
@@ -114,9 +122,10 @@ If `.github/workflows/ci.yml` is a symlink on either side, do not follow its tar
 - Reject an invalid regular expression before scanning files. Do not follow a symlink selected by a rule. Report incomplete coverage for that input and preserve findings from other checks.
 - Preserve built-in results when custom rules overlap a path. Keep confirmed results when another rule or parser has incomplete coverage.
 - Verify output and replay behavior under [the report contract](report-scope-v6.md). Reject unsupported report modes explicitly.
+- Benchmark these acceptance cases and a shared blob scanned by many rules under [#375](https://github.com/gkzz/vee/issues/375). Enforce the approved cumulative budget under [#376](https://github.com/gkzz/vee/issues/376).
 
 See the [Git snapshot contract](internal/staged/README.md) and [comparison contract](internal/diff/README.md) for package responsibilities.
 
 ## Open work
 
-Field names, numeric resource limits and detailed failure behavior remain undecided. Resolve them in a linked Discussion before implementation. Configuration preview, including advisory overlap warnings, is tracked with [#316](https://github.com/gkzz/vee/issues/316) and [#365](https://github.com/gkzz/vee/issues/365). Reporting and replay are tracked by [#366](https://github.com/gkzz/vee/issues/366).
+The cumulative scan budget and any separate rule-count or pattern-size caps remain undecided. Decide them in a follow-up Specs Discussion using the #375 measurements before implementing enforcement in #376. Configuration preview, including advisory overlap warnings, is tracked with [#316](https://github.com/gkzz/vee/issues/316) and [#365](https://github.com/gkzz/vee/issues/365). Reporting and replay are tracked by [#366](https://github.com/gkzz/vee/issues/366).
