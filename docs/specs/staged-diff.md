@@ -19,6 +19,8 @@ Follow the [Git snapshot rules](git-snapshot.md), including alternate indexes, i
 
 ## JSON output
 
+These rules describe current output. After the [v6 migration](report-scope-v6.md#migration-checks), both comparison modes will use JSON v6 for every selection of checks.
+
 With `--mise-task-tools`, use [JSON v5](mise-task-tools.md#json-v5) in every lock mode. Otherwise, the [mise lock comparison](mise-lock.md) uses JSON v2 with `--mise-lock` and JSON v3 with `--mise-lock-expanded` in both diff modes. Adding [explicit directories](mise-lock.md#explicit-directories) selects JSON v4. With `--config`, project settings can select expanded scope unless `--mise-lock` selects the fixed pair. The settings opt-in and report selection are specified in [project settings](project-settings.md).
 
 ### Reading a report
