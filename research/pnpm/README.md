@@ -1,4 +1,6 @@
-# Offline pnpm review experiment
+# pnpm research notes
+
+This directory contains prototype tools, private evaluation records and regression fixtures. For the current user-facing guide, see [Experimental pnpm review](../../docs/experimental/pnpm.md). For the public Action contract, see [selected pnpm roots](../../docs/specs/pnpm-roots.md).
 
 [Discussion #215](https://github.com/gkzz/vee/discussions/215) asks whether a lockfile diff changes a review decision. This directory is disposable. Its report is private to the experiment. Do not pass it to vee show.
 See the [migration baseline](testdata/traversal/README.md) for shared fixtures and pinned replay inputs.
@@ -207,55 +209,15 @@ Omitting `packageRules` or a dependency section means it has no entries.
 The trial rejects explicit `null` for either field or the importer itself,
 even when the snapshot has no direct dependencies.
 
-## Experimental CI summary
+## Public summary implementation and checks
 
-The non-blocking `vee-pnpm-experimental` job checks [selected package roots](../../docs/specs/pnpm-roots.md)
-on same-repository Renovate PRs. The regular vee job still compares
-`package.json` declarations.
+The Action's user-facing behavior is documented in [Experimental pnpm review](../../docs/experimental/pnpm.md). Its authoritative selection and coverage rules are in the [selected roots contract](../../docs/specs/pnpm-roots.md).
 
-The summary reports whether `package.json` or `pnpm-lock.yaml` changed in
-selected locations, separately from dependency graph coverage. Complete
-coverage means all reachable dependency paths in scope were compared. Partial
-or unavailable coverage tells reviewers to inspect the Git diff. Identical
-files can still have unavailable coverage. The public command exits 2 for
-unavailable coverage. The Action treats a completed report with unavailable
-coverage as a successful run. Setup and execution errors still fail the step.
-The summary never prints directory names or parser errors.
-Use `root-details` with the same arguments as `summary` for private JSON
-with per-directory file states and gap reasons. Keep this output local.
-
-The action runs the separate [Go module](summary/go.mod) from the trusted
-action revision. Give it Go 1.26, a trusted base checkout with full
-history, read-only contents and no persisted credentials. The run may
-download pinned Go modules. The analyzer only reads local Git objects.
-It never installs packages from the project under review. The action
-suppresses comparison output until it can be passed to the shared summary
-writer. Runner errors are suppressed. The job summary prints
-the input and coverage findings, fixed review guidance, and optional counts.
-It does not print selected directory names or parser errors.
-
-For each pair the Go trial compares one local importer in a single pnpm 9.0 document per
-revision. It follows exact snapshot keys, checks peer contexts and cycle
-boundaries, and limits each side to 50,000 edges and 100 levels. It rejects YAML aliases,
-empty documents, duplicate keys, symlinks and blobs over 16 MiB. Missing
-snapshots and conflicting references leave gaps. A path present on only one
-side makes the comparison partial. Counts still cover matched paths.
-An unchanged file can still have partial coverage. Missing files cannot
-establish zero changes.
-Keep `show-counts` off during the blind trials in #215. Setting it to
-`'true'` adds direct and transitive version changes and transitive
-downgrades on matched paths. Count a transitive change once per package
-and version pair within each root. Sum those counts across roots. The summary also counts transitive changes with unknown
-direction when either version is invalid or both have equal SemVer precedence.
-The summary omits zero counts for unknown direction. The local JavaScript experiments keep their
-detailed paths and staged review outputs.
-
-From the vee root, populate the Go cache once and run the offline checks.
-The `summary-test` target includes `summary-unit-test` and `test-action`. On Linux, `test-action` runs the Bash step from `action.yml` with a temporary Git workspace. It checks the public summary and exit status for valid and invalid inputs.
+Run the public summary unit and Action integration checks from the vee root after populating the Go module cache:
 
 ```sh
 make -s -C research/pnpm/summary deps
 make -s -C research/pnpm summary-test
-make -s -C research/pnpm summary REPO="$repo" BASE="$base" \
-  HEAD_SHA=21d811772407831e4e4f536a4be9ac4eb99a1dfd SHOW_COUNTS=true
 ```
+
+The `summary-test` target runs the summary unit tests and, on Linux, the Bash Action integration test. The local summary command accepts a repository and two pinned revisions. See the [Makefile](Makefile) for its targets.

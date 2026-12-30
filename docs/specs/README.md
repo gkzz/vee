@@ -26,7 +26,7 @@ The implementation entry points are [CLI](../../internal/cli), [Git snapshot han
 
 ## Research experiments
 
-[Selected pnpm roots](pnpm-roots.md) covers the experimental Action and local research tools.
+[Experimental pnpm review](../experimental/pnpm.md) explains how the Action works and summarizes its limits. [Selected pnpm roots](pnpm-roots.md) defines the Action and local summary contract.
 
 ## Specification lifecycle
 

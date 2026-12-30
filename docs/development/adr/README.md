@@ -19,6 +19,7 @@ Architecture decision records (ADRs) explain why vee uses a design and which tra
 | [0019](0019-research-checks.md) | Separate research checks from documentation and product checks. | [Research checks](../testing.md#pnpm-research-checks) | [#237](https://github.com/gkzz/vee/discussions/237) |
 | [0020](0020-pnpm-traversal.md) | Share pnpm research traversal in Go. | [Traversal baseline](../../../research/pnpm/testdata/traversal/README.md) | [#248](https://github.com/gkzz/vee/discussions/248) |
 | [0021](0021-pnpm-graph-package.md) | Extract pnpm graph traversal within the research module. | [Traversal baseline](../../../research/pnpm/testdata/traversal/README.md) | [#310](https://github.com/gkzz/vee/discussions/310) |
+| [0023](0023-experimental-docs.md) | Keep experimental instructions separate from supported usage. | [pnpm experiment](../../experimental/pnpm.md) | [#340](https://github.com/gkzz/vee/discussions/340) |
 
 ## Superseded decisions
 

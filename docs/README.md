@@ -11,6 +11,7 @@
 | Investigate and resolve a problem | [Troubleshooting](usage/troubleshooting.md#find-your-symptom) |
 | Review pull requests in CI | [GitHub Actions](usage/github-actions.md) |
 | Check supported dependencies | [Dependency coverage](usage/dependency-coverage.md) |
+| Review the experimental pnpm Action | [Experimental pnpm review](experimental/pnpm.md) |
 | Understand how comparisons work | [Comparison rules](usage/comparison-rules.md) |
 
 For a failed review, [reproduce the comparison](usage/troubleshooting.md#reproduce-a-comparison-locally) before [reporting an issue](usage/troubleshooting.md#report-an-issue).
