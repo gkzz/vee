@@ -4,13 +4,14 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { toString } from "mdast-util-to-string";
 import mermaid from "mermaid";
+import { parseFragment } from "parse5";
 import { gfm } from "micromark-extension-gfm";
 
 const diagnostics = "docs/usage/diagnostics.md";
 
 function* walk(node) {
   yield node;
-  for (const child of node.children ?? []) yield* walk(child);
+  for (const child of node.children ?? node.childNodes ?? []) yield* walk(child);
 }
 
 function checkCodes(tree, codes, errors) {
@@ -55,7 +56,11 @@ export async function check(files, codes) {
       const location = `${file}:${node.position.start.line}`;
       if (node.type === "heading") ids.add(slugger.slug(toString(node)));
       if (node.type === "html") {
-        for (const match of node.value.matchAll(/<a\b[^>]*?\b(?:name|id)=["']([^"']+)["']/gi)) ids.add(match[1]);
+        for (const element of walk(parseFragment(node.value))) {
+          for (const { name, value } of element.attrs ?? []) {
+            if (name === "id" || (element.tagName === "a" && name === "name")) ids.add(value);
+          }
+        }
       }
       if (node.type === "code" && node.lang === "mermaid") {
         try {

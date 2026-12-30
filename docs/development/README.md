@@ -26,12 +26,13 @@ make docs-lint
 `make install` previews setup. Make delegates the dependency install and lint tasks to mise. The [mise lockfile](../../.config/mise/mise.lock) records tool downloads, and [pnpm-lock.yaml](../../pnpm-lock.yaml) pins the documentation dependencies.
 
 - Run `make tasks` to list mise tasks and `make versions` to show the installed versions.
+
 Run `make docs-lint` from the repository root to repeat the [CI checks](../../.github/workflows/lint.yml) locally. The documentation setup installs Node.js, pnpm and Go. The Go helper uses only the standard library.
 
 - The [diagnostic check](../../utils/docs-lint/main.go) reads literal codes from explicit `ComparisonIssue` constructors in production Go files under `internal/`. Keep the [code table](../usage/diagnostics.md#diagnostic-codes) in sync. Update the extractor if you change how producers construct issues.
-- The [Markdown checker](../../utils/docs-lint/check.mjs) checks relative paths, Markdown heading fragments and explicit anchors in tracked and non-ignored new Markdown files. It skips external URLs.
+- The [Markdown checker](../../utils/docs-lint/check.mjs) checks relative paths, Markdown heading fragments and explicit anchors in tracked and non-ignored new Markdown files. It uses the pinned parse5 parser for HTML IDs and anchor names. It skips external URLs.
 - The pinned Mermaid parser checks fenced diagrams. Preview layout separately on GitHub.
-- The same target runs [regression tests](../../utils/docs-lint/check.test.mjs) and textlint. Fix the reported file and line, then rerun the target.
+- The same target runs [Go extractor tests](../../utils/docs-lint/main_test.go), [Markdown and Mermaid tests](../../utils/docs-lint/check.test.mjs) and textlint. Fix the reported file and line, then rerun the target.
 - See the `lint:docs` script in [package.json](../../package.json) for the lint scope and the [textlint config](../../.config/textlint/.textlintrc.json) for the rules.
 - Run `mise lock` after changing tool pins, and `mise exec -- pnpm install --lockfile-only` after changing documentation dependencies. Verify setup again with `make install-apply`.
 

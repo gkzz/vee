@@ -50,3 +50,25 @@ test("parses Mermaid syntax and locates the failing fence", async () => {
   assert.equal(errors.length, 1);
   assert.match(errors[0], /README.md:6.*Mermaid/);
 });
+
+test("indexes actual HTML id and anchor name attributes, including unquoted values", async () => {
+  const files = new Map([
+    ["docs/usage/diagnostics.md", table],
+    ["README.md", "[span](docs/index.md#span-id) [anchor](docs/index.md#bare-name) [nested](docs/index.md#nested)"],
+    ["docs/index.md", '<div><span id="span-id"></span><b ID = nested></b></div>\n<a name=bare-name></a>'],
+  ]);
+  assert.deepEqual(await check(files, new Set(["present"])), []);
+});
+
+test("does not treat data-id or attribute text as an HTML anchor", async () => {
+  const files = new Map([
+    ["docs/usage/diagnostics.md", table],
+    ["README.md", "[fake](docs/index.md#fake) [quoted](docs/index.md#quoted) [wrong](docs/index.md#wrong)"],
+    ["docs/index.md", '<a data-id="fake" title=\'id="quoted"\'></a><span name=wrong></span>'],
+  ]);
+  const errors = await check(files, new Set(["present"]));
+  assert.equal(errors.length, 3);
+  assert.match(errors.join("\n"), /#wrong/);
+  assert.match(errors.join("\n"), /#fake/);
+  assert.match(errors.join("\n"), /#quoted/);
+});

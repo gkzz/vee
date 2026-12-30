@@ -20,4 +20,4 @@ run = ["mise --version", "node --version", "pnpm --version", "go version"]
 
 [tasks.docs-lint]
 description = "Check documentation, diagnostics, links and Mermaid"
-run = "node utils/docs-lint/run.mjs && node utils/docs-lint/check.test.mjs && pnpm run lint:docs"
+run = "go test ./utils/docs-lint && node utils/docs-lint/run.mjs && node utils/docs-lint/check.test.mjs && pnpm run lint:docs"
