@@ -13,4 +13,4 @@ A path can select more than one check. For example, a workflow named `Dockerfile
 
 Separate lists let Git discard a path before a new parser sees it. A single parser for every format would couple unrelated syntax and error handling. Sharing selection keeps both callers consistent while preserving the [existing package boundaries](0015-go-package-layout.md).
 
-Preserve staged and revision results for existing settings. [Custom rules](https://github.com/gkzz/vee/issues/360) follow separately.
+Preserve staged and revision results for existing settings. [Custom managers](https://github.com/gkzz/vee/issues/360) follow separately.

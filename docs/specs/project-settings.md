@@ -16,6 +16,26 @@ Keep vee usable without a settings file and preserve explicit overrides for one-
 2. Establish compatibility, an opt-out and a migration path before enabling automatic discovery.
 3. Review redundant CLI flags and Action inputs once their users can run the same checks through project settings.
 
+## Shared configuration across commands
+
+**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). Commands that use project settings share loading, validation and resolution of defaults and overrides. Only `vee config validate` and normal comparisons are available today. The other commands below describe planned behavior.
+
+| Command | Settings source | Expected result |
+| --- | --- | --- |
+| `vee config validate` | Local by default | Check settings without scanning candidate files. |
+| `vee config show` | Local by default | Show effective settings after applying defaults and overrides. |
+| `vee config preview` | Local by default | Show matches and possible overlaps for the proposed settings. |
+| `vee diff --dry-run` | Comparison baseline when opted in | List selected files, managers and planned checks. |
+| `vee diff` | Comparison baseline when opted in | Run the planned checks against both snapshots. |
+
+### Check the shared plan and local settings
+
+- Run `vee diff` with and without `--dry-run` on identical snapshots. Keep all other options the same. Verify that both modes select exactly the same files and, for each file, the same managers and checks.
+- Add a valid custom manager to the local `.veerc.json` that matches a file in the preview snapshot. Leave the edit unstaged. Verify that `vee config show` lists the manager and `vee config preview` reports its matches. Confirm that the dry-run plan and normal comparison results remain unchanged.
+- Remove the required `matchPattern` from that manager. Verify that `vee config validate` exits with status 1 and writes a diagnostic to stderr.
+
+Existing [check selection](#check-selection) still applies. The proposal leaves `enabledManagers` and JSON Schema publication open.
+
 ## Input and selection
 
 Choose at most one settings option before or after the comparison target.
@@ -55,7 +75,7 @@ See the [project settings examples](../usage/dependency-coverage.md#project-sett
 
 Run `vee config validate` in the directory containing the proposed `.veerc.json`. It checks that one regular file, including unstaged edits, without consulting Git, scanning dependency files or running repository code. Missing files, links and files larger than 1 MiB fail validation.
 
-The command shares the comparison parser and checks [custom rules](custom-managers.md#configuration) as agreed in [Discussion #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). It prints `Valid .veerc.json` on success. Invalid settings return 1 with a diagnostic on stderr. Invalid arguments return 2.
+The command shares the comparison parser and checks [custom manager configurations](custom-managers.md#configuration) as agreed in [Discussion #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). It prints `Valid .veerc.json` on success. Invalid settings return 1 with a diagnostic on stderr. Invalid arguments return 2.
 
 Validation checks the settings only. Until [extraction](https://github.com/gkzz/vee/issues/364) ships, a comparison with nonempty `customManagers` in its baseline fails explicitly. An empty array adds no checks.
 
@@ -87,7 +107,7 @@ Reject invalid UTF-8 and unpaired UTF-16 surrogate escapes before decoding setti
 
 ## Compatibility and acceptance
 
-Preserve [existing pair rules](mise-lock.md), including lock-only updates. Select the report version by effective scope even for empty results. The input lock format, report schema, settings grammar and CLI release evolve independently. Settings do not support schema pins, workspace ownership, inheritance or policy rules. The [local validation command](#check-a-proposed-settings-file) checks file patterns only inside custom rules. These patterns do not select settings files.
+Preserve [existing pair rules](mise-lock.md), including lock-only updates. Select the report version by effective scope even for empty results. The input lock format, report schema, settings grammar and CLI release evolve independently. Settings do not support schema pins, workspace ownership, inheritance or policy rules. The [local validation command](#check-a-proposed-settings-file) checks file patterns only in custom manager configurations. These patterns do not select settings files.
 
 | Compatibility | What to check before adding `--config` |
 | --- | --- |

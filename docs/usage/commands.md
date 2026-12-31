@@ -18,7 +18,7 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
-The command checks [custom rule definitions](../specs/custom-managers.md#configuration). It cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
+The command checks [custom manager configurations](../specs/custom-managers.md#configuration). It cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
 
 ## Compare dependencies
 
