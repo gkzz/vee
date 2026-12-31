@@ -83,9 +83,15 @@ func nonNilCounts(counts map[string]int) map[string]int {
 }
 
 func readCustomRecord(item raw) (CustomChange, error) {
-	if !utf8.Valid(item) {
+	if err := validateReplayJSON(item); err != nil {
 		return CustomChange{}, errors.New("invalid custom record encoding")
 	}
+	return decodeValidatedCustomRecord(item)
+}
+
+// A future ReadV6 integration can decode records from its already validated
+// document here. Standalone inputs must go through readCustomRecord.
+func decodeValidatedCustomRecord(item raw) (CustomChange, error) {
 	var c CustomChange
 	if err := decodeRecord(item, targets{
 		"packageFile": &c.Path, "name": &c.Name, "before": &c.Before, "after": &c.After,
@@ -135,10 +141,21 @@ func readCustomRecords(items []raw) (*CustomResults, error) {
 	if items == nil {
 		return nil, errors.New("missing custom records")
 	}
+	for i, item := range items {
+		if err := validateReplayJSON(item); err != nil {
+			return nil, fmt.Errorf("customChanges[%d]: invalid custom record encoding", i)
+		}
+	}
+	return decodeValidatedCustomRecords(items)
+}
+
+// ReadV6 already checks every nested key and string in its input. When
+// integrated, pass its validated array directly to this collection decoder.
+func decodeValidatedCustomRecords(items []raw) (*CustomResults, error) {
 	results := &CustomResults{Changes: make([]CustomChange, 0, len(items))}
 	seen := make(customIdentities, len(items))
 	for i, item := range items {
-		change, err := readCustomRecord(item)
+		change, err := decodeValidatedCustomRecord(item)
 		if err == nil {
 			err = seen.add(change)
 		}

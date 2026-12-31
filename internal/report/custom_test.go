@@ -234,3 +234,28 @@ func TestCustomCollectionsRejectInvalidChangesAtomically(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomRecordStrictJSON(t *testing.T) {
+	for _, data := range []string{
+		`{"packageFile":"tools","name":"runtime","before":{"1":10001,"1":1},"after":{"2":1}}`,
+		`{"packageFile":"tools","name":"runtime","name":"other","before":{},"after":{"2":1}}`,
+		`{"packageFile":"tools","name":"runtime","n\u0061me":"other","before":{},"after":{"2":1}}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1,"\u0032":2}}`,
+		`{"packageFile":"tools","name":"runtime","before":{"\ud800":1},"after":{"2":1}}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"\udfff":1}}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"\uD800":1,"�":2}}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"PRIVATE_PATTERN":true}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1}} null`,
+	} {
+		if _, err := readCustomRecord(raw(data)); err == nil || strings.Contains(err.Error(), "PRIVATE_PATTERN") {
+			t.Errorf("invalid record accepted or diagnostic disclosed data: %s", data)
+		}
+		if got, err := readCustomRecords([]raw{raw(data)}); err == nil || got != nil {
+			t.Errorf("invalid collection accepted: %s", data)
+		}
+	}
+	data := raw(`{"packageFile":"tools","name":"runtime","before":{"\ud83d\ude80":1},"after":{"�":2}}`)
+	if got, err := readCustomRecord(data); err != nil || got.Before["🚀"] != 1 || got.After["�"] != 2 {
+		t.Fatalf("valid Unicode lost: %+v, %v", got, err)
+	}
+}
