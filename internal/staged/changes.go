@@ -50,7 +50,7 @@ func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
 		snapshot: snapshot,
 	}
 	var err error
-	changes.Result, err = reader.plan.CompareWithPreflight(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob, reader.customBlobFits)
+	changes.Result, err = reader.plan.CompareWithPreflight(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob, reader.customBlobsFit)
 	if err != nil {
 		return Changes{}, err
 	}

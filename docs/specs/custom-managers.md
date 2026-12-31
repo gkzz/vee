@@ -119,7 +119,7 @@ Start with an internal threshold of 10,000 full matches per custom manager, file
 - If a symlink or an input limit prevents comparison, report incomplete coverage. Preserve confirmed observations.
 - Apply the [match threshold](#match-threshold) separately to each custom manager, file and snapshot. A separate cumulative scan budget across managers, files and snapshots is required before release. Custom manager order must not determine which findings survive. Prefer a preflight check where possible.
 
-The current implementation checks Git object sizes before reading custom inputs. Both comparison modes apply the [1 MiB per-blob limit](git-snapshot.md#staged-resource-limits) to custom managers. Staged comparisons also check the remaining combined manifest budget. If an input exceeds either limit, skip that path for custom managers and report incomplete coverage. Existing hard limits on Git reads still apply.
+The current implementation checks Git object sizes before reading custom inputs. Both comparison modes apply the [1 MiB per-blob limit](git-snapshot.md#staged-resource-limits) to custom managers. Before reading either snapshot for a custom path, staged comparisons check that the distinct blobs for that path fit together in the remaining manifest budget. Skipping the path at this check consumes no manifest bytes. If an input exceeds either limit, skip that path for custom managers and report incomplete coverage. Existing hard limits on Git reads still apply.
 
 ## Acceptance checks
 

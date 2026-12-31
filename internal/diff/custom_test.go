@@ -73,3 +73,28 @@ func TestCustomOverflowIsIndependent(t *testing.T) {
 		managers[0], managers[1] = managers[1], managers[0]
 	}
 }
+
+func TestCustomPreflightCountsSharedBlobOnce(t *testing.T) {
+	managers, err := custommanager.Compile([]custommanager.Rule{{
+		Name: "tool", CustomType: "regex", FilePattern: "tools", MatchPattern: "v(?P<version>[0-9]+)",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := Inventory{"tools": {ID: "shared", Regular: true}}
+	reads, checks := 0, 0
+	plan := Prepare(Options{CustomManagers: managers})
+	_, err = plan.CompareWithPreflight(files, files, []string{"tools"}, func(id string) (string, error) {
+		reads++
+		return "v1", nil
+	}, func(ids []string) (bool, error) {
+		checks++
+		if reads != 0 || len(ids) != 1 || ids[0] != "shared" {
+			t.Fatalf("preflight %v after %d reads", ids, reads)
+		}
+		return true, nil
+	})
+	if err != nil || checks != 1 || reads != 1 {
+		t.Fatalf("checks %d, reads %d, error %v", checks, reads, err)
+	}
+}

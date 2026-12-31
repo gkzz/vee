@@ -3,6 +3,7 @@ package diff
 import (
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/gkzz/vee/internal/custommanager"
 )
@@ -13,9 +14,10 @@ type CustomChange struct {
 	Before, After map[string]int
 }
 
-func (result *Result) compareCustom(path string, managers []custommanager.Manager, before, after Inventory, read func(string) (string, error), fits func(string) (bool, error)) error {
+func (result *Result) compareCustom(path string, managers []custommanager.Manager, before, after Inventory, read func(string) (string, error), fits func([]string) (bool, error)) error {
 	var contents [2]string
 	var present [2]bool
+	var ids []string
 	blocked := ""
 	for i, files := range []Inventory{before, after} {
 		entry, ok := files[path]
@@ -31,24 +33,25 @@ func (result *Result) compareCustom(path string, managers []custommanager.Manage
 			break
 		}
 		present[i] = true
+		if !slices.Contains(ids, entry.ID) {
+			ids = append(ids, entry.ID)
+		}
+	}
+	if blocked == "" && fits != nil {
+		ok, err := fits(ids)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			blocked = "input limit exceeded"
+		}
 	}
 	if blocked == "" {
 		for i, files := range []Inventory{before, after} {
 			if !present[i] {
 				continue
 			}
-			id := files[path].ID
-			if fits != nil {
-				ok, err := fits(id)
-				if err != nil {
-					return err
-				}
-				if !ok {
-					blocked = "input limit exceeded"
-					break
-				}
-			}
-			raw, err := read(id)
+			raw, err := read(files[path].ID)
 			if err != nil {
 				return err
 			}

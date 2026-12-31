@@ -24,20 +24,28 @@ const manifestBlobLimit = 1 << 20
 
 // Check immutable object sizes before spending the staged manifest budget.
 // Revision comparisons share the per-blob limit for custom inputs only.
-func (g gitReader) customBlobFits(id string) (bool, error) {
-	raw, err := g.read("cat-file", "-s", id)
-	if err != nil {
-		return false, err
-	}
-	size, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
-	if err != nil {
-		return false, errors.New("invalid Git object size")
-	}
+func (g gitReader) customBlobsFit(ids []string) (bool, error) {
 	limit := manifestBlobLimit
+	remaining := len(ids) * limit
 	if b := g.budget; b != nil {
-		limit = min(b.blob, b.manifests-b.usedManifests)
+		limit = b.blob
+		remaining = b.manifests - b.usedManifests
 	}
-	return size <= uint64(limit), nil
+	for _, id := range ids {
+		raw, err := g.read("cat-file", "-s", id)
+		if err != nil {
+			return false, err
+		}
+		size, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
+		if err != nil {
+			return false, errors.New("invalid Git object size")
+		}
+		if size > uint64(min(limit, remaining)) {
+			return false, nil
+		}
+		remaining -= int(size)
+	}
+	return true, nil
 }
 
 func stagedBudget() *readBudget {

@@ -108,7 +108,7 @@ func (plan Plan) Compare(before, after Inventory, changed []string, read func(id
 
 // CompareWithPreflight checks custom input sizes before reading blob contents.
 // A rejected input leaves independent built-in checks subject to their own limits.
-func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string, read func(string) (string, error), fits func(string) (bool, error)) (Result, error) {
+func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string, read func(string) (string, error), fits func([]string) (bool, error)) (Result, error) {
 	opts := plan.options
 	changedCount := len(changed)
 	for _, name := range changed {
