@@ -89,14 +89,16 @@ func TestCustomRecordsRoundTrip(t *testing.T) {
 }
 
 func TestCustomRecordsRejectDuplicateAndUnchanged(t *testing.T) {
-	base := CustomChange{Path: "tools", Name: "first", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}
-	for _, changes := range [][]CustomChange{
-		{base, base},
-		{{Path: base.Path, Name: base.Name, Before: map[string]int{"1": 1}, After: map[string]int{"1": 1}}},
+	for _, data := range []string{
+		`[{"packageFile":"tools","name":"first","before":{"1":1},"after":{"2":1}},{"packageFile":"tools","name":"first","before":{"1":1},"after":{"2":1}}]`,
+		`[{"packageFile":"tools","name":"first","before":{"1":1},"after":{"1":1}}]`,
 	} {
-		records := encodedCustomRecords(t, &CustomResults{Changes: changes})
-		if _, err := readCustomRecords(records); err == nil {
-			t.Errorf("accepted changes %#v", changes)
+		var records []raw
+		if err := json.Unmarshal([]byte(data), &records); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := readCustomRecords(records); err == nil || got != nil {
+			t.Errorf("accepted invalid records %s", data)
 		}
 	}
 }
@@ -161,6 +163,74 @@ func TestCustomRecordsUTF8(t *testing.T) {
 		}
 		if records, err := customRecords(&CustomResults{Changes: []CustomChange{valid, bad}}); err == nil || records != nil {
 			t.Errorf("invalid UTF-8 in %s accepted or partial records returned", field)
+		}
+	}
+}
+
+func TestCustomRecordValidationParity(t *testing.T) {
+	for _, tc := range []struct {
+		path, name string
+		counts     map[string]int
+		valid      bool
+	}{
+		{"tools", "runtime", map[string]int{"1": 9999, "2": 1}, true},
+		{"dir/�", "�", map[string]int{"�": 1}, true},
+		{"tools", "", map[string]int{"1": 1}, false},
+		{"", "runtime", map[string]int{"1": 1}, false},
+		{".", "runtime", map[string]int{"1": 1}, false},
+		{"/tools", "runtime", map[string]int{"1": 1}, false},
+		{"../tools", "runtime", map[string]int{"1": 1}, false},
+		{"dir//tools", "runtime", map[string]int{"1": 1}, false},
+		{"dir\\tools", "runtime", map[string]int{"1": 1}, false},
+		{"dir\x00tools", "runtime", map[string]int{"1": 1}, false},
+		{"tools", "runtime", map[string]int{"": 1}, false},
+		{"tools", "runtime", map[string]int{"1": -1}, false},
+		{"tools", "runtime", map[string]int{"1": 0}, false},
+		{"tools", "runtime", map[string]int{"1": 10001}, false},
+		{"tools", "runtime", map[string]int{"1": 10000, "2": 1}, false},
+	} {
+		for _, change := range []CustomChange{
+			{Path: tc.path, Name: tc.name, Before: tc.counts},
+			{Path: tc.path, Name: tc.name, After: tc.counts},
+		} {
+			item, err := customRecord(change)
+			if (err == nil) != tc.valid || (!tc.valid && item != nil) {
+				t.Errorf("writer accepted=%v for %+v", err == nil, change)
+			}
+			// Exercise the reader even when the writer rejects the input.
+			data, err := json.Marshal(record{"packageFile": tc.path, "name": tc.name, "before": nonNilCounts(change.Before), "after": nonNilCounts(change.After)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := readCustomRecord(data)
+			if (err == nil) != tc.valid {
+				t.Errorf("reader accepted=%v for %s", err == nil, data)
+			}
+			if tc.valid && (got.Before == nil || got.After == nil || !maps.Equal(change.Before, got.Before) || !maps.Equal(change.After, got.After)) {
+				t.Errorf("counts lost: %+v", got)
+			}
+		}
+	}
+}
+
+func TestCustomCollectionsRejectInvalidChangesAtomically(t *testing.T) {
+	first := CustomChange{Path: "tools", Name: "first", Before: map[string]int{"1": 1}}
+	for _, second := range []CustomChange{
+		{Path: "tools", Name: "first", After: map[string]int{"2": 1}},
+		{Path: "tools", Name: "second"},
+		{Path: "tools", Name: "second", Before: map[string]int{"1": 1}, After: map[string]int{"1": 1}},
+		{Path: "tools", Name: "second", Before: map[string]int{"1": -1}},
+	} {
+		if records, err := customRecords(&CustomResults{Changes: []CustomChange{first, second}}); err == nil || records != nil {
+			t.Errorf("writer accepted or returned partial records for %+v", second)
+		}
+	}
+	for _, bad := range []raw{
+		raw(`{"packageFile":"tools","name":"second","before":{},"after":{"1":0}}`),
+		raw("{\"packageFile\":\"tools\",\"name\":\"\xff\",\"before\":{},\"after\":{\"1\":1}}"),
+	} {
+		if result, err := readCustomRecords([]raw{raw(`{"packageFile":"tools","name":"first","before":{"1":1},"after":{}}`), bad}); err == nil || result != nil {
+			t.Error("reader accepted or returned partial records")
 		}
 	}
 }

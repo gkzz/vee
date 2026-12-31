@@ -238,6 +238,10 @@ func IsDockerfilePath(file string) bool {
 	return base == "Dockerfile" || strings.HasPrefix(base, "Dockerfile.") && !strings.HasSuffix(base, ".dockerignore")
 }
 
+func validPackageFile(file string) bool {
+	return fs.ValidPath(file) && file != "." && !strings.ContainsAny(file, "\\\x00")
+}
+
 func (r Report) owner(manager, kind, file string) (string, error) {
 	name, err := checkName(manager, kind)
 	if err != nil {
@@ -246,7 +250,7 @@ func (r Report) owner(manager, kind, file string) (string, error) {
 	if !slices.Contains(r.Replay.Enabled, name) {
 		return "", fmt.Errorf("disabled check %s", name)
 	}
-	if !fs.ValidPath(file) || file == "." || strings.ContainsAny(file, "\\\x00") {
+	if !validPackageFile(file) {
 		return "", errors.New("invalid packageFile")
 	}
 	base := path.Base(file)

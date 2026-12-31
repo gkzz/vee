@@ -3,7 +3,6 @@ package report
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"slices"
 	"strings"
@@ -45,21 +44,35 @@ func (c *CustomResults) writeText(out *strings.Builder) {
 	}
 }
 
-// customRecord converts an occurrence-count change for internal replay experiments.
-// The public v6 writer remains gated on the coordinated migration.
-func customRecord(change CustomChange) (record, error) {
-	// JSON encoding replaces invalid bytes with U+FFFD, which can merge map keys.
-	if !utf8.ValidString(change.Path) || !utf8.ValidString(change.Name) {
-		return nil, errors.New("invalid UTF-8 in custom manager identity")
+// The report package cannot import custommanager. Keep this replay limit
+// aligned with the extraction threshold in docs/specs/custom-managers.md.
+const customMatchLimit = 10000
+
+func validateCustomChange(c CustomChange) error {
+	if !validPackageFile(c.Path) || c.Name == "" || !utf8.ValidString(c.Name) {
+		return errors.New("invalid custom manager identity")
 	}
-	for _, counts := range []map[string]int{change.Before, change.After} {
-		for version := range counts {
-			if !utf8.ValidString(version) {
-				return nil, errors.New("invalid UTF-8 in custom version")
+	for _, counts := range []map[string]int{c.Before, c.After} {
+		remaining := customMatchLimit
+		for version, count := range counts {
+			if version == "" || !utf8.ValidString(version) || count < 1 || count > remaining {
+				return errors.New("invalid custom version distribution")
 			}
+			remaining -= count
 		}
 	}
-	return record{"packageFile": change.Path, "name": change.Name, "before": nonNilCounts(change.Before), "after": nonNilCounts(change.After)}, nil
+	return nil
+}
+
+// Only the internal prototype uses this format. The public v6 gate stays closed.
+func customRecord(change CustomChange) (record, error) {
+	if err := validateCustomChange(change); err != nil {
+		return nil, err
+	}
+	return record{
+		"packageFile": change.Path, "name": change.Name,
+		"before": nonNilCounts(change.Before), "after": nonNilCounts(change.After),
+	}, nil
 }
 
 func nonNilCounts(counts map[string]int) map[string]int {
@@ -70,31 +83,33 @@ func nonNilCounts(counts map[string]int) map[string]int {
 }
 
 func readCustomRecord(item raw) (CustomChange, error) {
-	var change CustomChange
 	if !utf8.Valid(item) {
-		return change, errors.New("invalid custom record encoding")
+		return CustomChange{}, errors.New("invalid custom record encoding")
 	}
-	var before, after map[string]int
-	if err := decodeRecord(item, targets{"packageFile": &change.Path, "name": &change.Name, "before": &before, "after": &after}, nil); err != nil {
-		return change, err
+	var c CustomChange
+	if err := decodeRecord(item, targets{
+		"packageFile": &c.Path, "name": &c.Name, "before": &c.Before, "after": &c.After,
+	}, nil); err != nil {
+		return CustomChange{}, errors.New("invalid custom record fields")
 	}
-	if !fs.ValidPath(change.Path) || change.Path == "." || strings.ContainsAny(change.Path, "\\\x00") || change.Name == "" {
-		return change, errors.New("invalid custom manager identity")
+	if err := validateCustomChange(c); err != nil {
+		return CustomChange{}, err
 	}
-	for _, counts := range []map[string]int{before, after} {
-		if counts == nil {
-			return change, errors.New("missing custom version counts")
-		}
-		remaining := 10000 // Full matches per manager, path and snapshot.
-		for version, count := range counts {
-			if version == "" || count < 1 || count > remaining {
-				return change, errors.New("invalid custom version count")
-			}
-			remaining -= count
-		}
+	return c, nil
+}
+
+type customIdentities map[[2]string]bool
+
+func (seen customIdentities) add(c CustomChange) error {
+	key := [2]string{c.Name, c.Path}
+	if seen[key] {
+		return errors.New("duplicate manager and path")
 	}
-	change.Before, change.After = before, after
-	return change, nil
+	if maps.Equal(c.Before, c.After) {
+		return errors.New("unchanged version distribution")
+	}
+	seen[key] = true
+	return nil
 }
 
 func customRecords(results *CustomResults) ([]record, error) {
@@ -102,8 +117,12 @@ func customRecords(results *CustomResults) ([]record, error) {
 		return nil, errors.New("missing custom results")
 	}
 	records := make([]record, 0, len(results.Changes))
+	seen := make(customIdentities, len(results.Changes))
 	for i, change := range results.Changes {
 		item, err := customRecord(change)
+		if err == nil {
+			err = seen.add(change)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("customChanges[%d]: %w", i, err)
 		}
@@ -117,19 +136,14 @@ func readCustomRecords(items []raw) (*CustomResults, error) {
 		return nil, errors.New("missing custom records")
 	}
 	results := &CustomResults{Changes: make([]CustomChange, 0, len(items))}
-	seen := make(map[[2]string]bool, len(items))
+	seen := make(customIdentities, len(items))
 	for i, item := range items {
 		change, err := readCustomRecord(item)
+		if err == nil {
+			err = seen.add(change)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("customChanges[%d]: %w", i, err)
-		}
-		key := [2]string{change.Name, change.Path}
-		if seen[key] {
-			return nil, fmt.Errorf("customChanges[%d]: duplicate manager and path", i)
-		}
-		seen[key] = true
-		if maps.Equal(change.Before, change.After) {
-			return nil, fmt.Errorf("customChanges[%d]: unchanged version distribution", i)
 		}
 		results.Changes = append(results.Changes, change)
 	}
