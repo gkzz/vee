@@ -259,3 +259,33 @@ func TestCustomRecordStrictJSON(t *testing.T) {
 		t.Fatalf("valid Unicode lost: %+v, %v", got, err)
 	}
 }
+
+func TestCustomRecordRequiresChangedDistribution(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		before, after map[string]int
+		changed       bool
+	}{
+		{"same counts", map[string]int{"1": 2}, map[string]int{"1": 2}, false},
+		{"both empty", nil, map[string]int{}, false},
+		{"count changed", map[string]int{"1": 2}, map[string]int{"1": 1}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			change := CustomChange{Path: "tools", Name: "runtime", Before: tc.before, After: tc.after}
+			if item, err := customRecord(change); (err == nil) != tc.changed || (item != nil) != tc.changed {
+				t.Errorf("writer returned %v, %v", item, err)
+			}
+			// Construct the input independently of the writer's validation.
+			data, err := json.Marshal(record{
+				"packageFile": change.Path, "name": change.Name,
+				"before": nonNilCounts(tc.before), "after": nonNilCounts(tc.after),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := readCustomRecord(data); (err == nil) != tc.changed {
+				t.Errorf("reader returned %+v, %v", got, err)
+			}
+		})
+	}
+}

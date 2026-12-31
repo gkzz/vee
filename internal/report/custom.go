@@ -61,6 +61,9 @@ func validateCustomChange(c CustomChange) error {
 			remaining -= count
 		}
 	}
+	if maps.Equal(c.Before, c.After) {
+		return errors.New("unchanged version distribution")
+	}
 	return nil
 }
 
@@ -110,9 +113,6 @@ func (seen customIdentities) add(c CustomChange) error {
 	key := [2]string{c.Name, c.Path}
 	if seen[key] {
 		return errors.New("duplicate manager and path")
-	}
-	if maps.Equal(c.Before, c.After) {
-		return errors.New("unchanged version distribution")
 	}
 	seen[key] = true
 	return nil
