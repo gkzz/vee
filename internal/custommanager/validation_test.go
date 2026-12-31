@@ -21,7 +21,7 @@ func TestValidate(t *testing.T) {
 		{Rule{"second", Regex, "(?P<version>a)", "(?P<Version>private)"}, "matchPattern"},
 		{Rule{"second", Regex, ".*", pattern + pattern}, "matchPattern"},
 	} {
-		err := Validate([]Rule{{"first", Regex, ".*", pattern}, tc.rule})
+		_, err := Compile([]Rule{{"first", Regex, ".*", pattern}, tc.rule})
 		if tc.field == "" {
 			if err != nil {
 				t.Fatal(err)

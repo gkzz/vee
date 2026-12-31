@@ -8,6 +8,7 @@ These specifications describe the local dependency comparison contract. For the 
 | --- | --- |
 | Command arguments, help, output and exit codes | [CLI conventions](cli.md) |
 | Configuration responsibilities, opt-in settings and precedence | [Project settings](project-settings.md) |
+| Custom manager validation and extraction for text comparisons | [Custom managers](custom-managers.md) |
 | Group requested and locked mise versions | [Mise lock comparison](mise-lock.md) |
 | Compare tools in mise tasks and record the current JSON v5 scope | [Mise task tools](mise-task-tools.md) |
 | Display a saved JSON report | [Show](show.md) |
@@ -22,7 +23,6 @@ The implementation entry points are [CLI](../../internal/cli), [Git snapshot han
 
 - [GitHub Actions step references](workflow-actions.md)
 - [Dockerfile base images](dockerfile.md)
-- [Version extraction and comparison with custom managers](custom-managers.md) ([local validation](project-settings.md#check-a-proposed-settings-file) is available)
 - [JSON v6 as the sole format after migration](report-scope-v6.md) and [replay rules](show.md#json-v6-replay)
 
 ## Research experiments

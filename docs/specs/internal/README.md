@@ -8,7 +8,7 @@ Package specifications link responsibilities to implementation and tests. Produc
 | [`adapter/github`](../../../internal/adapter/github) | [GitHub Actions](adapter/github/README.md) |
 | [`cli`](../../../internal/cli) | [Arguments and output](cli/README.md) |
 | [`compare`](../../../internal/compare) | [Change classification and report construction](compare/README.md) |
-| [`custommanager`](../../../internal/custommanager) | [Custom manager validation](custommanager/README.md#current-validation) and [planned extraction](custommanager/README.md#planned-responsibilities) |
+| [`custommanager`](../../../internal/custommanager) | [Custom manager validation](custommanager/README.md#current-validation) and [extraction](custommanager/README.md#extraction) |
 | [`dockerrefs`](../../../internal/dockerrefs) | [Dockerfile base images](dockerrefs/README.md) |
 | [`manager`](../../../internal/manager) | [Check selection and evaluation](manager/README.md) |
 | [`report`](../../../internal/report) | [Report model and output](report/README.md) |

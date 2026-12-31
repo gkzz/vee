@@ -18,7 +18,23 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
-The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Validation cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
+The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Validation cannot tell you which files match. `vee diff` reads [baseline settings](../specs/project-settings.md#input-and-selection) and uses custom managers to extract versions in staged and revision comparisons with text output.
+
+Custom manager results require text output. When `customManagers` is nonempty, `--json` fails even if the comparison has no changes:
+
+```text
+custom managers require text output. Run without --json.
+```
+
+For a version count change, text output identifies the manager and shows each side:
+
+```text
+custom manager "mise-cli" (regex)
+  before: "1" × 2
+  after: "2" × 2
+```
+
+Diagnostics for a custom manager show the affected path followed by `custom manager "NAME"`. Custom manager JSON v6 report and replay support is tracked by [#366](https://github.com/gkzz/vee/issues/366).
 
 ## Compare dependencies
 

@@ -23,16 +23,18 @@ For example, a missing field in `customManagers[1]` takes precedence over an inv
 
 The caller checks file size. Validation reads no candidate files. Capture values and scan budgets belong to extraction. See the [custom manager validation tests](../../../../internal/custommanager/validation_test.go).
 
-## Planned responsibilities
+## Extraction
 
-The caller supplies file contents. Extraction reuses the same type-specific validation as local configuration checks and follows the [match threshold](../../custom-managers.md#match-threshold). Keep Git access and CLI handling in the callers so [preview](https://github.com/gkzz/vee/issues/365) can reuse extraction.
+[`regex.go`](../../../../internal/custommanager/regex.go) extracts version observations from file contents selected by the caller. It reuses the same type-specific validation as local configuration checks and follows the [per-manager match threshold](../../custom-managers.md#match-threshold). Keep Git access and CLI handling in the callers so [preview](https://github.com/gkzz/vee/issues/365) can reuse extraction.
 
-## Package layout for review
+## Package layout
 
-The implementation PR for [#364](https://github.com/gkzz/vee/issues/364) will settle the layout. The preferred layout keeps one package, `internal/custommanager`, while regex is the only supported type.
+The implementation uses one package, `internal/custommanager`, while regex is the only supported type.
 
 | File | Responsibility |
 | --- | --- |
 | `config.go` | Custom manager configuration and shared types |
-| `validation.go` | Common checks and dispatch by `customType` |
+| `validation.go` | Common checks, `CompileFileMatcher` and dispatch by `customType` |
 | `regex.go` | Regex validation and version extraction |
+
+CLI behavior is covered by [custom manager integration tests](../../../../internal/cli/custom_manager_test.go). Custom managers require text output. JSON v6 reporting and replay remain tracked by [#366](https://github.com/gkzz/vee/issues/366).

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,8 +20,28 @@ type readBudget struct {
 	usedOutput, usedManifests       int
 }
 
+const manifestBlobLimit = 1 << 20
+
+// Check immutable object sizes before spending the staged manifest budget.
+// Revision comparisons share the per-blob limit for custom inputs only.
+func (g gitReader) customBlobFits(id string) (bool, error) {
+	raw, err := g.read("cat-file", "-s", id)
+	if err != nil {
+		return false, err
+	}
+	size, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 64)
+	if err != nil {
+		return false, errors.New("invalid Git object size")
+	}
+	limit := manifestBlobLimit
+	if b := g.budget; b != nil {
+		limit = min(b.blob, b.manifests-b.usedManifests)
+	}
+	return size <= uint64(limit), nil
+}
+
 func stagedBudget() *readBudget {
-	return &readBudget{deadline: time.Now().Add(10 * time.Second), stdout: 64 << 20, manifests: 8 << 20, blob: 1 << 20, stderr: 64 << 10}
+	return &readBudget{deadline: time.Now().Add(10 * time.Second), stdout: 64 << 20, manifests: 8 << 20, blob: manifestBlobLimit, stderr: 64 << 10}
 }
 
 func (g gitReader) check(operation string) error {

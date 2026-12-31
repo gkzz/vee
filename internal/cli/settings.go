@@ -13,6 +13,7 @@ import (
 
 type projectSettings struct {
 	customManagers []custommanager.Rule
+	compiled       []custommanager.Manager
 	mise           struct {
 		taskTools, minVersion, lockfile bool
 		hasLockfileDirectories          bool
@@ -27,9 +28,7 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 	if err != nil {
 		return diff.Options{}, err
 	}
-	if len(settings.customManagers) > 0 {
-		return diff.Options{}, fmt.Errorf("customManagers are not supported by diff yet")
-	}
+	options.CustomManagers = settings.compiled
 	options.MiseMinVersion = options.MiseMinVersion || settings.mise.minVersion
 	options.MiseTaskTools = options.MiseTaskTools || settings.mise.taskTools
 	options.GitHubActions = options.GitHubActions || settings.githubActionsStep
@@ -85,6 +84,10 @@ func readSettingsObject(dec *json.Decoder, name string, settings *projectSetting
 				return err
 			}
 			settings.customManagers = rules
+			settings.compiled, err = custommanager.Compile(rules)
+			if err != nil {
+				return err
+			}
 		case name == "root" && key == "managers",
 			name == "managers" && key == "mise",
 			name == "managers" && key == "github-actions",
@@ -206,5 +209,5 @@ func readCustomManagers(dec *json.Decoder) ([]custommanager.Rule, error) {
 	if _, err := dec.Token(); err != nil {
 		return nil, err
 	}
-	return rules, custommanager.Validate(rules)
+	return rules, nil
 }

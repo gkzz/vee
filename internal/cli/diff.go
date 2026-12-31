@@ -116,6 +116,16 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	if target == "" {
 		return invalid("expected --staged or A...B")
 	}
+	if asJSON && resolve != nil {
+		// Reject unsupported scope before reading candidate files.
+		resolve = func(opts diff.Options, raw string) (diff.Options, error) {
+			resolved, err := resolveSettings(opts, raw)
+			if err == nil && len(resolved.CustomManagers) > 0 {
+				return diff.Options{}, report.ErrCustomJSON
+			}
+			return resolved, err
+		}
+	}
 	var changes staged.Changes
 	var err error
 	source := "staged"

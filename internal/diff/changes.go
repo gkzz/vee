@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gkzz/vee/internal/custommanager"
 	"golang.org/x/mod/modfile"
 )
 
@@ -59,6 +60,8 @@ type ComparisonIssue struct {
 }
 
 type Result struct {
+	CustomEnabled                 bool
+	Custom                        []CustomChange
 	GitHubActions, Dockerfile     bool
 	MiseTaskTools, MiseMinVersion bool
 	MiseLockDirs                  []string
@@ -83,6 +86,7 @@ func validatePath(name string) error {
 
 // Options selects additional declarations to compare. The zero value uses the defaults.
 type Options struct {
+	CustomManagers            []custommanager.Manager
 	GitHubActions, Dockerfile bool
 	MiseTaskTools             bool
 	MiseMinVersion            bool
@@ -99,7 +103,14 @@ func (opts Options) Compare(before, after Inventory, changed []string, read func
 
 // Compare evaluates the checks prepared for these snapshots.
 func (plan Plan) Compare(before, after Inventory, changed []string, read func(id string) (string, error)) (Result, error) {
+	return plan.CompareWithPreflight(before, after, changed, read, nil)
+}
+
+// CompareWithPreflight checks custom input sizes before reading blob contents.
+// A rejected input leaves independent built-in checks subject to their own limits.
+func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string, read func(string) (string, error), fits func(string) (bool, error)) (Result, error) {
 	opts := plan.options
+	changedCount := len(changed)
 	for _, name := range changed {
 		if err := validatePath(name); err != nil {
 			return Result{}, err
@@ -113,8 +124,8 @@ func (plan Plan) Compare(before, after Inventory, changed []string, read func(id
 		}
 	}
 	issues := make(map[string][]ComparisonIssue)
-	reader := manifestReader{read, make(map[string]*modfile.File)}
-	matches, err := matchManifestMoves(reader, before, after, changed)
+	manifests := manifestReader{read, make(map[string]*modfile.File)}
+	matches, err := matchManifestMoves(manifests, before, after, changed)
 	if err != nil {
 		return Result{}, err
 	}
@@ -154,10 +165,23 @@ func (plan Plan) Compare(before, after Inventory, changed []string, read func(id
 	}
 	result := []RequirementChange{}
 	taskMessageBytesLeft := taskDiagnosticLimit
-	for _, name := range changed {
+	out := Result{CustomEnabled: len(opts.CustomManagers) != 0, ComparisonIssues: make(map[string][]ComparisonIssue),
+		GitHubActions: opts.GitHubActions, Dockerfile: opts.Dockerfile,
+		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
+	}
+	for i, name := range changed {
 		selection := plan.checks.Select(name)
+		// Lock pairing may append unchanged configurations. Only scan changed paths.
+		reader := manifests
+		if i < changedCount && len(selection.Custom) > 0 {
+			// Share blobs with built-in checks without retaining other paths.
+			reader.read = cachedReader(read)
+			if err := out.compareCustom(name, selection.Custom, before, after, reader.read, fits); err != nil {
+				return Result{}, err
+			}
+		}
 		if selection.Direct() {
-			rows, gaps, err := evaluateChecks(selection, name, before, after, read)
+			rows, gaps, err := evaluateChecks(selection, name, before, after, reader.read)
 			if err != nil {
 				return Result{}, err
 			}
@@ -230,11 +254,12 @@ func (plan Plan) Compare(before, after Inventory, changed []string, read func(id
 			}
 		}
 	}
-	out := Result{
-		GitHubActions: opts.GitHubActions, Dockerfile: opts.Dockerfile,
-		Requirements: result, ComparisonIssues: issues,
-		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
+	// A custom manager gap must never block built-in comparisons on the same path.
+	for name, gaps := range out.ComparisonIssues {
+		issues[name] = append(issues[name], gaps...)
 	}
+	out.ComparisonIssues = issues
+	out.Requirements = result
 	if opts.MiseLockExpanded {
 		out.MiseLockDirs = plan.MiseLockDirs()
 		out.MisePairs = locks
