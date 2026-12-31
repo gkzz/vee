@@ -169,8 +169,13 @@ func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
 		if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 			return nil, fmt.Errorf("customManagers[%d] must be an object", i)
 		}
-		var rule customrules.Rule
-		fields := map[string]*string{"name": &rule.Name, "filePattern": &rule.FilePattern, "matchPattern": &rule.MatchPattern}
+		rule := customrules.Rule{CustomType: customrules.Regex}
+		fields := map[string]*string{
+			"name":         &rule.Name,
+			"customType":   &rule.CustomType,
+			"filePattern":  &rule.FilePattern,
+			"matchPattern": &rule.MatchPattern,
+		}
 		for dec.More() {
 			key, err := dec.Token()
 			if err != nil {
@@ -189,6 +194,7 @@ func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
 			*dst = s
 			delete(fields, field)
 		}
+		delete(fields, "customType") // Only required fields must have been consumed.
 		if len(fields) != 0 {
 			return nil, fmt.Errorf("customManagers[%d] requires name, filePattern and matchPattern", i)
 		}
