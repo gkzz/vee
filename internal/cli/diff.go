@@ -14,7 +14,7 @@ import (
 	"github.com/gkzz/vee/internal/staged"
 )
 
-const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Use --config-path PATH instead to require a repository-relative settings file.\n       Add --github-actions for workflow steps or --dockerfile for base images (text only).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Text is the default. Add --json for JSON (v1 by default)."
+const diffUsage = "Usage: vee diff --staged [--json]\n       vee diff --json --staged\n       vee diff A...B [--json]\n       vee diff --json A...B\n       Add --mise-task-tools to compare task tools and record enabled checks (JSON v5).\n       Add --mise-min-version before or after the target to compare the minimum required mise version.\n       Choose at most one lock option:\n         --mise-lock           .config/mise/config.toml + .config/mise/mise.lock (JSON v2)\n         --mise-lock-expanded  The fixed pair plus root mise.lock with mise.toml or .mise.toml (JSON v3)\n       Repeat --mise-lock-dir DIR with --mise-lock-expanded to add adjacent pairs (JSON v4).\n       Add --config to read .veerc.json from HEAD (--staged) or the merge base (A...B).\n       Use --config-path PATH instead to require a repository-relative settings file.\n       Add --github-actions for workflow steps or --dockerfile for base images (text only).\n       Explicit flags override settings. Enabled lockfile settings select expanded scope.\n       Add --dry-run to list planned checks without comparing files (text only).\n       Text is the default. Add --json for JSON (v1 by default)."
 
 func runDiff(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return runDiffWithFormat(ctx, args, stdout, stderr, false)
@@ -29,7 +29,7 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 		return usageError(stderr, diffUsage, reason)
 	}
 	var target, settingsPath string
-	var asJSON bool
+	var asJSON, dryRun bool
 	var resolve staged.ResolveOptions
 	var options diff.Options
 	for len(args) > 0 {
@@ -86,6 +86,11 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 				return invalid("duplicate --mise-min-version option")
 			}
 			options.MiseMinVersion = true
+		case "--dry-run":
+			if dryRun {
+				return invalid("duplicate --dry-run option")
+			}
+			dryRun = true
 		case "--json":
 			if asJSON {
 				return invalid("duplicate --json option")
@@ -116,6 +121,9 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	if target == "" {
 		return invalid("expected --staged or A...B")
 	}
+	if asJSON && dryRun {
+		return invalid("--dry-run and --json are mutually exclusive")
+	}
 	if asJSON && resolve != nil {
 		// Reject unsupported scope before reading candidate files.
 		resolve = func(opts diff.Options, raw string) (diff.Options, error) {
@@ -130,18 +138,24 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	var err error
 	source := "staged"
 	if target == "--staged" {
-		changes, err = staged.ReadChangesWithSettingsPath(ctx, options, resolve, settingsPath)
+		changes, err = staged.CaptureStaged(ctx, options, resolve, settingsPath)
 	} else {
 		a, b, ok := strings.Cut(target, "...")
 		if !ok || !validEndpoint(a) || !validEndpoint(b) {
 			return invalid("invalid revision range, expected A...B")
 		}
 		source = "committed"
-		changes, err = staged.ReadRevisionChangesWithSettingsPath(ctx, a, b, options, resolve, settingsPath)
+		changes, err = staged.CaptureRevisions(ctx, a, b, options, resolve, settingsPath)
+	}
+	if err == nil && !dryRun {
+		changes, err = changes.Compare()
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "Cannot compare %s dependency declarations: %s\n", source, report.QuoteText(err.Error()))
 		return 1
+	}
+	if dryRun {
+		return writeDryRun(changes, stdout, stderr)
 	}
 	// Legacy JSON cannot record these checks, even when no changes match.
 	references := changes.GitHubActions || changes.Dockerfile
@@ -172,13 +186,8 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	} else {
 		output = result.Text()
 	}
-	if issue := changes.RevalidationIssue(); issue != "" {
-		fmt.Fprintf(stderr, "Cannot verify Git snapshot (%s). Please retry.\n", report.QuoteText(issue))
-		return 1
-	}
-	if _, err := io.WriteString(stdout, output); err != nil {
-		fmt.Fprintln(stderr, err)
-		return 1
+	if code := writeDiff(changes, output, stdout, stderr); code != 0 {
+		return code
 	}
 	if !result.Complete {
 		if asJSON {
@@ -202,4 +211,61 @@ func validEndpoint(name string) bool {
 		}
 	}
 	return !strings.HasSuffix(name, ".")
+}
+
+func writeDiff(changes staged.Changes, output string, stdout, stderr io.Writer) int {
+	if issue := changes.RevalidationIssue(); issue != "" {
+		fmt.Fprintf(stderr, "Cannot verify Git snapshot (%s). Please retry.\n", report.QuoteText(issue))
+		return 1
+	}
+	if _, err := io.WriteString(stdout, output); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// Keep the plan private until staged revalidation succeeds. The limit applies
+// to rendered bytes, including quoting, independently of manifest read limits.
+func writeDryRun(changes staged.Changes, stdout, stderr io.Writer) int {
+	rows, err := changes.PlannedChecks()
+	if err != nil {
+		fmt.Fprintln(stderr, report.QuoteText(err.Error()))
+		return 1
+	}
+	var plan, gaps strings.Builder
+	const limit = 8 << 20
+	appendLine := func(dst *strings.Builder, line string) bool {
+		if len(line) > limit-plan.Len()-gaps.Len() {
+			fmt.Fprintln(stderr, "dry-run output exceeds 8 MiB")
+			return false
+		}
+		dst.WriteString(line)
+		return true
+	}
+	for row := range rows {
+		check := row.Check
+		if row.Custom != "" {
+			check = fmt.Sprintf("custom %q", row.Custom)
+		}
+		if !appendLine(&plan, fmt.Sprintf("%q: %s\n", row.Path, check)) {
+			return 1
+		}
+	}
+	for _, dir := range changes.MissingMiseDirs() {
+		if !appendLine(&gaps, fmt.Sprintf("%q: miseLockDirectoryMissing: selected directory is absent from both snapshots\n", dir)) {
+			return 1
+		}
+	}
+	if plan.Len() == 0 && gaps.Len() == 0 {
+		plan.WriteString("No checks planned\n")
+	}
+	if writeDiff(changes, plan.String(), stdout, stderr) != 0 {
+		return 1
+	}
+	if gaps.Len() != 0 {
+		io.WriteString(stderr, gaps.String())
+		return 1
+	}
+	return 0
 }

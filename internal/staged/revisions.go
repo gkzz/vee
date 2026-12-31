@@ -19,6 +19,11 @@ func ReadRevisionChanges(ctx context.Context, left, right string, options diff.O
 // ReadRevisionChangesWithSettingsPath compares the unique merge base with the
 // right commit and resolves settings from the same baseline snapshot.
 func ReadRevisionChangesWithSettingsPath(ctx context.Context, left, right string, options diff.Options, resolve ResolveOptions, settingsPath string) (Changes, error) {
+	return compareCaptured(CaptureRevisions(ctx, left, right, options, resolve, settingsPath))
+}
+
+// CaptureRevisions prepares the merge base and right commit for either mode.
+func CaptureRevisions(ctx context.Context, left, right string, options diff.Options, resolve ResolveOptions, settingsPath string) (Changes, error) {
 	g, err := newGitReader(ctx, nil)
 	if err != nil {
 		return Changes{}, err
@@ -61,7 +66,7 @@ func ReadRevisionChangesWithSettingsPath(ctx context.Context, left, right string
 			changed = append(changed, name)
 		}
 	}
-	return compareSnapshot(g, gitSnapshot{committed: true, missingDirs: missingDirs, head: base, before: before, after: after, changed: changed})
+	return Changes{reader: g, snapshot: gitSnapshot{committed: true, missingDirs: missingDirs, head: base, before: before, after: after, changed: changed}}, nil
 }
 
 func (g gitReader) tree(id string) (map[string]entry, error) {

@@ -111,17 +111,8 @@ func (plan Plan) Compare(before, after Inventory, changed []string, read func(id
 func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string, read func(string) (string, error), fits func([]string) (bool, error)) (Result, error) {
 	opts := plan.options
 	changedCount := len(changed)
-	for _, name := range changed {
-		if err := validatePath(name); err != nil {
-			return Result{}, err
-		}
-	}
-	for _, inventory := range []Inventory{before, after} {
-		for name := range inventory {
-			if err := validatePath(name); err != nil {
-				return Result{}, err
-			}
-		}
+	if err := validateInputs(before, after, changed); err != nil {
+		return Result{}, err
 	}
 	issues := make(map[string][]ComparisonIssue)
 	manifests := manifestReader{read, make(map[string]*modfile.File)}
@@ -129,40 +120,7 @@ func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string,
 	if err != nil {
 		return Result{}, err
 	}
-	// Fixed and root comparisons only need a bounded number of lookups.
-	var index map[string]bool
-	if opts.MiseLockExpanded && len(opts.MiseLockDirs) > 0 {
-		index = make(map[string]bool)
-		for _, name := range changed {
-			if IsMisePath(name) || path.Base(name) == rootLockPath {
-				index[name] = true
-			}
-		}
-	}
-	isChanged := func(name string) bool {
-		if index != nil {
-			return index[name]
-		}
-		return slices.Contains(changed, name)
-	}
-	locks := opts.planLocks(before, after, isChanged)
-	// Detach on the first append, then reuse the private slice's spare capacity.
-	changed = slices.Clip(changed)
-	byConfig := make(map[string]*LockComparison)
-	for i := range locks {
-		lock := &locks[i]
-		if lock.Status != "available" {
-			continue
-		}
-		config := lock.ConfigPaths[0]
-		byConfig[config] = lock
-		if isChanged(lock.LockPath) && !isChanged(config) {
-			changed = append(changed, config)
-			if index != nil {
-				index[config] = true
-			}
-		}
-	}
+	changed, locks, byConfig := opts.planPaths(before, after, changed)
 	result := []RequirementChange{}
 	taskMessageBytesLeft := taskDiagnosticLimit
 	out := Result{CustomEnabled: len(opts.CustomManagers) != 0, ComparisonIssues: make(map[string][]ComparisonIssue),
@@ -170,10 +128,10 @@ func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string,
 		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
 	}
 	for i, name := range changed {
-		selection := plan.checks.Select(name)
+		selection := plan.selectChecks(name, i < changedCount)
 		// Lock pairing may append unchanged configurations. Only scan changed paths.
 		reader := manifests
-		if i < changedCount && len(selection.Custom) > 0 {
+		if len(selection.Custom) > 0 {
 			// Share blobs with built-in checks without retaining other paths.
 			reader.read = cachedReader(read)
 			if err := out.compareCustom(name, selection.Custom, before, after, reader.read, fits); err != nil {
@@ -401,4 +359,58 @@ func declarations(raw, name string) (*modfile.File, error) {
 		return nil, fmt.Errorf("empty module path in %q", name)
 	}
 	return manifest, nil
+}
+
+func validateInputs(before, after Inventory, changed []string) error {
+	for _, name := range changed {
+		if err := validatePath(name); err != nil {
+			return err
+		}
+	}
+	for _, inventory := range []Inventory{before, after} {
+		for name := range inventory {
+			if err := validatePath(name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (opts Options) planPaths(before, after Inventory, changed []string) ([]string, []LockComparison, map[string]*LockComparison) {
+	// Fixed and root comparisons only need a bounded number of lookups.
+	var index map[string]bool
+	if opts.MiseLockExpanded && len(opts.MiseLockDirs) > 0 {
+		index = make(map[string]bool)
+		for _, name := range changed {
+			if IsMisePath(name) || path.Base(name) == rootLockPath {
+				index[name] = true
+			}
+		}
+	}
+	isChanged := func(name string) bool {
+		if index != nil {
+			return index[name]
+		}
+		return slices.Contains(changed, name)
+	}
+	locks := opts.planLocks(before, after, isChanged)
+	// Detach on the first append, then reuse the private slice's spare capacity.
+	changed = slices.Clip(changed)
+	byConfig := make(map[string]*LockComparison)
+	for i := range locks {
+		lock := &locks[i]
+		if lock.Status != "available" {
+			continue
+		}
+		config := lock.ConfigPaths[0]
+		byConfig[config] = lock
+		if isChanged(lock.LockPath) && !isChanged(config) {
+			changed = append(changed, config)
+			if index != nil {
+				index[config] = true
+			}
+		}
+	}
+	return changed, locks, byConfig
 }

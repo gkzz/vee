@@ -18,7 +18,7 @@ Keep vee usable without a settings file and preserve explicit overrides for one-
 
 ## Shared configuration across commands
 
-**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). Commands that use project settings share loading, validation and resolution of defaults and overrides. `vee config validate`, `vee config show`, `vee config preview` and normal comparisons are available. `vee diff --dry-run` remains planned.
+**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). Commands that use project settings share loading, validation and resolution of defaults and overrides. `vee config validate`, `vee config show`, `vee config preview` and normal comparisons are available. `vee diff --dry-run` shows the same baseline plan before content analysis.
 
 | Command | Settings source | Expected result |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Keep vee usable without a settings file and preserve explicit overrides for one-
 ### Check the shared plan and local settings
 
 - Run `vee diff` with and without `--dry-run` on identical snapshots. Keep all other options the same. Verify that both modes select exactly the same files and, for each file, the same managers and checks.
-- Commit a baseline `.veerc.json` with an empty `customManagers` array, then add a manager to the local file that matches a tracked working tree file. Verify that `vee config preview` reports the local manager's matches even while the edit remains unstaged. Confirm normal comparison results remain unchanged. Check that `vee config show` lists the manager. Once `vee diff --dry-run` is available, verify that the local edit leaves its plan unchanged.
+- Commit a baseline `.veerc.json` with an empty `customManagers` array, then add a manager to the local file that matches a tracked working tree file. Verify that `vee config preview` reports the local manager's matches even while the edit remains unstaged. Confirm normal comparison results remain unchanged. Check that `vee config show` lists the manager. Run `vee diff --dry-run` and verify that the local edit leaves its plan unchanged.
 - Remove the required `matchPattern` from that manager. Verify that `vee config validate` exits with status 1 and writes a diagnostic to stderr.
 
 Existing [check selection](#check-selection) still applies. The proposal leaves `enabledManagers` and JSON Schema publication open.

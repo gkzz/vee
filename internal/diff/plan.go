@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"iter"
 	"path"
 	"slices"
 
@@ -84,4 +85,75 @@ func evaluateChecks(selection manager.Selection, name string, before, after Inve
 		gaps[i].JobID, gaps[i].Stage = issue.JobID, issue.Stage
 	}
 	return rows, gaps, nil
+}
+
+func (p Plan) selectChecks(name string, changed bool) manager.Selection {
+	selection := p.checks.Select(name)
+	if !changed {
+		selection.Custom = nil
+	}
+	return selection
+}
+
+// PlannedCheck identifies one candidate before content-dependent move detection.
+type PlannedCheck struct {
+	Path, Check, Custom string
+}
+
+// PlannedChecks uses snapshot metadata only. No declaration or version is read.
+func (p Plan) PlannedChecks(before, after Inventory, changed []string) (iter.Seq[PlannedCheck], error) {
+	if err := validateInputs(before, after, changed); err != nil {
+		return nil, err
+	}
+	paths, locks, _ := p.options.planPaths(before, after, changed)
+	return func(yield func(PlannedCheck) bool) {
+		for i, name := range paths {
+			selection := p.selectChecks(name, i < len(changed))
+			add := func(check string) bool { return yield(PlannedCheck{Path: name, Check: check}) }
+			for _, m := range selection.Custom {
+				if !yield(PlannedCheck{Path: name, Custom: m.Name}) {
+					return
+				}
+			}
+			for _, check := range selection.DirectChecks() {
+				if !add(check) {
+					return
+				}
+			}
+			switch {
+			case path.Base(name) == "go.mod":
+				if !add("gomod.requirements") {
+					return
+				}
+			case path.Base(name) == "package.json":
+				if !add("npm.dependencies") {
+					return
+				}
+			case IsMisePath(name):
+				if !add("mise.tools") {
+					return
+				}
+				if p.options.MiseMinVersion {
+					if !add("mise.minimum") {
+						return
+					}
+				}
+				if p.options.MiseTaskTools {
+					if !add("mise.task-tools") {
+						return
+					}
+				}
+			}
+		}
+		for _, pair := range locks {
+			if !yield(PlannedCheck{Path: pair.LockPath, Check: "mise.lockfile"}) {
+				return
+			}
+			for _, config := range pair.ConfigPaths {
+				if !yield(PlannedCheck{Path: config, Check: "mise.lockfile"}) {
+					return
+				}
+			}
+		}
+	}, nil
 }

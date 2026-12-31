@@ -109,3 +109,12 @@ func (s Selection) Evaluate(path string, before, after []byte) ([]Change, []Issu
 	}
 	return changes, issues
 }
+
+// DirectChecks returns the identifiers of the checks that evaluate this path.
+func (s Selection) DirectChecks() []string {
+	var names []string
+	for _, c := range s.direct {
+		names = append(names, c.manager+"."+c.kind)
+	}
+	return names
+}
