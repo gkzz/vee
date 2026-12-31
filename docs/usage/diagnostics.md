@@ -31,8 +31,9 @@ Search CLI stderr first. For Action setup and summary errors, search the step lo
 | --- | --- | --- |
 | `config validate takes no arguments` | The command received an extra argument or flag. | Run [`vee config validate`](commands.md#check-local-settings) without a path. |
 | `Error: .veerc.json:` | Local settings failed validation. | Check the current directory, file type, 1 MiB limit and JSON fields. |
-| `customManagers[0].matchPattern` | The first rule has an invalid pattern, type or capture group. | Check the Go regular expression and require exactly one named `version` group. Indexes start at zero. |
-| `customManagers are not supported by diff yet` | The comparison baseline enables custom rules. | Keep custom rules out of comparison settings until extraction is available. |
+| `customManagers[0] has an unknown or duplicate field` | The first custom manager contains an unsupported or repeated field. The current parser rejects even `"customType": "regex"`. | Omit `customType`. Include `name`, `filePattern` and `matchPattern` exactly once each, as in the [configuration example](../specs/custom-managers.md#configuration). |
+| `customManagers[0].matchPattern` | The first custom manager has a non-string value, an invalid regular expression or an invalid capture group in `matchPattern`. | Use a string containing a Go regular expression with exactly one named `version` group. Indexes start at zero. |
+| `customManagers are not supported by diff yet` | The comparison baseline enables custom managers. | Keep custom managers out of comparison settings until extraction is available. |
 | `Error: invalid diff option`, `expected a repository-relative mise subdirectory` or `expected one report path` | Invalid arguments. | [Check syntax](troubleshooting.md#invalid-arguments). |
 | `Cannot compare staged dependency declarations` or `Cannot compare committed dependency declarations` | Comparison stopped before output. | Match the next detail to a row below. |
 | `invalid package.json at` or `invalid UTF-8` | Manifest syntax or encoding problem. | [Inspect both versions](troubleshooting.md#invalid-manifests-and-settings). |
