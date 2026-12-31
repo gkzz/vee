@@ -45,7 +45,7 @@ func customManagerWorkflow(actionVersion, managerVersion string) []byte {
 	}, "\r\n") + "\r\n")
 }
 
-func prepareCustomManagerSnapshots(t *testing.T, mode, settings string, before, after []byte) []string {
+func prepareCustomManagerSnapshots(t testing.TB, mode, settings string, before, after []byte) []string {
 	t.Helper()
 	initTestRepository(t)
 	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
@@ -69,7 +69,7 @@ func prepareCustomManagerSnapshots(t *testing.T, mode, settings string, before, 
 	return []string{"diff", "--staged", "--config"}
 }
 
-func runCustomManagerDiff(t *testing.T, args ...string) (int, string, string) {
+func runCustomManagerDiff(t testing.TB, args ...string) (int, string, string) {
 	t.Helper()
 	var out, diag bytes.Buffer
 	code := Run(t.Context(), args, &out, &diag)

@@ -14,6 +14,7 @@ help:
 	  'make install-docs-apply  Install locked documentation tools and dependencies' \
 	  'make install-go-apply    Install locked Go and download Go modules' \
 	  'make release-pr SEMVER=patch  Open a PR locally from remote main (patch, minor or major). Merging approves publication.' \
+	  'make bench-custom        Sample offline custom manager costs (GNU time)' \
 	  'make test-release        Run offline release tests' \
 	  'make smoke-test-native   Smoke-test a local build for this OS and architecture' \
 	  'make smoke-test-archives Build six archives and smoke-test Linux amd64' \
@@ -74,3 +75,8 @@ docs-lint: docs-deps-ready
 
 $(TASKS): docs-ready
 	$(MISE) run $@
+
+# One offline sample per case. GNU time records peak RSS for the test process.
+.PHONY: bench-custom
+bench-custom:
+	GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./internal/cli -run '^$$' -bench '^BenchmarkCustomScans$$' -benchmem -benchtime=1x -exec '/usr/bin/time -v'
