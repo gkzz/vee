@@ -1,0 +1,234 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+const customManagerPattern = `uses:[ \t]+jdx/mise-action@[^\s]+[ \t]*\r?\n[ \t]+with:[ \t]*\r?\n[ \t]+version:[ \t]*"(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"`
+
+func customManagerEntry(explicit bool, name, pattern string) string {
+	return customManagerEntryForFile(explicit, name, `^\.github/workflows/ci\.ya?ml$`, pattern)
+}
+
+func customManagerEntryForFile(explicit bool, name, filePattern, pattern string) string {
+	typeField := ""
+	if explicit {
+		typeField = `,"customType":"regex"`
+	}
+	encoded, err := json.Marshal(pattern)
+	if err != nil {
+		panic(err)
+	}
+	filePatternJSON, err := json.Marshal(filePattern)
+	if err != nil {
+		panic(err)
+	}
+	return `{"name":"` + name + `"` + typeField + `,"filePattern":` + string(filePatternJSON) + `,"matchPattern":` + string(encoded) + `}`
+}
+
+func customManagerSettings(entries ...string) string {
+	return `{"customManagers":[` + strings.Join(entries, ",") + `]}`
+}
+
+func customManagerWorkflow(actionVersion, managerVersion string) []byte {
+	return []byte(strings.Join([]string{
+		"jobs:", "  lint:", "    steps:",
+		"      - uses: actions/github-script@" + actionVersion,
+		"      - uses: jdx/mise-action@v1.0.0", "        with:", "          version: \"" + managerVersion + "\"",
+		"      - uses: jdx/mise-action@v1.0.0", "        with:", "          version: \"" + managerVersion + "\"",
+		"      - uses: actions/setup-go@v6", "        with:", "          go-version: \"1.27.0\"",
+	}, "\r\n") + "\r\n")
+}
+
+func prepareCustomManagerSnapshots(t testing.TB, mode, settings string, before, after []byte) []string {
+	t.Helper()
+	initTestRepository(t)
+	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, ".veerc.json", []byte(settings))
+	writeFile(t, ".github/workflows/ci.yml", before)
+	testGit(t, "add", ".")
+	commitRevision(t, "custom manager baseline")
+	base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	if after != nil {
+		writeFile(t, ".github/workflows/ci.yml", after)
+		testGit(t, "add", ".")
+		if mode == "revision" {
+			commitRevision(t, "custom manager update")
+		}
+	}
+	if mode == "revision" {
+		return []string{"diff", base + "...HEAD", "--config"}
+	}
+	return []string{"diff", "--staged", "--config"}
+}
+
+func runCustomManagerDiff(t testing.TB, args ...string) (int, string, string) {
+	t.Helper()
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), args, &out, &diag)
+	return code, out.String(), diag.String()
+}
+
+func TestCustomManagerSnapshotReplay(t *testing.T) {
+	for _, mode := range []string{"staged", "revision"} {
+		for _, explicit := range []bool{false, true} {
+			form := "implicit"
+			if explicit {
+				form = "explicit"
+			}
+			t.Run(mode+"/"+form, func(t *testing.T) {
+				settings := customManagerSettings(customManagerEntry(explicit, "mise-cli", customManagerPattern))
+				args := prepareCustomManagerSnapshots(t, mode, settings, customManagerWorkflow("v8.0.0", "2026.12.6"), customManagerWorkflow("v9.0.0", "2026.12.7"))
+				// An unstaged or post-HEAD edit must not replace baseline settings.
+				writeFile(t, ".veerc.json", []byte(customManagerSettings(customManagerEntry(true, "worktree-only", `unrelated: (?P<version>[0-9]+\.[0-9]+\.[0-9]+)`))))
+				args = append(args, "--github-actions")
+				code, out, diag := runCustomManagerDiff(t, args...)
+				if code != 0 || diag != "" {
+					t.Fatalf("exit %d stdout %q stderr %q", code, out, diag)
+				}
+				for _, want := range []string{`custom manager "mise-cli" (regex)`, `before: "2026.12.6" × 2`, `after: "2026.12.7" × 2`, `job "lint" action "actions/github-script"`, "1 changed requirement"} {
+					if !strings.Contains(out, want) {
+						t.Errorf("missing %q in output:\n%s", want, out)
+					}
+				}
+				if strings.Contains(out, "1.27.0") || strings.Contains(out, `custom manager "worktree-only"`) {
+					t.Fatalf("unexpected Go capture or worktree settings: %s", out)
+				}
+			})
+		}
+	}
+}
+
+func TestCustomManagerOrderAndOverlappingCheckParity(t *testing.T) {
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			var outputs []string
+			for _, entries := range [][]string{
+				{customManagerEntry(false, "alpha", customManagerPattern), customManagerEntry(true, "beta", customManagerPattern)},
+				{customManagerEntry(true, "beta", customManagerPattern), customManagerEntry(false, "alpha", customManagerPattern)},
+			} {
+				args := prepareCustomManagerSnapshots(t, mode, customManagerSettings(entries...), customManagerWorkflow("v8.0.0", "2026.12.6"), customManagerWorkflow("v9.0.0", "2026.12.7"))
+				args = append(args, "--github-actions")
+				code, out, diag := runCustomManagerDiff(t, args...)
+				if code != 0 || diag != "" {
+					t.Fatalf("exit %d stdout %q stderr %q", code, out, diag)
+				}
+				outputs = append(outputs, out)
+				for _, want := range []string{`custom manager "alpha" (regex)`, `custom manager "beta" (regex)`, `job "lint" action "actions/github-script"`} {
+					if !strings.Contains(out, want) {
+						t.Errorf("missing %q:\n%s", want, out)
+					}
+				}
+			}
+			if outputs[0] != outputs[1] {
+				t.Fatalf("manager order changed output:\n%s\n--- reversed ---\n%s", outputs[0], outputs[1])
+			}
+		})
+	}
+}
+
+func TestCustomManagerLegacyJSONRejectedWithoutMatches(t *testing.T) {
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			args := prepareCustomManagerSnapshots(t, mode, customManagerSettings(customManagerEntry(false, "mise-cli", customManagerPattern)), []byte("version: 1.0.0\n"), nil)
+			code, out, diag := runCustomManagerDiff(t, append(args, "--json")...)
+			if code != 1 || out != "" || !strings.Contains(strings.ToLower(diag), "custom managers") {
+				t.Fatalf("exit %d stdout %q stderr %q", code, out, diag)
+			}
+		})
+	}
+}
+
+func TestCustomManagerSymlinkCoverage(t *testing.T) {
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			if os.PathSeparator == '\\' {
+				t.Skip("symlink permissions vary on Windows")
+			}
+			args := prepareCustomManagerSnapshots(t, mode, customManagerSettings(customManagerEntry(false, "mise-cli", customManagerPattern)), customManagerWorkflow("v8.0.0", "2026.12.6"), nil)
+			writeFile(t, "private-target", customManagerWorkflow("v9.0.0", "2026.12.7"))
+			if err := os.Remove(".github/workflows/ci.yml"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("../../private-target", ".github/workflows/ci.yml"); err != nil {
+				t.Fatal(err)
+			}
+			testGit(t, "add", "-A")
+			if mode == "revision" {
+				commitRevision(t, "custom manager symlink")
+			}
+			code, out, diag := runCustomManagerDiff(t, args...)
+			if code != 1 || !strings.Contains(out, "Comparison incomplete") || !strings.Contains(diag, `custom manager "mise-cli": not a regular file`) || strings.Contains(out, "changed requirement") {
+				t.Fatalf("exit %d stdout %q stderr %q", code, out, diag)
+			}
+		})
+	}
+}
+
+func TestCustomManagerMatchLimits(t *testing.T) {
+	pattern := `version: (?P<version>[0-9]+\.[0-9]+\.[0-9]+)`
+	for _, mode := range []string{"staged", "revision"} {
+		for _, count := range []int{9999, 10000, 10001} {
+			t.Run(mode+"/"+strconv.Itoa(count), func(t *testing.T) {
+				settings := customManagerSettings(customManagerEntry(false, "mise-cli", pattern))
+				before := []byte(strings.Repeat("version: 1.0.0\n", count))
+				after := []byte(strings.Repeat("version: 2.0.0\n", count))
+				args := prepareCustomManagerSnapshots(t, mode, settings, before, after)
+				code, out, diag := runCustomManagerDiff(t, args...)
+				if count <= 10000 {
+					for _, want := range []string{`before: "1.0.0" × ` + strconv.Itoa(count), `after: "2.0.0" × ` + strconv.Itoa(count)} {
+						if code != 0 || !strings.Contains(out, want) || diag != "" {
+							t.Fatalf("count %d exit %d missing %q: stdout %q stderr %q", count, code, want, out, diag)
+						}
+					}
+				} else if code != 1 || !strings.Contains(out, "Comparison incomplete") || !strings.Contains(diag, `custom manager "mise-cli": match limit exceeded`) || strings.Contains(out, "changed requirement") {
+					t.Fatalf("count %d exit %d stdout %q stderr %q", count, code, out, diag)
+				}
+			})
+		}
+	}
+}
+
+func TestCustomManagerInputLimitPreservesOtherChanges(t *testing.T) {
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			initTestRepository(t)
+			settings := customManagerSettings(customManagerEntryForFile(false, "large-tools", `^tools\.txt$`, `version: (?P<version>[0-9]+\.[0-9]+\.[0-9]+)`))
+			writeFile(t, ".veerc.json", []byte(settings))
+			writeFile(t, "tools.txt", []byte("version: 1.0.0\n"))
+			writeFile(t, "go.mod", []byte("module example.org/app\n\ngo 1.24\n\nrequire example.org/lib v1.0.0\n"))
+			testGit(t, "add", ".")
+			commitRevision(t, "custom manager input limit baseline")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+
+			oversized := "version: 2.0.0\n"
+			oversized += strings.Repeat("x", (1<<20)+1-len(oversized))
+			writeFile(t, "tools.txt", []byte(oversized))
+			writeFile(t, "go.mod", []byte("module example.org/app\n\ngo 1.24\n\nrequire example.org/lib v1.1.0\n"))
+			testGit(t, "add", ".")
+			args := []string{"diff", "--staged", "--config"}
+			if mode == "revision" {
+				commitRevision(t, "custom manager input limit update")
+				args = []string{"diff", base + "...HEAD", "--config"}
+			}
+
+			code, out, diag := runCustomManagerDiff(t, args...)
+			if code != 1 || !strings.Contains(out, "Comparison incomplete") || !strings.Contains(diag, `custom manager "large-tools": input limit exceeded`) {
+				t.Fatalf("exit %d stdout %q stderr %q", code, out, diag)
+			}
+			if !strings.Contains(out, "example.org/lib") || !strings.Contains(out, "v1.0.0") || !strings.Contains(out, "v1.1.0") {
+				t.Fatalf("independent go.mod change missing from output: %s", out)
+			}
+			if strings.Contains(out, "changed requirement") {
+				t.Fatalf("incomplete comparison must not print a total: %s", out)
+			}
+		})
+	}
+}

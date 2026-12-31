@@ -15,28 +15,17 @@ func BuildV6(result diff.Result) report.Report {
 	r := build(result, true)
 	r.SchemaVersion = 6
 	r.Scope = nil
-	scope := &report.ReplayScope{Enabled: []string{"gomod.requirements", "npm.dependencies", "mise.tools"}}
+	scope := &report.ReplayScope{Enabled: BuiltInChecks(diff.Options{
+		MiseMinVersion: result.MiseMinVersion, MiseTaskTools: result.MiseTaskTools,
+		MiseLock: result.MiseLock != nil, MiseLockExpanded: result.MisePairs != nil,
+		GitHubActions: result.GitHubActions, Dockerfile: result.Dockerfile,
+	})}
 	r.Replay = scope
-	if result.MiseMinVersion {
-		scope.Enabled = append(scope.Enabled, "mise.minimum")
-	}
-	if result.MiseTaskTools {
-		scope.Enabled = append(scope.Enabled, "mise.task-tools")
-	}
 	switch {
 	case result.MiseLock != nil:
 		scope.LockMode = "fixed"
 	case result.MisePairs != nil:
 		scope.LockMode = "expanded"
-	}
-	if scope.LockMode != "" {
-		scope.Enabled = append(scope.Enabled, "mise.lockfile")
-	}
-	if result.GitHubActions {
-		scope.Enabled = append(scope.Enabled, "github-actions.step")
-	}
-	if result.Dockerfile {
-		scope.Enabled = append(scope.Enabled, "dockerfile.base-image")
 	}
 	for i := range r.Changes {
 		c := &r.Changes[i]

@@ -106,7 +106,7 @@ func writeRevisionManifest(t *testing.T, requirements ...string) {
 	testGit(t, "add", "go.mod")
 }
 
-func revisionGitOutput(t *testing.T, args ...string) []byte {
+func revisionGitOutput(t testing.TB, args ...string) []byte {
 	t.Helper()
 	out, err := exec.Command("git", args...).Output()
 	if err != nil {
@@ -115,7 +115,7 @@ func revisionGitOutput(t *testing.T, args ...string) []byte {
 	return out
 }
 
-func commitRevision(t *testing.T, message string) {
+func commitRevision(t testing.TB, message string) {
 	t.Helper()
 	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", message)
 }

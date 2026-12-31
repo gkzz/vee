@@ -17,15 +17,16 @@ type Scope struct {
 
 // Report is the shared input to the text renderer and JSON encoder.
 type Report struct {
-	Replay        *ReplayScope `json:"-"`
-	Scope         *Scope       `json:"scope,omitempty"`
-	SchemaVersion int          `json:"schemaVersion"`
-	Complete      bool         `json:"complete"`
-	Changes       []Change     `json:"changes"`
-	Diagnostics   []Diagnostic `json:"diagnostics"`
-	MiseLock      *MiseLock    `json:"miseLock,omitempty"`
-	MisePairs     []MisePair   `json:"misePairs,omitzero"`
-	MiseLockDirs  []string     `json:"miseLockDirs,omitzero"`
+	Custom        *CustomResults `json:"-"`
+	Replay        *ReplayScope   `json:"-"`
+	Scope         *Scope         `json:"scope,omitempty"`
+	SchemaVersion int            `json:"schemaVersion"`
+	Complete      bool           `json:"complete"`
+	Changes       []Change       `json:"changes"`
+	Diagnostics   []Diagnostic   `json:"diagnostics"`
+	MiseLock      *MiseLock      `json:"miseLock,omitempty"`
+	MisePairs     []MisePair     `json:"misePairs,omitzero"`
+	MiseLockDirs  []string       `json:"miseLockDirs,omitzero"`
 }
 
 type Declaration struct {
@@ -186,6 +187,9 @@ func (r Report) checkReplaySize(limit int) error {
 // JSON encodes the report with a trailing newline. Call [Report.ValidateEncoding]
 // first because encoding/json silently replaces invalid UTF-8 with U+FFFD.
 func (report Report) JSON() (string, error) {
+	if report.Custom != nil {
+		return "", ErrCustomJSON
+	}
 	if report.Replay != nil {
 		return "", fmt.Errorf("v6 replay cannot be encoded by the legacy writer")
 	}

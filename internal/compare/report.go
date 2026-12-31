@@ -27,6 +27,12 @@ func build(changes diff.Result, v6 bool) report.Report {
 		Changes:       make([]report.Change, 0, len(changes.Requirements)),
 		Diagnostics:   []report.Diagnostic{},
 	}
+	if changes.CustomEnabled {
+		result.Custom = &report.CustomResults{}
+		for _, change := range changes.Custom {
+			result.Custom.Changes = append(result.Custom.Changes, report.CustomChange(change))
+		}
+	}
 	if changes.MisePairs != nil {
 		result.SchemaVersion = 3
 		if len(changes.MiseLockDirs) > 0 {

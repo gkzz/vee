@@ -6,13 +6,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gkzz/vee/internal/customrules"
+	"github.com/gkzz/vee/internal/custommanager"
 	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
 )
 
 type projectSettings struct {
-	customManagers []customrules.Rule
+	customManagers []custommanager.Rule
+	compiled       []custommanager.Manager
 	mise           struct {
 		taskTools, minVersion, lockfile bool
 		hasLockfileDirectories          bool
@@ -27,9 +28,11 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 	if err != nil {
 		return diff.Options{}, err
 	}
-	if len(settings.customManagers) > 0 {
-		return diff.Options{}, fmt.Errorf("customManagers are not supported by diff yet")
-	}
+	return settings.resolve(options), nil
+}
+
+func (settings projectSettings) resolve(options diff.Options) diff.Options {
+	options.CustomManagers = settings.compiled
 	options.MiseMinVersion = options.MiseMinVersion || settings.mise.minVersion
 	options.MiseTaskTools = options.MiseTaskTools || settings.mise.taskTools
 	options.GitHubActions = options.GitHubActions || settings.githubActionsStep
@@ -40,7 +43,7 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 			options.MiseLockDirs = slices.Clone(settings.mise.lockfileDirectories)
 		}
 	}
-	return options, nil
+	return options
 }
 
 // Struct unmarshalling accepts case variants, duplicate keys and null booleans.
@@ -85,6 +88,10 @@ func readSettingsObject(dec *json.Decoder, name string, settings *projectSetting
 				return err
 			}
 			settings.customManagers = rules
+			settings.compiled, err = custommanager.Compile(rules)
+			if err != nil {
+				return err
+			}
 		case name == "root" && key == "managers",
 			name == "managers" && key == "mise",
 			name == "managers" && key == "github-actions",
@@ -159,18 +166,23 @@ func readSettingsDirectories(dec *json.Decoder) ([]string, error) {
 	return slices.Compact(directories), nil
 }
 
-func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
+func readCustomManagers(dec *json.Decoder) ([]custommanager.Rule, error) {
 	if token, err := dec.Token(); err != nil || token != json.Delim('[') {
 		return nil, fmt.Errorf("customManagers must be an array")
 	}
-	var rules []customrules.Rule
+	var rules []custommanager.Rule
 	for dec.More() {
 		i := len(rules)
 		if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 			return nil, fmt.Errorf("customManagers[%d] must be an object", i)
 		}
-		var rule customrules.Rule
-		fields := map[string]*string{"name": &rule.Name, "filePattern": &rule.FilePattern, "matchPattern": &rule.MatchPattern}
+		rule := custommanager.Rule{CustomType: custommanager.Regex}
+		fields := map[string]*string{
+			"name":         &rule.Name,
+			"customType":   &rule.CustomType,
+			"filePattern":  &rule.FilePattern,
+			"matchPattern": &rule.MatchPattern,
+		}
 		for dec.More() {
 			key, err := dec.Token()
 			if err != nil {
@@ -189,6 +201,7 @@ func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
 			*dst = s
 			delete(fields, field)
 		}
+		delete(fields, "customType") // Only required fields must have been consumed.
 		if len(fields) != 0 {
 			return nil, fmt.Errorf("customManagers[%d] requires name, filePattern and matchPattern", i)
 		}
@@ -200,5 +213,5 @@ func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
 	if _, err := dec.Token(); err != nil {
 		return nil, err
 	}
-	return rules, customrules.Validate(rules)
+	return rules, nil
 }

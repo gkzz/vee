@@ -11,7 +11,7 @@ import (
 
 // Git hooks can export paths to the caller's repository and index.
 // Clear them before setup, including for commands invoked through Run.
-func isolateTestGit(t *testing.T) {
+func isolateTestGit(t testing.TB) {
 	t.Helper()
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
@@ -33,7 +33,7 @@ func isolateTestGit(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_EMAIL", "vee@example.invalid")
 }
 
-func initTestRepository(t *testing.T) string {
+func initTestRepository(t testing.TB) string {
 	t.Helper()
 	isolateTestGit(t)
 	repo := t.TempDir()
@@ -69,14 +69,14 @@ func testRepository(t *testing.T) string {
 	return repo
 }
 
-func writeFile(t *testing.T, name string, data []byte) {
+func writeFile(t testing.TB, name string, data []byte) {
 	t.Helper()
 	if err := os.WriteFile(name, data, 0600); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func testGit(t *testing.T, args ...string) {
+func testGit(t testing.TB, args ...string) {
 	t.Helper()
 	output, err := exec.Command("git", append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...).CombinedOutput()
 	if err != nil {

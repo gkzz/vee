@@ -7,6 +7,7 @@ After you [install vee](getting-started.md#install), run comparisons in your rep
 | I want to… | Run | Result |
 | --- | --- | --- |
 | Check local settings | `vee config validate` | [Validation result](#check-local-settings) for `.veerc.json` |
+| Preview custom managers | `vee config preview` | [Matches and possible overlaps](#preview-custom-managers) from local settings |
 | Review staged changes | `vee diff --staged` | Changes staged with `git add` |
 | Review a pull request | `vee diff main...feature` | Changes on `feature` since it diverged from `main` |
 | Save a JSON report | `vee diff main...feature --json > report.json` | JSON in `report.json` |
@@ -18,7 +19,64 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
-The command checks [custom rule definitions](../specs/custom-managers.md#configuration). It cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
+The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Use [`vee config preview`](#preview-custom-managers) to inspect matches in tracked working tree files. `vee diff` reads [baseline settings](../specs/project-settings.md#input-and-selection) and uses custom managers to extract versions in staged and revision comparisons with text output.
+
+## Preview custom managers
+
+Run `vee config preview` at the repository root to try local settings against tracked files, including unstaged edits. The preview lists enabled built-in checks and runs only the custom managers. It skips deleted files. If a selected path includes a symlink, preview reports incomplete coverage without reading the target. It skips files larger than 1 MiB. If preview cannot inspect a file, it reports the gap and continues with other files.
+
+Preview exits with 0 after displaying results, even with warnings or file-level gaps. Invalid settings, repository access failures and output errors return 1. Invalid arguments return 2.
+
+The output shows paths, manager names, version counts and unmatched rules. When two managers capture the same byte range, the preview warns about possible overlap and keeps both counts. Repeated versions at different positions do not trigger this warning by themselves.
+
+For example, commit an empty custom manager list as the baseline:
+
+```json
+{
+  "customManagers": []
+}
+```
+
+Then add a proposed manager to the local `.veerc.json` while leaving it unstaged:
+
+```json
+{
+  "customManagers": [
+    {
+      "name": "tool-version",
+      "filePattern": "^tools\\.txt$",
+      "matchPattern": "version: (?P<version>[0-9]+\\.[0-9]+)"
+    }
+  ]
+}
+```
+
+With a tracked `tools.txt` containing two lines of `version: 1.2`, run `vee config preview`. The output includes the following lines.
+
+```text
+Built-in checks: gomod.requirements, npm.dependencies, mise.tools
+"tool-version" "tools.txt": "1.2" × 2
+```
+
+The preview leaves the index and local settings unchanged. Running `vee diff --staged --config` still uses the empty baseline list.
+
+## Compare custom manager results
+
+Custom manager results require text output. When `customManagers` is nonempty, `--json` fails even if the comparison has no changes:
+
+```text
+custom managers require text output. Run without --json.
+```
+
+For a version count change, text output identifies the manager and shows each side:
+
+```text
+custom manager "mise-cli" (regex)
+  before: "1" × 2
+  after: "2" × 2
+```
+
+Diagnostics for a custom manager show the affected path followed by `custom manager "NAME"`. Custom manager JSON v6 report and replay support is tracked by [#366](https://github.com/gkzz/vee/issues/366).
 
 ## Compare dependencies
 
@@ -57,6 +115,87 @@ Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-l
 
 The table shows defaults without project settings. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
 
+Both offline examples below ignore `.veerc.json`. Adding `--config` or `--config-path PATH` can change the enabled checks and the expected output.
+
+### Review a GitHub Actions update offline
+
+With both commits in your local vee clone, replay [vee #285](https://github.com/gkzz/vee/pull/285) against its parent.
+
+The `label` job in `.github/workflows/label-pr.yml` changed one step.
+
+```diff
+-      - uses: actions/github-script@v8.0.0
++      - uses: actions/github-script@v9.0.0
+```
+
+```sh
+vee diff f4b84cc506acfb6e86c165b246b51e956e8e6e37...304758b55cb729713e30c46d3e498f47740c4c98 --github-actions
+```
+
+The command exits with status 0. The check reads workflow steps, so `.github/workflows/actions.lock` adds no row.
+
+```text
+Enabled checks: gomod.requirements, npm.dependencies, mise.tools, github-actions.step
+
+.github/workflows/label-pr.yml
+  ? job "label" action "actions/github-script"  v8.0.0 → v9.0.0 (version ordering unknown)
+
+1 changed requirement
+```
+
+The comparison reads local Git snapshots. It does not run the workflow or contact GitHub.
+
+### Review a Dockerfile and mise together
+
+In a local [dotfiles](https://github.com/gkzz/dotfiles) clone with both commits, replay [dotfiles #166](https://github.com/gkzz/dotfiles/pull/166). The image in `.config/textlint/Dockerfile` and the Node request in `mise.toml` changed independently.
+
+```diff
+-FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
++FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+```
+
+```diff
+-node = "24.22.3"
++node = "24.24.0"
+```
+
+```sh
+range=c581b0904c26ce214f739da469d21afd871b2170...f89e4d0ef17187c78e5792083f1e455872c6f09b
+vee diff "$range" --dockerfile
+```
+
+The tag and digest belong to one base image, so they count once. The mise request adds a separate change. The command exits with status 0.
+
+```text
+Enabled checks: gomod.requirements, npm.dependencies, mise.tools, dockerfile.base-image
+
+.config/textlint/Dockerfile
+  ? image "node"  node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 → node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f (version ordering unknown)
+
+mise.toml
+  ↑ tools:node  24.22.3 → 24.24.0
+
+2 changed requirements
+```
+
+To check the root lockfile too, run this in the same shell.
+
+```sh
+vee diff "$range" --dockerfile --mise-lock-expanded
+```
+
+The command exits with status 1. The root lockfile fails the check. The command writes this diagnostic to stderr.
+
+```text
+mise.lock: invalid or unsupported mise lockfile
+```
+
+Standard output includes `Comparison incomplete` and both confirmed changes. The last line replaces the total.
+
+```text
+Incomplete mise comparison for mise.lock (mise.toml).
+```
+
 <a name="replay-a-report"></a>
 
 ## Show a saved report
@@ -81,6 +220,6 @@ In scripts, [save the exit code](troubleshooting.md#reproduce-a-comparison-local
 
 ## Help
 
-Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
+Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee config preview --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
 
 See [command outputs](outputs.md) for text markers, JSON examples and exit codes.

@@ -16,6 +16,26 @@ Keep vee usable without a settings file and preserve explicit overrides for one-
 2. Establish compatibility, an opt-out and a migration path before enabling automatic discovery.
 3. Review redundant CLI flags and Action inputs once their users can run the same checks through project settings.
 
+## Shared configuration across commands
+
+**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). Commands that use project settings share loading, validation and resolution of defaults and overrides. `vee config validate`, `vee config preview` and normal comparisons are available. `vee config show` and `vee diff --dry-run` remain planned.
+
+| Command | Settings source | Expected result |
+| --- | --- | --- |
+| `vee config validate` | Local by default | Check settings without scanning candidate files. |
+| `vee config show` | Local by default | Show effective settings after applying defaults and overrides. |
+| `vee config preview` | Local by default | Show matches and possible overlaps for the proposed settings. |
+| `vee diff --dry-run` | Comparison baseline when opted in | List selected files, managers and planned checks. |
+| `vee diff` | Comparison baseline when opted in | Run the planned checks against both snapshots. |
+
+### Check the shared plan and local settings
+
+- Run `vee diff` with and without `--dry-run` on identical snapshots. Keep all other options the same. Verify that both modes select exactly the same files and, for each file, the same managers and checks.
+- Commit a baseline `.veerc.json` with an empty `customManagers` array, then add a manager to the local file that matches a tracked working tree file. Verify that `vee config preview` reports the local manager's matches even while the edit remains unstaged. Confirm normal comparison results remain unchanged. Once available, check that `vee config show` lists the manager and the dry-run plan remains unchanged.
+- Remove the required `matchPattern` from that manager. Verify that `vee config validate` exits with status 1 and writes a diagnostic to stderr.
+
+Existing [check selection](#check-selection) still applies. The proposal leaves `enabledManagers` and JSON Schema publication open.
+
 ## Input and selection
 
 Choose at most one settings option before or after the comparison target.
@@ -55,9 +75,13 @@ See the [project settings examples](../usage/dependency-coverage.md#project-sett
 
 Run `vee config validate` in the directory containing the proposed `.veerc.json`. It checks that one regular file, including unstaged edits, without consulting Git, scanning dependency files or running repository code. Missing files, links and files larger than 1 MiB fail validation.
 
-The command shares the comparison parser and checks [custom rules](custom-managers.md#configuration) as agreed in [Discussion #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). It prints `Valid .veerc.json` on success. Invalid settings return 1 with a diagnostic on stderr. Invalid arguments return 2.
+The command shares the comparison parser and checks [custom manager configurations](custom-managers.md#configuration) as agreed in [Discussion #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). It prints `Valid .veerc.json` on success. Invalid settings return 1 with a diagnostic on stderr. Invalid arguments return 2.
 
-Validation checks the settings only. Until [extraction](https://github.com/gkzz/vee/issues/364) ships, a comparison with nonempty `customManagers` in its baseline fails explicitly. An empty array adds no checks.
+Validation checks the settings only. The current preview reads the local `.veerc.json` and lists enabled built-in checks by name. It extracts custom versions from tracked working tree files, subject to the 1 MiB file limit. It reports counts and unmatched rules. It warns when managers capture the same byte range in one file. Preview leaves comparison settings unchanged. A symlink anywhere in a selected path prevents extraction for that path. Report incomplete coverage for each affected manager and path if a link or file access error prevents extraction. Keep independent observations and overlap warnings. Skip paths deleted from the working tree.
+
+Preview returns 0 when it displays its observations, including advisory warnings and per-file gaps. Invalid settings, repository discovery failures and output errors return 1. Invalid arguments return 2.
+
+A comparison with nonempty `customManagers` in its baseline uses extraction in staged and revision modes with text output. JSON output fails explicitly whenever custom managers are configured, even when the comparison has no changes. An empty array adds no checks.
 
 ### Check committed settings
 
@@ -87,7 +111,7 @@ Reject invalid UTF-8 and unpaired UTF-16 surrogate escapes before decoding setti
 
 ## Compatibility and acceptance
 
-Preserve [existing pair rules](mise-lock.md), including lock-only updates. Select the report version by effective scope even for empty results. The input lock format, report schema, settings grammar and CLI release evolve independently. Settings do not support schema pins, workspace ownership, inheritance or policy rules. The [local validation command](#check-a-proposed-settings-file) checks file patterns only inside custom rules. These patterns do not select settings files.
+Preserve [existing pair rules](mise-lock.md), including lock-only updates. Select the report version by effective scope even for empty results. The input lock format, report schema, settings grammar and CLI release evolve independently. Settings do not support schema pins, workspace ownership, inheritance or policy rules. The [local validation command](#check-a-proposed-settings-file) checks file patterns only in custom manager configurations. These patterns do not select settings files.
 
 | Compatibility | What to check before adding `--config` |
 | --- | --- |

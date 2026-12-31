@@ -156,6 +156,9 @@ func (report Report) Text() string {
 		}
 		out.WriteString("Mise lock data unavailable.\n")
 	}
+	if report.Custom != nil {
+		report.Custom.writeText(&out)
+	}
 	if incomplete {
 		return out.String()
 	}
@@ -165,6 +168,9 @@ func (report Report) Text() string {
 	}
 	if len(report.Changes) > 0 {
 		totals = append(totals, countLabel(len(report.Changes), "changed requirement"))
+	}
+	if report.Custom != nil && len(report.Custom.Changes) > 0 {
+		totals = append(totals, countLabel(len(report.Custom.Changes), "custom manager result"))
 	}
 	if len(totals) == 0 {
 		out.WriteString("No dependency changes.\n")

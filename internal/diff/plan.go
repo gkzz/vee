@@ -18,9 +18,11 @@ type Plan struct {
 // Prepare builds checks from the effective settings for both snapshots.
 func Prepare(options Options) Plan {
 	options.MiseLockDirs = slices.Clone(options.MiseLockDirs)
+	options.CustomManagers = slices.Clone(options.CustomManagers)
 	return Plan{
 		options: options,
 		checks: manager.NewChecks(manager.Settings{
+			Custom:        options.CustomManagers,
 			GitHubActions: options.GitHubActions,
 			Dockerfile:    options.Dockerfile,
 		}),
@@ -36,7 +38,7 @@ func (p Plan) MiseLockDirs() []string {
 // standalone check.
 func (p Plan) NeedsSnapshotPath(name string) bool {
 	selection := p.checks.Select(name)
-	return selection.Direct() || selection.Supporting() || isManifestPath(name) ||
+	return len(selection.Custom) > 0 || selection.Direct() || selection.Supporting() || isManifestPath(name) ||
 		path.Base(name) == "go.work" || p.options.IsMiseLockPath(name)
 }
 

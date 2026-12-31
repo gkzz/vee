@@ -5,16 +5,20 @@ package manager
 import (
 	"cmp"
 	"slices"
+
+	"github.com/gkzz/vee/internal/custommanager"
 )
 
 // Settings holds effective check flags after baseline resolution.
 type Settings struct {
+	Custom                    []custommanager.Manager
 	GitHubActions, Dockerfile bool
 }
 
 // Checks is immutable after construction. Its zero value selects no paths.
 type Checks struct {
-	list []check
+	custom []custommanager.Manager
+	list   []check
 }
 
 type role uint8
@@ -33,6 +37,7 @@ type check struct {
 
 // Selection distinguishes checks to run from supporting inputs to capture.
 type Selection struct {
+	Custom     []custommanager.Manager
 	direct     []check
 	supporting bool
 }
@@ -50,6 +55,8 @@ type Issue struct {
 // NewChecks registers each enabled implementation once, without global state.
 func NewChecks(settings Settings) Checks {
 	var checks Checks
+	checks.custom = slices.Clone(settings.Custom)
+	slices.SortFunc(checks.custom, func(a, b custommanager.Manager) int { return cmp.Compare(a.Name, b.Name) })
 	if settings.GitHubActions {
 		checks.list = append(checks.list, workflowCheck())
 	}
@@ -62,6 +69,11 @@ func NewChecks(settings Settings) Checks {
 // Select applies every check to a repository-relative Git path.
 func (c Checks) Select(path string) Selection {
 	var selected Selection
+	for _, m := range c.custom {
+		if m.Matches(path) {
+			selected.Custom = append(selected.Custom, m)
+		}
+	}
 	for _, check := range c.list {
 		switch check.selectPath(path) {
 		case direct:
