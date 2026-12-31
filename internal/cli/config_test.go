@@ -179,3 +179,35 @@ func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
 		t.Fatalf("preview exposed source line: %q", out.String())
 	}
 }
+
+func TestPreviewOverlapsOnlySharedCaptures(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, "tools", []byte("node=v7\nnode=v7\ngo=v7\n"))
+	testGit(t, "add", "tools")
+	node := customManagerEntryForFile(false, "node", "tools", "node=v(?P<version>[0-9]+)")
+	goRule := customManagerEntryForFile(true, "go", "tools", "go=v(?P<version>[0-9]+)")
+	first := customManagerEntryForFile(true, "first", "tools", "^node=v(?P<version>[0-9]+)\\n")
+	for _, tc := range []struct {
+		rules []string
+		want  string
+	}{
+		{[]string{node, goRule}, ""},
+		{[]string{goRule, node, first}, `Possible overlap in "tools": "first", "node"`},
+		{[]string{first, node, goRule}, `Possible overlap in "tools": "first", "node"`},
+	} {
+		writeFile(t, ".veerc.json", []byte(customManagerSettings(tc.rules...)))
+		var out, diag bytes.Buffer
+		if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
+			t.Fatalf("exit %d: %s", code, diag.String())
+		}
+		var warnings []string
+		for _, line := range strings.Split(out.String(), "\n") {
+			if strings.HasPrefix(line, "Possible overlap") {
+				warnings = append(warnings, line)
+			}
+		}
+		if strings.Join(warnings, "\n") != tc.want || !strings.Contains(out.String(), `"node" "tools": "7" × 2`) || !strings.Contains(out.String(), `"go" "tools": "7" × 1`) {
+			t.Errorf("want warning %q, got %s", tc.want, out.String())
+		}
+	}
+}

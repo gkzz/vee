@@ -10,8 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-
-	"github.com/gkzz/vee/internal/custommanager"
 )
 
 type previewObservation struct {
@@ -41,6 +39,7 @@ func previewLocalSettings(out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	overlaps := make(map[string][]string)
 	for _, relative := range paths {
 		info, err := root.Lstat(relative)
 		if err != nil {
@@ -95,9 +94,26 @@ func previewLocalSettings(out io.Writer) error {
 			continue
 		}
 		text := string(content)
+		// Compare the captured bytes, even when patterns include different context.
+		first := make(map[[2]int]int)
+		shared := make(map[int]bool)
 		for _, i := range selected {
-			counts, extractErr := settings.compiled[i].Extract(text)
+			var visit func(int, int)
+			if len(selected) > 1 {
+				visit = func(start, end int) {
+					span := [2]int{start, end}
+					if owner, ok := first[span]; ok {
+						shared[owner], shared[i] = true, true
+					} else {
+						first[span] = i
+					}
+				}
+			}
+			counts, extractErr := settings.compiled[i].ExtractWithPositions(text, visit)
 			observations[i] = append(observations[i], previewObservation{path: relative, counts: counts, incomplete: extractErr})
+		}
+		for i := range shared {
+			overlaps[relative] = append(overlaps[relative], settings.compiled[i].Name)
 		}
 	}
 	for i, manager := range settings.compiled {
@@ -143,7 +159,6 @@ func previewLocalSettings(out io.Writer) error {
 			}
 		}
 	}
-	overlaps := previewOverlaps(settings.compiled, observations)
 	paths = paths[:0]
 	for path := range overlaps {
 		paths = append(paths, path)
@@ -179,23 +194,4 @@ func trackedPreviewPaths() ([]string, error) {
 	}
 	sort.Strings(result)
 	return result, nil
-}
-
-func previewOverlaps(managers []custommanager.Manager, observations [][]previewObservation) map[string][]string {
-	owners := make(map[string][]string)
-	for i, files := range observations {
-		for _, file := range files {
-			if len(file.counts) == 0 {
-				continue
-			}
-			owners[file.path] = append(owners[file.path], managers[i].Name)
-		}
-	}
-	overlaps := make(map[string][]string)
-	for path, indexes := range owners {
-		if len(indexes) > 1 {
-			overlaps[path] = indexes
-		}
-	}
-	return overlaps
 }

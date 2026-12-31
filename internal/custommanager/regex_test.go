@@ -30,3 +30,21 @@ func TestCountVersions(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractWithPositions(t *testing.T) {
+	managers, err := Compile([]Rule{{"tool", Regex, ".*", `v(?P<version>[0-9]+)?`}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spans [][2]int
+	visit := func(start, end int) { spans = append(spans, [2]int{start, end}) }
+	counts, err := managers[0].ExtractWithPositions("αv7 v v7", visit)
+	if err != ErrCapture || !maps.Equal(counts, map[string]int{"7": 2}) || len(spans) != 2 || spans[0] != [2]int{3, 4} || spans[1] != [2]int{8, 9} {
+		t.Fatalf("counts %v, positions %v, error %v", counts, spans, err)
+	}
+	spans = nil
+	counts, err = managers[0].ExtractWithPositions(strings.Repeat("v7 ", 10001), visit)
+	if err != ErrMatchLimit || counts != nil || len(spans) != 0 {
+		t.Fatalf("overflow yielded %d positions, counts %v, error %v", len(spans), counts, err)
+	}
+}
