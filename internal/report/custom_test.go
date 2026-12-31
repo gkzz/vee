@@ -3,6 +3,7 @@ package report
 import (
 	"encoding/json"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -46,5 +47,92 @@ func TestCustomRecordRoundTripAndValidation(t *testing.T) {
 		if _, err := readCustomRecord([]byte(data)); err == nil {
 			t.Errorf("accepted invalid record %s", data)
 		}
+	}
+}
+
+func encodedCustomRecords(t *testing.T, results *CustomResults) []raw {
+	t.Helper()
+	records, err := customRecords(results)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded []raw
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	return decoded
+}
+
+func TestCustomRecordsRoundTrip(t *testing.T) {
+	for _, changes := range [][]CustomChange{
+		{},
+		{{Path: "tools", Name: "first", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}},
+		{
+			{Path: "tools", Name: "first", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
+			{Path: "tools", Name: "second", Before: map[string]int{"3": 2}, After: map[string]int{"4": 2}},
+		},
+	} {
+		original := &CustomResults{Changes: changes}
+		got, err := readCustomRecords(encodedCustomRecords(t, original))
+		if err != nil || !reflect.DeepEqual(got, original) {
+			t.Fatalf("round trip got %#v, err %v, want %#v", got, err, original)
+		}
+	}
+}
+
+func TestCustomRecordsRejectDuplicateAndUnchanged(t *testing.T) {
+	base := CustomChange{Path: "tools", Name: "first", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}
+	for _, changes := range [][]CustomChange{
+		{base, base},
+		{{Path: base.Path, Name: base.Name, Before: map[string]int{"1": 1}, After: map[string]int{"1": 1}}},
+	} {
+		records := encodedCustomRecords(t, &CustomResults{Changes: changes})
+		if _, err := readCustomRecords(records); err == nil {
+			t.Errorf("accepted changes %#v", changes)
+		}
+	}
+}
+
+func TestCustomRecordsMixedTextRoundTrip(t *testing.T) {
+	upgrade := VersionUpgrade
+	original := Report{
+		Complete: true,
+		Changes: []Change{{
+			Manager: "gomod", Check: goCheck, PackageFile: "go.mod", DepName: "example.org/lib",
+			Before:     &Declaration{DepType: "require", Value: "v1.0.0"},
+			After:      &Declaration{DepType: "require", Value: "v1.1.0"},
+			ChangeType: ChangeModified, VersionChange: &upgrade,
+		}},
+		Custom: &CustomResults{Changes: []CustomChange{{Path: "tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}}},
+	}
+	custom, err := readCustomRecords(encodedCustomRecords(t, original.Custom))
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed := original
+	replayed.Custom = custom
+	if got, want := replayed.Text(), original.Text(); got != want {
+		t.Fatalf("text changed\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestCustomRecordsDistinguishNilAndEmpty(t *testing.T) {
+	if _, err := readCustomRecords(nil); err == nil {
+		t.Fatal("null custom records accepted")
+	}
+	if _, err := customRecords(nil); err == nil {
+		t.Fatal("nil custom results accepted")
+	}
+	records, err := customRecords(&CustomResults{Changes: []CustomChange{}})
+	if err != nil || records == nil || len(records) != 0 {
+		t.Fatalf("empty custom results: %#v, %v", records, err)
+	}
+	decoded, err := readCustomRecords([]raw{})
+	if err != nil || decoded == nil || decoded.Changes == nil || len(decoded.Changes) != 0 {
+		t.Fatalf("empty decode: %#v, %v", decoded, err)
 	}
 }

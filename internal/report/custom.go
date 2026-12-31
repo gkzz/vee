@@ -85,3 +85,38 @@ func readCustomRecord(item raw) (CustomChange, error) {
 	change.Before, change.After = before, after
 	return change, nil
 }
+
+func customRecords(results *CustomResults) ([]record, error) {
+	if results == nil {
+		return nil, errors.New("missing custom results")
+	}
+	records := make([]record, 0, len(results.Changes))
+	for _, change := range results.Changes {
+		records = append(records, customRecord(change))
+	}
+	return records, nil
+}
+
+func readCustomRecords(items []raw) (*CustomResults, error) {
+	if items == nil {
+		return nil, errors.New("missing custom records")
+	}
+	results := &CustomResults{Changes: make([]CustomChange, 0, len(items))}
+	seen := make(map[[2]string]bool, len(items))
+	for i, item := range items {
+		change, err := readCustomRecord(item)
+		if err != nil {
+			return nil, fmt.Errorf("customChanges[%d]: %w", i, err)
+		}
+		key := [2]string{change.Name, change.Path}
+		if seen[key] {
+			return nil, fmt.Errorf("customChanges[%d]: duplicate manager and path", i)
+		}
+		seen[key] = true
+		if maps.Equal(change.Before, change.After) {
+			return nil, fmt.Errorf("customChanges[%d]: unchanged version distribution", i)
+		}
+		results.Changes = append(results.Changes, change)
+	}
+	return results, nil
+}
