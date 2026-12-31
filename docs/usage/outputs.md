@@ -24,6 +24,9 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 | Any | Help alone | Usage once | Empty | 0 |
 | `config validate` | Valid settings | `Valid .veerc.json` | Empty | 0 |
 | `config validate` | Missing, unreadable or invalid settings | Empty | `Error: .veerc.json: <detail>` | 1 |
+| `config preview` | [Preview completed](commands.md#preview-custom-managers), including file-level gaps or possible overlaps | Enabled built-in checks, custom manager results and any warnings | Empty | 0 |
+| `config preview` | Missing, unreadable or invalid settings, or repository discovery failure | Empty | `Error: config preview: <detail>` | 1 |
+| `config preview` | Invalid arguments | Empty | Explanation and usage | 2 |
 | `diff` or `show` | Complete text | Changes and totals, or `No dependency changes.` | Empty | 0 |
 | `diff --json` | Complete | One report with `"complete":true` and `"diagnostics":[]` | Empty | 0 |
 | `diff` or `show` | Incomplete text | `Comparison incomplete` and any confirmed rows, without totals | One `<path>: <message>` line per diagnostic | 1 |
