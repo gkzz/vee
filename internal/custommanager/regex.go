@@ -34,6 +34,12 @@ func compileMatchPattern(raw string) (*regexp.Regexp, error) {
 // Extract counts full matches before examining captures. Never return a
 // truncated distribution. A missing capture leaves other observations intact.
 func (m Manager) Extract(content string) (map[string]int, error) {
+	return m.ExtractWithPositions(content, nil)
+}
+
+// ExtractWithPositions also reports the half-open byte range of each valid
+// version capture. No positions are reported if the match limit is exceeded.
+func (m Manager) ExtractWithPositions(content string, visit func(start, end int)) (map[string]int, error) {
 	matches := m.pattern.FindAllStringSubmatchIndex(content, matchLimit+1)
 	if len(matches) > matchLimit {
 		return nil, ErrMatchLimit
@@ -45,6 +51,9 @@ func (m Manager) Extract(content string) (map[string]int, error) {
 		if start < 0 || start == end {
 			gap = ErrCapture
 			continue
+		}
+		if visit != nil {
+			visit(start, end)
 		}
 		counts[strings.Clone(content[start:end])]++
 	}

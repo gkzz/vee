@@ -28,6 +28,10 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 	if err != nil {
 		return diff.Options{}, err
 	}
+	return settings.resolve(options), nil
+}
+
+func (settings projectSettings) resolve(options diff.Options) diff.Options {
 	options.CustomManagers = settings.compiled
 	options.MiseMinVersion = options.MiseMinVersion || settings.mise.minVersion
 	options.MiseTaskTools = options.MiseTaskTools || settings.mise.taskTools
@@ -39,7 +43,7 @@ func resolveSettings(options diff.Options, raw string) (diff.Options, error) {
 			options.MiseLockDirs = slices.Clone(settings.mise.lockfileDirectories)
 		}
 	}
-	return options, nil
+	return options
 }
 
 // Struct unmarshalling accepts case variants, duplicate keys and null booleans.

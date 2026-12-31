@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -85,6 +86,8 @@ func TestConfigValidate(t *testing.T) {
 	}
 	check(0, "--help")
 	check(0, "validate", "-h")
+	check(0, "preview", "--help")
+	check(2, "preview", "--config")
 	check(2)
 	check(2, "validate", "--help", "extra")
 	check(2, "validate", "--config")
@@ -155,5 +158,247 @@ func TestConfigChecksLocalSettingsWithoutChangingDiffBaseline(t *testing.T) {
 		if code := Run(t.Context(), []string{"diff", mode, "--config", "--json"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "custom managers require text output") {
 			t.Fatalf("%s: exit %d stdout %q stderr %q", mode, code, out.String(), diag.String())
 		}
+	}
+}
+
+func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(`{"customManagers":[]}`))
+	writeFile(t, "tools.txt", []byte("version v6\n"))
+	testGit(t, "add", ".veerc.json", "tools.txt")
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline without custom managers")
+	writeFile(t, ".veerc.json", []byte(`{"customManagers":[{"name":"first","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"second","customType":"regex","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"missing","filePattern":"^absent$","matchPattern":"v(?P<version>[0-9]+)"}]}`))
+	writeFile(t, "tools.txt", []byte("version v7\n"))
+	var out, diag bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
+		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+	}
+	for _, want := range []string{`"first" "tools.txt": "7" × 1`, `"second" "tools.txt": "7" × 1`, `Unmatched rule "missing"`, `Possible overlap in "tools.txt": "first", "second"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q in %q", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "version v7") {
+		t.Fatalf("preview exposed source line: %q", out.String())
+	}
+}
+
+func TestPreviewOverlapsOnlySharedCaptures(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, "tools", []byte("node=v7\nnode=v7\ngo=v7\n"))
+	testGit(t, "add", "tools")
+	node := customManagerEntryForFile(false, "node", "tools", "node=v(?P<version>[0-9]+)")
+	goRule := customManagerEntryForFile(true, "go", "tools", "go=v(?P<version>[0-9]+)")
+	first := customManagerEntryForFile(true, "first", "tools", "^node=v(?P<version>[0-9]+)\\n")
+	for _, tc := range []struct {
+		rules []string
+		want  string
+	}{
+		{[]string{node, goRule}, ""},
+		{[]string{goRule, node, first}, `Possible overlap in "tools": "first", "node"`},
+		{[]string{first, node, goRule}, `Possible overlap in "tools": "first", "node"`},
+	} {
+		writeFile(t, ".veerc.json", []byte(customManagerSettings(tc.rules...)))
+		var out, diag bytes.Buffer
+		if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
+			t.Fatalf("exit %d: %s", code, diag.String())
+		}
+		var warnings []string
+		for _, line := range strings.Split(out.String(), "\n") {
+			if strings.HasPrefix(line, "Possible overlap") {
+				warnings = append(warnings, line)
+			}
+		}
+		if strings.Join(warnings, "\n") != tc.want || !strings.Contains(out.String(), `"node" "tools": "7" × 2`) || !strings.Contains(out.String(), `"go" "tools": "7" × 1`) {
+			t.Errorf("want warning %q, got %s", tc.want, out.String())
+		}
+	}
+}
+
+func TestPreviewConflictScansWorktreeOnce(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(
+		customManagerEntryForFile(false, "first", "tools", "v(?P<version>[0-9]+)"),
+		customManagerEntryForFile(true, "second", "tools", "v(?P<version>[0-9]+)"),
+	)))
+	var entries strings.Builder
+	for _, stage := range []string{"1", "2", "3"} {
+		writeFile(t, "tools", []byte("v"+stage))
+		id := strings.TrimSpace(string(revisionGitOutput(t, "hash-object", "-w", "tools")))
+		entries.WriteString("100644 " + id + " " + stage + "\ttools\n")
+	}
+	update := exec.Command("git", "-c", "core.hooksPath=/dev/null", "update-index", "--index-info")
+	update.Stdin = strings.NewReader(entries.String())
+	if out, err := update.CombinedOutput(); err != nil {
+		t.Fatalf("update-index: %v: %s", err, out)
+	}
+	writeFile(t, "tools", []byte("v7 v7"))
+	var out, diag bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
+		t.Fatalf("exit %d: %s", code, diag.String())
+	}
+	for _, want := range []string{`"first" "tools": "7" × 2`, `"second" "tools": "7" × 2`, `Possible overlap in "tools": "first", "second"`} {
+		if strings.Count(out.String(), want) != 1 {
+			t.Fatalf("expected %q once, got %q", want, out.String())
+		}
+	}
+}
+
+func TestPreviewSymlinkReportsIncomplete(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(customManagerEntryForFile(false, "tool", "tools", "v(?P<version>[0-9]+)"))))
+	writeFile(t, "target", []byte("v9876"))
+	if err := os.Symlink("target", "tools"); err != nil {
+		t.Skipf("cannot create symlink: %v", err)
+	}
+	testGit(t, "add", "tools")
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+	if code != 0 || diag.Len() != 0 || out.String() != "Built-in checks: gomod.requirements, npm.dependencies, mise.tools\n\"tool\" \"tools\": coverage incomplete (not a regular file)\n" {
+		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+	}
+}
+
+func TestPreviewKeepsBaselineFindings(t *testing.T) {
+	initTestRepository(t)
+	baseline := customManagerSettings(customManagerEntryForFile(false, "baseline", "tools", "v(?P<version>[0-9]+)"))
+	writeFile(t, ".veerc.json", []byte(baseline))
+	writeFile(t, "tools", []byte("v1"))
+	testGit(t, "add", ".")
+	commitRevision(t, "baseline")
+	writeFile(t, "tools", []byte("v2"))
+	testGit(t, "add", "tools")
+	diffArgs := []string{"diff", "--staged", "--config"}
+	code, before, diag := runCustomManagerDiff(t, diffArgs...)
+	if code != 0 || diag != "" || !strings.Contains(before, `custom manager "baseline"`) || !strings.Contains(before, `after: "2" × 1`) {
+		t.Fatalf("unexpected staged comparison: %d %q %q", code, before, diag)
+	}
+	proposed := `{"managers":{"github-actions":{"step":{"enabled":true}}},"customManagers":[` + customManagerEntryForFile(true, "local", "tools", "v(?P<version>[0-9]+)") + `]}`
+	writeFile(t, ".veerc.json", []byte(proposed))
+	writeFile(t, "tools", []byte("v3"))
+	index := string(revisionGitOutput(t, "ls-files", "--stage"))
+	var out, stderr bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &out, &stderr); code != 0 || stderr.Len() != 0 {
+		t.Fatalf("preview exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(out.String(), "Built-in checks: gomod.requirements, npm.dependencies, mise.tools, github-actions.step\n") ||
+		!strings.Contains(out.String(), `"local" "tools": "3" × 1`) || strings.Contains(out.String(), "baseline") {
+		t.Errorf("unexpected local preview: %q", out.String())
+	}
+	if data, err := os.ReadFile(".veerc.json"); err != nil || string(data) != proposed || string(revisionGitOutput(t, "ls-files", "--stage")) != index {
+		t.Fatal("preview changed settings or index entries")
+	}
+	if code, after, diag := runCustomManagerDiff(t, diffArgs...); code != 0 || diag != "" || after != before {
+		t.Fatalf("comparison changed after preview: %d %q %q", code, after, diag)
+	}
+}
+
+func TestPreviewRegexDefaultAndOrder(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, "tools", []byte("v7 v7"))
+	testGit(t, "add", "tools")
+	var first string
+	for _, explicit := range []bool{false, true} {
+		a := customManagerEntryForFile(explicit, "a", "tools", "v(?P<version>[0-9]+)")
+		b := customManagerEntryForFile(true, "b", "tools", "v(?P<version>[0-9]+)")
+		for _, settings := range []string{customManagerSettings(a, b), customManagerSettings(b, a)} {
+			writeFile(t, ".veerc.json", []byte(settings))
+			var out, diag bytes.Buffer
+			code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+			if code != 0 || diag.Len() != 0 || !strings.Contains(out.String(), `Possible overlap in "tools": "a", "b"`) {
+				t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+			}
+			if first == "" {
+				first = out.String()
+			} else if out.String() != first {
+				t.Fatalf("preview changed with type or order: %q vs %q", out.String(), first)
+			}
+		}
+	}
+}
+
+func TestPreviewRejectsLinkedAncestors(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll("nested/dir", 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(
+		customManagerEntryForFile(false, "first", ".*tools", "v(?P<version>[0-9]+)"),
+		customManagerEntryForFile(true, "second", ".*tools", "v(?P<version>[0-9]+)"),
+	)))
+	writeFile(t, "nested/dir/tools", []byte("v1"))
+	writeFile(t, "tools", []byte("v2 v2"))
+	testGit(t, "add", "nested/dir/tools", "tools")
+	if err := os.Rename("nested/dir", "private"); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, "private/tools", []byte("v987654"))
+	if err := os.Symlink("../private", "nested/dir"); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+	if code != 0 || diag.Len() != 0 || strings.Contains(out.String(), "987654") || strings.Contains(out.String(), "private") {
+		t.Fatal("preview failed or disclosed redirected data")
+	}
+	for _, name := range []string{"first", "second"} {
+		if !strings.Contains(out.String(), `"`+name+`" "nested/dir/tools": coverage incomplete`) ||
+			!strings.Contains(out.String(), `"`+name+`" "tools": "2" × 2`) {
+			t.Fatalf("missing coverage for %s: %s", name, out.String())
+		}
+	}
+	if strings.Count(out.String(), "Possible overlap") != 1 || !strings.Contains(out.String(), `Possible overlap in "tools": "first", "second"`) {
+		t.Fatalf("unexpected overlap: %s", out.String())
+	}
+}
+
+func TestPreviewFileFailurePreservesIndependentResults(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(
+		customManagerEntryForFile(false, "first", ".*tools", "v(?P<version>[0-9]+)"),
+		customManagerEntryForFile(true, "second", ".*tools", "v(?P<version>[0-9]+)"),
+	)))
+	writeFile(t, "a-tools", []byte("v7 v7"))
+	writeFile(t, "deleted-tools", []byte("v9"))
+	testGit(t, "add", "a-tools", "deleted-tools")
+	if err := os.Remove("deleted-tools"); err != nil {
+		t.Fatal(err)
+	}
+	// Git can store a name too long for the filesystem, even as root.
+	long := strings.Repeat("z", 4096) + "-tools"
+	id := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", ":a-tools")))
+	testGit(t, "update-index", "--add", "--cacheinfo", "100644,"+id+","+long)
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+	if code != 0 || diag.Len() != 0 {
+		t.Fatalf("preview failed: exit %d, stderr length %d", code, diag.Len())
+	}
+	for _, name := range []string{"first", "second"} {
+		if !strings.Contains(out.String(), `"`+name+`" "a-tools": "7" × 2`) ||
+			!strings.Contains(out.String(), `"`+name+`" "`+long+`": coverage incomplete (cannot read file)`) {
+			t.Fatalf("missing observations for %s", name)
+		}
+	}
+	if !strings.Contains(out.String(), `Possible overlap in "a-tools": "first", "second"`) ||
+		strings.Contains(out.String(), "deleted-tools") || strings.Contains(out.String(), "lstat") {
+		t.Fatal("lost overlap, included deleted file or exposed filesystem details")
+	}
+}
+
+func TestPreviewFatalErrors(t *testing.T) {
+	t.Chdir(t.TempDir())
+	installGitWrapper(t, "exit 99")
+	for _, settings := range []string{"{", customManagerSettings(validRule)} {
+		writeFile(t, ".veerc.json", []byte(settings))
+		var out, diag bytes.Buffer
+		code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+		if code != 1 || out.Len() != 0 || diag.Len() == 0 {
+			t.Errorf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+		}
+	}
+	writeFile(t, ".veerc.json", []byte("{}"))
+	var diag bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &shortFailWriter{}, &diag); code != 1 {
+		t.Errorf("writer failure returned %d", code)
 	}
 }

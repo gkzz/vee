@@ -7,6 +7,7 @@ After you [install vee](getting-started.md#install), run comparisons in your rep
 | I want to… | Run | Result |
 | --- | --- | --- |
 | Check local settings | `vee config validate` | [Validation result](#check-local-settings) for `.veerc.json` |
+| Preview custom managers | `vee config preview` | [Matches and possible overlaps](#preview-custom-managers) from local settings |
 | Review staged changes | `vee diff --staged` | Changes staged with `git add` |
 | Review a pull request | `vee diff main...feature` | Changes on `feature` since it diverged from `main` |
 | Save a JSON report | `vee diff main...feature --json > report.json` | JSON in `report.json` |
@@ -18,7 +19,48 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
-The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Validation cannot tell you which files match. `vee diff` reads [baseline settings](../specs/project-settings.md#input-and-selection) and uses custom managers to extract versions in staged and revision comparisons with text output.
+The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Use [`vee config preview`](#preview-custom-managers) to inspect matches in tracked working tree files. `vee diff` reads [baseline settings](../specs/project-settings.md#input-and-selection) and uses custom managers to extract versions in staged and revision comparisons with text output.
+
+## Preview custom managers
+
+Run `vee config preview` at the repository root to try local settings against tracked files, including unstaged edits. The preview lists enabled built-in checks and runs only the custom managers. It skips deleted files. If a selected path includes a symlink, preview reports incomplete coverage without reading the target. It skips files larger than 1 MiB. If preview cannot inspect a file, it reports the gap and continues with other files.
+
+Preview exits with 0 after displaying results, even with warnings or file-level gaps. Invalid settings, repository access failures and output errors return 1. Invalid arguments return 2.
+
+The output shows paths, manager names, version counts and unmatched rules. When two managers capture the same byte range, the preview warns about possible overlap and keeps both counts. Repeated versions at different positions do not trigger this warning by themselves.
+
+For example, commit an empty custom manager list as the baseline:
+
+```json
+{
+  "customManagers": []
+}
+```
+
+Then add a proposed manager to the local `.veerc.json` while leaving it unstaged:
+
+```json
+{
+  "customManagers": [
+    {
+      "name": "tool-version",
+      "filePattern": "^tools\\.txt$",
+      "matchPattern": "version: (?P<version>[0-9]+\\.[0-9]+)"
+    }
+  ]
+}
+```
+
+With a tracked `tools.txt` containing two lines of `version: 1.2`, run `vee config preview`. The output includes the following lines.
+
+```text
+Built-in checks: gomod.requirements, npm.dependencies, mise.tools
+"tool-version" "tools.txt": "1.2" × 2
+```
+
+The preview leaves the index and local settings unchanged. Running `vee diff --staged --config` still uses the empty baseline list.
+
+## Compare custom manager results
 
 Custom manager results require text output. When `customManagers` is nonempty, `--json` fails even if the comparison has no changes:
 
@@ -178,6 +220,6 @@ In scripts, [save the exit code](troubleshooting.md#reproduce-a-comparison-local
 
 ## Help
 
-Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
+Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee config preview --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
 
 See [command outputs](outputs.md) for text markers, JSON examples and exit codes.
