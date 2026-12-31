@@ -57,6 +57,8 @@ Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-l
 
 The table shows defaults without project settings. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
 
+Both offline examples below ignore `.veerc.json`. Adding `--config` or `--config-path PATH` can change the enabled checks and the expected output.
+
 ### Review a GitHub Actions update offline
 
 With both commits in your local vee clone, replay [vee #285](https://github.com/gkzz/vee/pull/285) against its parent.
