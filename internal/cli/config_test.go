@@ -157,3 +157,22 @@ func TestConfigChecksLocalSettingsWithoutChangingDiffBaseline(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(`{"customManagers":[{"name":"first","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"second","customType":"regex","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"missing","filePattern":"^absent$","matchPattern":"v(?P<version>[0-9]+)"}]}`))
+	writeFile(t, "tools.txt", []byte("version v7\n"))
+	testGit(t, "add", ".veerc.json", "tools.txt")
+	var out, diag bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
+		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+	}
+	for _, want := range []string{`"first" "tools.txt": "7" × 1`, `"second" "tools.txt": "7" × 1`, `Unmatched rule "missing"`, `Possible overlap in "tools.txt": "first", "second"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q in %q", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "version v7") {
+		t.Fatalf("preview exposed source line: %q", out.String())
+	}
+}
