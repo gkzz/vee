@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -44,6 +45,8 @@ var v6ReplayCases = []v6ReplayCase{
 	{fixture: "incomplete/mixed.json", changes: 3, groupUpdates: 1, checks: "gomod.requirements, npm.dependencies, mise.tools, mise.task-tools, mise.lockfile, github-actions.step, dockerfile.base-image", text: []string{"Comparison incomplete", "task \"build:web\" tool \"example\"", "1.0.0 → 2.0.0", "job \"lint\" action \"example/actions/check\"", "v1 → v2", "stage \"build\" image \"team/runtime\"", "1.1.0 → 2.0.0"}, diagnostics: []string{"apps/web/mise.lock: Some requests could not be matched.", "services/api/mise.toml: Unsupported top-level tool request."}},
 	{fixture: "incomplete/task-sibling.json", changes: 1, groupUpdates: 0, checks: "gomod.requirements, npm.dependencies, mise.tools, mise.task-tools", text: []string{"Comparison incomplete", "task \"build:web\" tool \"example\"", "1.0.0 → 2.0.0"}, diagnostics: []string{"mise.toml: Unsupported tool request."}},
 
+	{fixture: "incomplete/unfamiliar-code.json", changes: 1, checks: "gomod.requirements, npm.dependencies, mise.tools, mise.task-tools", text: []string{"Comparison incomplete", "1.0.0 → 2.0.0"}, diagnostics: []string{"mise.toml: Unsupported top-level tool request.", "mise.toml: Unsupported future check."}},
+
 	{fixture: "invalid/changed-flag.json", invalidReason: "changed flag"},
 	{fixture: "invalid/complete-with-gap.json", invalidReason: "complete"},
 	{fixture: "invalid/disabled-image.json", invalidReason: "disabled check"},
@@ -63,7 +66,9 @@ var v6ReplayCases = []v6ReplayCase{
 	{fixture: "invalid/registry-in-repository.json", invalidReason: "details do not match value"},
 	{fixture: "invalid/scratch-image.json", invalidReason: "scratch"},
 	{fixture: "invalid/renamed-change-fields.json", invalidReason: "changeType"},
-	{fixture: "invalid/unknown-disabled.json", invalidReason: "unsupported check"},
+	{fixture: "invalid/injected-total.json", invalidReason: "unexpected field total"},
+	{fixture: "invalid/unknown-group-owner.json", invalidReason: "invalid group owner"},
+	{fixture: "invalid/unknown-disabled.json", invalidReason: `unsupported check "pnpm.lockfile"`},
 	{fixture: "invalid/unknown-enabled-empty.json", invalidReason: "unsupported check"},
 	{fixture: "invalid/unknown-scope-key.json", invalidReason: "scope"},
 	{fixture: "invalid/unreadable-workflow.json", invalidReason: "excluded"},
@@ -210,24 +215,93 @@ func TestShowV6ReaderFixtureFilesMatchTable(t *testing.T) {
 	}
 }
 
+func TestShowV6CheckOmission(t *testing.T) {
+	data, err := os.ReadFile("testdata/v6/invalid/unknown-disabled.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	type check struct {
+		Manager string `json:"manager"`
+		Kind    string `json:"kind"`
+		Enabled bool   `json:"enabled"`
+	}
+	var scope struct {
+		Checks []check `json:"checks"`
+	}
+	if err := json.Unmarshal(doc["scope"], &scope); err != nil {
+		t.Fatal(err)
+	}
+	future := check{Manager: "pnpm", Kind: "lockfile", Enabled: false}
+	i := slices.Index(scope.Checks, future)
+	if i < 0 {
+		t.Fatal("fixture must include disabled pnpm.lockfile")
+	}
+	initial := slices.Delete(scope.Checks, i, i+1)
+	if len(initial) != 8 {
+		t.Fatalf("expected all eight initial checks, got %v", initial)
+	}
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	replay := func(t *testing.T, checks []check, reason string) {
+		t.Helper()
+		scope.Checks = checks
+		encoded, err := json.Marshal(scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc["scope"] = encoded
+		input, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkV6Replay(t, input, reason)
+	}
+
+	// A writer without pnpm support and one omitting a disabled pnpm check
+	// leave the same evidence. Only the recorded checks should appear.
+	t.Run("disabled extension", func(t *testing.T) {
+		replay(t, initial, "")
+	})
+	for i, c := range initial {
+		name := c.Manager + "." + c.Kind
+		t.Run(name, func(t *testing.T) {
+			replay(t, slices.Delete(slices.Clone(initial), i, i+1), "missing check "+name)
+		})
+	}
+}
+
 func TestShowV6RejectsUnsupportedVersions(t *testing.T) {
 	for _, version := range []string{"1", "2", "3", "4", "5", "7"} {
 		t.Run(version, func(t *testing.T) {
 			data := []byte(`{"schemaVersion":` + version + `}`)
-			file := filepath.Join(t.TempDir(), "report.json")
-			if err := os.WriteFile(file, data, 0600); err != nil {
-				t.Fatal(err)
-			}
-			for _, source := range []string{file, "-"} {
-				var out, diag, stdin bytes.Buffer
-				if source == "-" {
-					stdin.Write(data)
-				}
-				exit := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
-				if exit != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "unsupported schemaVersion") {
-					t.Errorf("%s: exit %d, stdout %q, stderr %q", source, exit, out.String(), diag.String())
-				}
-			}
+			checkV6Replay(t, data, "unsupported schemaVersion")
 		})
+	}
+}
+
+func checkV6Replay(t *testing.T, data []byte, reason string) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "report.json")
+	if err := os.WriteFile(file, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range []string{file, "-"} {
+		var out, diag, stdin bytes.Buffer
+		if source == "-" {
+			stdin.Write(data)
+		}
+		exit := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
+		if reason == "" {
+			const defaults = "Enabled checks: gomod.requirements, npm.dependencies, mise.tools\nNo dependency changes.\n"
+			if exit != 0 || out.String() != defaults || diag.Len() != 0 {
+				t.Errorf("%s: exit %d, stdout %q, stderr %q", source, exit, out.String(), diag.String())
+			}
+		} else if exit != 1 || out.Len() != 0 || !strings.Contains(diag.String(), reason) {
+			t.Errorf("%s: expected %q, got exit %d, stdout %q, stderr %q", source, reason, exit, out.String(), diag.String())
+		}
 	}
 }
