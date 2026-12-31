@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"fmt"
 	"slices"
 	"strconv"
@@ -202,22 +201,43 @@ func benchmarkSnapshot(b *testing.B, c scanCase, rules []custommanager.Rule, mod
 }
 
 func benchmarkBlobReads(b *testing.B, mode string, c scanCase) {
-	const path = ":.github/workflows/ci.yml"
-	before, after := "HEAD"+path, path
+	const path = ".github/workflows/ci.yml"
+	before, after := "HEAD:"+path, ":"+path // HEAD and the index.
 	if mode == "revision" {
-		before, after = "HEAD^"+path, "HEAD"+path
+		before, after = "HEAD^:"+path, "HEAD:"+path
 	}
-	ids := bytes.Fields(revisionGitOutput(b, "rev-parse", before, after))
+	ids := strings.Fields(string(revisionGitOutput(b, "rev-parse", before, after)))
 	if len(ids) != 2 {
 		b.Fatal("expected two workflow blobs")
 	}
-	for b.Loop() {
-		for _, id := range ids {
-			revisionGitOutput(b, "cat-file", "-s", string(id))
-			revisionGitOutput(b, "cat-file", "blob", string(id))
+	want := [2]string{c.before, c.after}
+	b.Run("size", func(b *testing.B) {
+		var sizes [2][]byte
+		for b.Loop() {
+			for i, id := range ids {
+				sizes[i] = revisionGitOutput(b, "cat-file", "-s", id)
+			}
 		}
-	}
-	b.ReportMetric(float64(len(c.before)+len(c.after)), "blob-bytes/op")
+		for i, size := range sizes {
+			if strings.TrimSpace(string(size)) != strconv.Itoa(len(want[i])) {
+				b.Fatalf("unexpected size for %s: %q", ids[i], size)
+			}
+		}
+	})
+	b.Run("content", func(b *testing.B) {
+		var blobs [2][]byte
+		for b.Loop() {
+			for i, id := range ids {
+				blobs[i] = revisionGitOutput(b, "cat-file", "blob", id)
+			}
+		}
+		for i, blob := range blobs {
+			if string(blob) != want[i] {
+				b.Fatalf("blob %s differs from snapshot %d", ids[i], i)
+			}
+		}
+		b.ReportMetric(float64(len(c.before)+len(c.after)), "blob-bytes/op")
+	})
 }
 
 func TestCustomScanMissPairs(t *testing.T) {
