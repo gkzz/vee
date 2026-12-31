@@ -351,3 +351,54 @@ func TestPreviewRejectsLinkedAncestors(t *testing.T) {
 		t.Fatalf("unexpected overlap: %s", out.String())
 	}
 }
+
+func TestPreviewFileFailurePreservesIndependentResults(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(
+		customManagerEntryForFile(false, "first", ".*tools", "v(?P<version>[0-9]+)"),
+		customManagerEntryForFile(true, "second", ".*tools", "v(?P<version>[0-9]+)"),
+	)))
+	writeFile(t, "a-tools", []byte("v7 v7"))
+	writeFile(t, "deleted-tools", []byte("v9"))
+	testGit(t, "add", "a-tools", "deleted-tools")
+	if err := os.Remove("deleted-tools"); err != nil {
+		t.Fatal(err)
+	}
+	// Git can store a name too long for the filesystem, even as root.
+	long := strings.Repeat("z", 4096) + "-tools"
+	id := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", ":a-tools")))
+	testGit(t, "update-index", "--add", "--cacheinfo", "100644,"+id+","+long)
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+	if code != 0 || diag.Len() != 0 {
+		t.Fatalf("preview failed: exit %d, stderr length %d", code, diag.Len())
+	}
+	for _, name := range []string{"first", "second"} {
+		if !strings.Contains(out.String(), `"`+name+`" "a-tools": "7" × 2`) ||
+			!strings.Contains(out.String(), `"`+name+`" "`+long+`": coverage incomplete (cannot read file)`) {
+			t.Fatalf("missing observations for %s", name)
+		}
+	}
+	if !strings.Contains(out.String(), `Possible overlap in "a-tools": "first", "second"`) ||
+		strings.Contains(out.String(), "deleted-tools") || strings.Contains(out.String(), "lstat") {
+		t.Fatal("lost overlap, included deleted file or exposed filesystem details")
+	}
+}
+
+func TestPreviewFatalErrors(t *testing.T) {
+	t.Chdir(t.TempDir())
+	installGitWrapper(t, "exit 99")
+	for _, settings := range []string{"{", customManagerSettings(validRule)} {
+		writeFile(t, ".veerc.json", []byte(settings))
+		var out, diag bytes.Buffer
+		code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+		if code != 1 || out.Len() != 0 || diag.Len() == 0 {
+			t.Errorf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+		}
+	}
+	writeFile(t, ".veerc.json", []byte("{}"))
+	var diag bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &shortFailWriter{}, &diag); code != 1 {
+		t.Errorf("writer failure returned %d", code)
+	}
+}

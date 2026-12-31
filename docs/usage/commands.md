@@ -23,7 +23,9 @@ The command checks [custom manager configurations](../specs/custom-managers.md#c
 
 ## Preview custom managers
 
-Run `vee config preview` at the repository root to try local settings against tracked files, including unstaged edits. The preview lists enabled built-in checks and runs only the custom managers. It skips deleted files. If a selected path includes a symlink, preview reports incomplete coverage without reading the target. It skips files larger than 1 MiB.
+Run `vee config preview` at the repository root to try local settings against tracked files, including unstaged edits. The preview lists enabled built-in checks and runs only the custom managers. It skips deleted files. If a selected path includes a symlink, preview reports incomplete coverage without reading the target. It skips files larger than 1 MiB. If preview cannot inspect a file, it reports the gap and continues with other files.
+
+Preview exits with 0 after displaying results, even with warnings or file-level gaps. Invalid settings, repository access failures and output errors return 1. Invalid arguments return 2.
 
 The output shows paths, manager names, version counts and unmatched rules. When two managers capture the same byte range, the preview warns about possible overlap and keeps both counts. Repeated versions at different positions do not trigger this warning by themselves.
 

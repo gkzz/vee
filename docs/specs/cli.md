@@ -17,6 +17,8 @@ These rules apply to the root and each command level. [Discussion #128](https://
 
 Check both streams and the exit code for each invocation.
 
+[`vee config preview`](project-settings.md#check-a-proposed-settings-file) lists built-in checks and previews custom manager matches in tracked working tree files using local settings. Advisory overlaps and file-level gaps appear on stdout and do not change its successful exit status.
+
 | Case | stdout | stderr | Exit |
 | --- | --- | --- | --- |
 | Success | Result | Empty | 0 |

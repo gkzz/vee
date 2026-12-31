@@ -31,25 +31,29 @@ func previewLocalSettings(out io.Writer) error {
 		return fmt.Errorf(".veerc.json: %w", err)
 	}
 	options := settings.resolve(diff.Options{})
+	managers := options.CustomManagers
+	slices.SortFunc(managers, func(a, b custommanager.Manager) int { return strings.Compare(a.Name, b.Name) })
+	var paths []string
+	var root *os.Root
+	if len(managers) != 0 {
+		root, err = os.OpenRoot(".")
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		paths, err = trackedPreviewPaths()
+		if err != nil {
+			return err
+		}
+	}
 	if _, err := fmt.Fprintln(out, "Built-in checks:", strings.Join(compare.BuiltInChecks(options), ", ")); err != nil {
 		return err
 	}
-	managers := options.CustomManagers
-	slices.SortFunc(managers, func(a, b custommanager.Manager) int { return strings.Compare(a.Name, b.Name) })
 	if len(managers) == 0 {
 		_, err := fmt.Fprintln(out, "No custom managers configured")
 		return err
 	}
-	root, err := os.OpenRoot(".")
-	if err != nil {
-		return err
-	}
-	defer root.Close()
 	observations := make([][]previewObservation, len(managers))
-	paths, err := trackedPreviewPaths()
-	if err != nil {
-		return err
-	}
 	overlaps := make(map[string][]string)
 	for _, relative := range paths {
 		selected := make([]int, 0, len(managers))
@@ -63,11 +67,12 @@ func previewLocalSettings(out io.Writer) error {
 		}
 		content, err := readPreviewFile(root, relative)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if err == errPreviewDeleted {
 				continue
 			}
+			// Never include OS errors, local paths or file contents in a gap.
 			if err != errPreviewNonRegular && err != errPreviewTooLarge {
-				return err
+				err = errPreviewUnreadable
 			}
 			for _, i := range selected {
 				observations[i] = append(observations[i], previewObservation{
@@ -182,13 +187,13 @@ func trackedPreviewPaths() ([]string, error) {
 var (
 	errPreviewNonRegular = errors.New("not a regular file")
 	errPreviewTooLarge   = errors.New("input exceeds 1 MiB")
-	errPreviewChanged    = errors.New("file changed while opening")
+	errPreviewDeleted    = errors.New("deleted working tree file")
+	errPreviewUnreadable = errors.New("cannot read file")
 )
 
 // Pin each verified directory. Resolving the whole path again after checking
 // its ancestors would allow a replacement symlink to redirect the read.
 func readPreviewFile(root *os.Root, relative string) ([]byte, error) {
-	const limit = 1 << 20
 	dir := root
 	defer func() {
 		if dir != root {
@@ -198,34 +203,14 @@ func readPreviewFile(root *os.Root, relative string) ([]byte, error) {
 	for {
 		name, rest, more := strings.Cut(relative, "/")
 		info, err := dir.Lstat(name)
+		if os.IsNotExist(err) {
+			return nil, errPreviewDeleted
+		}
 		if err != nil {
 			return nil, err
 		}
 		if !more {
-			if !info.Mode().IsRegular() {
-				return nil, errPreviewNonRegular
-			}
-			if info.Size() > limit {
-				return nil, errPreviewTooLarge
-			}
-			file, err := dir.Open(name)
-			if err != nil {
-				return nil, err
-			}
-			current, err := file.Stat()
-			if err != nil || !os.SameFile(info, current) {
-				file.Close()
-				return nil, errPreviewChanged
-			}
-			content, readErr := io.ReadAll(io.LimitReader(file, limit+1))
-			closeErr := file.Close()
-			if readErr != nil || closeErr != nil {
-				return nil, errors.Join(readErr, closeErr)
-			}
-			if len(content) > limit {
-				return nil, errPreviewTooLarge
-			}
-			return content, nil
+			return readPreviewLeaf(dir, name, info)
 		}
 		if !info.IsDir() {
 			return nil, errPreviewNonRegular
@@ -240,8 +225,36 @@ func readPreviewFile(root *os.Root, relative string) ([]byte, error) {
 		dir = child
 		current, err := dir.Stat(".")
 		if err != nil || !os.SameFile(info, current) {
-			return nil, errPreviewChanged
+			return nil, errPreviewUnreadable
 		}
 		relative = rest
 	}
+}
+
+func readPreviewLeaf(dir *os.Root, name string, info os.FileInfo) ([]byte, error) {
+	const limit = 1 << 20
+	if !info.Mode().IsRegular() {
+		return nil, errPreviewNonRegular
+	}
+	if info.Size() > limit {
+		return nil, errPreviewTooLarge
+	}
+	file, err := dir.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	current, err := file.Stat()
+	if err != nil || !os.SameFile(info, current) {
+		file.Close()
+		return nil, errPreviewUnreadable
+	}
+	content, readErr := io.ReadAll(io.LimitReader(file, limit+1))
+	closeErr := file.Close()
+	if readErr != nil || closeErr != nil {
+		return nil, errPreviewUnreadable
+	}
+	if len(content) > limit {
+		return nil, errPreviewTooLarge
+	}
+	return content, nil
 }
