@@ -72,22 +72,28 @@ func assignRecord(obj map[string]raw, required, optional targets) error {
 	return nil
 }
 
+// validateReplayJSON checks the entire input before encoding/json can
+// replace lone surrogates or collapse duplicate decoded keys.
+func validateReplayJSON(data []byte) error {
+	if !utf8.Valid(data) || !json.Valid(data) || !validSurrogates(data) {
+		return errors.New("invalid UTF-8 JSON document or surrogate")
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.UseNumber()
+	first, err := d.Token()
+	if err != nil {
+		return err
+	}
+	return skip(d, first)
+}
+
 // ReadV6 validates the full candidate format before exposing any replay data.
 // Public replay continues to use ReadJSON until the coordinated cutover.
 func ReadV6(data []byte) (Report, error) {
 	if len(data) > ReplayLimit {
 		return Report{}, errors.New("report exceeds replay limit")
 	}
-	if !utf8.Valid(data) || !json.Valid(data) || !validSurrogates(data) {
-		return Report{}, errors.New("invalid UTF-8 JSON document or surrogate")
-	}
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.UseNumber()
-	first, err := d.Token()
-	if err != nil {
-		return Report{}, err
-	}
-	if err := skip(d, first); err != nil {
+	if err := validateReplayJSON(data); err != nil {
 		return Report{}, err
 	}
 	var root map[string]raw
@@ -238,6 +244,10 @@ func IsDockerfilePath(file string) bool {
 	return base == "Dockerfile" || strings.HasPrefix(base, "Dockerfile.") && !strings.HasSuffix(base, ".dockerignore")
 }
 
+func validPackageFile(file string) bool {
+	return fs.ValidPath(file) && file != "." && !strings.ContainsAny(file, "\\\x00")
+}
+
 func (r Report) owner(manager, kind, file string) (string, error) {
 	name, err := checkName(manager, kind)
 	if err != nil {
@@ -246,7 +256,7 @@ func (r Report) owner(manager, kind, file string) (string, error) {
 	if !slices.Contains(r.Replay.Enabled, name) {
 		return "", fmt.Errorf("disabled check %s", name)
 	}
-	if !fs.ValidPath(file) || file == "." || strings.ContainsAny(file, "\\\x00") {
+	if !validPackageFile(file) {
 		return "", errors.New("invalid packageFile")
 	}
 	base := path.Base(file)
