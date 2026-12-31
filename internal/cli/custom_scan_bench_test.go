@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,30 +14,46 @@ import (
 type scanCase struct {
 	name, before, after string
 	patterns            []string
-	overflow            bool
+	want                []scanWant // One entry per manager, nil for zero matches.
+}
+
+type scanWant struct {
+	before, after string
+	count         int
+	overflow      bool
 }
 
 func scanCases() []scanCase {
 	const version = "v(?P<version>[0-9]+)"
 	// Model the two mise inputs and unrelated Go input from tari #10.
+	mise := scanWant{before: "2026.12.6", after: "2026.12.10", count: 2}
 	cases := []scanCase{{
 		name:     "tari",
 		before:   string(customManagerWorkflow("v8", "2026.12.6")),
 		after:    string(customManagerWorkflow("v9", "2026.12.10")),
 		patterns: []string{customManagerPattern, customManagerPattern},
+		want:     []scanWant{mise, mise},
 	}}
 	for _, size := range []int{4096, 1 << 20} {
-		padding := strings.Repeat("x", size-1)
+		miss := strings.Repeat("x", size-1)
+		// Dense overlapping prefixes can exhaust the staged deadline before
+		// the next rule runs. Start each 16 KiB block with a 256-byte run.
+		padding := []byte(miss)
+		for offset := 0; offset < len(padding); offset += 16 << 10 {
+			copy(padding[offset:], strings.Repeat("z", 256))
+		}
+		near := string(padding)
 		for _, count := range []int{1, 32} {
 			for _, width := range []int{1, 256} {
 				patterns := make([]string, count)
 				for i := range patterns {
 					patterns[i] = strings.Repeat("z", width) + strconv.Itoa(i) + version
 				}
-				cases = append(cases, scanCase{
-					name:   "miss/bytes=" + strconv.Itoa(size) + "/rules=" + strconv.Itoa(count) + "/prefix=" + strconv.Itoa(width),
-					before: padding + "a", after: padding + "b", patterns: patterns,
-				})
+				name := fmt.Sprintf("miss/bytes=%d/rules=%d/prefix=%d", size, count, width)
+				cases = append(cases,
+					scanCase{name: name, before: miss + "a", after: miss + "b", patterns: patterns},
+					scanCase{name: "near-" + name, before: near + "a", after: near + "b", patterns: patterns},
+				)
 			}
 		}
 	}
@@ -44,7 +61,11 @@ func scanCases() []scanCase {
 		cases = append(cases, scanCase{
 			name:   "matches=" + strconv.Itoa(n),
 			before: strings.Repeat("v1\n", min(n, 10000)), after: strings.Repeat("v2\n", n),
-			patterns: []string{version, "^" + version}, overflow: n > 10000,
+			patterns: []string{version, "^" + version},
+			want: []scanWant{
+				{before: "1", after: "2", count: min(n, 10000), overflow: n > 10000},
+				{before: "1", after: "2", count: 1},
+			},
 		})
 	}
 	return cases
@@ -73,17 +94,29 @@ func BenchmarkCustomScans(b *testing.B) {
 			}
 			input := len(c.before) + len(c.after)
 			b.Run("extract", func(b *testing.B) {
+				type result struct {
+					counts map[string]int
+					err    error
+				}
+				got := make([][2]result, len(managers))
 				for b.Loop() {
 					for i, m := range managers {
-						for side, raw := range []string{c.before, c.after} {
-							_, err := m.Extract(raw)
-							var want error
-							if c.overflow && i == 0 && side == 1 {
-								want = custommanager.ErrMatchLimit
+						got[i][0].counts, got[i][0].err = m.Extract(c.before)
+						got[i][1].counts, got[i][1].err = m.Extract(c.after)
+					}
+				}
+				for i, pair := range got {
+					want := c.expected(i)
+					for side, r := range pair {
+						if side == 1 && want.overflow {
+							if r.err != custommanager.ErrMatchLimit || r.counts != nil {
+								b.Fatalf("manager %d: expected after overflow without counts", i)
 							}
-							if err != want {
-								b.Fatalf("extract: got %v, want %v", err, want)
-							}
+							continue
+						}
+						version := [2]string{want.before, want.after}[side]
+						if r.err != nil || len(r.counts) != min(want.count, 1) || r.counts[version] != want.count {
+							b.Fatalf("manager %d side %d: got %v (%v), want %d matches of %q", i, side, r.counts, r.err, want.count, version)
 						}
 					}
 				}
@@ -95,6 +128,40 @@ func BenchmarkCustomScans(b *testing.B) {
 				})
 			}
 		})
+	}
+}
+
+func (c scanCase) expected(i int) scanWant {
+	if c.want == nil {
+		return scanWant{}
+	}
+	return c.want[i]
+}
+
+func (c scanCase) checkCLI(b *testing.B, rules []custommanager.Rule, code int, out, diag string) {
+	b.Helper()
+	changes, wantCode := 0, 0
+	for i, rule := range rules {
+		want := c.expected(i)
+		if want.overflow {
+			wantCode = 1
+			if !strings.Contains(diag, fmt.Sprintf("custom manager %q: match limit exceeded", rule.Name)) {
+				b.Fatalf("missing overflow for %s: %s", rule.Name, diag)
+			}
+			continue
+		}
+		if want.count == 0 {
+			continue
+		}
+		changes++
+		block := fmt.Sprintf("custom manager %q (regex)\n    before: %q × %d\n    after: %q × %d\n",
+			rule.Name, want.before, want.count, want.after, want.count)
+		if !strings.Contains(out, block) {
+			b.Fatalf("missing %q in %q", block, out)
+		}
+	}
+	if code != wantCode || (wantCode == 0 && diag != "") || strings.Count(out, " (regex)\n") != changes {
+		b.Fatalf("unexpected CLI result: exit %d, stdout %q, stderr %q", code, out, diag)
 	}
 }
 
@@ -122,13 +189,7 @@ func benchmarkSnapshot(b *testing.B, c scanCase, rules []custommanager.Rule, mod
 				for b.Loop() {
 					code, out, diag = runCustomManagerDiff(b, args...)
 				}
-				if c.overflow {
-					if code != 1 || !strings.Contains(diag, "match limit exceeded") {
-						b.Fatalf("expected one-sided overflow, exit %d: %s", code, diag)
-					}
-				} else if code != 0 || diag != "" {
-					b.Fatalf("exit %d: %s", code, diag)
-				}
+				c.checkCLI(b, rules, code, out, diag)
 				if order == "forward" {
 					output, diagnostics, haveForward = out, diag, true
 				} else if haveForward && (out != output || diag != diagnostics) {
@@ -157,4 +218,28 @@ func benchmarkBlobReads(b *testing.B, mode string, c scanCase) {
 		}
 	}
 	b.ReportMetric(float64(len(c.before)+len(c.after)), "blob-bytes/op")
+}
+
+func TestCustomScanMissPairs(t *testing.T) {
+	cases := scanCases()
+	pairs := 0
+	for _, c := range cases {
+		if !strings.HasPrefix(c.name, "miss/") {
+			continue
+		}
+		i := slices.IndexFunc(cases, func(other scanCase) bool { return other.name == "near-"+c.name })
+		if i < 0 {
+			t.Fatalf("missing near-miss for %s", c.name)
+		}
+		near := cases[i]
+		if !slices.Equal(c.patterns, near.patterns) || !strings.HasPrefix(near.before, strings.Repeat("z", 256)) ||
+			!strings.HasPrefix(near.after, strings.Repeat("z", 256)) ||
+			strings.ReplaceAll(near.before, "z", "x") != c.before || strings.ReplaceAll(near.after, "z", "x") != c.after {
+			t.Fatalf("inconsistent inputs for %s", c.name)
+		}
+		pairs++
+	}
+	if pairs == 0 {
+		t.Fatal("no miss pairs")
+	}
 }
