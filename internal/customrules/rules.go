@@ -15,7 +15,7 @@ type Rule struct {
 	Name, CustomType, FilePattern, MatchPattern string
 }
 
-// Validate checks rules in input order. Compiler errors can contain private
+// Validate checks custom managers in input order. Compiler errors can contain private
 // patterns, so diagnostics identify the field without quoting its value.
 func Validate(rules []Rule) error {
 	names := make(map[string]bool, len(rules))
