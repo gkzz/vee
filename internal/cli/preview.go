@@ -12,6 +12,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/gkzz/vee/internal/compare"
+	"github.com/gkzz/vee/internal/custommanager"
+	"github.com/gkzz/vee/internal/diff"
 )
 
 type previewObservation struct {
@@ -26,7 +30,13 @@ func previewLocalSettings(out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf(".veerc.json: %w", err)
 	}
-	if len(settings.compiled) == 0 {
+	options := settings.resolve(diff.Options{})
+	if _, err := fmt.Fprintln(out, "Built-in checks:", strings.Join(compare.BuiltInChecks(options), ", ")); err != nil {
+		return err
+	}
+	managers := options.CustomManagers
+	slices.SortFunc(managers, func(a, b custommanager.Manager) int { return strings.Compare(a.Name, b.Name) })
+	if len(managers) == 0 {
 		_, err := fmt.Fprintln(out, "No custom managers configured")
 		return err
 	}
@@ -35,15 +45,15 @@ func previewLocalSettings(out io.Writer) error {
 		return err
 	}
 	defer root.Close()
-	observations := make([][]previewObservation, len(settings.compiled))
+	observations := make([][]previewObservation, len(managers))
 	paths, err := trackedPreviewPaths()
 	if err != nil {
 		return err
 	}
 	overlaps := make(map[string][]string)
 	for _, relative := range paths {
-		selected := make([]int, 0, len(settings.compiled))
-		for i, manager := range settings.compiled {
+		selected := make([]int, 0, len(managers))
+		for i, manager := range managers {
 			if manager.Matches(relative) {
 				selected = append(selected, i)
 			}
@@ -113,14 +123,14 @@ func previewLocalSettings(out io.Writer) error {
 					}
 				}
 			}
-			counts, extractErr := settings.compiled[i].ExtractWithPositions(text, visit)
+			counts, extractErr := managers[i].ExtractWithPositions(text, visit)
 			observations[i] = append(observations[i], previewObservation{path: relative, counts: counts, incomplete: extractErr})
 		}
 		for i := range shared {
-			overlaps[relative] = append(overlaps[relative], settings.compiled[i].Name)
+			overlaps[relative] = append(overlaps[relative], managers[i].Name)
 		}
 	}
-	for i, manager := range settings.compiled {
+	for i, manager := range managers {
 		if len(observations[i]) == 0 {
 			if _, err := fmt.Fprintf(out, "Unmatched rule %q\n", manager.Name); err != nil {
 				return err

@@ -86,6 +86,8 @@ func TestConfigValidate(t *testing.T) {
 	}
 	check(0, "--help")
 	check(0, "validate", "-h")
+	check(0, "preview", "--help")
+	check(2, "preview", "--config")
 	check(2)
 	check(2, "validate", "--help", "extra")
 	check(2, "validate", "--config")
@@ -252,7 +254,65 @@ func TestPreviewSymlinkReportsIncomplete(t *testing.T) {
 	testGit(t, "add", "tools")
 	var out, diag bytes.Buffer
 	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
-	if code != 0 || diag.Len() != 0 || out.String() != "\"tool\" \"tools\": coverage incomplete (not a regular file)\n" {
+	if code != 0 || diag.Len() != 0 || out.String() != "Built-in checks: gomod.requirements, npm.dependencies, mise.tools\n\"tool\" \"tools\": coverage incomplete (not a regular file)\n" {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+	}
+}
+
+func TestPreviewKeepsBaselineFindings(t *testing.T) {
+	initTestRepository(t)
+	baseline := customManagerSettings(customManagerEntryForFile(false, "baseline", "tools", "v(?P<version>[0-9]+)"))
+	writeFile(t, ".veerc.json", []byte(baseline))
+	writeFile(t, "tools", []byte("v1"))
+	testGit(t, "add", ".")
+	commitRevision(t, "baseline")
+	writeFile(t, "tools", []byte("v2"))
+	testGit(t, "add", "tools")
+	diffArgs := []string{"diff", "--staged", "--config"}
+	code, before, diag := runCustomManagerDiff(t, diffArgs...)
+	if code != 0 || diag != "" || !strings.Contains(before, `custom manager "baseline"`) || !strings.Contains(before, `after: "2" × 1`) {
+		t.Fatalf("unexpected staged comparison: %d %q %q", code, before, diag)
+	}
+	proposed := `{"managers":{"github-actions":{"step":{"enabled":true}}},"customManagers":[` + customManagerEntryForFile(true, "local", "tools", "v(?P<version>[0-9]+)") + `]}`
+	writeFile(t, ".veerc.json", []byte(proposed))
+	writeFile(t, "tools", []byte("v3"))
+	index := string(revisionGitOutput(t, "ls-files", "--stage"))
+	var out, stderr bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &out, &stderr); code != 0 || stderr.Len() != 0 {
+		t.Fatalf("preview exit %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(out.String(), "Built-in checks: gomod.requirements, npm.dependencies, mise.tools, github-actions.step\n") ||
+		!strings.Contains(out.String(), `"local" "tools": "3" × 1`) || strings.Contains(out.String(), "baseline") {
+		t.Errorf("unexpected local preview: %q", out.String())
+	}
+	if data, err := os.ReadFile(".veerc.json"); err != nil || string(data) != proposed || string(revisionGitOutput(t, "ls-files", "--stage")) != index {
+		t.Fatal("preview changed settings or index entries")
+	}
+	if code, after, diag := runCustomManagerDiff(t, diffArgs...); code != 0 || diag != "" || after != before {
+		t.Fatalf("comparison changed after preview: %d %q %q", code, after, diag)
+	}
+}
+
+func TestPreviewRegexDefaultAndOrder(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, "tools", []byte("v7 v7"))
+	testGit(t, "add", "tools")
+	var first string
+	for _, explicit := range []bool{false, true} {
+		a := customManagerEntryForFile(explicit, "a", "tools", "v(?P<version>[0-9]+)")
+		b := customManagerEntryForFile(true, "b", "tools", "v(?P<version>[0-9]+)")
+		for _, settings := range []string{customManagerSettings(a, b), customManagerSettings(b, a)} {
+			writeFile(t, ".veerc.json", []byte(settings))
+			var out, diag bytes.Buffer
+			code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+			if code != 0 || diag.Len() != 0 || !strings.Contains(out.String(), `Possible overlap in "tools": "a", "b"`) {
+				t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+			}
+			if first == "" {
+				first = out.String()
+			} else if out.String() != first {
+				t.Fatalf("preview changed with type or order: %q vs %q", out.String(), first)
+			}
+		}
 	}
 }

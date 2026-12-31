@@ -7,7 +7,7 @@ import (
 )
 
 const configUsage = "Usage: vee config <command>\n\nCommands:\n  validate  Check .veerc.json in the current directory\n  preview   Preview custom manager matches in the working tree"
-const previewUsage = "Usage: vee config preview\nPreview custom manager matches in regular files in the current working tree."
+const previewUsage = "Usage: vee config preview\nList built-in checks and preview custom manager matches in tracked working tree files."
 const validateUsage = "Usage: vee config validate\nCheck .veerc.json in the current directory without scanning repository files."
 
 func runConfig(args []string, stdout, stderr io.Writer) int {
