@@ -160,9 +160,12 @@ func TestConfigChecksLocalSettingsWithoutChangingDiffBaseline(t *testing.T) {
 
 func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
 	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(`{"customManagers":[]}`))
+	writeFile(t, "tools.txt", []byte("version v6\n"))
+	testGit(t, "add", ".veerc.json", "tools.txt")
+	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline without custom managers")
 	writeFile(t, ".veerc.json", []byte(`{"customManagers":[{"name":"first","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"second","customType":"regex","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"missing","filePattern":"^absent$","matchPattern":"v(?P<version>[0-9]+)"}]}`))
 	writeFile(t, "tools.txt", []byte("version v7\n"))
-	testGit(t, "add", ".veerc.json", "tools.txt")
 	var out, diag bytes.Buffer
 	if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())

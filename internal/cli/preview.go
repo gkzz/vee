@@ -114,7 +114,7 @@ func previewLocalSettings(out io.Writer) error {
 				}
 				continue
 			}
-			if observation.counts == nil && observation.incomplete != nil {
+			if len(observation.counts) == 0 && observation.incomplete != nil {
 				if _, err := fmt.Fprintf(out, "%q %q: coverage incomplete (%s)\n", manager.Name, observation.path, observation.incomplete); err != nil {
 					return err
 				}

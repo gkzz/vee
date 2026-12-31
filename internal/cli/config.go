@@ -46,8 +46,6 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func validateLocalSettings() error { _, err := readLocalSettings(); return err }
-
 func readLocalSettings() (projectSettings, error) {
 	const path = ".veerc.json"
 	const limit = 1 << 20
