@@ -26,7 +26,11 @@ func TestCustomTextOnly(t *testing.T) {
 
 func TestCustomRecordRoundTripAndValidation(t *testing.T) {
 	original := CustomChange{Path: "tools/versions.txt", Name: "runtime", Before: map[string]int{"1.0": 2}, After: map[string]int{"2.0": 1, "3.0": 1}}
-	encoded, err := json.Marshal(customRecord(original))
+	item, err := customRecord(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(item)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,5 +138,29 @@ func TestCustomRecordsDistinguishNilAndEmpty(t *testing.T) {
 	decoded, err := readCustomRecords([]raw{})
 	if err != nil || decoded == nil || decoded.Changes == nil || len(decoded.Changes) != 0 {
 		t.Fatalf("empty decode: %#v, %v", decoded, err)
+	}
+}
+
+func TestCustomRecordsUTF8(t *testing.T) {
+	valid := CustomChange{Path: "tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"\uFFFD": 1}}
+	got, err := readCustomRecords(encodedCustomRecords(t, &CustomResults{Changes: []CustomChange{valid}}))
+	if err != nil || len(got.Changes) != 1 || !maps.Equal(got.Changes[0].After, valid.After) {
+		t.Fatalf("replacement character did not round-trip: %v, %v", got, err)
+	}
+	for _, field := range []string{"path", "name", "before", "after"} {
+		bad := valid
+		switch field {
+		case "path":
+			bad.Path = "\xff"
+		case "name":
+			bad.Name = "\xff"
+		case "before":
+			bad.Before = map[string]int{"\xff": 1}
+		case "after":
+			bad.After = map[string]int{"\xff": 1, "\uFFFD": 1}
+		}
+		if records, err := customRecords(&CustomResults{Changes: []CustomChange{valid, bad}}); err == nil || records != nil {
+			t.Errorf("invalid UTF-8 in %s accepted or partial records returned", field)
+		}
 	}
 }

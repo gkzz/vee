@@ -47,8 +47,19 @@ func (c *CustomResults) writeText(out *strings.Builder) {
 
 // customRecord converts an occurrence-count change for internal replay experiments.
 // The public v6 writer remains gated on the coordinated migration.
-func customRecord(change CustomChange) record {
-	return record{"packageFile": change.Path, "name": change.Name, "before": nonNilCounts(change.Before), "after": nonNilCounts(change.After)}
+func customRecord(change CustomChange) (record, error) {
+	// JSON encoding replaces invalid bytes with U+FFFD, which can merge map keys.
+	if !utf8.ValidString(change.Path) || !utf8.ValidString(change.Name) {
+		return nil, errors.New("invalid UTF-8 in custom manager identity")
+	}
+	for _, counts := range []map[string]int{change.Before, change.After} {
+		for version := range counts {
+			if !utf8.ValidString(version) {
+				return nil, errors.New("invalid UTF-8 in custom version")
+			}
+		}
+	}
+	return record{"packageFile": change.Path, "name": change.Name, "before": nonNilCounts(change.Before), "after": nonNilCounts(change.After)}, nil
 }
 
 func nonNilCounts(counts map[string]int) map[string]int {
@@ -91,8 +102,12 @@ func customRecords(results *CustomResults) ([]record, error) {
 		return nil, errors.New("missing custom results")
 	}
 	records := make([]record, 0, len(results.Changes))
-	for _, change := range results.Changes {
-		records = append(records, customRecord(change))
+	for i, change := range results.Changes {
+		item, err := customRecord(change)
+		if err != nil {
+			return nil, fmt.Errorf("customChanges[%d]: %w", i, err)
+		}
+		records = append(records, item)
 	}
 	return records, nil
 }
