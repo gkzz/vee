@@ -430,6 +430,14 @@ func TestConfigShow(t *testing.T) {
 	const defaults = "Built-in checks: gomod.requirements, npm.dependencies, mise.tools"
 	for _, tc := range []struct{ raw, want string }{
 		{"{}", defaults + "\nNo custom managers configured\n"},
+		{
+			`{"managers":{
+				"mise":{"minVersion":{"enabled":true},"taskTools":{"enabled":true},"lockfile":{"enabled":true}},
+				"github-actions":{"step":{"enabled":true}},
+				"dockerfile":{"baseImage":{"enabled":true}}
+			}}`,
+			defaults + ", mise.minimum, mise.task-tools, mise.lockfile, github-actions.step, dockerfile.base-image\nNo custom managers configured\n",
+		},
 		{`{"managers":{"mise":{"lockfile":{"enabled":true,"directories":["sub/","sub"]}}},"customManagers":[` + validRule + `]}`, defaults + ", mise.lockfile\nmise.lock directory: \"sub\"\nCustom manager: \"node\" (regex)\n"},
 	} {
 		writeFile(t, ".veerc.json", []byte(tc.raw))
