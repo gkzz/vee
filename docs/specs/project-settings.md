@@ -18,7 +18,7 @@ Keep vee usable without a settings file and preserve explicit overrides for one-
 
 ## Shared configuration across commands
 
-**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). Commands that use project settings share loading, validation and resolution of defaults and overrides. `vee config validate`, `vee config show`, `vee config preview` and normal comparisons are available. `vee diff --dry-run` remains planned.
+**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). Commands that use project settings share loading, validation and resolution of defaults and overrides. `vee config validate`, `vee config show`, `vee config preview` and normal comparisons are available. `vee diff --dry-run` shows the same baseline plan before content analysis.
 
 | Command | Settings source | Expected result |
 | --- | --- | --- |

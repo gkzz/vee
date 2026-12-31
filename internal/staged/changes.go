@@ -28,6 +28,11 @@ func ReadChanges(ctx context.Context, options diff.Options, resolve ResolveOptio
 // is non-nil, settingsPath selects the baseline Git blob to resolve options
 // from. An empty path preserves optional root .veerc.json behavior.
 func ReadChangesWithSettingsPath(ctx context.Context, options diff.Options, resolve ResolveOptions, settingsPath string) (Changes, error) {
+	return compareCaptured(CaptureStaged(ctx, options, resolve, settingsPath))
+}
+
+// CaptureStaged prepares the same snapshot for planning and comparison.
+func CaptureStaged(ctx context.Context, options diff.Options, resolve ResolveOptions, settingsPath string) (Changes, error) {
 	reader, err := newGitReader(ctx, stagedBudget())
 	if err != nil {
 		return Changes{}, err
@@ -41,14 +46,25 @@ func ReadChangesWithSettingsPath(ctx context.Context, options diff.Options, reso
 		return Changes{}, err
 	}
 	reader.phase = "comparison"
-	return compareSnapshot(reader, snapshot)
+	return Changes{reader: reader, snapshot: snapshot}, nil
 }
 
-func compareSnapshot(reader gitReader, snapshot gitSnapshot) (Changes, error) {
-	changes := Changes{
-		reader:   reader,
-		snapshot: snapshot,
+func compareCaptured(changes Changes, err error) (Changes, error) {
+	if err != nil {
+		return Changes{}, err
 	}
+	return changes.Compare()
+}
+
+// PlannedChecks lists candidates without reading dependency blobs.
+func (changes Changes) PlannedChecks() ([]diff.PlannedCheck, error) {
+	s := changes.snapshot
+	return changes.reader.plan.PlannedChecks(diffInventory(s.before), diffInventory(s.after), s.changed)
+}
+
+// Compare runs the checks selected during capture.
+func (changes Changes) Compare() (Changes, error) {
+	reader, snapshot := changes.reader, changes.snapshot
 	var err error
 	changes.Result, err = reader.plan.CompareWithPreflight(diffInventory(snapshot.before), diffInventory(snapshot.after), snapshot.changed, reader.readBlob, reader.customBlobsFit)
 	if err != nil {

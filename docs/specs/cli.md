@@ -17,6 +17,8 @@ These rules apply to the root and each command level. [Discussion #128](https://
 
 Check both streams and the exit code for each invocation.
 
+`vee diff --dry-run` lists candidate paths and checks for the same Git snapshots, settings and overrides as normal comparison. It stops before parsing declarations or matching moves. It supports text output only.
+
 `vee config show` requires the same local file as `vee config validate`. It lists enabled checks, extra lockfile directories and custom manager names and types without running Git or printing patterns.
 
 [`vee config preview`](project-settings.md#check-a-proposed-settings-file) lists built-in checks and previews custom manager matches in tracked working tree files using local settings. Advisory overlaps and file-level gaps appear on stdout and do not change its successful exit status.

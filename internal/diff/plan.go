@@ -85,3 +85,56 @@ func evaluateChecks(selection manager.Selection, name string, before, after Inve
 	}
 	return rows, gaps, nil
 }
+
+func (p Plan) selectChecks(name string, changed bool) manager.Selection {
+	selection := p.checks.Select(name)
+	if !changed {
+		selection.Custom = nil
+	}
+	return selection
+}
+
+// PlannedCheck identifies one candidate before content-dependent move detection.
+type PlannedCheck struct {
+	Path, Check, Custom string
+}
+
+// PlannedChecks uses snapshot metadata only. No declaration or version is read.
+func (p Plan) PlannedChecks(before, after Inventory, changed []string) ([]PlannedCheck, error) {
+	if err := validateInputs(before, after, changed); err != nil {
+		return nil, err
+	}
+	paths, locks, _ := p.options.planPaths(before, after, changed)
+	var rows []PlannedCheck
+	for i, name := range paths {
+		selection := p.selectChecks(name, i < len(changed))
+		add := func(check string) { rows = append(rows, PlannedCheck{Path: name, Check: check}) }
+		for _, m := range selection.Custom {
+			rows = append(rows, PlannedCheck{Path: name, Custom: m.Name})
+		}
+		for _, check := range selection.DirectChecks() {
+			add(check)
+		}
+		switch {
+		case path.Base(name) == "go.mod":
+			add("gomod.requirements")
+		case path.Base(name) == "package.json":
+			add("npm.dependencies")
+		case IsMisePath(name):
+			add("mise.tools")
+			if p.options.MiseMinVersion {
+				add("mise.minimum")
+			}
+			if p.options.MiseTaskTools {
+				add("mise.task-tools")
+			}
+		}
+	}
+	for _, pair := range locks {
+		rows = append(rows, PlannedCheck{Path: pair.LockPath, Check: "mise.lockfile"})
+		for _, config := range pair.ConfigPaths {
+			rows = append(rows, PlannedCheck{Path: config, Check: "mise.lockfile"})
+		}
+	}
+	return rows, nil
+}

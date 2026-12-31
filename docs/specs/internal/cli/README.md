@@ -2,7 +2,7 @@
 
 Both diff modes resolve [project settings](../../project-settings.md) and explicit options before comparison. [Replay](../../show.md) uses the saved report alone.
 
-Local validation, preview and baseline comparisons use the same [settings parser](../../../../internal/cli/settings.go). It defaults an omitted `customType` to `"regex"`, rejects non-string or repeated fields and passes the decoded entries to [custom manager validation](../custommanager/README.md#current-validation). Staged and revision comparisons extract configured custom managers in text mode. When any custom managers are configured, JSON output fails with `custom managers require text output. Run without --json.`, including for empty results. JSON v6 reporting and replay remain tracked by [#366](https://github.com/gkzz/vee/issues/366).
+Local validation, `config show`, preview and baseline comparisons use the same [settings parser](../../../../internal/cli/settings.go). It defaults an omitted `customType` to `"regex"`, rejects non-string or repeated fields and passes the decoded entries to [custom manager validation](../custommanager/README.md#current-validation). Staged and revision comparisons extract configured custom managers in text mode. When any custom managers are configured, JSON output fails with `custom managers require text output. Run without --json.`, including for empty results. JSON v6 reporting and replay remain tracked by [#366](https://github.com/gkzz/vee/issues/366).
 
 `cli` validates arguments, dispatches `config`, `diff` and `show`, and writes text or JSON from the [shared report](../report/README.md). It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
 

@@ -171,8 +171,16 @@ func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
 	writeFile(t, "tools.txt", []byte("version v6\n"))
 	testGit(t, "add", ".veerc.json", "tools.txt")
 	testGit(t, "-c", "commit.gpgsign=false", "commit", "-qm", "baseline without custom managers")
-	writeFile(t, ".veerc.json", []byte(`{"customManagers":[{"name":"first","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"second","customType":"regex","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"missing","filePattern":"^absent$","matchPattern":"v(?P<version>[0-9]+)"}]}`))
 	writeFile(t, "tools.txt", []byte("version v7\n"))
+	testGit(t, "add", "tools.txt")
+	args := []string{"diff", "--staged", "--config"}
+	plan := []string{"diff", "--staged", "--config", "--dry-run"}
+	checkRevisionDiff(t, plan, 0, "No checks planned\n", "")
+	code, before, stderr := runCustomManagerDiff(t, args...)
+	if code != 0 || stderr != "" {
+		t.Fatalf("baseline: %d %s", code, stderr)
+	}
+	writeFile(t, ".veerc.json", []byte(`{"customManagers":[{"name":"first","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"second","customType":"regex","filePattern":"^tools\\.txt$","matchPattern":"v(?P<version>[0-9]+)"},{"name":"missing","filePattern":"^absent$","matchPattern":"v(?P<version>[0-9]+)"}]}`))
 	var out, diag bytes.Buffer
 	if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
@@ -189,6 +197,8 @@ func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
 	if code := Run(t.Context(), []string{"config", "show"}, &out, &diag); code != 0 || !strings.Contains(out.String(), `Custom manager: "first" (regex)`) {
 		t.Fatalf("local settings: %s %s", out.String(), diag.String())
 	}
+	checkRevisionDiff(t, plan, 0, "No checks planned\n", "")
+	checkRevisionDiff(t, args, 0, before, "")
 }
 
 func TestPreviewOverlapsOnlySharedCaptures(t *testing.T) {
@@ -277,6 +287,8 @@ func TestPreviewKeepsBaselineFindings(t *testing.T) {
 	writeFile(t, "tools", []byte("v2"))
 	testGit(t, "add", "tools")
 	diffArgs := []string{"diff", "--staged", "--config"}
+	planArgs := []string{"diff", "--staged", "--config", "--dry-run"}
+	checkRevisionDiff(t, planArgs, 0, `"tools": custom "baseline"`+"\n", "")
 	code, before, diag := runCustomManagerDiff(t, diffArgs...)
 	if code != 0 || diag != "" || !strings.Contains(before, `custom manager "baseline"`) || !strings.Contains(before, `after: "2" × 1`) {
 		t.Fatalf("unexpected staged comparison: %d %q %q", code, before, diag)
@@ -296,6 +308,7 @@ func TestPreviewKeepsBaselineFindings(t *testing.T) {
 	if data, err := os.ReadFile(".veerc.json"); err != nil || string(data) != proposed || string(revisionGitOutput(t, "ls-files", "--stage")) != index {
 		t.Fatal("preview changed settings or index entries")
 	}
+	checkRevisionDiff(t, planArgs, 0, `"tools": custom "baseline"`+"\n", "")
 	if code, after, diag := runCustomManagerDiff(t, diffArgs...); code != 0 || diag != "" || after != before {
 		t.Fatalf("comparison changed after preview: %d %q %q", code, after, diag)
 	}

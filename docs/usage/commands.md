@@ -9,6 +9,7 @@ After you [install vee](getting-started.md#install), run comparisons in your rep
 | Check local settings | `vee config validate` | [Validation result](#check-local-settings) for `.veerc.json` |
 | Show effective local settings | `vee config show` | [Enabled checks and custom managers](#show-effective-settings) |
 | Preview custom managers | `vee config preview` | [Matches and possible overlaps](#preview-custom-managers) from local settings |
+| Inspect the comparison plan | `vee diff --staged --dry-run` | [Paths and checks](#inspect-the-comparison-plan) |
 | Review staged changes | `vee diff --staged` | Changes staged with `git add` |
 | Review a pull request | `vee diff main...feature` | Changes on `feature` since it diverged from `main` |
 | Save a JSON report | `vee diff main...feature --json > report.json` | JSON in `report.json` |
@@ -21,6 +22,19 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
 The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Use [`vee config preview`](#preview-custom-managers) to inspect matches in tracked working tree files. `vee diff` reads [baseline settings](../specs/project-settings.md#input-and-selection) and uses custom managers to extract versions in staged and revision comparisons with text output.
+
+## Inspect the comparison plan
+
+Run `vee diff --staged --dry-run` or `vee diff main...feature --dry-run` to see which files and checks vee selects. Add the same flags you use for comparison. With `--config`, vee reads settings from HEAD for staged changes or the merge base for revisions. Local edits and settings in the target snapshot cannot change the plan.
+
+For example, if a custom manager and the Dockerfile check select the same file, the plan can include both lines.
+
+```text
+"Dockerfile": custom "runtime"
+"Dockerfile": dockerfile.base-image
+```
+
+Each line pairs a path with a check. Lockfile checks list planned inputs even when a file is missing. An empty plan prints `No checks planned`. The command stops before parsing dependency declarations, matching moves or extracting versions. Run the comparison to see findings and coverage gaps. You cannot combine `--dry-run` with `--json`.
 
 ## Show effective settings
 

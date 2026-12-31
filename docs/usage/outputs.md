@@ -6,6 +6,7 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 
 | Result | Exit code | Report | Interpretation |
 | --- | --- | --- | --- |
+| `diff --dry-run` completed | 0 | Paths and checks or `No checks planned` | No dependency comparison ran. |
 | Local settings valid | 0 | None | The settings passed validation. |
 | Local settings unreadable or invalid | 1 | None | Check [settings errors](diagnostics.md#errors-without-diagnostic-codes). |
 | Effective settings shown | 0 | Enabled checks, lock directories and custom managers | The local settings passed validation and were resolved with defaults. |
