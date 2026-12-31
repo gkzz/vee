@@ -87,6 +87,9 @@ func TestConfigValidate(t *testing.T) {
 	check(0, "--help")
 	check(0, "validate", "-h")
 	check(0, "preview", "--help")
+	check(0, "show", "--help")
+	check(2, "show", "extra")
+	check(1, "show")
 	check(2, "preview", "--config")
 	check(2)
 	check(2, "validate", "--help", "extra")
@@ -102,6 +105,7 @@ func TestConfigValidate(t *testing.T) {
 	for _, raw := range []string{"{}" + strings.Repeat(" ", (1<<20)-1), `{"managers":null}`, `{"customManagers":[` + validRule + "," + validRule + `]}`} {
 		writeFile(t, ".veerc.json", []byte(raw))
 		check(1, "validate")
+		check(1, "show")
 	}
 	if _, err := os.Stat("called"); !os.IsNotExist(err) {
 		t.Fatal("validation invoked Git")
@@ -180,6 +184,10 @@ func TestConfigPreviewUsesLocalSettingsAndReportsOverlaps(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "version v7") {
 		t.Fatalf("preview exposed source line: %q", out.String())
+	}
+	out.Reset()
+	if code := Run(t.Context(), []string{"config", "show"}, &out, &diag); code != 0 || !strings.Contains(out.String(), `Custom manager: "first" (regex)`) {
+		t.Fatalf("local settings: %s %s", out.String(), diag.String())
 	}
 }
 
@@ -400,5 +408,25 @@ func TestPreviewFatalErrors(t *testing.T) {
 	var diag bytes.Buffer
 	if code := Run(t.Context(), []string{"config", "preview"}, &shortFailWriter{}, &diag); code != 1 {
 		t.Errorf("writer failure returned %d", code)
+	}
+}
+
+func TestConfigShow(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	const defaults = "Built-in checks: gomod.requirements, npm.dependencies, mise.tools"
+	for _, tc := range []struct{ raw, want string }{
+		{"{}", defaults + "\nNo custom managers configured\n"},
+		{`{"managers":{"mise":{"lockfile":{"enabled":true,"directories":["sub/","sub"]}}},"customManagers":[` + validRule + `]}`, defaults + ", mise.lockfile\nmise.lock directory: \"sub\"\nCustom manager: \"node\" (regex)\n"},
+	} {
+		writeFile(t, ".veerc.json", []byte(tc.raw))
+		var out, diag bytes.Buffer
+		args := []string{"config", "show"}
+		if code := Run(t.Context(), args, &out, &diag); code != 0 || out.String() != tc.want || diag.Len() != 0 {
+			t.Fatalf("%d %q %q", code, out.String(), diag.String())
+		}
+		if Run(t.Context(), args, &shortFailWriter{}, &diag) != 1 {
+			t.Fatal("ignored write failure")
+		}
 	}
 }

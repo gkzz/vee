@@ -7,6 +7,7 @@ After you [install vee](getting-started.md#install), run comparisons in your rep
 | I want to… | Run | Result |
 | --- | --- | --- |
 | Check local settings | `vee config validate` | [Validation result](#check-local-settings) for `.veerc.json` |
+| Show effective local settings | `vee config show` | [Enabled checks and custom managers](#show-effective-settings) |
 | Preview custom managers | `vee config preview` | [Matches and possible overlaps](#preview-custom-managers) from local settings |
 | Review staged changes | `vee diff --staged` | Changes staged with `git add` |
 | Review a pull request | `vee diff main...feature` | Changes on `feature` since it diverged from `main` |
@@ -20,6 +21,25 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
 The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Use [`vee config preview`](#preview-custom-managers) to inspect matches in tracked working tree files. `vee diff` reads [baseline settings](../specs/project-settings.md#input-and-selection) and uses custom managers to extract versions in staged and revision comparisons with text output.
+
+## Show effective settings
+
+Run `vee config show` in the directory containing `.veerc.json` to list enabled built-in checks, selected mise lock directories and configured custom managers. It reads the local file, including unstaged edits, and applies the same defaults and validation as `vee config validate`. It requires a regular file of at most 1 MiB. It does not use Git or scan dependency files.
+
+The command takes no arguments. Use `vee config show --help` for usage. To read a saved report, use `vee show`. Invalid or unreadable settings and output errors return 1. Invalid arguments return 2. See [exit codes](outputs.md#exit-codes).
+
+Custom manager names are listed alphabetically with their type. The output does not include file or match patterns.
+
+This example includes two extra lockfile directories and a custom manager.
+
+```text
+Built-in checks: gomod.requirements, npm.dependencies, mise.tools, mise.lockfile
+mise.lock directory: "apps"
+mise.lock directory: "services"
+Custom manager: "node" (regex)
+```
+
+When there are no custom managers, the last line is `No custom managers configured`.
 
 ## Preview custom managers
 
@@ -220,6 +240,6 @@ In scripts, [save the exit code](troubleshooting.md#reproduce-a-comparison-local
 
 ## Help
 
-Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee config preview --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
+Run `vee --help`, `vee config --help`, `vee config validate --help`, `vee config show --help`, `vee config preview --help`, `vee diff --help` or `vee show --help` without Git access. You can use `-h` instead of `--help`. Do not add other arguments.
 
 See [command outputs](outputs.md) for text markers, JSON examples and exit codes.

@@ -8,6 +8,7 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 | --- | --- | --- | --- |
 | Local settings valid | 0 | None | The settings passed validation. |
 | Local settings unreadable or invalid | 1 | None | Check [settings errors](diagnostics.md#errors-without-diagnostic-codes). |
+| Effective settings shown | 0 | Enabled checks, lock directories and custom managers | The local settings passed validation and were resolved with defaults. |
 | Complete with changes | 0 | Complete | Review the confirmed changes. |
 | Complete without changes | 0 | Complete, no rows or groups | No changes within the enabled checks. |
 | Incomplete with changes | 1 | Confirmed rows or groups and diagnostics | Review those changes without totals. |
@@ -24,6 +25,9 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 | Any | Help alone | Usage once | Empty | 0 |
 | `config validate` | Valid settings | `Valid .veerc.json` | Empty | 0 |
 | `config validate` | Missing, unreadable or invalid settings | Empty | `Error: .veerc.json: <detail>` | 1 |
+| `config show` | Valid settings | Built-in checks, selected lock directories and custom managers, or `No custom managers configured` | Empty | 0 |
+| `config show` | Missing, unreadable or invalid settings | Empty | `Error: .veerc.json: <detail>` | 1 |
+| `config show` | Invalid arguments | Empty | Explanation and usage | 2 |
 | `config preview` | [Preview completed](commands.md#preview-custom-managers), including file-level gaps or possible overlaps | Enabled built-in checks, custom manager results and any warnings | Empty | 0 |
 | `config preview` | Missing, unreadable or invalid settings, or repository discovery failure | Empty | `Error: config preview: <detail>` | 1 |
 | `config preview` | Invalid arguments | Empty | Explanation and usage | 2 |
