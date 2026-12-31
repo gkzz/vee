@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,13 +36,21 @@ func previewLocalSettings(out io.Writer) error {
 	}
 	defer root.Close()
 	observations := make([][]previewObservation, len(settings.compiled))
-	matchedPaths := make([]bool, len(settings.compiled))
 	paths, err := trackedPreviewPaths()
 	if err != nil {
 		return err
 	}
 	overlaps := make(map[string][]string)
 	for _, relative := range paths {
+		selected := make([]int, 0, len(settings.compiled))
+		for i, manager := range settings.compiled {
+			if manager.Matches(relative) {
+				selected = append(selected, i)
+			}
+		}
+		if len(selected) == 0 {
+			continue
+		}
 		info, err := root.Lstat(relative)
 		if err != nil {
 			if os.IsNotExist(err) {
@@ -49,16 +59,10 @@ func previewLocalSettings(out io.Writer) error {
 			return err
 		}
 		if !info.Mode().IsRegular() {
-			continue
-		}
-		selected := make([]int, 0, len(settings.compiled))
-		for i, manager := range settings.compiled {
-			if manager.Matches(relative) {
-				selected = append(selected, i)
-				matchedPaths[i] = true
+			gap := errors.New("not a regular file")
+			for _, i := range selected {
+				observations[i] = append(observations[i], previewObservation{path: relative, incomplete: gap})
 			}
-		}
-		if len(selected) == 0 {
 			continue
 		}
 		if info.Size() > 1<<20 {
@@ -117,7 +121,7 @@ func previewLocalSettings(out io.Writer) error {
 		}
 	}
 	for i, manager := range settings.compiled {
-		if !matchedPaths[i] {
+		if len(observations[i]) == 0 {
 			if _, err := fmt.Fprintf(out, "Unmatched rule %q\n", manager.Name); err != nil {
 				return err
 			}
@@ -193,5 +197,5 @@ func trackedPreviewPaths() ([]string, error) {
 		result = append(result, filepath.ToSlash(string(path)))
 	}
 	sort.Strings(result)
-	return result, nil
+	return slices.Compact(result), nil
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -209,5 +210,49 @@ func TestPreviewOverlapsOnlySharedCaptures(t *testing.T) {
 		if strings.Join(warnings, "\n") != tc.want || !strings.Contains(out.String(), `"node" "tools": "7" × 2`) || !strings.Contains(out.String(), `"go" "tools": "7" × 1`) {
 			t.Errorf("want warning %q, got %s", tc.want, out.String())
 		}
+	}
+}
+
+func TestPreviewConflictScansWorktreeOnce(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(
+		customManagerEntryForFile(false, "first", "tools", "v(?P<version>[0-9]+)"),
+		customManagerEntryForFile(true, "second", "tools", "v(?P<version>[0-9]+)"),
+	)))
+	var entries strings.Builder
+	for _, stage := range []string{"1", "2", "3"} {
+		writeFile(t, "tools", []byte("v"+stage))
+		id := strings.TrimSpace(string(revisionGitOutput(t, "hash-object", "-w", "tools")))
+		entries.WriteString("100644 " + id + " " + stage + "\ttools\n")
+	}
+	update := exec.Command("git", "-c", "core.hooksPath=/dev/null", "update-index", "--index-info")
+	update.Stdin = strings.NewReader(entries.String())
+	if out, err := update.CombinedOutput(); err != nil {
+		t.Fatalf("update-index: %v: %s", err, out)
+	}
+	writeFile(t, "tools", []byte("v7 v7"))
+	var out, diag bytes.Buffer
+	if code := Run(t.Context(), []string{"config", "preview"}, &out, &diag); code != 0 || diag.Len() != 0 {
+		t.Fatalf("exit %d: %s", code, diag.String())
+	}
+	for _, want := range []string{`"first" "tools": "7" × 2`, `"second" "tools": "7" × 2`, `Possible overlap in "tools": "first", "second"`} {
+		if strings.Count(out.String(), want) != 1 {
+			t.Fatalf("expected %q once, got %q", want, out.String())
+		}
+	}
+}
+
+func TestPreviewSymlinkReportsIncomplete(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(customManagerEntryForFile(false, "tool", "tools", "v(?P<version>[0-9]+)"))))
+	writeFile(t, "target", []byte("v9876"))
+	if err := os.Symlink("target", "tools"); err != nil {
+		t.Skipf("cannot create symlink: %v", err)
+	}
+	testGit(t, "add", "tools")
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+	if code != 0 || diag.Len() != 0 || out.String() != "\"tool\" \"tools\": coverage incomplete (not a regular file)\n" {
+		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
 	}
 }
