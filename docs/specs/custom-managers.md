@@ -10,6 +10,10 @@ When `vee diff` reads baseline settings, an empty array adds no checks. A nonemp
 
 A custom manager extracts versions from matching files. Each entry in the top-level `customManagers` array configures one custom manager. Every manager requires two string fields, a unique, nonempty `name` and a `filePattern` for paths. Regex custom managers also require the string field `matchPattern` for file contents.
 
+**Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). The optional string field `customType` selects the extraction method. It defaults to `"regex"`, the only supported type in the initial contract. Each type validates its own fields and extracts versions using the same validation rules. Validation must work without scanning candidate files.
+
+The current parser rejects an explicit `customType`. Omit it as in this example until the parser supports it.
+
 ```json
 {
   "customManagers": [
@@ -116,6 +120,8 @@ Start with an internal threshold of 10,000 full matches per custom manager, file
 
 ## Acceptance checks
 
+- Compare the [configuration example](#configuration) with an otherwise identical manager that sets `"customType": "regex"`. Both must pass validation and produce identical observations on the same inputs.
+- Reject non-string values such as `"customType": 1`, unsupported type names, unknown fields and missing `matchPattern` before scanning files. Reject duplicate names even when only one manager specifies its type.
 - Test 9,999, 10,000 and 10,001 matches in both modes. Include overflow on just one side and reverse two overlapping managers when only one exceeds the threshold.
 - Check an empty capture (`(?P<version>[0-9]*)` on empty input) and an unmatched group (`v(?P<version>[0-9]+)?` on `v`). Both leave coverage incomplete.
 - In staged and revision modes, match both mise version inputs in tari. Ignore the Go input, unrelated files and changes to the action tag alone.
