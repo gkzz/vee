@@ -61,49 +61,18 @@ func previewLocalSettings(out io.Writer) error {
 		if len(selected) == 0 {
 			continue
 		}
-		info, err := root.Lstat(relative)
+		content, err := readPreviewFile(root, relative)
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
 			}
-			return err
-		}
-		if !info.Mode().IsRegular() {
-			gap := errors.New("not a regular file")
-			for _, i := range selected {
-				observations[i] = append(observations[i], previewObservation{path: relative, incomplete: gap})
-			}
-			continue
-		}
-		if info.Size() > 1<<20 {
-			for _, i := range selected {
-				observations[i] = append(observations[i], previewObservation{path: relative, oversized: true})
-			}
-			continue
-		}
-		file, err := root.Open(relative)
-		if err != nil {
-			return err
-		}
-		current, err := file.Stat()
-		if err != nil || !os.SameFile(info, current) {
-			file.Close()
-			if err != nil {
+			if err != errPreviewNonRegular && err != errPreviewTooLarge {
 				return err
 			}
-			return fmt.Errorf("%q changed while opening", relative)
-		}
-		content, err := io.ReadAll(io.LimitReader(file, (1<<20)+1))
-		closeErr := file.Close()
-		if err != nil {
-			return err
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if len(content) > 1<<20 {
 			for _, i := range selected {
-				observations[i] = append(observations[i], previewObservation{path: relative, oversized: true})
+				observations[i] = append(observations[i], previewObservation{
+					path: relative, oversized: err == errPreviewTooLarge, incomplete: err,
+				})
 			}
 			continue
 		}
@@ -208,4 +177,71 @@ func trackedPreviewPaths() ([]string, error) {
 	}
 	sort.Strings(result)
 	return slices.Compact(result), nil
+}
+
+var (
+	errPreviewNonRegular = errors.New("not a regular file")
+	errPreviewTooLarge   = errors.New("input exceeds 1 MiB")
+	errPreviewChanged    = errors.New("file changed while opening")
+)
+
+// Pin each verified directory. Resolving the whole path again after checking
+// its ancestors would allow a replacement symlink to redirect the read.
+func readPreviewFile(root *os.Root, relative string) ([]byte, error) {
+	const limit = 1 << 20
+	dir := root
+	defer func() {
+		if dir != root {
+			dir.Close()
+		}
+	}()
+	for {
+		name, rest, more := strings.Cut(relative, "/")
+		info, err := dir.Lstat(name)
+		if err != nil {
+			return nil, err
+		}
+		if !more {
+			if !info.Mode().IsRegular() {
+				return nil, errPreviewNonRegular
+			}
+			if info.Size() > limit {
+				return nil, errPreviewTooLarge
+			}
+			file, err := dir.Open(name)
+			if err != nil {
+				return nil, err
+			}
+			current, err := file.Stat()
+			if err != nil || !os.SameFile(info, current) {
+				file.Close()
+				return nil, errPreviewChanged
+			}
+			content, readErr := io.ReadAll(io.LimitReader(file, limit+1))
+			closeErr := file.Close()
+			if readErr != nil || closeErr != nil {
+				return nil, errors.Join(readErr, closeErr)
+			}
+			if len(content) > limit {
+				return nil, errPreviewTooLarge
+			}
+			return content, nil
+		}
+		if !info.IsDir() {
+			return nil, errPreviewNonRegular
+		}
+		child, err := dir.OpenRoot(name)
+		if err != nil {
+			return nil, err
+		}
+		if dir != root {
+			dir.Close()
+		}
+		dir = child
+		current, err := dir.Stat(".")
+		if err != nil || !os.SameFile(info, current) {
+			return nil, errPreviewChanged
+		}
+		relative = rest
+	}
 }

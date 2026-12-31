@@ -316,3 +316,38 @@ func TestPreviewRegexDefaultAndOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewRejectsLinkedAncestors(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll("nested/dir", 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(
+		customManagerEntryForFile(false, "first", ".*tools", "v(?P<version>[0-9]+)"),
+		customManagerEntryForFile(true, "second", ".*tools", "v(?P<version>[0-9]+)"),
+	)))
+	writeFile(t, "nested/dir/tools", []byte("v1"))
+	writeFile(t, "tools", []byte("v2 v2"))
+	testGit(t, "add", "nested/dir/tools", "tools")
+	if err := os.Rename("nested/dir", "private"); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, "private/tools", []byte("v987654"))
+	if err := os.Symlink("../private", "nested/dir"); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	var out, diag bytes.Buffer
+	code := Run(t.Context(), []string{"config", "preview"}, &out, &diag)
+	if code != 0 || diag.Len() != 0 || strings.Contains(out.String(), "987654") || strings.Contains(out.String(), "private") {
+		t.Fatal("preview failed or disclosed redirected data")
+	}
+	for _, name := range []string{"first", "second"} {
+		if !strings.Contains(out.String(), `"`+name+`" "nested/dir/tools": coverage incomplete`) ||
+			!strings.Contains(out.String(), `"`+name+`" "tools": "2" × 2`) {
+			t.Fatalf("missing coverage for %s: %s", name, out.String())
+		}
+	}
+	if strings.Count(out.String(), "Possible overlap") != 1 || !strings.Contains(out.String(), `Possible overlap in "tools": "first", "second"`) {
+		t.Fatalf("unexpected overlap: %s", out.String())
+	}
+}

@@ -77,7 +77,7 @@ Run `vee config validate` in the directory containing the proposed `.veerc.json`
 
 The command shares the comparison parser and checks [custom manager configurations](custom-managers.md#configuration) as agreed in [Discussion #374](https://github.com/gkzz/vee/discussions/374#discussioncomment-20916893). It prints `Valid .veerc.json` on success. Invalid settings return 1 with a diagnostic on stderr. Invalid arguments return 2.
 
-Validation checks the settings only. The current preview reads the local `.veerc.json` and lists enabled built-in checks by name. It extracts custom versions from tracked working tree files, subject to the 1 MiB file limit. It reports counts and unmatched rules. It warns when managers capture the same byte range in one file. Preview leaves comparison settings unchanged.
+Validation checks the settings only. The current preview reads the local `.veerc.json` and lists enabled built-in checks by name. It extracts custom versions from tracked working tree files, subject to the 1 MiB file limit. It reports counts and unmatched rules. It warns when managers capture the same byte range in one file. Preview leaves comparison settings unchanged. A symlink anywhere in a selected path prevents extraction for that path. Report incomplete coverage and keep independent observations.
 
 A comparison with nonempty `customManagers` in its baseline uses extraction in staged and revision modes with text output. JSON output fails explicitly whenever custom managers are configured, even when the comparison has no changes. An empty array adds no checks.
 
