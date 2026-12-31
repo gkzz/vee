@@ -81,7 +81,9 @@ func (result *Result) compareCustom(path string, managers []custommanager.Manage
 		}
 		if issues[0] != nil || issues[1] != nil {
 			gap(custommanager.ErrCapture.Error())
-		} else if present[0] && present[1] && occurrences(counts[0]) > occurrences(counts[1]) {
+			continue
+		}
+		if present[0] && present[1] && occurrences(counts[0]) > occurrences(counts[1]) {
 			gap("possible match loss")
 		}
 		if !maps.Equal(counts[0], counts[1]) {

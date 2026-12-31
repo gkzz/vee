@@ -30,6 +30,8 @@ func TestCustomCoverage(t *testing.T) {
 		{"v1 v2", "v3", "possible match loss", true},
 		{"v1", "x", "possible match loss", true},
 		{"v1", "v1 v", "empty or unmatched version capture", false},
+		{"v1", "v", "empty or unmatched version capture", false},
+		{"v", "v1", "empty or unmatched version capture", false},
 	} {
 		t.Run(tc.before+"->"+tc.after, func(t *testing.T) {
 			got, err := (Options{CustomManagers: managers}).Compare(inventory(tc.before), inventory(tc.after), []string{"tools"}, func(id string) (string, error) { return id, nil })
