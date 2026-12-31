@@ -31,7 +31,8 @@ Search CLI stderr first. For Action setup and summary errors, search the step lo
 | --- | --- | --- |
 | `config validate takes no arguments` | The command received an extra argument or flag. | Run [`vee config validate`](commands.md#check-local-settings) without a path. |
 | `Error: .veerc.json:` | Local settings failed validation. | Check the current directory, file type, 1 MiB limit and JSON fields. |
-| `customManagers[0] has an unknown or duplicate field` | The first custom manager contains an unsupported or repeated field. The current parser rejects even `"customType": "regex"`. | Omit `customType`. Include `name`, `filePattern` and `matchPattern` exactly once each, as in the [configuration example](../specs/custom-managers.md#configuration). |
+| `customManagers[0] has an unknown or duplicate field` | The first custom manager contains an unsupported or repeated field. | Check the [configuration example](../specs/custom-managers.md#configuration). Include `name`, `filePattern` and `matchPattern` exactly once each and `customType` at most once. |
+| `customManagers[0].customType` | The extraction method is unsupported or the value is not a string. | Set `"customType": "regex"` or omit the field. |
 | `customManagers[0].matchPattern` | The first custom manager has a non-string value, an invalid regular expression or an invalid capture group in `matchPattern`. | Use a string containing a Go regular expression with exactly one named `version` group. Indexes start at zero. |
 | `customManagers are not supported by diff yet` | The comparison baseline enables custom managers. | Keep custom managers out of comparison settings until extraction is available. |
 | `Error: invalid diff option`, `expected a repository-relative mise subdirectory` or `expected one report path` | Invalid arguments. | [Check syntax](troubleshooting.md#invalid-arguments). |

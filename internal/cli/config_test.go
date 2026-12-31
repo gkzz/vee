@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,66 @@ import (
 )
 
 const validRule = `{"name":"node","filePattern":"^private$","matchPattern":"(?P<version>[0-9]+)"}`
+const explicitRegex = `{"name":"node","customType":"regex","filePattern":"^private$","matchPattern":"(?P<version>[0-9]+)"}`
+
+func TestCustomManagerType(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	var configurations []projectSettings
+	for _, manager := range []string{validRule, explicitRegex} {
+		raw := `{"customManagers":[` + manager + `]}`
+		writeFile(t, ".veerc.json", []byte(raw))
+		var out, diag bytes.Buffer
+		if code := Run(t.Context(), []string{"config", "validate"}, &out, &diag); code != 0 || out.String() != "Valid .veerc.json\n" || diag.Len() != 0 {
+			t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), diag.String())
+		}
+		got, err := parseSettings(raw)
+		if err != nil || len(got.customManagers) != 1 {
+			t.Fatalf("expected one manager: %v", err)
+		}
+		if got.customManagers[0].CustomType != "regex" {
+			t.Fatal("expected regex manager")
+		}
+		configurations = append(configurations, got)
+		if _, err := resolveSettings(diff.Options{}, raw); err == nil || err.Error() != "customManagers are not supported by diff yet" {
+			t.Fatalf("unexpected baseline result: %v", err)
+		}
+	}
+	if !slices.Equal(configurations[0].customManagers, configurations[1].customManagers) {
+		t.Fatal("implicit and explicit regex managers must be equivalent")
+	}
+}
+
+func TestInvalidCustomManagerType(t *testing.T) {
+	for _, tc := range []struct{ managers, reason, private string }{
+		{strings.Replace(explicitRegex, `"regex"`, `"private"`, 1), ".customType must be", "private"},
+		{strings.Replace(explicitRegex, `"regex"`, `"Regex"`, 1), ".customType must be", "Regex"},
+		{strings.Replace(explicitRegex, `"regex"`, `"REGEX"`, 1), ".customType must be", "REGEX"},
+		{strings.Replace(explicitRegex, `"regex"`, `" regex"`, 1), ".customType must be", " regex"},
+		{strings.Replace(explicitRegex, `"regex"`, `"regex "`, 1), ".customType must be", "regex "},
+		{strings.Replace(explicitRegex, `"regex"`, `"jsonata"`, 1), ".customType must be", "jsonata"},
+		{strings.Replace(explicitRegex, `"regex"`, `""`, 1), ".customType must be", `""`},
+		{strings.Replace(explicitRegex, `"regex"`, "null", 1), ".customType must be a string", "null"},
+		{strings.Replace(explicitRegex, `"regex"`, "1", 1), ".customType must be a string", `"customType":1`},
+		{strings.Replace(explicitRegex, `"regex"`, "true", 1), ".customType must be a string", "true"},
+		{strings.Replace(explicitRegex, `"regex"`, "[]", 1), ".customType must be a string", "[]"},
+		{strings.Replace(explicitRegex, `"regex"`, "{}", 1), ".customType must be a string", "{}"},
+		{strings.Replace(explicitRegex, `"regex"`, `"regex","customType":"regex"`, 1), "unknown or duplicate field", `"customType":"regex"`},
+		{strings.Replace(explicitRegex, `"regex"`, `"regex","custom\u0054ype":"regex"`, 1), "unknown or duplicate field", `"custom\u0054ype"`},
+		{strings.Replace(explicitRegex, "customType", "customtype", 1), "unknown or duplicate field", "customtype"},
+		{`{"customType":"regex","name":"node","filePattern":"."}`, "requires name, filePattern and matchPattern", "customType"},
+		{validRule + "," + explicitRegex, "customManagers[1].name", ""},
+		{strings.Replace(explicitRegex, `"regex"`, `"private"`, 1) + ",{}", "customManagers[1] requires", "private"},
+		{strings.Replace(explicitRegex, "version", "other", 1), ".matchPattern", ""},
+	} {
+		raw := `{"customManagers":[` + tc.managers + `]}`
+		_, local := parseSettings(raw)
+		_, baseline := resolveSettings(diff.Options{}, raw)
+		if local == nil || baseline == nil || local.Error() != baseline.Error() || !strings.Contains(local.Error(), tc.reason) || strings.Contains(local.Error(), "private") || tc.private != "" && strings.Contains(local.Error(), tc.private) {
+			t.Errorf("want %q without private values, got local %v, baseline %v", tc.reason, local, baseline)
+		}
+	}
+}
 
 func TestConfigValidate(t *testing.T) {
 	t.Chdir(t.TempDir())
@@ -79,7 +140,7 @@ func TestConfigRejectsLinkedSettings(t *testing.T) {
 
 func TestConfigChecksLocalSettingsWithoutChangingDiffBaseline(t *testing.T) {
 	initTestRepository(t)
-	writeFile(t, ".veerc.json", []byte(`{"customManagers":[`+validRule+`]}`))
+	writeFile(t, ".veerc.json", []byte(`{"customManagers":[`+explicitRegex+`]}`))
 	testGit(t, "add", ".")
 	commitRevision(t, "custom baseline")
 	writeFile(t, ".veerc.json", []byte("{}"))

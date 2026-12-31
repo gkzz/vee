@@ -7,15 +7,15 @@
 Each phase checks custom manager configurations in array order and stops at its first error.
 
 1. The [settings parser](../../../../internal/cli/settings.go) checks the JSON structure of every custom manager configuration, including required fields and value types.
-2. Once all configurations pass the structure checks, [custom manager validation](../../../../internal/customrules/rules.go) checks unique nonempty manager names, Go regular expressions and exactly one named `version` group in each content pattern.
+2. Once all configurations pass the structure checks, [custom manager validation](../../../../internal/customrules/rules.go) checks unique nonempty manager names and the extraction type. Only `"regex"` is valid. Both patterns must compile as Go regular expressions. Each content pattern must have exactly one named `version` group.
+
+[Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918) requires the same validation for implicit and explicit regex managers. The parser supplies the default only when `customType` is absent. Duplicate names fail even when only one entry specifies the type.
 
 For example, a missing field in `customManagers[1]` takes precedence over an invalid regular expression in `customManagers[0].matchPattern`. Keep configuration values and regex compiler output private.
 
 The caller checks file size. Validation reads no candidate files. Capture values and scan budgets belong to extraction. See the [custom manager validation tests](../../../../internal/customrules/rules_test.go).
 
 ## Planned responsibilities
-
-[Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918) approved shared validation for configuration, comparison and preview. [Type selection](https://github.com/gkzz/vee/issues/386) must treat an omitted `customType` and an explicit `"regex"` identically.
 
 The caller supplies file contents. Extraction reuses the same type-specific validation as local configuration checks and follows the [match threshold](../../custom-managers.md#match-threshold). Keep Git access and CLI handling in the callers so [preview](https://github.com/gkzz/vee/issues/365) can reuse extraction.
 

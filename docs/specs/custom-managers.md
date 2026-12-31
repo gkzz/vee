@@ -12,13 +12,14 @@ A custom manager extracts versions from matching files. Each entry in the top-le
 
 **Approved** in [Discussion #385](https://github.com/gkzz/vee/discussions/385#discussioncomment-20930918). The optional string field `customType` selects the extraction method. It defaults to `"regex"`, the only supported type in the initial contract. Each type validates its own fields and extracts versions using the same validation rules. Validation must work without scanning candidate files.
 
-The current parser rejects an explicit `customType`. Omit it as in this example until the parser supports it.
+This example sets `customType` explicitly. Omitting the field has the same effect. An empty string or `null` fails validation.
 
 ```json
 {
   "customManagers": [
     {
       "name": "mise-cli",
+      "customType": "regex",
       "filePattern": "^\\.github/workflows/ci\\.ya?ml$",
       "matchPattern": "uses:[ \\t]+jdx/mise-action@[^\\s]+[ \\t]*\\r?\\n[ \\t]+with:[ \\t]*\\r?\\n[ \\t]+version:[ \\t]*\"(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)\""
     }
@@ -120,7 +121,7 @@ Start with an internal threshold of 10,000 full matches per custom manager, file
 
 ## Acceptance checks
 
-- Compare the [configuration example](#configuration) with an otherwise identical manager that sets `"customType": "regex"`. Both must pass validation and produce identical observations on the same inputs.
+- Compare the [configuration example](#configuration) with an otherwise identical manager that omits `customType`. Both must pass validation and produce identical observations on the same inputs.
 - Reject non-string values such as `"customType": 1`, unsupported type names, unknown fields and missing `matchPattern` before scanning files. Reject duplicate names even when only one manager specifies its type.
 - Test 9,999, 10,000 and 10,001 matches in both modes. Include overflow on just one side and reverse two overlapping managers when only one exceeds the threshold.
 - Check an empty capture (`(?P<version>[0-9]*)` on empty input) and an unmatched group (`v(?P<version>[0-9]+)?` on `v`). Both leave coverage incomplete.

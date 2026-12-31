@@ -1,4 +1,4 @@
-// Package customrules checks named version rules without scanning files.
+// Package customrules validates custom managers without scanning files.
 // See docs/specs/internal/customrules/README.md.
 package customrules
 
@@ -7,12 +7,15 @@ import (
 	"regexp"
 )
 
-// Rule holds the decoded fields of one custom manager.
+// Regex is the default and only supported custom manager type.
+const Regex = "regex"
+
+// Rule holds the decoded fields of one custom manager after applying defaults.
 type Rule struct {
-	Name, FilePattern, MatchPattern string
+	Name, CustomType, FilePattern, MatchPattern string
 }
 
-// Validate checks rules in input order. Compiler errors can contain private
+// Validate checks custom managers in input order. Compiler errors can contain private
 // patterns, so diagnostics identify the field without quoting its value.
 func Validate(rules []Rule) error {
 	names := make(map[string]bool, len(rules))
@@ -21,6 +24,9 @@ func Validate(rules []Rule) error {
 			return fmt.Errorf("customManagers[%d].name must be nonempty and unique", i)
 		}
 		names[rule.Name] = true
+		if rule.CustomType != Regex {
+			return fmt.Errorf("customManagers[%d].customType must be %q", i, Regex)
+		}
 		if _, err := regexp.Compile(rule.FilePattern); err != nil {
 			return fmt.Errorf("customManagers[%d].filePattern is not a valid Go regular expression", i)
 		}
