@@ -1,4 +1,4 @@
-package customrules
+package custommanager
 
 import (
 	"strings"

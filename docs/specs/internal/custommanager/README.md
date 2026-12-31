@@ -7,13 +7,13 @@
 Each phase checks custom manager configurations in array order and stops at its first error.
 
 1. The [settings parser](../../../../internal/cli/settings.go) checks the JSON structure of every custom manager configuration, including required fields and value types.
-2. Once all configurations pass the structure checks, [custom manager validation](../../../../internal/customrules/rules.go) checks unique nonempty manager names and the extraction type. Only `"regex"` is valid. Both patterns must compile as Go regular expressions. Each content pattern must have exactly one named `version` group.
+2. Once all configurations pass the structure checks, [custom manager validation](../../../../internal/custommanager/validation.go) checks unique nonempty manager names and the extraction type. Only `"regex"` is valid. Both patterns must compile as Go regular expressions. Each content pattern must have exactly one named `version` group.
 
 ## File selection
 
-The [file matcher](../../../../internal/customrules/rules.go) applies the approved [whole-path rule](../../custom-managers.md#configuration) to a repository-relative Git path. A matching prefix or suffix alone cannot select the file. If one alternative matches a prefix and another matches the full path, select the file.
+The [file matcher](../../../../internal/custommanager/validation.go) applies the approved [whole-path rule](../../custom-managers.md#configuration) to a repository-relative Git path. A matching prefix or suffix alone cannot select the file. If one alternative matches a prefix and another matches the full path, select the file.
 
-[Selection tests](../../../../internal/customrules/rules_test.go) exercise these cases without reading repository files.
+[Selection tests](../../../../internal/custommanager/validation_test.go) exercise these cases without reading repository files.
 
 ## Validation order
 
@@ -21,7 +21,7 @@ The [file matcher](../../../../internal/customrules/rules.go) applies the approv
 
 For example, a missing field in `customManagers[1]` takes precedence over an invalid regular expression in `customManagers[0].matchPattern`. Keep configuration values and regex compiler output private.
 
-The caller checks file size. Validation reads no candidate files. Capture values and scan budgets belong to extraction. See the [custom manager validation tests](../../../../internal/customrules/rules_test.go).
+The caller checks file size. Validation reads no candidate files. Capture values and scan budgets belong to extraction. See the [custom manager validation tests](../../../../internal/custommanager/validation_test.go).
 
 ## Planned responsibilities
 
@@ -36,5 +36,3 @@ The implementation PR for [#364](https://github.com/gkzz/vee/issues/364) will se
 | `config.go` | Custom manager configuration and shared types |
 | `validation.go` | Common checks and dispatch by `customType` |
 | `regex.go` | Regex validation and version extraction |
-
-If the package moves, move this specification to `docs/specs/internal/custommanager/README.md` in the same change. Update imports and the [package index](../README.md) together. Keep `validation_test.go` and `regex_test.go` alongside the implementation.

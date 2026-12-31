@@ -6,13 +6,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gkzz/vee/internal/customrules"
+	"github.com/gkzz/vee/internal/custommanager"
 	"github.com/gkzz/vee/internal/diff"
 	"github.com/gkzz/vee/internal/report"
 )
 
 type projectSettings struct {
-	customManagers []customrules.Rule
+	customManagers []custommanager.Rule
 	mise           struct {
 		taskTools, minVersion, lockfile bool
 		hasLockfileDirectories          bool
@@ -159,17 +159,17 @@ func readSettingsDirectories(dec *json.Decoder) ([]string, error) {
 	return slices.Compact(directories), nil
 }
 
-func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
+func readCustomManagers(dec *json.Decoder) ([]custommanager.Rule, error) {
 	if token, err := dec.Token(); err != nil || token != json.Delim('[') {
 		return nil, fmt.Errorf("customManagers must be an array")
 	}
-	var rules []customrules.Rule
+	var rules []custommanager.Rule
 	for dec.More() {
 		i := len(rules)
 		if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 			return nil, fmt.Errorf("customManagers[%d] must be an object", i)
 		}
-		rule := customrules.Rule{CustomType: customrules.Regex}
+		rule := custommanager.Rule{CustomType: custommanager.Regex}
 		fields := map[string]*string{
 			"name":         &rule.Name,
 			"customType":   &rule.CustomType,
@@ -206,5 +206,5 @@ func readCustomManagers(dec *json.Decoder) ([]customrules.Rule, error) {
 	if _, err := dec.Token(); err != nil {
 		return nil, err
 	}
-	return rules, customrules.Validate(rules)
+	return rules, custommanager.Validate(rules)
 }

@@ -1,6 +1,6 @@
-// Package customrules validates custom managers without scanning files.
-// See docs/specs/internal/customrules/README.md.
-package customrules
+// Package custommanager validates custom managers without scanning files.
+// See docs/specs/internal/custommanager/README.md.
+package custommanager
 
 import (
 	"fmt"
