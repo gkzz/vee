@@ -11,15 +11,17 @@ func TestValidate(t *testing.T) {
 		rule  Rule
 		field string
 	}{
-		{Rule{"second", ".*", "(a)(?<version>b)(?P<extra>c)"}, ""},
-		{Rule{"", ".*", pattern}, "name"},
-		{Rule{"first", ".*", pattern}, "name"},
-		{Rule{"second", "private[", pattern}, "filePattern"},
-		{Rule{"second", ".*", "private("}, "matchPattern"},
-		{Rule{"second", "(?P<version>a)", "(?P<Version>private)"}, "matchPattern"},
-		{Rule{"second", ".*", pattern + pattern}, "matchPattern"},
+		{Rule{"second", Regex, ".*", "(a)(?<version>b)(?P<extra>c)"}, ""},
+		{Rule{"second", "", ".*", pattern}, "customType"},
+		{Rule{"second", "private", ".*", pattern}, "customType"},
+		{Rule{"", Regex, ".*", pattern}, "name"},
+		{Rule{"first", Regex, ".*", pattern}, "name"},
+		{Rule{"second", Regex, "private[", pattern}, "filePattern"},
+		{Rule{"second", Regex, ".*", "private("}, "matchPattern"},
+		{Rule{"second", Regex, "(?P<version>a)", "(?P<Version>private)"}, "matchPattern"},
+		{Rule{"second", Regex, ".*", pattern + pattern}, "matchPattern"},
 	} {
-		err := Validate([]Rule{{"first", ".*", pattern}, tc.rule})
+		err := Validate([]Rule{{"first", Regex, ".*", pattern}, tc.rule})
 		if tc.field == "" {
 			if err != nil {
 				t.Fatal(err)

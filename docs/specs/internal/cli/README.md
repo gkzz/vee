@@ -2,6 +2,8 @@
 
 Both diff modes resolve [project settings](../../project-settings.md) and explicit options before comparison. [Replay](../../show.md) uses the saved report alone.
 
+Local validation and baseline comparisons use the same [settings parser](../../../../internal/cli/settings.go). It defaults an omitted `customType` to `"regex"`, rejects non-string or repeated fields and passes the decoded entries to [custom manager validation](../customrules/README.md#current-validation). A valid nonempty array still stops comparison until extraction ships.
+
 `cli` validates arguments, dispatches `config`, `diff` and `show`, and writes text or JSON from the [shared report](../report/README.md). It returns status 0 for a complete comparison, 1 for a failed or incomplete comparison and 2 for invalid arguments.
 
 | Contract | Implementation | Tests |
