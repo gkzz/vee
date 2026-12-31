@@ -36,6 +36,10 @@ For example, if a custom manager and the Dockerfile check select the same file, 
 
 Each line pairs a path with a check. Lockfile checks list planned inputs even when a file is missing. An empty plan prints `No checks planned`. The command stops before parsing dependency declarations, matching moves or extracting versions. Run the comparison to see findings and coverage gaps. You cannot combine `--dry-run` with `--json`.
 
+A selected mise lock directory may be missing from both snapshots. In that case, vee lists the other checks, reports `miseLockDirectoryMissing` on stderr and exits with status 1.
+
+If the plan and these messages exceed 8 MiB, vee discards the plan, reports the limit on stderr and exits with status 1.
+
 ## Show effective settings
 
 Run `vee config show` in the directory containing `.veerc.json` to list enabled built-in checks, selected mise lock directories and configured custom managers. It reads the local file, including unstaged edits, and applies the same defaults and validation as `vee config validate`. It requires a regular file of at most 1 MiB. It does not use Git or scan dependency files.

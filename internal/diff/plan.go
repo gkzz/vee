@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"iter"
 	"path"
 	"slices"
 
@@ -100,41 +101,59 @@ type PlannedCheck struct {
 }
 
 // PlannedChecks uses snapshot metadata only. No declaration or version is read.
-func (p Plan) PlannedChecks(before, after Inventory, changed []string) ([]PlannedCheck, error) {
+func (p Plan) PlannedChecks(before, after Inventory, changed []string) (iter.Seq[PlannedCheck], error) {
 	if err := validateInputs(before, after, changed); err != nil {
 		return nil, err
 	}
 	paths, locks, _ := p.options.planPaths(before, after, changed)
-	var rows []PlannedCheck
-	for i, name := range paths {
-		selection := p.selectChecks(name, i < len(changed))
-		add := func(check string) { rows = append(rows, PlannedCheck{Path: name, Check: check}) }
-		for _, m := range selection.Custom {
-			rows = append(rows, PlannedCheck{Path: name, Custom: m.Name})
-		}
-		for _, check := range selection.DirectChecks() {
-			add(check)
-		}
-		switch {
-		case path.Base(name) == "go.mod":
-			add("gomod.requirements")
-		case path.Base(name) == "package.json":
-			add("npm.dependencies")
-		case IsMisePath(name):
-			add("mise.tools")
-			if p.options.MiseMinVersion {
-				add("mise.minimum")
+	return func(yield func(PlannedCheck) bool) {
+		for i, name := range paths {
+			selection := p.selectChecks(name, i < len(changed))
+			add := func(check string) bool { return yield(PlannedCheck{Path: name, Check: check}) }
+			for _, m := range selection.Custom {
+				if !yield(PlannedCheck{Path: name, Custom: m.Name}) {
+					return
+				}
 			}
-			if p.options.MiseTaskTools {
-				add("mise.task-tools")
+			for _, check := range selection.DirectChecks() {
+				if !add(check) {
+					return
+				}
+			}
+			switch {
+			case path.Base(name) == "go.mod":
+				if !add("gomod.requirements") {
+					return
+				}
+			case path.Base(name) == "package.json":
+				if !add("npm.dependencies") {
+					return
+				}
+			case IsMisePath(name):
+				if !add("mise.tools") {
+					return
+				}
+				if p.options.MiseMinVersion {
+					if !add("mise.minimum") {
+						return
+					}
+				}
+				if p.options.MiseTaskTools {
+					if !add("mise.task-tools") {
+						return
+					}
+				}
 			}
 		}
-	}
-	for _, pair := range locks {
-		rows = append(rows, PlannedCheck{Path: pair.LockPath, Check: "mise.lockfile"})
-		for _, config := range pair.ConfigPaths {
-			rows = append(rows, PlannedCheck{Path: config, Check: "mise.lockfile"})
+		for _, pair := range locks {
+			if !yield(PlannedCheck{Path: pair.LockPath, Check: "mise.lockfile"}) {
+				return
+			}
+			for _, config := range pair.ConfigPaths {
+				if !yield(PlannedCheck{Path: config, Check: "mise.lockfile"}) {
+					return
+				}
+			}
 		}
-	}
-	return rows, nil
+	}, nil
 }

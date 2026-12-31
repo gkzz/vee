@@ -7,6 +7,8 @@ A complete comparison returns `0` even when vee finds changes. Count grouped too
 | Result | Exit code | Report | Interpretation |
 | --- | --- | --- | --- |
 | `diff --dry-run` completed | 0 | Paths and checks or `No checks planned` | No dependency comparison ran. |
+| `diff --dry-run` missing directory | 1 | Other planned checks, if any | A selected mise directory is absent from both snapshots. |
+| `diff --dry-run` output exceeds 8 MiB | 1 | None | Narrow the comparison scope. |
 | Local settings valid | 0 | None | The settings passed validation. |
 | Local settings unreadable or invalid | 1 | None | Check [settings errors](diagnostics.md#errors-without-diagnostic-codes). |
 | Effective settings shown | 0 | Enabled checks, lock directories and custom managers | The local settings passed validation and were resolved with defaults. |

@@ -155,23 +155,7 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 		return 1
 	}
 	if dryRun {
-		rows, err := changes.PlannedChecks()
-		if err != nil {
-			fmt.Fprintln(stderr, report.QuoteText(err.Error()))
-			return 1
-		}
-		var plan strings.Builder
-		for _, row := range rows {
-			if row.Custom != "" {
-				fmt.Fprintf(&plan, "%q: custom %q\n", row.Path, row.Custom)
-			} else {
-				fmt.Fprintf(&plan, "%q: %s\n", row.Path, row.Check)
-			}
-		}
-		if len(rows) == 0 {
-			plan.WriteString("No checks planned\n")
-		}
-		return writeDiff(changes, plan.String(), stdout, stderr)
+		return writeDryRun(changes, stdout, stderr)
 	}
 	// Legacy JSON cannot record these checks, even when no changes match.
 	references := changes.GitHubActions || changes.Dockerfile
@@ -236,6 +220,51 @@ func writeDiff(changes staged.Changes, output string, stdout, stderr io.Writer) 
 	}
 	if _, err := io.WriteString(stdout, output); err != nil {
 		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// Keep the plan private until staged revalidation succeeds. The limit applies
+// to rendered bytes, including quoting, independently of manifest read limits.
+func writeDryRun(changes staged.Changes, stdout, stderr io.Writer) int {
+	rows, err := changes.PlannedChecks()
+	if err != nil {
+		fmt.Fprintln(stderr, report.QuoteText(err.Error()))
+		return 1
+	}
+	var plan, gaps strings.Builder
+	const limit = 8 << 20
+	appendLine := func(dst *strings.Builder, line string) bool {
+		if len(line) > limit-plan.Len()-gaps.Len() {
+			fmt.Fprintln(stderr, "dry-run output exceeds 8 MiB")
+			return false
+		}
+		dst.WriteString(line)
+		return true
+	}
+	for row := range rows {
+		check := row.Check
+		if row.Custom != "" {
+			check = fmt.Sprintf("custom %q", row.Custom)
+		}
+		if !appendLine(&plan, fmt.Sprintf("%q: %s\n", row.Path, check)) {
+			return 1
+		}
+	}
+	for _, dir := range changes.MissingMiseDirs() {
+		if !appendLine(&gaps, fmt.Sprintf("%q: miseLockDirectoryMissing: selected directory is absent from both snapshots\n", dir)) {
+			return 1
+		}
+	}
+	if plan.Len() == 0 && gaps.Len() == 0 {
+		plan.WriteString("No checks planned\n")
+	}
+	if writeDiff(changes, plan.String(), stdout, stderr) != 0 {
+		return 1
+	}
+	if gaps.Len() != 0 {
+		io.WriteString(stderr, gaps.String())
 		return 1
 	}
 	return 0

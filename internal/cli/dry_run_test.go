@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -72,4 +73,32 @@ func TestDryRunLockOverride(t *testing.T) {
 	checkRevisionDiff(t, []string{"diff", "--staged", "--dry-run"}, 0, "No checks planned\n", "")
 	checkRevisionDiff(t, []string{"diff", "--config", "--staged", "--dry-run"}, 0, "\"mise.toml\": mise.tools\n\"mise.toml\": mise.task-tools\n\"mise.lock\": mise.lockfile\n\"mise.toml\": mise.lockfile\n", "")
 	checkRevisionDiff(t, []string{"diff", "--config", "--staged", "--dry-run", "--mise-lock"}, 0, "\".config/mise/mise.lock\": mise.lockfile\n\".config/mise/config.toml\": mise.lockfile\n", "")
+}
+
+func TestDryRunMissingDirectory(t *testing.T) {
+	initTestRepository(t)
+	writeFile(t, "README", []byte("base"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+	testGit(t, "branch", "base")
+	for _, target := range []string{"--staged", "base...HEAD"} {
+		args := []string{"diff", target, "--dry-run", "--mise-lock-expanded", "--mise-lock-dir", "missing"}
+		checkRevisionDiff(t, args, 1, "", `"missing": miseLockDirectoryMissing`)
+	}
+	writeFile(t, "go.mod", []byte("module example.org/m\n"))
+	testGit(t, "add", ".")
+	checkRevisionDiff(t, []string{"diff", "--staged", "--dry-run", "--mise-lock-expanded", "--mise-lock-dir", "missing"}, 1, "\"go.mod\": gomod.requirements\n", `"missing": miseLockDirectoryMissing`)
+}
+
+func TestDryRunOutputLimit(t *testing.T) {
+	initTestRepository(t)
+	rule := customManagerEntryForFile(false, strings.Repeat("a", 256<<10), "tools[0-9]+", "v(?P<version>[0-9]+)")
+	writeFile(t, ".veerc.json", []byte(customManagerSettings(rule)))
+	testGit(t, "add", ".")
+	commitRevision(t, "settings")
+	for i := range 33 {
+		writeFile(t, fmt.Sprintf("tools%d", i), []byte("v1"))
+	}
+	testGit(t, "add", ".")
+	checkRevisionDiff(t, []string{"diff", "--staged", "--dry-run", "--config"}, 1, "", "dry-run output exceeds 8 MiB")
 }

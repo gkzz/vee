@@ -5,7 +5,9 @@ package staged
 
 import (
 	"context"
+	"iter"
 	"reflect"
+	"slices"
 
 	"github.com/gkzz/vee/internal/diff"
 )
@@ -57,9 +59,14 @@ func compareCaptured(changes Changes, err error) (Changes, error) {
 }
 
 // PlannedChecks lists candidates without reading dependency blobs.
-func (changes Changes) PlannedChecks() ([]diff.PlannedCheck, error) {
+func (changes Changes) PlannedChecks() (iter.Seq[diff.PlannedCheck], error) {
 	s := changes.snapshot
 	return changes.reader.plan.PlannedChecks(diffInventory(s.before), diffInventory(s.after), s.changed)
+}
+
+// MissingMiseDirs returns selected directories absent from both snapshots.
+func (changes Changes) MissingMiseDirs() []string {
+	return slices.Clone(changes.snapshot.missingDirs)
 }
 
 // Compare runs the checks selected during capture.
