@@ -4,7 +4,7 @@
 
 [Local validation](project-settings.md#check-a-proposed-settings-file) checks `customManagers` in the current directory’s `.veerc.json`. It accepts an empty array or valid custom manager configurations without scanning candidate files.
 
-When `vee diff` reads baseline settings, an empty array adds no checks. A nonempty array stops the comparison with an error until [extraction](https://github.com/gkzz/vee/issues/364) ships. The comparison and coverage sections below describe planned behavior.
+When `vee diff` reads baseline settings, an empty array adds no checks. A nonempty array runs custom manager extraction in staged and revision comparisons with text output. JSON output is rejected whenever custom managers are configured, including when there are no changes. Custom manager results are not supported by JSON v6 replay until [#366](https://github.com/gkzz/vee/issues/366) is implemented.
 
 ## Configuration
 
@@ -119,6 +119,8 @@ Start with an internal threshold of 10,000 full matches per custom manager, file
 - If a symlink or an input limit prevents comparison, report incomplete coverage. Preserve confirmed observations.
 - Apply the [match threshold](#match-threshold) separately to each custom manager, file and snapshot. A separate cumulative scan budget across managers, files and snapshots is required before release. Custom manager order must not determine which findings survive. Prefer a preflight check where possible.
 
+The current implementation checks Git object sizes before reading custom inputs. Both comparison modes apply the [1 MiB per-blob limit](git-snapshot.md#staged-resource-limits) to custom managers. Before reading either snapshot for a custom path, staged comparisons check that the distinct blobs for that path fit together in the remaining manifest budget. Skipping the path at this check consumes no manifest bytes. If an input exceeds either limit, skip that path for custom managers and report incomplete coverage. Existing hard limits on Git reads still apply.
+
 ## Acceptance checks
 
 - Compare the [configuration example](#configuration) with an otherwise identical manager that omits `customType`. Both must pass validation and produce identical observations on the same inputs.
@@ -132,7 +134,7 @@ Start with an internal threshold of 10,000 full matches per custom manager, file
 - Cover no matches, file addition and deletion, partial and total match loss in a file that remains, malformed patterns, missing captures, duplicate names and symlinks.
 - Reject an invalid regular expression before scanning files. Do not follow a symlink selected by a manager. Report incomplete coverage for that input and preserve findings from other checks.
 - Preserve built-in results when custom managers overlap a path. Keep confirmed results when another manager or parser has incomplete coverage.
-- Verify output and replay behavior under [the report contract](report-scope-v6.md). Reject unsupported report modes explicitly.
+- Verify text output in staged and revision modes. Reject JSON explicitly when custom managers are configured, including empty comparison results. JSON v6 replay support remains tracked by [#366](https://github.com/gkzz/vee/issues/366).
 - Benchmark these acceptance cases and a shared blob scanned by many managers under [#375](https://github.com/gkzz/vee/issues/375). Enforce the approved cumulative budget under [#376](https://github.com/gkzz/vee/issues/376).
 
 See the [Git snapshot contract](internal/staged/README.md) and [comparison contract](internal/diff/README.md) for package responsibilities.

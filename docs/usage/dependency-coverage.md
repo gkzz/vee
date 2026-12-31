@@ -12,10 +12,13 @@ By default, vee checks Go requirements, npm dependencies and top-level mise tool
 | Expanded mise pairs | Fixed pair plus root `mise.toml` or `.mise.toml` with `mise.lock` | `--mise-lock-expanded` | v3 |
 | Selected nested mise pairs | Expanded pairs plus the config and lockfile in each selected directory | Repeat `--mise-lock-dir DIR` with `--mise-lock-expanded` | v4 |
 | Same mise files | [Task tool versions](../specs/mise-task-tools.md) in `tasks.<task>.tools` | `--mise-task-tools` | v5 |
+| [Custom managers](../specs/custom-managers.md) | Versions captured from matching files with `customManagers` in baseline settings | `--config` | Text only |
 | [GitHub Actions](../specs/workflow-actions.md) | Literal step references | `--github-actions` | Pending v6 |
 | [Dockerfiles](../specs/dockerfile.md) | Literal base images | `--dockerfile` | Pending v6 |
 
 Use text output for workflow steps and base images. Until the [v6 transition](../specs/report-scope-v6.md), selecting either check with `--json` fails without a report, even when there are no changes.
+
+Custom manager comparisons also require text output, even when there are no version changes. JSON v6 support and replay are tracked by [#366](https://github.com/gkzz/vee/issues/366).
 
 Try the offline examples for [a workflow step update](commands.md#review-a-github-actions-update-offline) and [a Dockerfile and mise update](commands.md#review-a-dockerfile-and-mise-together).
 

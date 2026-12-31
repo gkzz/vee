@@ -32,7 +32,7 @@ func TestCustomManagerType(t *testing.T) {
 			t.Fatal("expected regex manager")
 		}
 		configurations = append(configurations, got)
-		if _, err := resolveSettings(diff.Options{}, raw); err == nil || err.Error() != "customManagers are not supported by diff yet" {
+		if opts, err := resolveSettings(diff.Options{}, raw); err != nil || len(opts.CustomManagers) != 1 || !opts.CustomManagers[0].Matches("private") {
 			t.Fatalf("unexpected baseline result: %v", err)
 		}
 	}
@@ -121,9 +121,6 @@ func TestCustomRuleSettings(t *testing.T) {
 			t.Errorf("validation mismatch: %v, %v", err, comparison)
 		}
 	}
-	if _, err := resolveSettings(diff.Options{}, `{"customManagers":[`+validRule+`]}`); err == nil || !strings.Contains(err.Error(), "not supported") {
-		t.Fatalf("unexpected comparison result: %v", err)
-	}
 }
 
 func TestConfigRejectsLinkedSettings(t *testing.T) {
@@ -155,7 +152,7 @@ func TestConfigChecksLocalSettingsWithoutChangingDiffBaseline(t *testing.T) {
 	for _, mode := range []string{"--staged", "HEAD...HEAD"} {
 		out.Reset()
 		diag.Reset()
-		if code := Run(t.Context(), []string{"diff", mode, "--config"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "customManagers are not supported") {
+		if code := Run(t.Context(), []string{"diff", mode, "--config", "--json"}, &out, &diag); code != 1 || out.Len() != 0 || !strings.Contains(diag.String(), "custom managers require text output") {
 			t.Fatalf("%s: exit %d stdout %q stderr %q", mode, code, out.String(), diag.String())
 		}
 	}

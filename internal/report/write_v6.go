@@ -143,6 +143,9 @@ func (r Report) JSONV6() (string, error) {
 }
 
 func (r Report) jsonV6(limit int) (string, error) {
+	if r.Custom != nil {
+		return "", ErrCustomJSON
+	}
 	checks, err := r.v6Checks()
 	if err != nil {
 		return "", err

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gkzz/vee/internal/custommanager"
 	"github.com/gkzz/vee/internal/diff"
 )
 
@@ -154,5 +155,49 @@ func TestStoppedGit(t *testing.T) {
 				t.Fatalf("%s after %s: %v", mode, time.Since(start), err)
 			}
 		})
+	}
+}
+
+func TestSkippedCustomInputsPreserveManifestBudget(t *testing.T) {
+	fakeGit(t, `
+case "$8:$9" in
+  -s:large) echo 81 ;;
+  -s:*) echo 64 ;;
+  blob:v*) printf 'module m\nrequire example.org/lib %s\n' "$9" ;;
+  blob:*) printf '%064d' 0 ;;
+  *) exit 1 ;;
+esac`)
+	managers, err := custommanager.Compile([]custommanager.Rule{{
+		Name: "tool", CustomType: "regex", FilePattern: "^tool[12]$", MatchPattern: "v(?P<version>[0-9]+)",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := diff.Inventory{
+		"tool1":  {ID: "first", Regular: true},
+		"tool2":  {ID: "second", Regular: true},
+		"go.mod": {ID: "v1.0.0", Regular: true},
+	}
+	after := diff.Inventory{
+		"tool1":  {ID: "large", Regular: true},
+		"tool2":  {ID: "third", Regular: true},
+		"go.mod": {ID: "v1.1.0", Regular: true},
+	}
+	b := stagedBudget()
+	b.blob, b.manifests, b.usedManifests = 80, 160, 40
+	g := gitReader{ctx: t.Context(), budget: b, phase: "comparison"}
+	plan := diff.Prepare(diff.Options{CustomManagers: managers})
+	paths := []string{"tool1", "tool2", "go.mod"}
+	got, err := plan.CompareWithPreflight(before, after, paths, g.readBlob, g.customBlobsFit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths[:2] {
+		if gaps := got.ComparisonIssues[path]; len(gaps) != 1 || !strings.Contains(gaps[0].Message, "input limit exceeded") {
+			t.Fatalf("%s: unexpected issues %v", path, gaps)
+		}
+	}
+	if len(got.Requirements) != 1 || len(got.Custom) != 0 {
+		t.Fatalf("unexpected changes %+v", got)
 	}
 }

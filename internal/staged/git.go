@@ -67,7 +67,12 @@ func (g gitReader) read(args ...string) (string, error) {
 	// vee uses a top-level pathspec independently of the caller's settings.
 	cmd.Env = append(cmd.Env, "GIT_LITERAL_PATHSPECS=0", "GIT_GLOB_PATHSPECS=0", "GIT_NOGLOB_PATHSPECS=0", "GIT_ICASE_PATHSPECS=0")
 	if g.budget != nil {
-		return g.runBounded(ctx, cancel, cmd, args[0])
+		operation := args[0]
+		if operation == "cat-file" && len(args) > 1 && args[1] == "-s" {
+			// Size metadata counts toward Git stdout, not manifest contents.
+			operation = "cat-file -s"
+		}
+		return g.runBounded(ctx, cancel, cmd, operation)
 	}
 	output, err := cmd.Output()
 	if err != nil {
