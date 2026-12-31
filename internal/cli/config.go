@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gkzz/vee/internal/compare"
+	"github.com/gkzz/vee/internal/custommanager"
 	"github.com/gkzz/vee/internal/diff"
 )
 
@@ -100,15 +101,12 @@ func (settings projectSettings) summary() string {
 	for _, dir := range options.MiseLockDirs {
 		fmt.Fprintf(&out, "mise.lock directory: %q\n", dir)
 	}
-	var lines []string
-	for _, rule := range settings.customManagers {
-		lines = append(lines, fmt.Sprintf("Custom manager: %q (%s)\n", rule.Name, rule.CustomType))
+	rules := slices.Clone(settings.customManagers)
+	slices.SortFunc(rules, func(a, b custommanager.Rule) int { return strings.Compare(a.Name, b.Name) })
+	for _, rule := range rules {
+		fmt.Fprintf(&out, "Custom manager: %q (%s)\n", rule.Name, rule.CustomType)
 	}
-	slices.Sort(lines)
-	for _, line := range lines {
-		out.WriteString(line)
-	}
-	if len(lines) == 0 {
+	if len(rules) == 0 {
 		out.WriteString("No custom managers configured\n")
 	}
 	return out.String()

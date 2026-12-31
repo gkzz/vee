@@ -443,3 +443,18 @@ func TestConfigShow(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigShowSortsBeforeQuoting(t *testing.T) {
+	settings, err := parseSettings(customManagerSettings(
+		customManagerEntryForFile(false, "A", "tools", "v(?P<version>1)"),
+		customManagerEntryForFile(false, `\"`, "tools", "v(?P<version>1)"),
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := settings.summary(); !strings.HasSuffix(got, `Custom manager: "\"" (regex)
+Custom manager: "A" (regex)
+`) || settings.customManagers[0].Name != "A" {
+		t.Fatalf("wrong order or mutated settings: %s", got)
+	}
+}
