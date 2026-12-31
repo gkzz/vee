@@ -17,6 +17,8 @@ By default, vee checks Go requirements, npm dependencies and top-level mise tool
 
 Use text output for workflow steps and base images. Until the [v6 transition](../specs/report-scope-v6.md), selecting either check with `--json` fails without a report, even when there are no changes.
 
+Try the offline examples for [a workflow step update](commands.md#review-a-github-actions-update-offline) and [a Dockerfile and mise update](commands.md#review-a-dockerfile-and-mise-together).
+
 The [tool table](../specs/mise.md#tool-tables) form requires a string `version`. Changes to `minimum_release_age` alone do not count. See [version ordering](comparison-rules.md#matching-and-version-ordering) for ranges and aliases.
 
 Choose at most one lock mode. Add directories only in expanded mode. Lock checks group top-level requests with locked versions. [Task checks](../specs/mise-task-tools.md) compare each task separately without running it or assigning locks to it.

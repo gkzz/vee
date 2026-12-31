@@ -18,7 +18,7 @@ Run `vee config validate` in the directory containing `.veerc.json`. It reads th
 
 A successful check prints `Valid .veerc.json`. On failure, see [exit codes](outputs.md#exit-codes) and [settings errors](diagnostics.md#errors-without-diagnostic-codes).
 
-The command checks [custom rule definitions](../specs/custom-managers.md#configuration). It cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
+The command checks [custom manager configurations](../specs/custom-managers.md#configuration). Set `"customType": "regex"` or omit the field to use the default. Validation cannot tell you which files match. `vee diff` still uses [baseline settings](../specs/project-settings.md#input-and-selection) and rejects nonempty `customManagers` until extraction is available.
 
 ## Compare dependencies
 
@@ -56,6 +56,87 @@ To repeat a branch review, use the same commit IDs, checks and directories. Chan
 Choose at most one lock mode. Use `--mise-lock-dir` only with explicit `--mise-lock-expanded`. Only the directory flag can repeat. A switch takes no value. For example, `--json=true` is invalid.
 
 The table shows defaults without project settings. Explicit flags override the corresponding [project settings](dependency-coverage.md#project-settings-examples). See [where vee reads `.veerc.json`](comparison-rules.md#choose-what-to-compare).
+
+Both offline examples below ignore `.veerc.json`. Adding `--config` or `--config-path PATH` can change the enabled checks and the expected output.
+
+### Review a GitHub Actions update offline
+
+With both commits in your local vee clone, replay [vee #285](https://github.com/gkzz/vee/pull/285) against its parent.
+
+The `label` job in `.github/workflows/label-pr.yml` changed one step.
+
+```diff
+-      - uses: actions/github-script@v8.0.0
++      - uses: actions/github-script@v9.0.0
+```
+
+```sh
+vee diff f4b84cc506acfb6e86c165b246b51e956e8e6e37...304758b55cb729713e30c46d3e498f47740c4c98 --github-actions
+```
+
+The command exits with status 0. The check reads workflow steps, so `.github/workflows/actions.lock` adds no row.
+
+```text
+Enabled checks: gomod.requirements, npm.dependencies, mise.tools, github-actions.step
+
+.github/workflows/label-pr.yml
+  ? job "label" action "actions/github-script"  v8.0.0 → v9.0.0 (version ordering unknown)
+
+1 changed requirement
+```
+
+The comparison reads local Git snapshots. It does not run the workflow or contact GitHub.
+
+### Review a Dockerfile and mise together
+
+In a local [dotfiles](https://github.com/gkzz/dotfiles) clone with both commits, replay [dotfiles #166](https://github.com/gkzz/dotfiles/pull/166). The image in `.config/textlint/Dockerfile` and the Node request in `mise.toml` changed independently.
+
+```diff
+-FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
++FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+```
+
+```diff
+-node = "24.22.3"
++node = "24.24.0"
+```
+
+```sh
+range=c581b0904c26ce214f739da469d21afd871b2170...f89e4d0ef17187c78e5792083f1e455872c6f09b
+vee diff "$range" --dockerfile
+```
+
+The tag and digest belong to one base image, so they count once. The mise request adds a separate change. The command exits with status 0.
+
+```text
+Enabled checks: gomod.requirements, npm.dependencies, mise.tools, dockerfile.base-image
+
+.config/textlint/Dockerfile
+  ? image "node"  node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 → node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f (version ordering unknown)
+
+mise.toml
+  ↑ tools:node  24.22.3 → 24.24.0
+
+2 changed requirements
+```
+
+To check the root lockfile too, run this in the same shell.
+
+```sh
+vee diff "$range" --dockerfile --mise-lock-expanded
+```
+
+The command exits with status 1. The root lockfile fails the check. The command writes this diagnostic to stderr.
+
+```text
+mise.lock: invalid or unsupported mise lockfile
+```
+
+Standard output includes `Comparison incomplete` and both confirmed changes. The last line replaces the total.
+
+```text
+Incomplete mise comparison for mise.lock (mise.toml).
+```
 
 <a name="replay-a-report"></a>
 
