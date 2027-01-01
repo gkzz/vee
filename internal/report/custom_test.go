@@ -105,24 +105,62 @@ func TestCustomRecordsRejectDuplicateAndUnchanged(t *testing.T) {
 
 func TestCustomRecordsMixedTextRoundTrip(t *testing.T) {
 	upgrade := VersionUpgrade
-	original := Report{
-		Complete: true,
+	base := Report{
 		Changes: []Change{{
 			Manager: "gomod", Check: goCheck, PackageFile: "go.mod", DepName: "example.org/lib",
 			Before:     &Declaration{DepType: "require", Value: "v1.0.0"},
 			After:      &Declaration{DepType: "require", Value: "v1.1.0"},
 			ChangeType: ChangeModified, VersionChange: &upgrade,
 		}},
-		Custom: &CustomResults{Changes: []CustomChange{{Path: "tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}}},
+		Custom: &CustomResults{Changes: []CustomChange{
+			{Path: "tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
+			{Path: "tools", Name: "runtime-alias", Before: map[string]int{"3": 2}, After: map[string]int{"4": 2}},
+		}},
 	}
-	custom, err := readCustomRecords(encodedCustomRecords(t, original.Custom))
-	if err != nil {
-		t.Fatal(err)
-	}
-	replayed := original
-	replayed.Custom = custom
-	if got, want := replayed.Text(), original.Text(); got != want {
-		t.Fatalf("text changed\n got %q\nwant %q", got, want)
+	for _, tc := range []struct {
+		name     string
+		complete bool
+	}{
+		{name: "complete", complete: true},
+		{name: "incomplete", complete: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			original := base
+			original.Complete = tc.complete
+			if !tc.complete {
+				original.Diagnostics = []Diagnostic{{PackageFile: "tools", Code: "customManagerIncomplete", Message: "PRIVATE_SOURCE_LINE"}}
+			}
+			custom, err := readCustomRecords(encodedCustomRecords(t, original.Custom))
+			if err != nil {
+				t.Fatal(err)
+			}
+			replayed := original
+			replayed.Custom = custom
+			got, want := replayed.Text(), original.Text()
+			if got != want {
+				t.Fatalf("text changed\n got %q\nwant %q", got, want)
+			}
+			for _, expected := range []string{
+				"example.org/lib",
+				"tools\n  custom manager \"runtime\" (regex)\n    before: \"1\" × 1\n    after: \"2\" × 1",
+				"tools\n  custom manager \"runtime-alias\" (regex)\n    before: \"3\" × 2\n    after: \"4\" × 2",
+			} {
+				if !strings.Contains(got, expected) {
+					t.Errorf("mixed output missing %q: %s", expected, got)
+				}
+			}
+			if tc.complete {
+				if !strings.Contains(got, "1 changed requirement, 2 custom manager results") {
+					t.Errorf("mixed totals not kept separate: %s", got)
+				}
+				return
+			}
+			if !strings.Contains(got, "Comparison incomplete") || strings.Contains(got, "changed requirement") ||
+				strings.Contains(got, "custom manager result") || strings.Contains(got, "No dependency changes") ||
+				strings.Contains(got, "PRIVATE_SOURCE_LINE") {
+				t.Errorf("incomplete output lost findings, included totals, or leaked diagnostics: %s", got)
+			}
+		})
 	}
 }
 
@@ -244,14 +282,14 @@ func TestCustomRecordStrictJSON(t *testing.T) {
 		`{"packageFile":"tools","name":"runtime","before":{"\ud800":1},"after":{"2":1}}`,
 		`{"packageFile":"tools","name":"runtime","before":{},"after":{"\udfff":1}}`,
 		`{"packageFile":"tools","name":"runtime","before":{},"after":{"\uD800":1,"�":2}}`,
-		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"PRIVATE_PATTERN":true}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"pattern":"PRIVATE_PATTERN","source":"PRIVATE_SOURCE_LINE"}`,
 		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1}} null`,
 	} {
-		if _, err := readCustomRecord(raw(data)); err == nil || strings.Contains(err.Error(), "PRIVATE_PATTERN") {
+		if _, err := readCustomRecord(raw(data)); err == nil || strings.Contains(err.Error(), "PRIVATE_PATTERN") || strings.Contains(err.Error(), "PRIVATE_SOURCE_LINE") {
 			t.Errorf("invalid record accepted or diagnostic disclosed data: %s", data)
 		}
-		if got, err := readCustomRecords([]raw{raw(data)}); err == nil || got != nil {
-			t.Errorf("invalid collection accepted: %s", data)
+		if got, err := readCustomRecords([]raw{raw(data)}); err == nil || got != nil || strings.Contains(err.Error(), "PRIVATE_PATTERN") || strings.Contains(err.Error(), "PRIVATE_SOURCE_LINE") {
+			t.Errorf("invalid collection accepted or diagnostic disclosed data: %s", data)
 		}
 	}
 	data := raw(`{"packageFile":"tools","name":"runtime","before":{"\ud83d\ude80":1},"after":{"�":2}}`)
