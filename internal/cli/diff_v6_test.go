@@ -68,3 +68,56 @@ tools = false
 		})
 	}
 }
+
+func TestV6CustomManagersUseTextAndRejectJSON(t *testing.T) {
+	pattern := `version: (?P<version>[0-9]+)`
+	settings := customManagerSettings(customManagerEntry(false, "versions", pattern))
+	for _, mode := range []string{"staged", "revision"} {
+		source := "staged"
+		if mode == "revision" {
+			source = "committed"
+		}
+		wantDiag := "Cannot compare " + source + " dependency declarations: invalid .veerc.json: custom managers require text output. Run without --json.\n"
+		for _, tc := range []struct {
+			name   string
+			before []byte
+			after  []byte
+			want   []string
+		}{
+			{
+				name:   "empty",
+				before: []byte("release: 1\n"),
+				after:  []byte("release: 2\n"),
+				want:   []string{"No dependency changes."},
+			},
+			{
+				name:   "confirmed",
+				before: []byte("version: 1\n"),
+				after:  []byte("version: 2\n"),
+				want:   []string{`custom manager "versions" (regex)`, `before: "1" × 1`, `after: "2" × 1`, "1 custom manager result"},
+			},
+		} {
+			t.Run(mode+"/"+tc.name, func(t *testing.T) {
+				args := prepareCustomManagerSnapshots(t, mode, settings, tc.before, tc.after)
+				diffArgs := args[1:]
+				var out, diag bytes.Buffer
+				if code := runDiffWithFormat(t.Context(), diffArgs, &out, &diag, true); code != 0 || diag.Len() != 0 {
+					t.Fatalf("v6 text exit %d, stderr empty: %t", code, diag.Len() == 0)
+				}
+				if !strings.HasPrefix(out.String(), "Enabled checks: ") {
+					t.Error("missing v6 scope")
+				}
+				for _, want := range tc.want {
+					if !strings.Contains(out.String(), want) {
+						t.Errorf("v6 text is missing %q", want)
+					}
+				}
+
+				var jsonOut, jsonDiag bytes.Buffer
+				if code := runDiffWithFormat(t.Context(), append(diffArgs, "--json"), &jsonOut, &jsonDiag, true); code != 1 || jsonOut.Len() != 0 || jsonDiag.String() != wantDiag {
+					t.Fatalf("v6 JSON exit %d; stdout empty: %t; rejection diagnostic matches expected: %t", code, jsonOut.Len() == 0, jsonDiag.String() == wantDiag)
+				}
+			})
+		}
+	}
+}
