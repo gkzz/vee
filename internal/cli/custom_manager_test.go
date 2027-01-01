@@ -289,6 +289,38 @@ func TestCustomManagerMatchLimits(t *testing.T) {
 	}
 }
 
+func TestCustomManagerOneSidedMatchLimit(t *testing.T) {
+	settings := customManagerSettings(
+		customManagerEntry(false, "versions", `version: (?P<version>[0-9]+)`),
+		customManagerEntry(false, "runtime", `runtime: (?P<version>[0-9]+)`),
+	)
+	const wantOut = "Comparison incomplete\n\n.github/workflows/ci.yml\n" +
+		"  custom manager \"runtime\" (regex)\n" +
+		"    before: \"20\" × 1\n    after: \"22\" × 1\n"
+	const wantDiag = ".github/workflows/ci.yml: custom manager \"versions\": match limit exceeded\n"
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			for _, tc := range []struct {
+				name          string
+				before, after int
+			}{
+				{name: "baseline-overflow", before: 10001, after: 10000},
+				{name: "target-overflow", before: 10000, after: 10001},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					before := []byte(strings.Repeat("version: 1\n", tc.before) + "runtime: 20\n")
+					after := []byte(strings.Repeat("version: 2\n", tc.after) + "runtime: 22\n")
+					args := prepareCustomManagerSnapshots(t, mode, settings, before, after)
+					code, out, diag := runCustomManagerDiff(t, args...)
+					if code != 1 || out != wantOut || diag != wantDiag {
+						t.Fatalf("exit %d, stdout matched expected: %t, diagnostics matched expected: %t", code, out == wantOut, diag == wantDiag)
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestCustomManagerInputLimitPreservesOtherChanges(t *testing.T) {
 	for _, mode := range []string{"staged", "revision"} {
 		t.Run(mode, func(t *testing.T) {
