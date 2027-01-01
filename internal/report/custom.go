@@ -38,8 +38,9 @@ func writeCounts(out *strings.Builder, counts map[string]int) {
 func (c *CustomResults) writeText(out *strings.Builder, diagnostics []Diagnostic) {
 	matchLoss := make(map[[2]string]bool, len(diagnostics))
 	for _, issue := range diagnostics {
-		if issue.Code == "customManagerIncomplete" {
-			matchLoss[[2]string{issue.PackageFile, issue.Message}] = true
+		ctx := issue.Context
+		if issue.Code == "customManagerIncomplete" && ctx != nil && ctx.Check == customCheck && ctx.CustomReason == "possible match loss" {
+			matchLoss[[2]string{issue.PackageFile, ctx.CustomName}] = true
 		}
 	}
 	for _, change := range c.Changes {
@@ -47,7 +48,7 @@ func (c *CustomResults) writeText(out *strings.Builder, diagnostics []Diagnostic
 		writeCounts(out, change.Before)
 		out.WriteString("    after: ")
 		writeCounts(out, change.After)
-		if matchLoss[[2]string{change.Path, fmt.Sprintf("custom manager %q: possible match loss", change.Name)}] {
+		if matchLoss[[2]string{change.Path, change.Name}] {
 			out.WriteString("    warning: possible match loss\n")
 		}
 	}

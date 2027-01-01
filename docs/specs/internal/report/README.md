@@ -2,7 +2,7 @@
 
 The [report model and JSON encoder](../../../../internal/report/report.go) and [text renderer](../../../../internal/report/text.go) follow the [shared output contract](../../staged-diff.md). They use the classifications and completeness supplied by [the comparison core](../compare/README.md). They need no Git checkout.
 
-The [CLI](../cli/README.md) checks the report encoding before output. For an incomplete comparison, text output marks the comparison incomplete and the CLI writes diagnostics to standard error. Custom manager possible match loss is also shown beside the affected custom finding, including when replay renders the report. The text renderer includes only that warning and does not expose diagnostic details. [JSON output](../../staged-diff.md#json-output) includes diagnostics in the report.
+The [CLI](../cli/README.md) checks the report encoding before output. For an incomplete comparison, text output marks the comparison incomplete and the CLI writes diagnostics to standard error. Custom manager possible match loss is also shown beside the affected custom finding, including when replay renders the report. Match the structured reason, manager name and path independently of the diagnostic wording. The text renderer includes only that warning and does not expose diagnostic details. [JSON output](../../staged-diff.md#json-output) includes diagnostics in the report.
 
 See the [incomplete report test](../../../../internal/report/report_test.go) and [CLI encoding and output tests](../../../../internal/cli/diff_json_test.go).
 

@@ -19,6 +19,7 @@ func TestDependencySummaryKeepsCustomMatchLossBesideFinding(t *testing.T) {
 			PackageFile: "b/tools",
 			Code:        "customManagerIncomplete",
 			Message:     `custom manager "runtime": possible match loss`,
+			Context:     &report.DiagnosticContext{Check: "custom.regex", CustomName: "runtime", CustomReason: "possible match loss"},
 		}},
 	}
 
