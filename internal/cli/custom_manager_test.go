@@ -134,6 +134,23 @@ func TestCustomManagerOrderAndOverlappingCheckParity(t *testing.T) {
 	}
 }
 
+func TestCustomManagerPartialMatchLoss(t *testing.T) {
+	settings := customManagerSettings(customManagerEntry(false, "quoted", `version: "(?P<version>[0-9]+)"`))
+	before := []byte("- version: \"1\"\n- version: \"1\"\n")
+	after := []byte("- version: 1\n- version: \"2\"\n")
+	wantOut := "Comparison incomplete\n\n.github/workflows/ci.yml\n  custom manager \"quoted\" (regex)\n    before: \"1\" × 2\n    after: \"2\" × 1\n"
+	wantDiag := ".github/workflows/ci.yml: custom manager \"quoted\": possible match loss\n"
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			args := prepareCustomManagerSnapshots(t, mode, settings, before, after)
+			code, out, diag := runCustomManagerDiff(t, args...)
+			if code != 1 || out != wantOut || diag != wantDiag {
+				t.Fatalf("exit %d, stdout matched expected: %t, diagnostics matched expected: %t", code, out == wantOut, diag == wantDiag)
+			}
+		})
+	}
+}
+
 func TestCustomManagerPartialOverlap(t *testing.T) {
 	const (
 		matchingPattern = `version: (?P<version>[0-9]+)`
