@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  checks:
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +48,9 @@ jobs:
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
+      - name: Test required check outcomes offline
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 .github/scripts/test_ci_workflow.py
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
@@ -59,9 +62,47 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go run ./cmd/vee diff HEAD...HEAD --config --json
+
+  archives:
+    name: Archive smoke test
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
       - name: Build six archives and smoke-test Linux amd64
-        if: runner.os == 'Linux' && github.event_name != 'push'
         run: mise exec go -- make smoke-test-archives
+
+  test:
+    # Keep the status name required by the main branch ruleset.
+    name: test (ubuntu-latest)
+    needs: [checks, archives]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check required results
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          ARCHIVES: ${{ needs.archives.result }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$CHECKS:$ARCHIVES" in
+            pull_request:success:success|workflow_dispatch:success:success|push:success:skipped) exit 0 ;;
+            *)
+              echo "Unexpected results for $GITHUB_EVENT_NAME (checks=$CHECKS, archives=$ARCHIVES)" >&2
+              exit 1
+              ;;
+          esac
 
   vee-pnpm-research:
     runs-on: ubuntu-latest
