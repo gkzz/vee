@@ -6,7 +6,11 @@ The cutover is a one-time breaking change to the offline replay behavior availab
 
 ## Prepare consumers
 
-Before upgrading, find saved reports, scripts that read JSON, direct library consumers, pinned Actions, and jobs that exchange reports between different vee versions. Update each consumer for the [v6 report contract](../specs/show.md#json-v6-replay). The `scope.checks` array includes disabled checks. Select only entries with `enabled: true` and identify each check by its `manager` and `kind`. Count ordinary rows in `changes` and updates inside `groups[].updates` separately. A group is not itself an update.
+Before upgrading, find saved reports, scripts that read JSON, direct library consumers, pinned Actions, and jobs that exchange reports between different vee versions. Update each consumer for the [v6 report contract](../specs/show.md#json-v6-replay).
+
+The `scope.checks` array lists each of the eight initial checks exactly once, even when disabled. Checks added later appear only when enabled. If a later check is absent, you cannot tell whether the writer supports it.
+
+Select only entries with `enabled: true` and identify each check by its `manager` and `kind`. Count ordinary rows in `changes` and updates inside `groups[].updates` separately. A group is not itself an update.
 
 After validating the report, use `jq` to count both kinds of records. This example rejects incomplete reports and other schema versions before counting.
 
