@@ -183,6 +183,48 @@ func TestCustomOnlyReview(t *testing.T) {
 	}
 }
 
+func TestEmptyCustomReview(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		complete    bool
+		want, avoid []string
+	}{
+		{
+			name: "complete", complete: true,
+			want:  []string{"No changes detected"},
+			avoid: []string{"No changes confirmed", "Comparison incomplete", "Comparison or replay needs attention"},
+		},
+		{
+			name: "incomplete", complete: false,
+			want:  []string{"Comparison incomplete", "No changes confirmed"},
+			avoid: []string{"No changes detected", "No dependency changes", "changed requirement", "tool update", "custom manager result"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := report.Report{Complete: tc.complete, Custom: &report.CustomResults{}}
+			if !tc.complete {
+				r.Diagnostics = []report.Diagnostic{{PackageFile: "tools", Code: "customManagerIncomplete", Message: "custom manager \"runtime\": input too large"}}
+			}
+			summary, err := DependencySummary(strings.NewReader(r.Text()), !tc.complete, &r, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, output := range map[string]string{"log": ReviewLog(&r, !tc.complete, ""), "summary": summary} {
+				for _, want := range tc.want {
+					if !strings.Contains(output, want) {
+						t.Errorf("missing %q in %s", want, name)
+					}
+				}
+				for _, avoid := range tc.avoid {
+					if strings.Contains(output, avoid) {
+						t.Errorf("unexpected %q in %s", avoid, name)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestV6ReaderSummaryScopeAndFindings(t *testing.T) {
 	const defaults = "Enabled checks: Go requirements, npm dependencies and devDependencies, mise tool requests"
 	for _, tc := range []struct {
