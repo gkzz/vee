@@ -1,0 +1,129 @@
+package cli
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gkzz/vee/internal/actionrun"
+	"github.com/gkzz/vee/internal/adapter/github"
+	"github.com/gkzz/vee/internal/report"
+)
+
+func TestCustomReportsThroughActionRunner(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VEE_TEST_BINARY", exe)
+	bin := filepath.Join(t.TempDir(), "vee")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec \"$VEE_TEST_BINARY\" -test.run '^TestV6ActionCommand$' -- vee-v6 \"$@\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	one := customManagerEntryForFile(false, "runtime", "^versions[.]txt$", "version: (?P<version>[0-9]+)")
+	overlap := customManagerEntryForFile(false, "second", "^versions[.]txt$", "version: (?P<version>[0-9]*)")
+	failing := customManagerEntryForFile(false, "partial", "^versions[.]txt$", "version: (?P<version>[0-9]*)")
+	cases := []struct {
+		name, settings, before, after string
+		wantCustom, wantDiagnostics   int
+		wantComplete                  bool
+		wantSummary                   []string
+		builtIn                       bool
+	}{
+		{name: "enabled-empty", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 1\n# changed\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
+		{name: "no-custom-scope", settings: `{"managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
+		{name: "custom-only", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `before: "1" × 1`, `after: "2" × 1`, "custom manager result"}},
+		{name: "overlapping-rules", settings: customManagerSettings(overlap, one), before: "version: 1\n", after: "version: 2\n", wantCustom: 2, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `custom manager "second" (regex)`}},
+		{name: "overlap-one-rule-fails", settings: customManagerSettings(one, failing), before: "version: 1\n", after: "version: 2\nversion: PRIVATE_SOURCE_LINE_7821\n", wantCustom: 1, wantDiagnostics: 1, wantSummary: []string{`custom manager "runtime" (regex)`, "Comparison incomplete"}},
+		{name: "match-loss", settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
+		{name: "mixed-built-in", settings: strings.TrimSuffix(customManagerSettings(one), "}") + `, "managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, builtIn: true, wantSummary: []string{`custom manager "runtime" (regex)`, `job "test" action "org/action"`, "changed requirement", "custom manager result"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			initTestRepository(t)
+			writeFile(t, ".veerc.json", []byte(tc.settings))
+			writeFile(t, "versions.txt", []byte(tc.before))
+			if tc.builtIn {
+				if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, ".github/workflows/ci.yml", []byte("jobs:\n  test:\n    steps:\n      - uses: org/action@v1\n"))
+			}
+			testGit(t, "add", ".")
+			commitRevision(t, "custom baseline")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+			writeFile(t, "versions.txt", []byte(tc.after))
+			if tc.builtIn {
+				writeFile(t, ".github/workflows/ci.yml", []byte("jobs:\n  test:\n    steps:\n      - uses: org/action@v2\n"))
+			}
+			testGit(t, "add", ".")
+
+			var direct, directErr bytes.Buffer
+			code := runDiffWithFormat(t.Context(), []string{"--staged", "--config-path", ".veerc.json"}, &direct, &directErr, true)
+			if (code == 0) != tc.wantComplete {
+				t.Fatalf("staged status %d, want complete=%t; stderr %s", code, tc.wantComplete, directErr.String())
+			}
+			commitRevision(t, "custom update")
+			head := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+			var log, stderr, replay bytes.Buffer
+			result, err := actionrun.Run(t.Context(), actionrun.Config{BaseSHA: base, HeadSHA: head, VeePath: bin, ScratchDir: t.TempDir(), Replay: &replay, ConfigPath: ".veerc.json"}, &log, &stderr)
+			status := 0
+			if !tc.wantComplete {
+				status = 1
+			}
+			if err != nil || result.DiffStatus != status || result.ShowStatus != status {
+				t.Fatalf("runner diff=%d show=%d, want %d (error %v)", result.DiffStatus, result.ShowStatus, status, err)
+			}
+			if replay.String() != direct.String() || stderr.String() != directErr.String() || !strings.Contains(log.String(), replay.String()) {
+				t.Fatalf("Action runner differed from staged output; stderr=%q direct stderr=%q", stderr.String(), directErr.String())
+			}
+			data, err := os.ReadFile(result.ReportPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := report.ReadV6(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantBuiltIn := 0
+			if tc.builtIn {
+				wantBuiltIn = 1
+			}
+			customEnabled := strings.Contains(tc.settings, "customManagers")
+			if saved.Complete != tc.wantComplete || len(saved.Changes) != wantBuiltIn || len(saved.Diagnostics) != tc.wantDiagnostics {
+				t.Fatalf("report custom=%v built-in=%d complete=%t diagnostics=%d staged=%s stderr=%s", saved.Custom, len(saved.Changes), saved.Complete, len(saved.Diagnostics), direct.String(), directErr.String())
+			}
+			if customEnabled && (saved.Custom == nil || len(saved.Custom.Changes) != tc.wantCustom) {
+				t.Fatalf("custom scope/results = %+v, want enabled with %d changes", saved.Custom, tc.wantCustom)
+			}
+			if !customEnabled && saved.Custom != nil {
+				t.Fatalf("customChanges present without custom scope: %+v", saved.Custom)
+			}
+			summary, err := github.DependencySummary(&replay, status != 0, &saved, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tc.wantSummary {
+				if !strings.Contains(summary, want) {
+					t.Errorf("summary missing %q: %s", want, summary)
+				}
+			}
+			for label, output := range map[string]string{"report": string(data), "staged output": direct.String(), "Action log": log.String(), "diagnostics": stderr.String(), "summary": summary} {
+				if strings.Contains(output, "PRIVATE_SOURCE_LINE_7821") || strings.Contains(output, "(?P<version>") {
+					t.Errorf("%s exposed source text or the match pattern", label)
+				}
+			}
+			if status != 0 {
+				if strings.Contains(summary, "custom manager result") || strings.Contains(summary, "changed requirement") {
+					t.Errorf("incomplete summary exposed totals: %s", summary)
+				}
+				if !strings.Contains(stderr.String(), "versions.txt: custom manager") {
+					t.Errorf("missing custom diagnostic: %s", stderr.String())
+				}
+			}
+		})
+	}
+}
