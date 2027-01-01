@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,10 +48,12 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 	}
 	for _, tc := range []struct {
 		name, extra       string
+		empty             bool
 		exit, diagnostics int
 	}{
-		{"complete", "", 0, 0},
-		{"incomplete", "      - uses: ${{ inputs.PRIVATE }}\n", 1, 1},
+		{name: "empty", empty: true},
+		{name: "complete"},
+		{name: "incomplete", extra: "      - uses: ${{ inputs.PRIVATE }}\n", exit: 1, diagnostics: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			initTestRepository(t)
@@ -67,7 +70,13 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 			}
 			stage("22.14.0", "v1", "20", "")
 			commitRevision(t, "base")
-			stage("22.15.0", "v2", "22", tc.extra)
+			if tc.empty {
+				stage("22.14.0", "v1", "20", "# comment only\n")
+				writeFile(t, "Dockerfile", []byte("FROM node:20 AS build\n# comment only\n"))
+				testGit(t, "add", "Dockerfile")
+			} else {
+				stage("22.15.0", "v2", "22", tc.extra)
+			}
 			var direct, diagnostics bytes.Buffer
 			args := []string{"--staged", "--config-path", ".veerc.json", "--mise-lock-expanded"}
 			if code := runDiffWithFormat(t.Context(), args, &direct, &diagnostics, true); code != tc.exit {
@@ -98,11 +107,18 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 			if want := tc.exit == 0; saved.Complete != want {
 				t.Fatalf("report completeness = %t, want %t", saved.Complete, want)
 			}
-			if len(saved.Changes) != 2 || len(saved.Diagnostics) != tc.diagnostics {
-				t.Fatalf("got %d changes and %d diagnostics, want 2 and %d", len(saved.Changes), len(saved.Diagnostics), tc.diagnostics)
+			if saved.Replay == nil || saved.Replay.LockMode != "expanded" {
+				t.Fatal("expected saved replay scope with expanded lock mode")
 			}
-			if len(saved.MisePairs) != 1 || len(saved.MisePairs[0].Updates) != 1 {
-				t.Fatal("expected one grouped mise lock update")
+			wantEnabled := []string{
+				"gomod.requirements", "npm.dependencies", "mise.tools",
+				"mise.lockfile", "github-actions.step", "dockerfile.base-image",
+			}
+			gotEnabled := slices.Clone(saved.Replay.Enabled)
+			slices.Sort(gotEnabled)
+			slices.Sort(wantEnabled)
+			if !slices.Equal(gotEnabled, wantEnabled) {
+				t.Fatalf("enabled checks = %v, want %v", gotEnabled, wantEnabled)
 			}
 			failed := result.DiffStatus != 0 || result.ShowStatus != 0
 			guidance := github.ReviewLog(&saved, failed, "")
@@ -117,6 +133,40 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 				if strings.Contains(output, "PRIVATE") {
 					t.Errorf("%s leaked workflow input", name)
 				}
+			}
+			if tc.empty {
+				if len(saved.Changes) != 0 || len(saved.Diagnostics) != 0 || stderr.Len() != 0 || !strings.Contains(log.String(), "No dependency changes.") {
+					t.Fatal("expected a clean comparison without dependency changes")
+				}
+				for _, pair := range saved.MisePairs {
+					if len(pair.Updates) != 0 {
+						t.Fatal("unexpected grouped update")
+					}
+				}
+				for _, want := range []string{"No changes detected", "GitHub Actions steps", "Dockerfile base images", "mise lockfiles"} {
+					if !strings.Contains(guidance, want) || !strings.Contains(summary, want) {
+						t.Errorf("missing %q in empty review guidance or summary", want)
+					}
+				}
+				for _, avoid := range []string{
+					"Comparison incomplete", "Comparison or replay needs attention",
+					"No changes confirmed", "Unverified replay", "This comparison excludes mise lockfiles",
+					"mise minimum version checks are enabled", "mise task tool checks are enabled",
+				} {
+					if strings.Contains(guidance, avoid) {
+						t.Errorf("unexpected %q in empty review guidance", avoid)
+					}
+					if strings.Contains(summary, avoid) {
+						t.Errorf("unexpected %q in empty review summary", avoid)
+					}
+				}
+				return
+			}
+			if len(saved.Changes) != 2 || len(saved.Diagnostics) != tc.diagnostics {
+				t.Fatalf("got %d changes and %d diagnostics, want 2 and %d", len(saved.Changes), len(saved.Diagnostics), tc.diagnostics)
+			}
+			if len(saved.MisePairs) != 1 || len(saved.MisePairs[0].Updates) != 1 {
+				t.Fatal("expected one grouped mise lock update")
 			}
 			for _, want := range []string{
 				`job "lint" action "org/check"  v1 → v2`,
