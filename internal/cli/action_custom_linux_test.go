@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,18 +35,18 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 		wantCustom, wantDiagnostics   int
 		wantWarnings                  int
 		wantComplete                  bool
-		wantSummary                   []string
+		wantSummary, wantNames        []string
 		wantDiagnosticName            string
 		wantDiagnosticReason          string
 		builtIn                       bool
 	}{
-		{name: "enabled-empty", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 1\n# changed\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
+		{name: "enabled-empty", wantNames: []string{"runtime"}, settings: customManagerSettings(one), before: "version: 1\n", after: "version: 1\n# changed\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
 		{name: "no-custom-scope", settings: `{"managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
-		{name: "custom-only", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `before: "1" × 1`, `after: "2" × 1`, "custom manager result"}},
-		{name: "overlapping-rules", settings: customManagerSettings(overlap, one), before: "version: 1\n", after: "version: 2\n", wantCustom: 2, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `custom manager "second" (regex)`}},
-		{name: "overlap-one-rule-fails", settings: customManagerSettings(one, failing), before: "version: 1\n", after: "version: 2\nversion: PRIVATE_SOURCE_LINE_7821\n", wantCustom: 1, wantDiagnostics: 1, wantDiagnosticName: "partial", wantDiagnosticReason: "empty or unmatched version capture", wantSummary: []string{`custom manager "runtime" (regex)`, "Comparison incomplete"}},
-		{name: "match-loss", settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantWarnings: 1, wantDiagnosticName: "runtime", wantDiagnosticReason: "possible match loss", wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
-		{name: "mixed-built-in", settings: strings.TrimSuffix(customManagerSettings(one), "}") + `, "managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, builtIn: true, wantSummary: []string{`custom manager "runtime" (regex)`, `job "test" action "org/action"`, "changed requirement", "custom manager result"}},
+		{name: "custom-only", wantNames: []string{"runtime"}, settings: customManagerSettings(one), before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `before: "1" × 1`, `after: "2" × 1`, "custom manager result"}},
+		{name: "overlapping-rules", wantNames: []string{"runtime", "second"}, settings: customManagerSettings(overlap, one), before: "version: 1\n", after: "version: 2\n", wantCustom: 2, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `custom manager "second" (regex)`}},
+		{name: "overlap-one-rule-fails", wantNames: []string{"partial", "runtime"}, settings: customManagerSettings(one, failing), before: "version: 1\n", after: "version: 2\nversion: PRIVATE_SOURCE_LINE_7821\n", wantCustom: 1, wantDiagnostics: 1, wantDiagnosticName: "partial", wantDiagnosticReason: "empty or unmatched version capture", wantSummary: []string{`custom manager "runtime" (regex)`, "Comparison incomplete"}},
+		{name: "match-loss", wantNames: []string{"runtime"}, settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantWarnings: 1, wantDiagnosticName: "runtime", wantDiagnosticReason: "possible match loss", wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
+		{name: "mixed-built-in", wantNames: []string{"runtime"}, settings: strings.TrimSuffix(customManagerSettings(one), "}") + `, "managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, builtIn: true, wantSummary: []string{`custom manager "runtime" (regex)`, `job "test" action "org/action"`, "changed requirement", "custom manager result"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -98,7 +99,14 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 			if tc.builtIn {
 				wantBuiltIn = 1
 			}
-			customEnabled := strings.Contains(tc.settings, "customManagers")
+			customEnabled := len(tc.wantNames) > 0
+			if saved.Replay == nil || !slices.Equal(saved.Replay.CustomNames, tc.wantNames) || slices.Contains(saved.Replay.Enabled, "custom.regex") != customEnabled {
+				t.Fatalf("saved scope = %+v, want custom managers %v", saved.Replay, tc.wantNames)
+			}
+			// Until the coordinated cutover, only the candidate reader accepts v6.
+			if github.ReadSavedReport(result.ReportPath) != nil {
+				t.Fatal("public reader unexpectedly accepted candidate v6")
+			}
 			if saved.Complete != tc.wantComplete || len(saved.Changes) != wantBuiltIn || len(saved.Diagnostics) != tc.wantDiagnostics {
 				t.Fatalf("report custom=%v built-in=%d complete=%t diagnostics=%d staged=%s stderr=%s", saved.Custom, len(saved.Changes), saved.Complete, len(saved.Diagnostics), direct.String(), directErr.String())
 			}
@@ -125,7 +133,12 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 				t.Fatalf("customChanges present without custom scope: %+v", saved.Custom)
 			}
 			replayText := replay.String()
-			summary, err := github.DependencySummary(strings.NewReader(replayText), status != 0, &saved, "")
+			target := filepath.Join(t.TempDir(), "summary.md")
+			if err := github.AppendDependencySummary(target, strings.NewReader(replayText), status != 0, &saved, ""); err != nil {
+				t.Fatal(err)
+			}
+			markdown, err := os.ReadFile(target)
+			summary := string(markdown)
 			if err != nil {
 				t.Fatal(err)
 			}
