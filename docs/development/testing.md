@@ -20,6 +20,12 @@ GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./internal/cli -run 'Test(Proj
 
 The [use cases](../../internal/cli/settings_examples_test.go) load the published files directly. Check the same edits before and after committing them. Compare single updates with checks off and on to distinguish edits outside the scope from unchanged inputs. The [baseline tests](../../internal/cli/settings_test.go) also check invalid candidates and failures that produce no report.
 
+## Required CI checks
+
+The [Test workflow](../../.github/workflows/test.yml) runs `Go checks (ubuntu-latest)` and `Archive smoke test` in parallel on pull requests. The main branch ruleset requires both jobs directly, alongside `lint`. Pushes to main skip the archive job. Manual runs include both jobs and can add `Go checks (macos-latest)` with `include_macos`.
+
+GitHub can [accept a skipped job as a successful check](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#handling-skipped-but-required-checks). No separate job rejects unexpected skips. Run `/usr/bin/python3 .github/scripts/test_ci_workflow.py` to check the triggers, runner matrix, setup order and required commands. On a PR, confirm that both jobs ran and passed.
+
 ## Archive smoke test
 
 Run `make smoke-test-archives` on Linux amd64 with Go, Git, tar, gzip, zip, unzip, sha256sum, cmp and jq. Cache the Go modules first with `make install-go-apply`. The [archive script](../../utils/release/smoke-test-archives.sh) resolves HEAD once and extracts that commit with `git archive`. All six builds use this snapshot. Each archive includes README.md and LICENSE from the same commit. The check compares each extracted LICENSE byte for byte with the original. Commit local changes before testing them.

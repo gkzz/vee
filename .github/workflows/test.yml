@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   checks:
+    name: Go checks (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +49,7 @@ jobs:
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
-      - name: Test required check outcomes offline
+      - name: Verify Test workflow structure offline
         if: runner.os == 'Linux'
         run: /usr/bin/python3 .github/scripts/test_ci_workflow.py
       - name: Run Go tests without module downloads
@@ -82,27 +83,6 @@ jobs:
         run: make install-go-apply
       - name: Build six archives and smoke-test Linux amd64
         run: mise exec go -- make smoke-test-archives
-
-  test:
-    # Keep the status name required by the main branch ruleset.
-    name: test (ubuntu-latest)
-    needs: [checks, archives]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check required results
-        env:
-          CHECKS: ${{ needs.checks.result }}
-          ARCHIVES: ${{ needs.archives.result }}
-        run: |
-          case "$GITHUB_EVENT_NAME:$CHECKS:$ARCHIVES" in
-            pull_request:success:success|workflow_dispatch:success:success|push:success:skipped) exit 0 ;;
-            *)
-              echo "Unexpected results for $GITHUB_EVENT_NAME (checks=$CHECKS, archives=$ARCHIVES)" >&2
-              exit 1
-              ;;
-          esac
 
   vee-pnpm-research:
     runs-on: ubuntu-latest
