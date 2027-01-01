@@ -23,22 +23,27 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	one := customManagerEntryForFile(false, "runtime", "^versions[.]txt$", "version: (?P<version>[0-9]+)")
-	overlap := customManagerEntryForFile(false, "second", "^versions[.]txt$", "version: (?P<version>[0-9]*)")
-	failing := customManagerEntryForFile(false, "partial", "^versions[.]txt$", "version: (?P<version>[0-9]*)")
+	patternRuntime := "ACTION_PATTERN_RUNTIME_4E91"
+	patternSecond := "ACTION_PATTERN_SECOND_7A32"
+	patternPartial := "ACTION_PATTERN_PARTIAL_3C80"
+	one := customManagerEntryForFile(false, "runtime", "^versions[.]txt$", "(?:"+patternRuntime+"|version: )(?P<version>[0-9]+)")
+	overlap := customManagerEntryForFile(false, "second", "^versions[.]txt$", "(?:"+patternSecond+"|version: )(?P<version>[0-9]+)")
+	failing := customManagerEntryForFile(false, "partial", "^versions[.]txt$", "(?:"+patternPartial+"|version: )(?P<version>[0-9]*)")
 	cases := []struct {
 		name, settings, before, after string
 		wantCustom, wantDiagnostics   int
 		wantComplete                  bool
 		wantSummary                   []string
+		wantDiagnosticName            string
+		wantDiagnosticReason          string
 		builtIn                       bool
 	}{
 		{name: "enabled-empty", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 1\n# changed\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
 		{name: "no-custom-scope", settings: `{"managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantComplete: true, wantSummary: []string{"No changes detected", "Enabled checks:"}},
 		{name: "custom-only", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `before: "1" × 1`, `after: "2" × 1`, "custom manager result"}},
 		{name: "overlapping-rules", settings: customManagerSettings(overlap, one), before: "version: 1\n", after: "version: 2\n", wantCustom: 2, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `custom manager "second" (regex)`}},
-		{name: "overlap-one-rule-fails", settings: customManagerSettings(one, failing), before: "version: 1\n", after: "version: 2\nversion: PRIVATE_SOURCE_LINE_7821\n", wantCustom: 1, wantDiagnostics: 1, wantSummary: []string{`custom manager "runtime" (regex)`, "Comparison incomplete"}},
-		{name: "match-loss", settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
+		{name: "overlap-one-rule-fails", settings: customManagerSettings(one, failing), before: "version: 1\n", after: "version: 2\nversion: PRIVATE_SOURCE_LINE_7821\n", wantCustom: 1, wantDiagnostics: 1, wantDiagnosticName: "partial", wantDiagnosticReason: "empty or unmatched version capture", wantSummary: []string{`custom manager "runtime" (regex)`, "Comparison incomplete"}},
+		{name: "match-loss", settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantDiagnosticName: "runtime", wantDiagnosticReason: "possible match loss", wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
 		{name: "mixed-built-in", settings: strings.TrimSuffix(customManagerSettings(one), "}") + `, "managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, builtIn: true, wantSummary: []string{`custom manager "runtime" (regex)`, `job "test" action "org/action"`, "changed requirement", "custom manager result"}},
 	}
 	for _, tc := range cases {
@@ -99,6 +104,22 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 			if customEnabled && (saved.Custom == nil || len(saved.Custom.Changes) != tc.wantCustom) {
 				t.Fatalf("custom scope/results = %+v, want enabled with %d changes", saved.Custom, tc.wantCustom)
 			}
+			if tc.name == "overlap-one-rule-fails" {
+				if got := saved.Custom.Changes[0]; got.Name != "runtime" || got.Path != "versions.txt" || got.Before["1"] != 1 || got.After["2"] != 1 {
+					t.Fatalf("#409 independent runtime finding = %+v", got)
+				}
+			}
+			if tc.wantDiagnostics == 1 {
+				d := saved.Diagnostics[0]
+				wantMessage := "custom manager \"" + tc.wantDiagnosticName + "\": " + tc.wantDiagnosticReason
+				if d.PackageFile != "versions.txt" || d.Code != "customManagerIncomplete" || d.Message != wantMessage ||
+					d.Context == nil || d.Context.Check != "custom.regex" || d.Context.CustomName != tc.wantDiagnosticName || d.Context.CustomReason != tc.wantDiagnosticReason {
+					t.Fatalf("diagnostic = %+v, want file/code/name/reason %q/%q/%q/%q", d, "versions.txt", "customManagerIncomplete", tc.wantDiagnosticName, tc.wantDiagnosticReason)
+				}
+				if !strings.Contains(stderr.String(), "versions.txt: "+wantMessage) {
+					t.Errorf("Action stderr missing structured diagnostic: %s", stderr.String())
+				}
+			}
 			if !customEnabled && saved.Custom != nil {
 				t.Fatalf("customChanges present without custom scope: %+v", saved.Custom)
 			}
@@ -112,7 +133,7 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 				}
 			}
 			for label, output := range map[string]string{"report": string(data), "staged output": direct.String(), "Action log": log.String(), "diagnostics": stderr.String(), "summary": summary} {
-				if strings.Contains(output, "PRIVATE_SOURCE_LINE_7821") || strings.Contains(output, "(?P<version>") {
+				if strings.Contains(output, "PRIVATE_SOURCE_LINE_7821") || strings.Contains(output, patternRuntime) || strings.Contains(output, patternSecond) || strings.Contains(output, patternPartial) {
 					t.Errorf("%s exposed source text or the match pattern", label)
 				}
 			}
