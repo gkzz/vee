@@ -137,15 +137,36 @@ func TestCustomManagerOrderAndOverlappingCheckParity(t *testing.T) {
 func TestCustomManagerPartialMatchLoss(t *testing.T) {
 	settings := customManagerSettings(customManagerEntry(false, "quoted", `version: "(?P<version>[0-9]+)"`))
 	before := []byte("- version: \"1\"\n- version: \"1\"\n")
-	after := []byte("- version: 1\n- version: \"2\"\n")
-	wantOut := "Comparison incomplete\n\n.github/workflows/ci.yml\n  custom manager \"quoted\" (regex)\n    before: \"1\" × 2\n    after: \"2\" × 1\n"
 	wantDiag := ".github/workflows/ci.yml: custom manager \"quoted\": possible match loss\n"
+	const wantPrefix = "Comparison incomplete\n\n.github/workflows/ci.yml\n" +
+		"  custom manager \"quoted\" (regex)\n" +
+		"    before: \"1\" × 2\n"
+	cases := []struct {
+		name    string
+		after   []byte
+		wantOut string
+	}{
+		{
+			name:    "version-changed",
+			after:   []byte("- version: 1\n- version: \"2\"\n"),
+			wantOut: wantPrefix + "    after: \"2\" × 1\n",
+		},
+		{
+			name:    "count-only",
+			after:   []byte("- version: 1\n- version: \"1\"\n"),
+			wantOut: wantPrefix + "    after: \"1\" × 1\n",
+		},
+	}
 	for _, mode := range []string{"staged", "revision"} {
 		t.Run(mode, func(t *testing.T) {
-			args := prepareCustomManagerSnapshots(t, mode, settings, before, after)
-			code, out, diag := runCustomManagerDiff(t, args...)
-			if code != 1 || out != wantOut || diag != wantDiag {
-				t.Fatalf("exit %d, stdout matched expected: %t, diagnostics matched expected: %t", code, out == wantOut, diag == wantDiag)
+			for _, tc := range cases {
+				t.Run(tc.name, func(t *testing.T) {
+					args := prepareCustomManagerSnapshots(t, mode, settings, before, tc.after)
+					code, out, diag := runCustomManagerDiff(t, args...)
+					if code != 1 || out != tc.wantOut || diag != wantDiag {
+						t.Fatalf("exit %d, stdout matched expected: %t, diagnostics matched expected: %t", code, out == tc.wantOut, diag == wantDiag)
+					}
+				})
 			}
 		})
 	}
