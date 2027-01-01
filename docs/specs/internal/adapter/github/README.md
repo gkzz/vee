@@ -5,6 +5,7 @@ The [GitHub adapter](../../../../../internal/adapter/github) formats job summari
 - Show the dependency replay as literal text. Preserve confirmed changes when comparison or replay fails. Point to the log for diagnostics, missing reports and truncated previews.
 - Accept only the public output of the [pnpm experiment](../../../pnpm-roots.md). Keep the PR comparison separate from regression tests. Discard output on execution failure and suggest checking the Git diff.
 - Append to the step summary. Leave CLI output, action statuses and the full log intact.
+- Place recognized custom-manager incomplete diagnostics beside their findings in the literal replay. Render only the scanner's fixed reasons and keep arbitrary diagnostic text out of the summary.
 
 See the [adapter tests](../../../../../internal/adapter/github/summary_test.go).
 

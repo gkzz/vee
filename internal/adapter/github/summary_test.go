@@ -453,3 +453,43 @@ func TestMixedCustomReview(t *testing.T) {
 		})
 	}
 }
+
+func TestCustomMatchLossWarningsStayWithFindings(t *testing.T) {
+	r := report.Report{
+		Complete: false,
+		Custom: &report.CustomResults{Changes: []report.CustomChange{
+			{Path: "tools", Name: "first", Before: map[string]int{"1": 2}, After: map[string]int{"2": 1}},
+			{Path: "tools", Name: "second", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
+		}},
+		Diagnostics: []report.Diagnostic{
+			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "first": possible match loss`},
+			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "second": match limit exceeded`},
+			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "private": PRIVATE_SOURCE_LINE`},
+		},
+	}
+	summary, err := DependencySummary(strings.NewReader(r.Text()), true, &r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, warning := range []string{
+		`custom manager "first" is incomplete: possible match loss`,
+		`custom manager "second" is incomplete: match limit exceeded`,
+	} {
+		if !strings.Contains(summary, warning) {
+			t.Errorf("summary missing warning %q: %s", warning, summary)
+		}
+	}
+	if strings.Contains(summary, "PRIVATE_SOURCE_LINE") || strings.Contains(summary, `manager "private"`) {
+		t.Errorf("unrecognized diagnostic text leaked into summary: %s", summary)
+	}
+	first := strings.Index(summary, `custom manager "first" (regex)`)
+	firstWarning := strings.Index(summary, `custom manager "first" is incomplete`)
+	second := strings.Index(summary, `custom manager "second" (regex)`)
+	secondWarning := strings.Index(summary, `custom manager "second" is incomplete`)
+	if !(first < firstWarning && firstWarning < second && second < secondWarning) {
+		t.Errorf("warnings are not adjacent to their findings: %s", summary)
+	}
+	if strings.Contains(summary, "changed requirement") || strings.Contains(summary, "custom manager results") {
+		t.Errorf("incomplete summary exposes totals: %s", summary)
+	}
+}

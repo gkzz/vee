@@ -42,7 +42,66 @@ func DependencySummary(replay io.Reader, failed bool, saved *report.Report, mini
 	}
 	body := strings.ToValidUTF8(string(data), "�")
 	body = strings.ReplaceAll(strings.ReplaceAll(body, "\r\n", "\n"), "\r", "\n")
+	if saved != nil {
+		body = addCustomWarnings(body, saved)
+	}
 	return text + "    " + strings.ReplaceAll(strings.TrimSuffix(body, "\n"), "\n", "\n    ") + "\n", nil
+}
+
+// addCustomWarnings keeps match-loss diagnostics beside the affected custom
+// result. It accepts only the fixed reasons emitted by the custom scanner so
+// arbitrary diagnostic text cannot introduce Markdown or expose source data.
+func addCustomWarnings(body string, saved *report.Report) string {
+	type warning struct {
+		path, name, reason string
+	}
+	var warnings []warning
+	for _, diagnostic := range saved.Diagnostics {
+		if diagnostic.Code != "customManagerIncomplete" {
+			continue
+		}
+		if saved.Custom == nil {
+			continue
+		}
+		for _, change := range saved.Custom.Changes {
+			reason, ok := strings.CutPrefix(diagnostic.Message, "custom manager "+strconv.Quote(change.Name)+": ")
+			if !ok || diagnostic.PackageFile != change.Path {
+				continue
+			}
+			switch reason {
+			case "possible match loss", "match limit exceeded", "empty or unmatched version capture",
+				"cannot confirm file absence", "not a regular file", "input limit exceeded":
+				warnings = append(warnings, warning{change.Path, change.Name, reason})
+			}
+			break
+		}
+	}
+	for _, item := range warnings {
+		identity := "  custom manager " + strconv.Quote(item.name) + " (regex)"
+		lines := strings.Split(body, "\n")
+		currentPath := ""
+		for i, line := range lines {
+			if line != "" && !strings.HasPrefix(line, " ") {
+				currentPath = line
+			}
+			if line != identity {
+				continue
+			}
+			heading := strings.TrimSpace(report.QuoteText(item.path))
+			if strings.TrimSpace(currentPath) != heading {
+				continue
+			}
+			at := i
+			for at+1 < len(lines) && !strings.HasPrefix(lines[at+1], "  custom manager ") &&
+				(strings.HasPrefix(lines[at+1], "    before: ") || strings.HasPrefix(lines[at+1], "    after: ")) {
+				at++
+			}
+			lines = append(lines[:at+1], append([]string{"    WARNING: custom manager " + strconv.Quote(item.name) + " is incomplete: " + item.reason}, lines[at+1:]...)...)
+			body = strings.Join(lines, "\n")
+			break
+		}
+	}
+	return body
 }
 
 func reviewNote(saved *report.Report, failed bool, minimum string) string {
