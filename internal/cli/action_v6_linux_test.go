@@ -46,11 +46,11 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		name, extra string
-		exit        int
+		name, extra       string
+		exit, diagnostics int
 	}{
-		{"complete", "", 0},
-		{"incomplete", "      - uses: ${{ inputs.PRIVATE }}\n", 1},
+		{"complete", "", 0, 0},
+		{"incomplete", "      - uses: ${{ inputs.PRIVATE }}\n", 1, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			initTestRepository(t)
@@ -71,7 +71,7 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 			var direct, diagnostics bytes.Buffer
 			args := []string{"--staged", "--config-path", ".veerc.json", "--mise-lock-expanded"}
 			if code := runDiffWithFormat(t.Context(), args, &direct, &diagnostics, true); code != tc.exit {
-				t.Fatalf("staged exit %d: %s", code, diagnostics.String())
+				t.Fatalf("staged exit %d, want %d", code, tc.exit)
 			}
 			commitRevision(t, "update")
 			var log, stderr, replay bytes.Buffer
@@ -82,10 +82,10 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 				ConfigPath: ".veerc.json", MiseLockExpanded: true,
 			}, &log, &stderr)
 			if err != nil || result.DiffStatus != tc.exit || result.ShowStatus != tc.exit {
-				t.Fatalf("runner %+v: %v, stderr %s", result, err, stderr.String())
+				t.Fatalf("runner diff=%d show=%d, want both %d (error %v)", result.DiffStatus, result.ShowStatus, tc.exit, err)
 			}
 			if replay.String() != direct.String() || stderr.String() != diagnostics.String() || !strings.Contains(log.String(), replay.String()) {
-				t.Fatalf("runner differed from staged comparison: %s %s; want %s %s", log.String(), stderr.String(), direct.String(), diagnostics.String())
+				t.Fatal("runner output differed from staged comparison")
 			}
 			data, err := os.ReadFile(result.ReportPath)
 			if err != nil {
@@ -95,11 +95,28 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 			if err != nil {
 				t.Fatal(err)
 			}
+			if want := tc.exit == 0; saved.Complete != want {
+				t.Fatalf("report completeness = %t, want %t", saved.Complete, want)
+			}
+			if len(saved.Changes) != 2 || len(saved.Diagnostics) != tc.diagnostics {
+				t.Fatalf("got %d changes and %d diagnostics, want 2 and %d", len(saved.Changes), len(saved.Diagnostics), tc.diagnostics)
+			}
+			if len(saved.MisePairs) != 1 || len(saved.MisePairs[0].Updates) != 1 {
+				t.Fatal("expected one grouped mise lock update")
+			}
 			failed := result.DiffStatus != 0 || result.ShowStatus != 0
 			guidance := github.ReviewLog(&saved, failed, "")
 			summary, err := github.DependencySummary(&replay, failed, &saved, "")
 			if err != nil {
 				t.Fatal(err)
+			}
+			for name, output := range map[string]string{
+				"report": string(data), "log": log.String(), "stderr": stderr.String(),
+				"summary": summary, "guidance": guidance,
+			} {
+				if strings.Contains(output, "PRIVATE") {
+					t.Errorf("%s leaked workflow input", name)
+				}
 			}
 			for _, want := range []string{
 				`job "lint" action "org/check"  v1 → v2`,
@@ -107,22 +124,22 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 				"22.14.0 → 22.15.0",
 			} {
 				if !strings.Contains(summary, want) || !strings.Contains(log.String(), want) {
-					t.Fatalf("missing %q in log or summary: %s %s", want, log.String(), summary)
+					t.Fatalf("missing %q in log or summary", want)
 				}
 			}
 			if tc.exit == 0 {
 				const totals = "1 tool update, 2 changed requirements"
 				if !strings.Contains(summary, totals) || !strings.Contains(log.String(), totals) || stderr.Len() != 0 || guidance != "" {
-					t.Fatalf("unexpected complete review: %s %s %s", summary, stderr.String(), guidance)
+					t.Fatal("unexpected complete review")
 				}
 				return
 			}
 			if !strings.Contains(guidance, "Comparison or replay needs attention") || !strings.Contains(stderr.String(), ".github/workflows/ci.yml:") {
-				t.Fatalf("missing workflow diagnostic or guidance: %s %s", stderr.String(), guidance)
+				t.Fatal("missing workflow diagnostic or guidance")
 			}
 			for _, output := range []string{log.String(), summary} {
 				if !strings.Contains(output, "Comparison incomplete") || strings.Contains(output, "changed requirement") || strings.Contains(output, "tool update") {
-					t.Fatalf("unexpected incomplete review: %s", output)
+					t.Fatal("unexpected incomplete review")
 				}
 			}
 		})
