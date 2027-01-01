@@ -68,9 +68,9 @@ func ReviewLog(saved *report.Report, failed bool, minimum string) string {
 	return strings.NewReplacer("**", "", "`", "").Replace(note)
 }
 
-// A grouped lock update can be the only change in a report with lockfile checks.
+// Custom results and grouped lock updates can be the only confirmed findings.
 func emptyReviewNote(r *report.Report, failed bool, minimum string) string {
-	if r == nil || len(r.Changes) > 0 {
+	if r == nil || len(r.Changes) > 0 || (r.Custom != nil && len(r.Custom.Changes) > 0) {
 		return ""
 	}
 	unavailable := false
