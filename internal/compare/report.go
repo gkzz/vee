@@ -127,7 +127,7 @@ func build(changes diff.Result, v6 bool) report.Report {
 	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
 		for _, issue := range changes.ComparisonIssues[name] {
 			diagnostic := report.Diagnostic{PackageFile: name, Code: issue.Code, Message: issue.Message}
-			if v6 && issue.Code == "customManagerIncomplete" {
+			if issue.Code == "customManagerIncomplete" {
 				diagnostic.Context = &report.DiagnosticContext{Check: "custom.regex", CustomName: issue.CustomName, CustomReason: issue.CustomReason}
 			} else if v6 {
 				diagnostic.Context = &report.DiagnosticContext{Check: diagnosticOwner(name, issue.Code, changes.GitHubActions), Task: issue.Task, DepName: issue.DepName,

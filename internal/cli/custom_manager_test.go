@@ -149,12 +149,12 @@ func TestCustomManagerPartialMatchLoss(t *testing.T) {
 		{
 			name:    "version-changed",
 			after:   []byte("- version: 1\n- version: \"2\"\n"),
-			wantOut: wantPrefix + "    after: \"2\" × 1\n",
+			wantOut: wantPrefix + "    after: \"2\" × 1\n    warning: possible match loss\n",
 		},
 		{
 			name:    "count-only",
 			after:   []byte("- version: 1\n- version: \"1\"\n"),
-			wantOut: wantPrefix + "    after: \"1\" × 1\n",
+			wantOut: wantPrefix + "    after: \"1\" × 1\n    warning: possible match loss\n",
 		},
 	}
 	for _, mode := range []string{"staged", "revision"} {
@@ -409,7 +409,7 @@ func TestCustomManagerDeletionAndTotalMatchLoss(t *testing.T) {
 				{
 					name:     "unquoted",
 					exit:     1,
-					wantOut:  "Comparison incomplete\n" + result,
+					wantOut:  "Comparison incomplete\n" + result + "    warning: possible match loss\n",
 					wantDiag: ".github/workflows/ci.yml: custom manager \"quoted\": possible match loss\n",
 				},
 			} {

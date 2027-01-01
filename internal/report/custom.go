@@ -35,12 +35,22 @@ func writeCounts(out *strings.Builder, counts map[string]int) {
 	out.WriteByte('\n')
 }
 
-func (c *CustomResults) writeText(out *strings.Builder) {
+func (c *CustomResults) writeText(out *strings.Builder, diagnostics []Diagnostic) {
+	matchLoss := make(map[[2]string]bool, len(diagnostics))
+	for _, issue := range diagnostics {
+		ctx := issue.Context
+		if issue.Code == "customManagerIncomplete" && ctx != nil && ctx.Check == customCheck && ctx.CustomReason == "possible match loss" {
+			matchLoss[[2]string{issue.PackageFile, ctx.CustomName}] = true
+		}
+	}
 	for _, change := range c.Changes {
 		fmt.Fprintf(out, "\n%s\n  custom manager %q (regex)\n    before: ", QuoteText(change.Path), change.Name)
 		writeCounts(out, change.Before)
 		out.WriteString("    after: ")
 		writeCounts(out, change.After)
+		if matchLoss[[2]string{change.Path, change.Name}] {
+			out.WriteString("    warning: possible match loss\n")
+		}
 	}
 }
 
