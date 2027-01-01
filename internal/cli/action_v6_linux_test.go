@@ -107,9 +107,18 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 			if want := tc.exit == 0; saved.Complete != want {
 				t.Fatalf("report completeness = %t, want %t", saved.Complete, want)
 			}
-			if saved.Replay == nil || saved.Replay.LockMode != "expanded" || !slices.Contains(saved.Replay.Enabled, "mise.lockfile") ||
-				!slices.Contains(saved.Replay.Enabled, "github-actions.step") || !slices.Contains(saved.Replay.Enabled, "dockerfile.base-image") {
-				t.Fatal("saved scope lost an enabled check or expanded lock mode")
+			if saved.Replay == nil || saved.Replay.LockMode != "expanded" {
+				t.Fatal("expected saved replay scope with expanded lock mode")
+			}
+			wantEnabled := []string{
+				"gomod.requirements", "npm.dependencies", "mise.tools",
+				"mise.lockfile", "github-actions.step", "dockerfile.base-image",
+			}
+			gotEnabled := slices.Clone(saved.Replay.Enabled)
+			slices.Sort(gotEnabled)
+			slices.Sort(wantEnabled)
+			if !slices.Equal(gotEnabled, wantEnabled) {
+				t.Fatalf("enabled checks = %v, want %v", gotEnabled, wantEnabled)
 			}
 			failed := result.DiffStatus != 0 || result.ShowStatus != 0
 			guidance := github.ReviewLog(&saved, failed, "")
@@ -137,6 +146,18 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 				for _, want := range []string{"No changes detected", "GitHub Actions steps", "Dockerfile base images", "mise lockfiles"} {
 					if !strings.Contains(guidance, want) || !strings.Contains(summary, want) {
 						t.Errorf("missing %q in empty review guidance or summary", want)
+					}
+				}
+				for _, avoid := range []string{
+					"Comparison incomplete", "Comparison or replay needs attention",
+					"No changes confirmed", "Unverified replay", "This comparison excludes mise lockfiles",
+					"mise minimum version checks are enabled", "mise task tool checks are enabled",
+				} {
+					if strings.Contains(guidance, avoid) {
+						t.Errorf("unexpected %q in empty review guidance", avoid)
+					}
+					if strings.Contains(summary, avoid) {
+						t.Errorf("unexpected %q in empty review summary", avoid)
 					}
 				}
 				return
