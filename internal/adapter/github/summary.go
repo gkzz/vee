@@ -196,6 +196,7 @@ func v6EmptyReviewNote(r *report.Report, unavailable bool) string {
 		"mise.lockfile":         "mise lockfiles",
 		"github-actions.step":   "GitHub Actions steps",
 		"dockerfile.base-image": "Dockerfile base images",
+		"custom.regex":          "custom regex managers",
 	}
 	checks := make([]string, 0, len(r.Replay.Enabled))
 	for _, check := range r.Replay.Enabled {
