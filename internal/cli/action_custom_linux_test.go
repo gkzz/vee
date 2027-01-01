@@ -32,6 +32,7 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 	cases := []struct {
 		name, settings, before, after string
 		wantCustom, wantDiagnostics   int
+		wantWarnings                  int
 		wantComplete                  bool
 		wantSummary                   []string
 		wantDiagnosticName            string
@@ -43,7 +44,7 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 		{name: "custom-only", settings: customManagerSettings(one), before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `before: "1" × 1`, `after: "2" × 1`, "custom manager result"}},
 		{name: "overlapping-rules", settings: customManagerSettings(overlap, one), before: "version: 1\n", after: "version: 2\n", wantCustom: 2, wantComplete: true, wantSummary: []string{`custom manager "runtime" (regex)`, `custom manager "second" (regex)`}},
 		{name: "overlap-one-rule-fails", settings: customManagerSettings(one, failing), before: "version: 1\n", after: "version: 2\nversion: PRIVATE_SOURCE_LINE_7821\n", wantCustom: 1, wantDiagnostics: 1, wantDiagnosticName: "partial", wantDiagnosticReason: "empty or unmatched version capture", wantSummary: []string{`custom manager "runtime" (regex)`, "Comparison incomplete"}},
-		{name: "match-loss", settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantDiagnosticName: "runtime", wantDiagnosticReason: "possible match loss", wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
+		{name: "match-loss", settings: customManagerSettings(one), before: "version: 1\nversion: 1\n", after: "version: 2\n", wantCustom: 1, wantDiagnostics: 1, wantWarnings: 1, wantDiagnosticName: "runtime", wantDiagnosticReason: "possible match loss", wantSummary: []string{`before: "1" × 2`, `after: "2" × 1`, "Comparison incomplete"}},
 		{name: "mixed-built-in", settings: strings.TrimSuffix(customManagerSettings(one), "}") + `, "managers":{"github-actions":{"step":{"enabled":true}}}}`, before: "version: 1\n", after: "version: 2\n", wantCustom: 1, wantComplete: true, builtIn: true, wantSummary: []string{`custom manager "runtime" (regex)`, `job "test" action "org/action"`, "changed requirement", "custom manager result"}},
 	}
 	for _, tc := range cases {
@@ -123,13 +124,33 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 			if !customEnabled && saved.Custom != nil {
 				t.Fatalf("customChanges present without custom scope: %+v", saved.Custom)
 			}
-			summary, err := github.DependencySummary(&replay, status != 0, &saved, "")
+			replayText := replay.String()
+			summary, err := github.DependencySummary(strings.NewReader(replayText), status != 0, &saved, "")
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, want := range tc.wantSummary {
 				if !strings.Contains(summary, want) {
 					t.Errorf("summary missing %q: %s", want, summary)
+				}
+			}
+			const warning = "warning: possible match loss"
+			for label, output := range map[string]string{"replay": replayText, "summary": summary} {
+				if got := strings.Count(output, warning); got != tc.wantWarnings {
+					t.Errorf("%s has %d match-loss warnings, want %d: %s", label, got, tc.wantWarnings, output)
+				}
+			}
+			if tc.wantWarnings == 1 {
+				for label, tc := range map[string]struct {
+					text, indent string
+				}{
+					"replay":  {replayText, "    "},
+					"summary": {summary, "        "},
+				} {
+					adjacent := tc.indent + `after: "2" × 1` + "\n" + tc.indent + warning + "\n"
+					if !strings.Contains(tc.text, adjacent) {
+						t.Errorf("%s warning is not adjacent to its custom finding: %s", label, tc.text)
+					}
 				}
 			}
 			for label, output := range map[string]string{"report": string(data), "staged output": direct.String(), "Action log": log.String(), "diagnostics": stderr.String(), "summary": summary} {
