@@ -1,5 +1,7 @@
 # GitHub Actions
 
+For the status of custom manager reports across CLI releases and Action revisions, see the [custom report compatibility table](custom-report-compatibility.md).
+
 Use [vee-diff](../../.github/actions/vee-diff/action.yml) to review dependency changes in the pull request job log.
 
 ## Review dependency changes in a pull request
