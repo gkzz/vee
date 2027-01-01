@@ -19,10 +19,10 @@ import (
 )
 
 func main() {
-	os.Exit(run())
+	os.Exit(run(github.ReadSavedReport))
 }
 
-func run() int {
+func run(readReport func(string) *report.Report) int {
 	base, head := os.Getenv("BASE_SHA"), os.Getenv("HEAD_SHA")
 	if base == "" && head == "" && os.Getenv("GITHUB_EVENT_NAME") == "pull_request" {
 		base, head = os.Getenv("PR_BASE_SHA"), os.Getenv("PR_HEAD_SHA")
@@ -97,7 +97,7 @@ func run() int {
 	if err != nil || result.DiffStatus != 0 || result.ShowStatus != 0 {
 		status = 1
 	}
-	saved := github.ReadSavedReport(result.ReportPath)
+	saved := readReport(result.ReportPath)
 	hint := github.MinimumVersionHint(minimum, configPath)
 	if note := github.ReviewLog(saved, status != 0, hint); note != "" {
 		fmt.Println(note)
