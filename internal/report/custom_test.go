@@ -30,7 +30,7 @@ func TestCustomTextShowsMatchLossBesideAffectedFinding(t *testing.T) {
 		Complete: false,
 		Custom: &CustomResults{Changes: []CustomChange{
 			{Path: "a/tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
-			{Path: "b/tools", Name: "runtime", Before: map[string]int{"3": 1}, After: map[string]int{"4": 1}},
+			{Path: "b/tools", Name: "runtime", Before: map[string]int{"3": 2}, After: map[string]int{"4": 1}},
 			{Path: "c/tools", Name: "runtime", Before: map[string]int{"5": 1}, After: map[string]int{"6": 1}},
 		}},
 		Diagnostics: []Diagnostic{
@@ -40,7 +40,7 @@ func TestCustomTextShowsMatchLossBesideAffectedFinding(t *testing.T) {
 	out := r.Text()
 	want := "Comparison incomplete\n\n" +
 		"a/tools\n  custom manager \"runtime\" (regex)\n    before: \"1\" × 1\n    after: \"2\" × 1\n" +
-		"\nb/tools\n  custom manager \"runtime\" (regex)\n    before: \"3\" × 1\n    after: \"4\" × 1\n    warning: possible match loss\n" +
+		"\nb/tools\n  custom manager \"runtime\" (regex)\n    before: \"3\" × 2\n    after: \"4\" × 1\n    warning: possible match loss\n" +
 		"\nc/tools\n  custom manager \"runtime\" (regex)\n    before: \"5\" × 1\n    after: \"6\" × 1\n"
 	if out != want {
 		t.Fatalf("text mismatch\n got %q\nwant %q", out, want)
