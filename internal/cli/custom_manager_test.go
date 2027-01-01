@@ -147,12 +147,20 @@ func TestCustomManagerPartialOverlap(t *testing.T) {
 	wantDiag := ".github/workflows/ci.yml: custom manager \"partial\": empty or unmatched version capture\n"
 	for _, mode := range []string{"staged", "revision"} {
 		t.Run(mode, func(t *testing.T) {
-			for _, entries := range [][]string{{matching, failing}, {failing, matching}} {
-				args := prepareCustomManagerSnapshots(t, mode, customManagerSettings(entries...), before, after)
-				code, out, diag := runCustomManagerDiff(t, args...)
-				if code != 1 || out != wantOut || diag != wantDiag {
-					t.Fatalf("exit %d, stdout matched expected: %t, diagnostics matched expected: %t", code, out == wantOut, diag == wantDiag)
-				}
+			for _, tc := range []struct {
+				name    string
+				entries []string
+			}{
+				{name: "matching-first", entries: []string{matching, failing}},
+				{name: "failing-first", entries: []string{failing, matching}},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					args := prepareCustomManagerSnapshots(t, mode, customManagerSettings(tc.entries...), before, after)
+					code, out, diag := runCustomManagerDiff(t, args...)
+					if code != 1 || out != wantOut || diag != wantDiag {
+						t.Fatalf("exit %d, stdout matched expected: %t, diagnostics matched expected: %t", code, out == wantOut, diag == wantDiag)
+					}
+				})
 			}
 		})
 	}
