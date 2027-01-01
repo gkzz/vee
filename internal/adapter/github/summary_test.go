@@ -195,8 +195,17 @@ func TestV6ReaderSummaryScopeAndFindings(t *testing.T) {
 			avoid:   []string{"No changes detected"},
 		},
 		{
-			fixture:  "incomplete/mixed",
-			want:     []string{"Comparison or replay needs attention", "Comparison incomplete", "requested  1 → 2", "locked     1.1.0 → 2.0.0"},
+			fixture: "incomplete/mixed",
+			want: []string{
+				"Comparison or replay needs attention",
+				"Comparison incomplete",
+				`task "build:web" tool "example"  1.0.0 → 2.0.0`,
+				`job "lint" action "example/actions/check"  v1 → v2`,
+				`stage "build" image "team/runtime"  registry.example.org:5000/team/runtime:1@sha256:` + strings.Repeat("a", 64) +
+					" → registry.example.org:5000/team/runtime:2@sha256:" + strings.Repeat("b", 64),
+				"requested  1 → 2",
+				"locked     1.1.0 → 2.0.0",
+			},
 			avoid:    []string{"No changes detected", "No changes confirmed", "changed requirement", "tool update"},
 			logNote:  "Comparison or replay needs attention.",
 			logAvoid: []string{"No changes detected", "No changes confirmed"},
