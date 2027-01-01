@@ -146,6 +146,29 @@ func TestCustomManagerLegacyJSONRejectedWithoutMatches(t *testing.T) {
 	}
 }
 
+func TestCustomManagerLegacyJSONRejectedWithMatches(t *testing.T) {
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			args := prepareCustomManagerSnapshots(t, mode, customManagerSettings(customManagerEntry(false, "mise-cli", customManagerPattern)), customManagerWorkflow("v8.0.0", "2026.12.6"), customManagerWorkflow("v8.0.0", "2026.12.7"))
+
+			code, out, diag := runCustomManagerDiff(t, args...)
+			if code != 0 || diag != "" {
+				t.Fatalf("text output: exit %d stdout %q stderr %q", code, out, diag)
+			}
+			for _, want := range []string{`custom manager "mise-cli" (regex)`, `before: "2026.12.6" × 2`, `after: "2026.12.7" × 2`} {
+				if !strings.Contains(out, want) {
+					t.Errorf("text output missing %q:\n%s", want, out)
+				}
+			}
+
+			code, out, diag = runCustomManagerDiff(t, append(args, "--json")...)
+			if code != 1 || out != "" || !strings.Contains(diag, "custom managers require text output") {
+				t.Fatalf("JSON output: exit %d stdout %q stderr %q", code, out, diag)
+			}
+		})
+	}
+}
+
 func TestCustomManagerSymlinkCoverage(t *testing.T) {
 	for _, mode := range []string{"staged", "revision"} {
 		t.Run(mode, func(t *testing.T) {
