@@ -305,3 +305,55 @@ func checkV6Replay(t *testing.T, data []byte, reason string) {
 		}
 	}
 }
+
+// Keep this compatibility check until #366 adds custom support to both v6 readers and writers.
+func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
+	data, err := os.ReadFile("testdata/v6/complete/image.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := report.ReadV6(data); err != nil || !r.Complete || len(r.Changes) != 1 {
+		t.Fatal("expected a complete v6 report with one built-in finding")
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var scope struct {
+		Checks []json.RawMessage `json:"checks"`
+	}
+	if err := json.Unmarshal(doc["scope"], &scope); err != nil {
+		t.Fatal(err)
+	}
+	scope.Checks = append(scope.Checks, json.RawMessage(`{"manager":"custom","kind":"regex","enabled":true,"options":{"names":["runtime"]}}`))
+	doc["scope"], err = json.Marshal(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, changes string
+	}{
+		{name: "empty", changes: `[]`},
+		{name: "mixed", changes: `[{"packageFile":"tools","name":"runtime","before":{"1":2},"after":{"PRIVATE":2}}]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc["customChanges"] = json.RawMessage(tc.changes)
+			input, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "report.json")
+			writeFile(t, path, input)
+			for _, source := range []string{path, "-"} {
+				var stdin, out, diag bytes.Buffer
+				if source == "-" {
+					stdin.Write(input)
+				}
+				code := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
+				if code != 1 || out.Len() != 0 || diag.String() != "Cannot read report: unexpected field customChanges\n" {
+					t.Errorf("%s: expected rejection without partial output or custom values", source)
+				}
+			}
+		})
+	}
+}
