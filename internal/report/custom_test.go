@@ -25,6 +25,40 @@ func TestCustomTextOnly(t *testing.T) {
 	}
 }
 
+func TestCustomTextShowsMatchLossBesideAffectedFinding(t *testing.T) {
+	r := Report{
+		Complete: false,
+		Custom: &CustomResults{Changes: []CustomChange{
+			{Path: "a/tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
+			{Path: "b/tools", Name: "runtime", Before: map[string]int{"3": 2}, After: map[string]int{"4": 1}},
+			{Path: "c/tools", Name: "runtime", Before: map[string]int{"5": 1}, After: map[string]int{"6": 1}},
+		}},
+		Diagnostics: []Diagnostic{
+			{PackageFile: "b/tools", Code: "customManagerIncomplete", Message: "changed wording", Context: &DiagnosticContext{Check: customCheck, CustomName: "runtime", CustomReason: "possible match loss"}},
+		},
+	}
+	out := r.Text()
+	want := "Comparison incomplete\n\n" +
+		"a/tools\n  custom manager \"runtime\" (regex)\n    before: \"1\" × 1\n    after: \"2\" × 1\n" +
+		"\nb/tools\n  custom manager \"runtime\" (regex)\n    before: \"3\" × 2\n    after: \"4\" × 1\n    warning: possible match loss\n" +
+		"\nc/tools\n  custom manager \"runtime\" (regex)\n    before: \"5\" × 1\n    after: \"6\" × 1\n"
+	if out != want {
+		t.Fatalf("text mismatch\n got %q\nwant %q", out, want)
+	}
+}
+
+func TestCustomTextDoesNotShowDiagnosticDetails(t *testing.T) {
+	r := Report{
+		Complete:    false,
+		Custom:      &CustomResults{Changes: []CustomChange{{Path: "tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}}},
+		Diagnostics: []Diagnostic{{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": possible match loss`, Context: &DiagnosticContext{Check: customCheck, CustomName: "runtime", CustomReason: "matching source line"}}},
+	}
+	out := r.Text()
+	if strings.Contains(out, "matching source line") || strings.Contains(out, "warning: possible match loss") {
+		t.Fatalf("diagnostic details appeared in text: %s", out)
+	}
+}
+
 func TestCustomRecordRoundTripAndValidation(t *testing.T) {
 	original := CustomChange{Path: "tools/versions.txt", Name: "runtime", Before: map[string]int{"1.0": 2}, After: map[string]int{"2.0": 1, "3.0": 1}}
 	item, err := customRecord(original)
@@ -339,5 +373,28 @@ func TestCustomRecordRequiresChangedDistribution(t *testing.T) {
 				t.Errorf("reader returned %+v, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestCustomWarningOnlyOnAffectedManager(t *testing.T) {
+	r := Report{SchemaVersion: 6, Replay: &ReplayScope{Enabled: []string{goCheck, npmCheck, toolsCheck, customCheck}, CustomNames: []string{"first", "second"}},
+		Custom: &CustomResults{Changes: []CustomChange{
+			{Path: "tools", Name: "first", Before: map[string]int{"1": 2}, After: map[string]int{"2": 1}},
+			{Path: "tools", Name: "second", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
+		}},
+		Diagnostics: []Diagnostic{{PackageFile: "tools", Code: "customManagerIncomplete", Context: &DiagnosticContext{Check: customCheck, CustomName: "first", CustomReason: "possible match loss"}}}}
+	data, err := r.JSONV6()
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := ReadV6([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{r.Text(), saved.Text()} {
+		first, second, found := strings.Cut(text, `custom manager "second"`)
+		if !found || strings.Count(first, "warning: possible match loss") != 1 || strings.Contains(second, "warning:") {
+			t.Error("warning attributed to wrong manager")
+		}
 	}
 }

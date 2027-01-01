@@ -157,7 +157,7 @@ func (report Report) Text() string {
 		out.WriteString("Mise lock data unavailable.\n")
 	}
 	if report.Custom != nil {
-		report.Custom.writeText(&out)
+		report.Custom.writeText(&out, report.Diagnostics)
 	}
 	if incomplete {
 		return out.String()
