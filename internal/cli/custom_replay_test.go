@@ -81,6 +81,24 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			},
 		},
 		{
+			name: "incomplete custom failure preserves independent built-in finding",
+			entries: []string{
+				customManagerEntry(false, "numeric", standardPattern),
+				customManagerEntry(false, "partial", `version: (?P<version>[0-9]*)`),
+			},
+			before:    []byte("jobs:\n  ci:\n    steps:\n      - uses: actions/checkout@v1\nversion: 1\n# SOURCE_LINE_CONFIDENTIAL\n"),
+			after:     []byte("jobs:\n  ci:\n    steps:\n      - uses: actions/checkout@v2\nversion: 2\nversion: PRIVATE\n# SOURCE_LINE_CONFIDENTIAL\n"),
+			builtIn:   true,
+			wantExit:  1,
+			wantText:  []string{"Comparison incomplete", "actions/checkout", `custom manager "numeric" (regex)`, `after: "2" × 1`},
+			avoidText: []string{"custom manager \"partial\" (regex)", "custom manager result", "changed requirement", "PRIVATE", "SOURCE_LINE_CONFIDENTIAL"},
+			wantDiagnostic: &customDiagnosticExpectation{
+				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "partial",
+				reason: "empty or unmatched version capture",
+				stderr: ".github/workflows/ci.yml: custom manager \"partial\": empty or unmatched version capture\n",
+			},
+		},
+		{
 			name:         "partial match loss",
 			entries:      []string{customManagerEntry(false, "quoted", quotedPattern)},
 			before:       []byte("version: \"1\"\nversion: \"1\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
