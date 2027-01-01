@@ -92,7 +92,7 @@ An enabled `mise.lockfile` check requires an `options` object. Omit it for other
 
 Include `customChanges` exactly when that check is present. Use `[]` for no findings. Sort by `packageFile` then `name`. Require a safe path and a listed manager. Count each distinct changed pair once, separately from built-in results. Reject duplicates and equal distributions. Require `before` and `after` objects mapping nonempty versions to positive integer occurrences, at most 10,000 per side. Use `{}` for an empty side.
 
-Require one `customManagerIncomplete` diagnostic per affected pair with a fixed message and structured name and reason. Only possible match loss requires a corresponding result with fewer observations after the change. All other failures exclude that pair. Keep independent results. Never include patterns, source lines or captured values in diagnostics.
+Require one `customManagerIncomplete` diagnostic per affected pair with a fixed message and structured name and reason. Only possible match loss requires a corresponding result with fewer observations after the change. When a nonempty after distribution has fewer observations than before, require that warning for the same manager and path. An empty after distribution can represent a deleted file, so accept it without a warning. All other failures exclude that pair. Keep independent results. Never include patterns, source lines or captured values in diagnostics.
 
 ### Change records
 

@@ -167,6 +167,9 @@ func ReadV6(data []byte) (Report, error) {
 		}
 		r.Diagnostics = append(r.Diagnostics, issue)
 	}
+	if err := r.checkCustomLoss(exclusions); err != nil {
+		return Report{}, err
+	}
 	if err := r.readGroups(groups); err != nil {
 		return Report{}, fmt.Errorf("groups: %w", err)
 	}

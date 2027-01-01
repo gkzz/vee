@@ -91,20 +91,35 @@ func (r Report) customDiagnostic(d Diagnostic, details raw, blocked map[exclusio
 	if found != (reason == "possibleMatchLoss") {
 		return d, errors.New("custom diagnostic conflicts with results")
 	}
-	if found {
-		c := r.Custom.Changes[i]
-		delta := 0
-		for _, n := range c.Before {
-			delta += n
-		}
-		for _, n := range c.After {
-			delta -= n
-		}
-		if delta <= 0 {
-			return d, errors.New("expected fewer custom matches")
-		}
+	if found && !lostMatches(r.Custom.Changes[i]) {
+		return d, errors.New("expected fewer custom matches")
 	}
 	d.Context = &DiagnosticContext{Check: customCheck, CustomName: name, CustomReason: text}
 	d.Message = fmt.Sprintf("custom manager %q: %s", name, text)
 	return d, nil
+}
+
+func lostMatches(c CustomChange) bool {
+	delta := 0
+	for _, n := range c.Before {
+		delta += n
+	}
+	for _, n := range c.After {
+		delta -= n
+	}
+	return delta > 0
+}
+
+// An empty after side may mean the file was deleted. A remaining match
+// proves the file still exists, so any loss needs its own diagnostic.
+func (r Report) checkCustomLoss(blocked map[exclusion]bool) error {
+	if r.Custom == nil {
+		return nil
+	}
+	for _, c := range r.Custom.Changes {
+		if len(c.After) > 0 && lostMatches(c) && !blocked[exclusion{file: c.Path, check: customCheck, identity: c.Name}] {
+			return errors.New("missing possible match loss diagnostic")
+		}
+	}
+	return nil
 }

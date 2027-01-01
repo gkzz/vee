@@ -2,12 +2,13 @@ package report
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
 
 func TestCustomV6RoundTrip(t *testing.T) {
-	r := Report{SchemaVersion: 6, Complete: true, Replay: &ReplayScope{Enabled: []string{goCheck, npmCheck, toolsCheck, "custom.regex"}, CustomNames: []string{"a", "b"}}, Custom: &CustomResults{Changes: []CustomChange{{Path: "tools", Name: "a", Before: map[string]int{"v": 2}, After: map[string]int{"v": 1}}}}}
+	r := Report{SchemaVersion: 6, Complete: true, Replay: &ReplayScope{Enabled: []string{goCheck, npmCheck, toolsCheck, "custom.regex"}, CustomNames: []string{"a", "b"}}, Custom: &CustomResults{Changes: []CustomChange{{Path: "tools", Name: "a", Before: map[string]int{"v": 2}, After: map[string]int{"w": 2}}}}}
 	data, err := r.JSONV6()
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +42,19 @@ func TestCustomDiagnosticPairs(t *testing.T) {
 		if (err == nil) != want || !want && data != "" {
 			t.Fatalf("valid=%t: %v", want, err)
 		}
-		if want && strings.Contains(data, "PRIVATE") {
+		if !want {
+			return
+		}
+		saved, err := ReadV6([]byte(data))
+		if err != nil || saved.Complete || len(saved.Diagnostics) != 1 || !reflect.DeepEqual(saved.Custom, r.Custom) {
+			t.Fatalf("lost custom findings or coverage: %v", err)
+		}
+		got := saved.Diagnostics[0]
+		wantMessage := fmt.Sprintf("custom manager %q: %s", d.Context.CustomName, d.Context.CustomReason)
+		if got.Context == nil || *got.Context != *d.Context || got.PackageFile != d.PackageFile || got.Message != wantMessage || got.Code != d.Code {
+			t.Errorf("diagnostic mismatch: %+v", got)
+		}
+		if strings.Contains(data, "PRIVATE") {
 			t.Error("diagnostic leaked")
 		}
 	}
@@ -54,7 +67,10 @@ func TestCustomDiagnosticPairs(t *testing.T) {
 	r.Custom.Changes = nil
 	check(false)
 	r.Custom.Changes = []CustomChange{c}
-	c.After["v"] = 3
+	delete(c.After, "v")
+	c.After["w"] = 2
+	check(false)
+	c.After["w"] = 3
 	check(false)
 	d.Context.CustomReason = "input limit exceeded"
 	check(false)
@@ -82,6 +98,32 @@ func TestCustomNameBudget(t *testing.T) {
 	} {
 		if (validateCustomNames(tc.names) == nil) != tc.valid {
 			t.Errorf("unexpected limit for %d names", len(tc.names))
+		}
+	}
+}
+
+func TestPartialLossNeedsMatchingDiagnostic(t *testing.T) {
+	c := CustomChange{Path: "tools", Name: "a", Before: map[string]int{"v": 2}, After: map[string]int{}}
+	r := Report{SchemaVersion: 6, Complete: true, Replay: &ReplayScope{Enabled: []string{goCheck, npmCheck, toolsCheck, customCheck}, CustomNames: []string{"a", "b"}}, Custom: &CustomResults{Changes: []CustomChange{c}}}
+	deletion, err := r.JSONV6()
+	if err != nil {
+		t.Fatal(err)
+	}
+	partial := strings.Replace(deletion, `"after":{}`, `"after":{"v":1}`, 1)
+	if _, err := ReadV6([]byte(partial)); err == nil {
+		t.Error("reader accepted partial loss without a warning")
+	}
+	c.After["v"] = 1
+	if data, err := r.JSONV6(); err == nil || data != "" {
+		t.Error("writer emitted partial loss without a warning")
+	}
+	r.Complete = false
+	for _, other := range []CustomChange{{Name: "b", Path: "tools"}, {Name: "a", Path: "z"}} {
+		other.Before = map[string]int{"v": 1}
+		r.Custom.Changes = []CustomChange{c, other}
+		r.Diagnostics = []Diagnostic{{PackageFile: other.Path, Code: "customManagerIncomplete", Context: &DiagnosticContext{Check: customCheck, CustomName: other.Name, CustomReason: "possible match loss"}}}
+		if data, err := r.JSONV6(); err == nil || data != "" {
+			t.Error("another identity covered missing warning")
 		}
 	}
 }
