@@ -3,6 +3,7 @@ package github
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -454,42 +455,44 @@ func TestMixedCustomReview(t *testing.T) {
 	}
 }
 
-func TestCustomMatchLossWarningsStayWithFindings(t *testing.T) {
-	r := report.Report{
-		Complete: false,
-		Custom: &report.CustomResults{Changes: []report.CustomChange{
-			{Path: "tools", Name: "first", Before: map[string]int{"1": 2}, After: map[string]int{"2": 1}},
-			{Path: "tools", Name: "second", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
-		}},
-		Diagnostics: []report.Diagnostic{
-			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "first": possible match loss`},
-			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "second": match limit exceeded`},
-			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "private": PRIVATE_SOURCE_LINE`},
-		},
+func TestSummaryPreservesCustomWarningOnce(t *testing.T) {
+	const warning = "    warning: possible match loss\n"
+	var replay strings.Builder
+	r := report.Report{Custom: &report.CustomResults{}, Diagnostics: []report.Diagnostic{
+		{PackageFile: "b/tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": possible match loss`},
+	}}
+	for _, path := range []string{"a/tools", "b/tools", "c/tools"} {
+		before := 1
+		if path == "b/tools" {
+			before = 2
+		}
+		r.Custom.Changes = append(r.Custom.Changes, report.CustomChange{Path: path, Name: "runtime", Before: map[string]int{"1": before}, After: map[string]int{"2": 1}})
+		replay.WriteString(path + "\n  custom manager \"runtime\" (regex)\n    before: \"1\" × " + strconv.Itoa(before) + "\n    after: \"2\" × 1\n")
+		if path == "b/tools" {
+			replay.WriteString(warning)
+		}
 	}
+	summary, err := DependencySummary(strings.NewReader(replay.String()), true, &r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "    " + strings.ReplaceAll(strings.TrimSuffix(replay.String(), "\n"), "\n", "\n    ") + "\n"
+	if !strings.HasSuffix(summary, want) || strings.Count(summary, "possible match loss") != 1 || strings.Contains(summary, "custom manager results") {
+		t.Error("summary must preserve the literal replay and its single warning without totals")
+	}
+}
+
+func TestSummaryDoesNotRenderUntrustedDiagnostic(t *testing.T) {
+	r := report.Report{Custom: &report.CustomResults{Changes: []report.CustomChange{
+		{Path: "tools", Name: "runtime", Before: map[string]int{"1": 2}, After: map[string]int{"2": 1}},
+	}}, Diagnostics: []report.Diagnostic{
+		{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": PRIVATE_SOURCE_LINE`},
+	}}
 	summary, err := DependencySummary(strings.NewReader(r.Text()), true, &r, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, warning := range []string{
-		`custom manager "first" is incomplete: possible match loss`,
-		`custom manager "second" is incomplete: match limit exceeded`,
-	} {
-		if !strings.Contains(summary, warning) {
-			t.Errorf("summary missing warning %q: %s", warning, summary)
-		}
-	}
-	if strings.Contains(summary, "PRIVATE_SOURCE_LINE") || strings.Contains(summary, `manager "private"`) {
-		t.Errorf("unrecognized diagnostic text leaked into summary: %s", summary)
-	}
-	first := strings.Index(summary, `custom manager "first" (regex)`)
-	firstWarning := strings.Index(summary, `custom manager "first" is incomplete`)
-	second := strings.Index(summary, `custom manager "second" (regex)`)
-	secondWarning := strings.Index(summary, `custom manager "second" is incomplete`)
-	if !(first < firstWarning && firstWarning < second && second < secondWarning) {
-		t.Errorf("warnings are not adjacent to their findings: %s", summary)
-	}
-	if strings.Contains(summary, "changed requirement") || strings.Contains(summary, "custom manager results") {
-		t.Errorf("incomplete summary exposes totals: %s", summary)
+	if !strings.Contains(summary, `custom manager "runtime"`) || strings.Contains(summary, "PRIVATE_SOURCE_LINE") || strings.Contains(summary, "possible match loss") {
+		t.Error("invalid diagnostic affected the finding")
 	}
 }
