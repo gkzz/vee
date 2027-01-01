@@ -195,3 +195,79 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 		})
 	}
 }
+
+func TestV6ActionReferenceFailureParity(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VEE_TEST_BINARY", exe)
+	bin := filepath.Join(t.TempDir(), "vee")
+	const script = `#!/bin/sh
+exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
+`
+	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			initTestRepository(t)
+			if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, ".veerc.json", []byte(`{"managers":{"github-actions":{"step":{"enabled":true}},"dockerfile":{"baseImage":{"enabled":true}}}}`))
+			writeFile(t, ".github/workflows/ci.yml", []byte("jobs:\n  lint:\n    steps:\n      - uses: org/check@v1\n      - uses: ${{ inputs.PRIVATE_REF }}\n"))
+			writeFile(t, "Dockerfile", []byte("FROM node:20 AS build\n"))
+			testGit(t, "add", ".")
+			commitRevision(t, "base")
+			base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+			writeFile(t, ".github/workflows/ci.yml", []byte("jobs:\n  lint:\n    steps:\n      - uses: org/check@v2\n      - uses: ${{ inputs.PRIVATE_REF }}\n"))
+			writeFile(t, "Dockerfile", []byte("FROM node:22 AS build\nFROM ${PRIVATE_BASE} AS run\n"))
+			testGit(t, "add", ".")
+			var direct, directErr bytes.Buffer
+			modeArg := "--staged"
+			if mode == "revision" {
+				commitRevision(t, "head")
+				modeArg = base + "...HEAD"
+			}
+			if code := runDiffWithFormat(t.Context(), []string{modeArg, "--config-path", ".veerc.json"}, &direct, &directErr, true); code != 1 {
+				t.Fatalf("direct exit %d, want 1: %s", code, directErr.String())
+			}
+			if mode == "staged" {
+				commitRevision(t, "head")
+			}
+			head := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+			var log, stderr, replay bytes.Buffer
+			result, err := actionrun.Run(t.Context(), actionrun.Config{
+				BaseSHA: base, HeadSHA: head,
+				VeePath: bin, ScratchDir: t.TempDir(), Replay: &replay, ConfigPath: ".veerc.json",
+			}, &log, &stderr)
+			if err != nil || result.DiffStatus != 1 || result.ShowStatus != 1 {
+				t.Fatalf("runner diff=%d show=%d err=%v log=%s", result.DiffStatus, result.ShowStatus, err, log.String())
+			}
+			if replay.String() != direct.String() || stderr.String() != directErr.String() {
+				t.Fatalf("runner differs from %s direct output", mode)
+			}
+			savedData, err := os.ReadFile(result.ReportPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := report.ReadV6(savedData)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if saved.Complete || len(saved.Changes) != 2 || len(saved.Diagnostics) != 2 {
+				t.Fatalf("complete=%t changes=%d diagnostics=%d", saved.Complete, len(saved.Changes), len(saved.Diagnostics))
+			}
+			if saved.Diagnostics[0].PackageFile != ".github/workflows/ci.yml" || saved.Diagnostics[0].Code != "workflowReferenceUnsupported" || saved.Diagnostics[1].PackageFile != "Dockerfile" || saved.Diagnostics[1].Code != "dockerfileImageUnsupported" {
+				t.Fatalf("unexpected diagnostic order: %+v", saved.Diagnostics)
+			}
+			if !strings.Contains(replay.String(), `job "lint" action "org/check"  v1 → v2`) || strings.Contains(replay.String(), "PRIVATE") || strings.Contains(replay.String(), "changed requirement") {
+				t.Fatalf("independent workflow finding missing, totals shown, or private input leaked: %s", replay.String())
+			}
+			if !strings.Contains(log.String(), "Comparison incomplete") || !strings.Contains(log.String(), "org/check") || strings.Contains(log.String(), "PRIVATE") {
+				t.Fatalf("Action log lost finding or exposed private input: %s", log.String())
+			}
+		})
+	}
+}
