@@ -278,6 +278,12 @@ func TestPreviewSymlinkReportsIncomplete(t *testing.T) {
 }
 
 func TestPreviewKeepsBaselineFindings(t *testing.T) {
+	t.Run("staged", func(t *testing.T) { checkPreviewBaseline(t, "--staged") })
+	t.Run("revision", func(t *testing.T) { checkPreviewBaseline(t, "base...HEAD") })
+}
+
+func checkPreviewBaseline(t *testing.T, target string) {
+	t.Helper()
 	initTestRepository(t)
 	baseline := customManagerSettings(customManagerEntryForFile(false, "baseline", "tools", "v(?P<version>[0-9]+)"))
 	writeFile(t, ".veerc.json", []byte(baseline))
@@ -286,12 +292,18 @@ func TestPreviewKeepsBaselineFindings(t *testing.T) {
 	commitRevision(t, "baseline")
 	writeFile(t, "tools", []byte("v2"))
 	testGit(t, "add", "tools")
-	diffArgs := []string{"diff", "--staged", "--config"}
-	planArgs := []string{"diff", "--staged", "--config", "--dry-run"}
+	if target != "--staged" {
+		testGit(t, "branch", "base")
+		writeFile(t, ".veerc.json", []byte("{}"))
+		testGit(t, "add", ".veerc.json")
+		commitRevision(t, "update tools and remove the baseline manager")
+	}
+	diffArgs := []string{"diff", target, "--config"}
+	planArgs := []string{"diff", target, "--config", "--dry-run"}
 	checkRevisionDiff(t, planArgs, 0, `"tools": custom "baseline"`+"\n", "")
 	code, before, diag := runCustomManagerDiff(t, diffArgs...)
 	if code != 0 || diag != "" || !strings.Contains(before, `custom manager "baseline"`) || !strings.Contains(before, `after: "2" × 1`) {
-		t.Fatalf("unexpected staged comparison: %d %q %q", code, before, diag)
+		t.Fatalf("unexpected comparison for %s: %d %q %q", target, code, before, diag)
 	}
 	proposed := `{"managers":{"github-actions":{"step":{"enabled":true}}},"customManagers":[` + customManagerEntryForFile(true, "local", "tools", "v(?P<version>[0-9]+)") + `]}`
 	writeFile(t, ".veerc.json", []byte(proposed))
