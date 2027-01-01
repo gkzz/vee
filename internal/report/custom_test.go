@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -133,6 +134,17 @@ func TestCustomRecordsMixedTextRoundTrip(t *testing.T) {
 			custom, err := readCustomRecords(encodedCustomRecords(t, original.Custom))
 			if err != nil {
 				t.Fatal(err)
+			}
+			if len(custom.Changes) != len(original.Custom.Changes) {
+				t.Fatalf("got %d custom changes, want %d", len(custom.Changes), len(original.Custom.Changes))
+			}
+			for _, want := range original.Custom.Changes {
+				if !slices.ContainsFunc(custom.Changes, func(got CustomChange) bool {
+					return got.Path == want.Path && got.Name == want.Name &&
+						maps.Equal(got.Before, want.Before) && maps.Equal(got.After, want.After)
+				}) {
+					t.Errorf("missing or changed version counts for %s in %s", want.Name, want.Path)
+				}
 			}
 			replayed := original
 			replayed.Custom = custom
@@ -274,7 +286,7 @@ func TestCustomCollectionsRejectInvalidChangesAtomically(t *testing.T) {
 }
 
 func TestCustomRecordStrictJSON(t *testing.T) {
-	for _, data := range []string{
+	for i, data := range []string{
 		`{"packageFile":"tools","name":"runtime","before":{"1":10001,"1":1},"after":{"2":1}}`,
 		`{"packageFile":"tools","name":"runtime","name":"other","before":{},"after":{"2":1}}`,
 		`{"packageFile":"tools","name":"runtime","n\u0061me":"other","before":{},"after":{"2":1}}`,
@@ -282,14 +294,16 @@ func TestCustomRecordStrictJSON(t *testing.T) {
 		`{"packageFile":"tools","name":"runtime","before":{"\ud800":1},"after":{"2":1}}`,
 		`{"packageFile":"tools","name":"runtime","before":{},"after":{"\udfff":1}}`,
 		`{"packageFile":"tools","name":"runtime","before":{},"after":{"\uD800":1,"�":2}}`,
-		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"pattern":"PRIVATE_PATTERN","source":"PRIVATE_SOURCE_LINE"}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"PRIVATE_PATTERN":true}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"pattern":"PRIVATE_PATTERN"}`,
+		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1},"source":"PRIVATE_SOURCE_LINE"}`,
 		`{"packageFile":"tools","name":"runtime","before":{},"after":{"2":1}} null`,
 	} {
 		if _, err := readCustomRecord(raw(data)); err == nil || strings.Contains(err.Error(), "PRIVATE_PATTERN") || strings.Contains(err.Error(), "PRIVATE_SOURCE_LINE") {
-			t.Errorf("invalid record accepted or diagnostic disclosed data: %s", data)
+			t.Errorf("invalid record accepted or diagnostic disclosed data in case %d", i)
 		}
 		if got, err := readCustomRecords([]raw{raw(data)}); err == nil || got != nil || strings.Contains(err.Error(), "PRIVATE_PATTERN") || strings.Contains(err.Error(), "PRIVATE_SOURCE_LINE") {
-			t.Errorf("invalid collection accepted or diagnostic disclosed data: %s", data)
+			t.Errorf("invalid collection accepted or diagnostic disclosed data in case %d", i)
 		}
 	}
 	data := raw(`{"packageFile":"tools","name":"runtime","before":{"\ud83d\ude80":1},"after":{"�":2}}`)
