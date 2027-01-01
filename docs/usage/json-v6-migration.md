@@ -1,0 +1,36 @@
+# Migrate to JSON v6
+
+This guide describes the planned public cutover in [ADR 0024](../development/adr/0024-json-v6.md) and [issue #317](https://github.com/gkzz/vee/issues/317). The public CLI on `main` currently writes v1–v5 and replays v1–v5. Older releases may support fewer versions. Candidate implementation and tests do not change a published release. Until release notes announce the cutover, use the current [JSON documentation](outputs.md#json-output).
+
+The cutover is a one-time breaking change to the offline replay behavior available since [v0.0.1](https://github.com/gkzz/vee/releases/tag/v0.0.1). After the release boundary, public vee readers accept JSON v6 only. They reject v1–v5 and unknown versions. vee will provide no converter.
+
+## Prepare consumers
+
+Before upgrading, find saved reports, scripts that read JSON, direct library consumers, pinned Actions, and jobs that exchange reports between different vee versions. Update each consumer for the [v6 report contract](../specs/show.md#json-v6-replay). In particular, read enabled checks from `scope.checks` using each check's `manager` and `kind`. Count ordinary rows in `changes` and updates inside `groups[].updates` separately. A group is not itself an update.
+
+After validating a complete report, a script can count the two kinds of records separately with `jq`.
+
+```sh
+jq '{changes: (.changes | length), grouped_updates: ([.groups[].updates[]] | length)}' report-v6.json
+```
+
+Upgrade the CLI, Action pins, and any supplied `vee-path` executable together across CI jobs. A v6 report needs a v6 reader. A v1–v5 archive needs a compatible older reader. Mixed-version jobs cannot replay each other's reports across the cutover.
+
+Keep an older compatible executable available for archives you still need to read. For example, use the preserved reader for an old report and the new release for new comparisons.
+
+```sh
+# Replay an archived report with its compatible older reader.
+/opt/vee/compatible-old-reader show archive/report.json
+
+# Write and replay a v6 report with the new release.
+vee diff origin/main...HEAD --json > report-v6.json
+vee show report-v6.json
+```
+
+The commands above are illustrative. Use the same new vee release for both commands and pin the matching vee-diff Action revision in CI.
+
+## Verify the switch
+
+Before relying on the new release, check that scripts handle the v6 scope and grouped updates, that CLI output and `vee show` agree, and that Action logs and job summaries show the same result. Test complete, empty, and incomplete reports. Keep the exit status and diagnostics in automation, and do not report a total for an incomplete comparison.
+
+The public reader and writer switch together at the announced release boundary. Candidate results and pre-release binaries are not evidence that a published release has switched. See the [v6 migration checks](../specs/report-scope-v6.md#migration-checks) for the verification plan.
