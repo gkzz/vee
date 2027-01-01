@@ -63,6 +63,36 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go run ./cmd/vee diff HEAD...HEAD --config --json
+      - name: Prepare candidate v6 custom comparison
+        id: custom
+        if: runner.os == 'Linux'
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: mise exec go -- bash .github/scripts/custom-action.sh
+      - name: Exercise the composite Action with candidate binaries
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/vee-diff
+        env:
+          VEE_ACTION_RUNNER: ${{ steps.custom.outputs.dir }}/runner
+        with:
+          vee-path: ${{ steps.custom.outputs.dir }}/vee
+          base-sha: ${{ steps.custom.outputs.base }}
+          head-sha: ${{ steps.custom.outputs.head }}
+          config-path: .veerc.json
+          job-summary: 'true'
+      - name: Verify candidate logs and job summary
+        if: runner.os == 'Linux'
+        env:
+          FIXTURE: ${{ steps.custom.outputs.dir }}
+        run: |
+          for file in "$FIXTURE/log" "$FIXTURE/preview"; do
+            grep -Fq '2 custom manager results' "$file"
+            grep -Fq 'runtime<check>' "$file"
+            grep -Fq 'example' "$file"
+            if grep -Eq 'PRIVATE_|Unverified replay|context unavailable' "$file"; then exit 1; fi
+          done
+          grep -Eq '^    +custom manager "runtime<check>"' "$FIXTURE/preview"
 
   archives:
     name: Archive smoke test

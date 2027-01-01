@@ -160,6 +160,11 @@ func ReadSavedReport(path string) *report.Report {
 	return readSavedReport(path, report.ReadJSON)
 }
 
+// ReadCandidateReport is for internal v6 verification before the public cutover.
+func ReadCandidateReport(path string) *report.Report {
+	return readSavedReport(path, report.ReadV6)
+}
+
 func readSavedReport(path string, read func([]byte) (report.Report, error)) *report.Report {
 	if path == "" {
 		return nil
