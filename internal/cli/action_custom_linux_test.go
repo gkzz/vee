@@ -67,18 +67,18 @@ func TestCustomReportsThroughActionRunner(t *testing.T) {
 			testGit(t, "add", ".")
 
 			var direct, directErr bytes.Buffer
+			status := 0
+			if !tc.wantComplete {
+				status = 1
+			}
 			code := runDiffWithFormat(t.Context(), []string{"--staged", "--config-path", ".veerc.json"}, &direct, &directErr, true)
-			if (code == 0) != tc.wantComplete {
-				t.Fatalf("staged status %d, want complete=%t; stderr %s", code, tc.wantComplete, directErr.String())
+			if code != status {
+				t.Fatalf("staged status %d, want %d; stderr %s", code, status, directErr.String())
 			}
 			commitRevision(t, "custom update")
 			head := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
 			var log, stderr, replay bytes.Buffer
 			result, err := actionrun.Run(t.Context(), actionrun.Config{BaseSHA: base, HeadSHA: head, VeePath: bin, ScratchDir: t.TempDir(), Replay: &replay, ConfigPath: ".veerc.json"}, &log, &stderr)
-			status := 0
-			if !tc.wantComplete {
-				status = 1
-			}
 			if err != nil || result.DiffStatus != status || result.ShowStatus != status {
 				t.Fatalf("runner diff=%d show=%d, want %d (error %v)", result.DiffStatus, result.ShowStatus, status, err)
 			}
