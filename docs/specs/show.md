@@ -84,7 +84,15 @@ Require each of the eight initial checks exactly once, independent of order. The
 
 For checks added later, omit disabled checks and require `enabled: true` on every recorded extension. Absence cannot establish whether the writer supported that check. Always include enabled checks, even with no changes or incomplete results. Reject unknown managers and kinds anywhere before output, even when disabled or mixed with recognized results.
 
-An enabled `mise.lockfile` check requires an `options` object. Omit it everywhere else. Require `mode` and `directories`. Use `"fixed"` with an empty array or `"expanded"` with an empty array or [selected directories](mise-lock.md#explicit-directories). Preserve selected directories even with no updates. Reject duplicate, unordered or unsafe directories. Disabled means lock checks are off.
+An enabled `mise.lockfile` check requires an `options` object. Omit it for other initial checks. Require `mode` and `directories`. Use `"fixed"` with an empty array or `"expanded"` with an empty array or [selected directories](mise-lock.md#explicit-directories). Preserve selected directories even with no updates. Reject duplicate, unordered or unsafe directories. Disabled means lock checks are off.
+
+### Custom manager replay
+
+[Discussion #411](https://github.com/gkzz/vee/discussions/411#discussioncomment-20983788) approves this candidate extension. Use the baseline managers for both snapshots. Record one enabled check per type. Only `custom.regex` is supported. Require a nonempty, sorted `options.names` array of nonempty names unique across types.
+
+Include `customChanges` exactly when that check is present. Use `[]` for no findings. Sort by `packageFile` then `name`. Require a safe path and a listed manager. Count each distinct changed pair once, separately from built-in results. Reject duplicates and equal distributions. Require `before` and `after` objects mapping nonempty versions to positive integer occurrences, at most 10,000 per side. Use `{}` for an empty side.
+
+Require one `customManagerIncomplete` diagnostic per affected pair with a fixed message and structured name and reason. Only possible match loss requires a corresponding result with fewer observations after the change. All other failures exclude that pair. Keep independent results. Never include patterns, source lines or captured values in diagnostics.
 
 ### Change records
 
@@ -164,7 +172,7 @@ Use one diagnostic per problem and the owning check below. Require an applicable
 
 Require nonempty string aliases and job IDs in diagnostics. Omit `details` for unnamed or unidentified stages and unknown jobs. Without a stage identity, the reader cannot prove a conflict with a specific image row. Never infer an identity from the message.
 
-Use string task and tool identifiers for `miseTaskToolsUnsupported`. Allow only the diagnostic keys specified for each code. Omit `details` for all other codes.
+Use string task and tool identifiers for `miseTaskToolsUnsupported`. Allow only the diagnostic keys specified for each code. Omit `details` for all other built-in codes.
 
 Apply [lock diagnostic consistency](mise-task-tools.md#diagnostic-consistency) with v6 identities. Each incomplete group requires a lock diagnostic on its lock or configuration path. A declaration diagnostic alone cannot explain the group. Keep the separate lock failure distinct from the declaration failure.
 

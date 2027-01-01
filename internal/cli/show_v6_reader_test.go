@@ -307,8 +307,7 @@ func checkV6Replay(t *testing.T, data []byte, reason string) {
 	}
 }
 
-// Keep this compatibility check until #366 adds custom support to both v6 readers and writers.
-func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
+func TestShowV6CustomChanges(t *testing.T) {
 	data, err := os.ReadFile("testdata/v6/complete/image.json")
 	if err != nil {
 		t.Fatal(err)
@@ -331,19 +330,18 @@ func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const changesError = "Cannot read report: unexpected field customChanges\n"
+	const changesError = "Cannot read report: customChanges conflicts with scope\n"
 	for _, tc := range []struct {
 		name              string
 		customCheck       bool
 		changes, wantDiag string
 	}{
-		{name: "scope-only", customCheck: true, wantDiag: "Cannot read report: scope: unsupported check \"custom.regex\"\n"},
+		{name: "scope-only", customCheck: true, wantDiag: "Cannot read report: customChanges conflicts with scope\n"},
 		{name: "changes-only", changes: `[]`, wantDiag: changesError},
-		{name: "empty", customCheck: true, changes: `[]`, wantDiag: changesError},
+		{name: "empty", customCheck: true, changes: `[]`},
 		{
 			name: "mixed", customCheck: true,
-			changes:  `[{"packageFile":"tools","name":"runtime","before":{"1":2},"after":{"PRIVATE":2}}]`,
-			wantDiag: changesError,
+			changes: `[{"packageFile":"tools","name":"runtime","before":{"1":2},"after":{"PRIVATE":2}}]`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -366,6 +364,13 @@ func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
 					stdin.Write(input)
 				}
 				code := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
+				if tc.wantDiag == "" {
+					saved, err := report.ReadV6(input)
+					if err != nil || code != 0 || diag.Len() != 0 || saved.Custom == nil || out.String() != saved.Text() || strings.Contains(out.String(), "PRIVATE") != (tc.name == "mixed") {
+						t.Error("custom replay failed")
+					}
+					continue
+				}
 				if code != 1 || out.Len() != 0 || diag.String() != tc.wantDiag {
 					t.Errorf("%s: expected rejection without partial output or custom values", source)
 				}

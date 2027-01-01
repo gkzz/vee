@@ -27,7 +27,7 @@ func build(changes diff.Result, v6 bool) report.Report {
 		Changes:       make([]report.Change, 0, len(changes.Requirements)),
 		Diagnostics:   []report.Diagnostic{},
 	}
-	if changes.CustomEnabled {
+	if len(changes.CustomNames) > 0 {
 		result.Custom = &report.CustomResults{}
 		for _, change := range changes.Custom {
 			result.Custom.Changes = append(result.Custom.Changes, report.CustomChange(change))
@@ -127,7 +127,9 @@ func build(changes diff.Result, v6 bool) report.Report {
 	for _, name := range slices.Sorted(maps.Keys(changes.ComparisonIssues)) {
 		for _, issue := range changes.ComparisonIssues[name] {
 			diagnostic := report.Diagnostic{PackageFile: name, Code: issue.Code, Message: issue.Message}
-			if v6 {
+			if v6 && issue.Code == "customManagerIncomplete" {
+				diagnostic.Context = &report.DiagnosticContext{Check: "custom.regex", CustomName: issue.CustomName, CustomReason: issue.CustomReason}
+			} else if v6 {
 				diagnostic.Context = &report.DiagnosticContext{Check: diagnosticOwner(name, issue.Code, changes.GitHubActions), Task: issue.Task, DepName: issue.DepName,
 					JobID: issue.JobID, Stage: issue.Stage,
 				}

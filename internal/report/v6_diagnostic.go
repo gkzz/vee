@@ -7,9 +7,10 @@ import (
 )
 
 type DiagnosticContext struct {
-	Check         string
-	Task, DepName *string
-	JobID, Stage  string
+	CustomName, CustomReason string
+	Check                    string
+	Task, DepName            *string
+	JobID, Stage             string
 }
 
 type exclusion struct {
@@ -26,6 +27,12 @@ func (r Report) readV6Diagnostic(item raw, blocked map[exclusion]bool) (Diagnost
 	}
 	if d.Code == "" || d.Message == "" {
 		return d, errors.New("empty diagnostic code or message")
+	}
+	if manager == "custom" && kind == "regex" {
+		return r.customDiagnostic(d, details, blocked)
+	}
+	if d.Code == "customManagerIncomplete" {
+		return d, errors.New("wrong custom diagnostic owner")
 	}
 	name, err := r.owner(manager, kind, d.PackageFile)
 	if err != nil {

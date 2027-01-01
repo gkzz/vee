@@ -124,7 +124,7 @@ func runDiffWithFormat(ctx context.Context, args []string, stdout, stderr io.Wri
 	if asJSON && dryRun {
 		return invalid("--dry-run and --json are mutually exclusive")
 	}
-	if asJSON && resolve != nil {
+	if asJSON && !v6 && resolve != nil {
 		// Reject unsupported scope before reading candidate files.
 		resolve = func(opts diff.Options, raw string) (diff.Options, error) {
 			resolved, err := resolveSettings(opts, raw)

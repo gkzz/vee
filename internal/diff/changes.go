@@ -52,15 +52,16 @@ func (r RequirementChange) Manager() string {
 
 // ComparisonIssue pairs a stable diagnostic code with its display text.
 type ComparisonIssue struct {
-	Code         string
-	Message      string
-	Task         *string
-	DepName      *string
-	JobID, Stage string
+	CustomName, CustomReason string
+	Code                     string
+	Message                  string
+	Task                     *string
+	DepName                  *string
+	JobID, Stage             string
 }
 
 type Result struct {
-	CustomEnabled                 bool
+	CustomNames                   []string
 	Custom                        []CustomChange
 	GitHubActions, Dockerfile     bool
 	MiseTaskTools, MiseMinVersion bool
@@ -123,10 +124,14 @@ func (plan Plan) CompareWithPreflight(before, after Inventory, changed []string,
 	changed, locks, byConfig := opts.planPaths(before, after, changed)
 	result := []RequirementChange{}
 	taskMessageBytesLeft := taskDiagnosticLimit
-	out := Result{CustomEnabled: len(opts.CustomManagers) != 0, ComparisonIssues: make(map[string][]ComparisonIssue),
+	out := Result{ComparisonIssues: make(map[string][]ComparisonIssue),
 		GitHubActions: opts.GitHubActions, Dockerfile: opts.Dockerfile,
 		MiseMinVersion: opts.MiseMinVersion, MiseTaskTools: opts.MiseTaskTools,
 	}
+	for _, m := range opts.CustomManagers {
+		out.CustomNames = append(out.CustomNames, m.Name)
+	}
+	slices.Sort(out.CustomNames)
 	for i, name := range changed {
 		selection := plan.selectChecks(name, i < changedCount)
 		// Lock pairing may append unchanged configurations. Only scan changed paths.
