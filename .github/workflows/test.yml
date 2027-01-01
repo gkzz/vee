@@ -100,7 +100,7 @@ jobs:
               expected=$(printf '%s\nbefore: "1" × 1\nafter: "2" × 1' "$header")
               test "$block" = "$expected"
             done
-            grep -Fq 'example' "$file"
+            test "$(sed 's/^ *//' "$file" | grep -Fxc '↑ dependencies:example  1.0.0 → 2.0.0')" = 1
             if grep -Eq 'PRIVATE_|Unverified replay|context unavailable' "$file"; then exit 1; fi
           done
           grep -Eq '^    +custom manager "runtime<check>"' "$FIXTURE/preview"
