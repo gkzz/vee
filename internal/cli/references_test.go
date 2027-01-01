@@ -340,11 +340,12 @@ func TestReferenceOverlappingReplay(t *testing.T) {
 	}
 }
 
-func checkReferenceReplay(t *testing.T, args []string, saved []byte, want int) {
+func checkReferenceReplay(t *testing.T, args []string, saved []byte, want int) (string, string) {
 	t.Helper()
 	var text, diagnostics bytes.Buffer
-	if code := runDiffWithFormat(t.Context(), args, &text, &diagnostics, true); code != want {
-		t.Fatalf("%v: text exit %d, stderr %q", args, code, diagnostics.String())
+	directCode := runDiffWithFormat(t.Context(), args, &text, &diagnostics, true)
+	if directCode != want {
+		t.Fatalf("%v: direct text exit %d, want %d", args, directCode, want)
 	}
 	path := filepath.Join(t.TempDir(), "report.json")
 	writeFile(t, path, saved)
@@ -355,10 +356,14 @@ func checkReferenceReplay(t *testing.T, args []string, saved []byte, want int) {
 			stdin.Reset(saved)
 		}
 		code := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
-		if code != want || out.String() != text.String() || diag.String() != diagnostics.String() {
-			t.Fatalf("%v via %s: exit %d, stdout %q, stderr %q; want %d, %q, %q", args, source, code, out.String(), diag.String(), want, text.String(), diagnostics.String())
+		statusMatches := code == want
+		stdoutMatches := out.String() == text.String()
+		stderrMatches := diag.String() == diagnostics.String()
+		if !statusMatches || !stdoutMatches || !stderrMatches {
+			t.Fatalf("%v via %s: exit %d (matches=%t), stdout matches=%t, stderr matches=%t", args, source, code, statusMatches, stdoutMatches, stderrMatches)
 		}
 	}
+	return text.String(), diagnostics.String()
 }
 
 func TestReferencePlanRevalidatesBaselineSelection(t *testing.T) {
@@ -413,7 +418,13 @@ func TestReferenceReplayWithUnavailableLock(t *testing.T) {
 			args := append([]string{mode, "--mise-lock"}, tc.flags...)
 			var out, diag bytes.Buffer
 			code := runDiffWithFormat(t.Context(), append(args, "--json"), &out, &diag, true)
-			if code != tc.exit || diag.Len() != 0 || strings.Contains(out.String(), "PRIVATE") {
+			if strings.Contains(out.String(), "PRIVATE") {
+				t.Fatalf("%v: private workflow input leaked to JSON stdout", args)
+			}
+			if strings.Contains(diag.String(), "PRIVATE") {
+				t.Fatalf("%v: private workflow input leaked to JSON stderr", args)
+			}
+			if code != tc.exit || diag.Len() != 0 {
 				t.Fatalf("%v: unexpected JSON result (exit %d)", args, code)
 			}
 			r, err := report.ReadV6(out.Bytes())
@@ -422,6 +433,20 @@ func TestReferenceReplayWithUnavailableLock(t *testing.T) {
 			}
 			if r.MiseLock == nil || r.MiseLock.Status != "unavailable" || len(r.MiseLock.Updates) != 0 {
 				t.Fatalf("%v: expected an unavailable fixed lock without updates", args)
+			}
+			if !slices.ContainsFunc(r.Changes, func(c report.Change) bool {
+				return c.Manager == "mise" && c.PackageFile == ".config/mise/config.toml" && c.DepName == "node" &&
+					c.ChangeType == report.ChangeModified && c.Before != nil && c.Before.Value == "20" &&
+					c.After != nil && c.After.Value == "22"
+			}) {
+				t.Fatalf("%v: expected the mise node 20 to 22 modification", args)
+			}
+			if !slices.ContainsFunc(r.Changes, func(c report.Change) bool {
+				return c.Manager == "dockerfile" && c.PackageFile == "Dockerfile" && c.Stage == "build" &&
+					c.DepName == "node" && c.ChangeType == report.ChangeAdded &&
+					c.Before == nil && c.After != nil && c.After.Value == "node:22"
+			}) {
+				t.Fatalf("%v: expected node:22 addition in Dockerfile stage build", args)
 			}
 			text := r.Text()
 			if strings.Count(text, "Mise lock data unavailable.") != 1 || !strings.Contains(text, "20 → 22") || !strings.Contains(text, "node:22") {
@@ -445,8 +470,31 @@ func TestReferenceReplayWithUnavailableLock(t *testing.T) {
 				if strings.Contains(text, "changed requirement") || strings.Contains(text, "tool update") {
 					t.Fatalf("%v: unexpected totals in incomplete comparison", args)
 				}
+				if !slices.ContainsFunc(r.Changes, func(c report.Change) bool {
+					return c.Manager == "github-actions" && c.PackageFile == workflow && c.JobID == "lint" &&
+						c.DepName == "org/check" && c.ChangeType == report.ChangeAdded &&
+						c.Before == nil && c.After != nil && c.After.Value == "v2"
+				}) {
+					t.Fatalf("%v: expected org/check v2 addition in lint job", args)
+				}
 			}
-			checkReferenceReplay(t, args, out.Bytes(), tc.exit)
+			direct, stderr := checkReferenceReplay(t, args, out.Bytes(), tc.exit)
+			if strings.Contains(direct, "PRIVATE") {
+				t.Fatalf("%v: private workflow input leaked to direct stdout", args)
+			}
+			if strings.Contains(stderr, "PRIVATE") {
+				t.Fatalf("%v: private workflow input leaked to direct stderr", args)
+			}
+			if direct != text {
+				t.Fatalf("%v: direct stdout differs from the checked report text", args)
+			}
+			wantDiagnostic := ""
+			if tc.exit != 0 {
+				wantDiagnostic = workflow + ": Cannot compare a workflow step reference.\n"
+			}
+			if stderr != wantDiagnostic {
+				t.Fatalf("%v: expected direct stderr %q", args, wantDiagnostic)
+			}
 		}
 	}
 }
