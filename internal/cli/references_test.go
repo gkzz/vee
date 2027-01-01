@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -269,6 +270,80 @@ func TestReferenceOverlappingPath(t *testing.T) {
 		r, err := report.ReadV6(out.Bytes())
 		if err != nil || len(r.Changes) != 1 || r.Changes[0].Manager != "dockerfile" || len(r.Diagnostics) != want {
 			t.Fatalf("%v %s", err, out.String())
+		}
+	}
+}
+
+func TestReferenceOverlappingReplay(t *testing.T) {
+	initTestRepository(t)
+	if err := os.MkdirAll(".github/workflows", 0700); err != nil {
+		t.Fatal(err)
+	}
+	const workflow = ".github/workflows/review.yml"
+	writeFile(t, workflow, []byte("jobs:\n  review:\n    steps:\n      - uses: org/example@v1\n"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+	base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+	const shared = ".github/workflows/Dockerfile.yml"
+	writeFile(t, shared, []byte("FROM node:22\n"))
+	writeFile(t, workflow, []byte("jobs:\n  review:\n    steps:\n      - uses: org/example@v2\n      - uses: ${{ inputs.SECRET }}\n"))
+	testGit(t, "add", ".")
+	for _, mode := range []string{"--staged", base + "...HEAD"} {
+		if mode != "--staged" {
+			commitRevision(t, "head")
+		}
+		for _, tc := range []struct {
+			flags                      string
+			exit, changes, diagnostics int
+		}{
+			{"--dockerfile", 0, 1, 0},
+			{"--dockerfile --github-actions", 1, 2, 2},
+		} {
+			args := append([]string{mode}, strings.Fields(tc.flags)...)
+			var out, diag bytes.Buffer
+			code := runDiffWithFormat(t.Context(), append(args, "--json"), &out, &diag, true)
+			if code != tc.exit || diag.Len() != 0 || strings.Contains(out.String(), "SECRET") {
+				t.Fatalf("%v: JSON exit %d, stderr %q or leaked workflow input", args, code, diag.String())
+			}
+			r, err := report.ReadV6(out.Bytes())
+			if err != nil || len(r.Changes) != tc.changes || len(r.Diagnostics) != tc.diagnostics {
+				t.Fatalf("%v: %v %s", args, err, out.String())
+			}
+			if !slices.ContainsFunc(r.Changes, func(c report.Change) bool {
+				return c.Manager == "dockerfile" && c.PackageFile == shared
+			}) || !strings.Contains(r.Text(), "node:22") {
+				t.Fatalf("lost confirmed image: %s", r.Text())
+			}
+			if tc.diagnostics > 0 {
+				if r.Diagnostics[0].PackageFile != shared || r.Diagnostics[1].PackageFile != workflow {
+					t.Fatalf("unexpected diagnostic order: %+v", r.Diagnostics)
+				}
+				if !strings.Contains(r.Text(), "org/example") || strings.Contains(r.Text(), "changed requirement") {
+					t.Fatalf("unexpected incomplete result: %s", r.Text())
+				}
+			}
+			checkReferenceReplay(t, args, out.Bytes(), tc.exit)
+		}
+	}
+}
+
+func checkReferenceReplay(t *testing.T, args []string, saved []byte, want int) {
+	t.Helper()
+	var text, diagnostics bytes.Buffer
+	if code := runDiffWithFormat(t.Context(), args, &text, &diagnostics, true); code != want {
+		t.Fatalf("%v: text exit %d, stderr %q", args, code, diagnostics.String())
+	}
+	path := filepath.Join(t.TempDir(), "report.json")
+	writeFile(t, path, saved)
+	for _, source := range []string{path, "-"} {
+		var out, diag bytes.Buffer
+		var stdin bytes.Reader
+		if source == "-" {
+			stdin.Reset(saved)
+		}
+		code := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
+		if code != want || out.String() != text.String() || diag.String() != diagnostics.String() {
+			t.Fatalf("%v via %s: exit %d, stdout %q, stderr %q; want %d, %q, %q", args, source, code, out.String(), diag.String(), want, text.String(), diagnostics.String())
 		}
 	}
 }
