@@ -16,7 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  checks:
+    name: Go checks (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +49,9 @@ jobs:
       - name: Test the vee-diff adapter offline
         if: runner.os == 'Linux'
         run: mise exec go -- /usr/bin/python3 .github/actions/vee-diff/test.py
+      - name: Verify Test workflow structure offline
+        if: runner.os == 'Linux'
+        run: /usr/bin/python3 .github/scripts/test_ci_workflow.py
       - name: Run Go tests without module downloads
         env:
           GOPROXY: 'off'
@@ -59,8 +63,25 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go run ./cmd/vee diff HEAD...HEAD --config --json
+
+  archives:
+    name: Archive smoke test
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
       - name: Build six archives and smoke-test Linux amd64
-        if: runner.os == 'Linux' && github.event_name != 'push'
         run: mise exec go -- make smoke-test-archives
 
   vee-pnpm-research:
