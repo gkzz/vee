@@ -293,13 +293,13 @@ func TestReferenceOverlappingReplay(t *testing.T) {
 			commitRevision(t, "head")
 		}
 		for _, tc := range []struct {
-			flags                      string
+			flags                      []string
 			exit, changes, diagnostics int
 		}{
-			{"--dockerfile", 0, 1, 0},
-			{"--dockerfile --github-actions", 1, 2, 2},
+			{[]string{"--dockerfile"}, 0, 1, 0},
+			{[]string{"--dockerfile", "--github-actions"}, 1, 2, 2},
 		} {
-			args := append([]string{mode}, strings.Fields(tc.flags)...)
+			args := append([]string{mode}, tc.flags...)
 			var out, diag bytes.Buffer
 			code := runDiffWithFormat(t.Context(), append(args, "--json"), &out, &diag, true)
 			if code != tc.exit || diag.Len() != 0 || strings.Contains(out.String(), "SECRET") {
@@ -310,16 +310,29 @@ func TestReferenceOverlappingReplay(t *testing.T) {
 				t.Fatalf("%v: %v %s", args, err, out.String())
 			}
 			if !slices.ContainsFunc(r.Changes, func(c report.Change) bool {
-				return c.Manager == "dockerfile" && c.PackageFile == shared
-			}) || !strings.Contains(r.Text(), "node:22") {
-				t.Fatalf("lost confirmed image: %s", r.Text())
+				return c.Manager == "dockerfile" && c.PackageFile == shared &&
+					c.DepName == "node" && c.ChangeType == report.ChangeAdded &&
+					c.Before == nil && c.After != nil && c.After.Value == "node:22"
+			}) {
+				t.Fatalf("%v: expected node:22 addition in %s: %s", args, shared, out.String())
+			}
+			text := r.Text()
+			if !strings.Contains(text, "node:22") {
+				t.Fatalf("lost confirmed image: %s", text)
 			}
 			if tc.diagnostics > 0 {
+				if !slices.ContainsFunc(r.Changes, func(c report.Change) bool {
+					return c.Manager == "github-actions" && c.PackageFile == workflow &&
+						c.JobID == "review" && c.DepName == "org/example" && c.ChangeType == report.ChangeModified &&
+						c.Before != nil && c.Before.Value == "v1" && c.After != nil && c.After.Value == "v2"
+				}) {
+					t.Fatalf("%v: expected org/example v1 → v2 in %s: %s", args, workflow, out.String())
+				}
 				if r.Diagnostics[0].PackageFile != shared || r.Diagnostics[1].PackageFile != workflow {
 					t.Fatalf("unexpected diagnostic order: %+v", r.Diagnostics)
 				}
-				if !strings.Contains(r.Text(), "org/example") || strings.Contains(r.Text(), "changed requirement") {
-					t.Fatalf("unexpected incomplete result: %s", r.Text())
+				if !strings.Contains(text, "org/example") || strings.Contains(text, "changed requirement") {
+					t.Fatalf("unexpected incomplete result: %s", text)
 				}
 			}
 			checkReferenceReplay(t, args, out.Bytes(), tc.exit)
