@@ -63,6 +63,47 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go run ./cmd/vee diff HEAD...HEAD --config --json
+      - name: Prepare candidate v6 custom comparison
+        id: custom
+        if: runner.os == 'Linux'
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+        run: mise exec go -- bash .github/scripts/custom-action.sh
+      - name: Exercise the composite Action with candidate binaries
+        id: custom_action
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/vee-diff
+        env:
+          VEE_ACTION_RUNNER: ${{ steps.custom.outputs.dir }}/runner
+        with:
+          vee-path: ${{ steps.custom.outputs.dir }}/vee
+          base-sha: ${{ steps.custom.outputs.base }}
+          head-sha: ${{ steps.custom.outputs.head }}
+          config-path: .veerc.json
+          job-summary: 'true'
+      - name: Verify candidate logs and job summary
+        if: runner.os == 'Linux'
+        env:
+          FIXTURE: ${{ steps.custom.outputs.dir }}
+          DIFF_STATUS: ${{ steps.custom_action.outputs.diff-status }}
+          SHOW_STATUS: ${{ steps.custom_action.outputs.show-status }}
+        run: |
+          test "$DIFF_STATUS" = 0
+          test "$SHOW_STATUS" = 0
+          for file in "$FIXTURE/log" "$FIXTURE/preview"; do
+            grep -Fq '2 custom manager results' "$file"
+            for name in 'runtime<check>' mirror; do
+              header="custom manager \"$name\" (regex)"
+              test "$(grep -Fc "$header" "$file")" = 1
+              block=$(grep -F -A2 "$header" "$file" | sed 's/^ *//')
+              expected=$(printf '%s\nbefore: "1" × 1\nafter: "2" × 1' "$header")
+              test "$block" = "$expected"
+            done
+            test "$(sed 's/^ *//' "$file" | grep -Fxc '↑ dependencies:example  1.0.0 → 2.0.0')" = 1
+            if grep -Eq 'PRIVATE_|Unverified replay|context unavailable' "$file"; then exit 1; fi
+          done
+          grep -Eq '^    +custom manager "runtime<check>"' "$FIXTURE/preview"
 
   archives:
     name: Archive smoke test

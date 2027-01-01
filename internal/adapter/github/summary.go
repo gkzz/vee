@@ -160,6 +160,11 @@ func ReadSavedReport(path string) *report.Report {
 	return readSavedReport(path, report.ReadJSON)
 }
 
+// ReadCandidateReport is for internal v6 verification before the public cutover.
+func ReadCandidateReport(path string) *report.Report {
+	return readSavedReport(path, report.ReadV6)
+}
+
 func readSavedReport(path string, read func([]byte) (report.Report, error)) *report.Report {
 	if path == "" {
 		return nil
@@ -191,6 +196,7 @@ func v6EmptyReviewNote(r *report.Report, unavailable bool) string {
 		"mise.lockfile":         "mise lockfiles",
 		"github-actions.step":   "GitHub Actions steps",
 		"dockerfile.base-image": "Dockerfile base images",
+		"custom.regex":          "custom regex managers",
 	}
 	checks := make([]string, 0, len(r.Replay.Enabled))
 	for _, check := range r.Replay.Enabled {
