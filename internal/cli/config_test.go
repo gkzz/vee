@@ -320,6 +320,9 @@ func checkPreviewBaseline(t *testing.T, target string) {
 	if data, err := os.ReadFile(".veerc.json"); err != nil || string(data) != proposed || string(revisionGitOutput(t, "ls-files", "--stage")) != index {
 		t.Fatal("preview changed settings or index entries")
 	}
+	if data, err := os.ReadFile("tools"); err != nil || string(data) != "v3" {
+		t.Fatalf("tools after preview: got %q, want v3 (read error: %v)", data, err)
+	}
 	checkRevisionDiff(t, planArgs, 0, `"tools": custom "baseline"`+"\n", "")
 	if code, after, diag := runCustomManagerDiff(t, diffArgs...); code != 0 || diag != "" || after != before {
 		t.Fatalf("comparison changed after preview: %d %q %q", code, after, diag)
