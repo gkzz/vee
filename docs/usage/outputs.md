@@ -1,5 +1,7 @@
 # Command outputs
 
+For the status of custom manager reports across CLI releases and Action revisions, see the [custom report compatibility table](custom-report-compatibility.md).
+
 ## Quick reference
 
 A complete comparison returns `0` even when vee finds changes. Count grouped tool updates as well as individual changes.
