@@ -3,6 +3,7 @@ package github
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -451,5 +452,47 @@ func TestMixedCustomReview(t *testing.T) {
 				t.Error("custom value escaped the summary code block or entered review guidance")
 			}
 		})
+	}
+}
+
+func TestSummaryPreservesCustomWarningOnce(t *testing.T) {
+	const warning = "    warning: possible match loss\n"
+	var replay strings.Builder
+	r := report.Report{Custom: &report.CustomResults{}, Diagnostics: []report.Diagnostic{
+		{PackageFile: "b/tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": possible match loss`},
+	}}
+	for _, path := range []string{"a/tools", "b/tools", "c/tools"} {
+		before := 1
+		if path == "b/tools" {
+			before = 2
+		}
+		r.Custom.Changes = append(r.Custom.Changes, report.CustomChange{Path: path, Name: "runtime", Before: map[string]int{"1": before}, After: map[string]int{"2": 1}})
+		replay.WriteString(path + "\n  custom manager \"runtime\" (regex)\n    before: \"1\" × " + strconv.Itoa(before) + "\n    after: \"2\" × 1\n")
+		if path == "b/tools" {
+			replay.WriteString(warning)
+		}
+	}
+	summary, err := DependencySummary(strings.NewReader(replay.String()), true, &r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "    " + strings.ReplaceAll(strings.TrimSuffix(replay.String(), "\n"), "\n", "\n    ") + "\n"
+	if !strings.HasSuffix(summary, want) || strings.Count(summary, "possible match loss") != 1 || strings.Contains(summary, "custom manager results") {
+		t.Error("summary must preserve the literal replay and its single warning without totals")
+	}
+}
+
+func TestSummaryDoesNotRenderUntrustedDiagnostic(t *testing.T) {
+	r := report.Report{Custom: &report.CustomResults{Changes: []report.CustomChange{
+		{Path: "tools", Name: "runtime", Before: map[string]int{"1": 2}, After: map[string]int{"2": 1}},
+	}}, Diagnostics: []report.Diagnostic{
+		{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": PRIVATE_SOURCE_LINE`},
+	}}
+	summary, err := DependencySummary(strings.NewReader(r.Text()), true, &r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(summary, `custom manager "runtime"`) || strings.Contains(summary, "PRIVATE_SOURCE_LINE") || strings.Contains(summary, "possible match loss") {
+		t.Error("invalid diagnostic affected the finding")
 	}
 }
