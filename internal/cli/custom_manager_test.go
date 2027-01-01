@@ -434,3 +434,62 @@ func TestCustomManagerDeletionAndTotalMatchLoss(t *testing.T) {
 		})
 	}
 }
+
+func TestCustomManagerPerFileMatchLimit(t *testing.T) {
+	settings := customManagerSettings(customManagerEntryForFile(false, "versions", `^[abc]\.txt$`, `v(?P<version>[0-9]+)`))
+	const single = "  custom manager \"versions\" (regex)\n    before: \"1\" × 1\n    after: \"2\" × 1\n"
+	const first = "\na.txt\n" + single
+	const last = "\nc.txt\n" + single
+	const middle = "\nb.txt\n  custom manager \"versions\" (regex)\n    before: \"1\" × 10000\n    after: \"2\" × 10000\n"
+	before := []byte(strings.Repeat("v1\n", 10000))
+	after := []byte(strings.Repeat("v2\n", 10000))
+	cases := []struct {
+		name              string
+		before, after     []byte
+		exit              int
+		wantOut, wantDiag string
+	}{
+		{
+			name: "at-limit", before: before, after: after,
+			wantOut: first + middle + last + "\n3 custom manager results\n",
+		},
+		{
+			name: "baseline-overflow", before: append([]byte("v1\n"), before...), after: after,
+			exit: 1, wantOut: "Comparison incomplete\n" + first + last,
+			wantDiag: "b.txt: custom manager \"versions\": match limit exceeded\n",
+		},
+		{
+			name: "target-overflow", before: before, after: append([]byte("v2\n"), after...),
+			exit: 1, wantOut: "Comparison incomplete\n" + first + last,
+			wantDiag: "b.txt: custom manager \"versions\": match limit exceeded\n",
+		},
+	}
+	for _, mode := range []string{"staged", "revision"} {
+		for _, tc := range cases {
+			t.Run(mode+"/"+tc.name, func(t *testing.T) {
+				initTestRepository(t)
+				writeFile(t, ".veerc.json", []byte(settings))
+				// Identical blobs at distinct paths must retain separate results.
+				writeFile(t, "a.txt", []byte("v1\n"))
+				writeFile(t, "b.txt", tc.before)
+				writeFile(t, "c.txt", []byte("v1\n"))
+				testGit(t, "add", ".")
+				commitRevision(t, "per-file limit baseline")
+				base := strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD")))
+				writeFile(t, "a.txt", []byte("v2\n"))
+				writeFile(t, "b.txt", tc.after)
+				writeFile(t, "c.txt", []byte("v2\n"))
+				testGit(t, "add", ".")
+				comparison := "--staged"
+				if mode == "revision" {
+					commitRevision(t, "per-file limit update")
+					comparison = base + "...HEAD"
+				}
+				code, out, diag := runCustomManagerDiff(t, "diff", comparison, "--config")
+				if code != tc.exit || out != tc.wantOut || diag != tc.wantDiag {
+					t.Fatalf("exit %d, want %d, stdout matched expected: %t, diagnostics matched expected: %t", code, tc.exit, out == tc.wantOut, diag == tc.wantDiag)
+				}
+			})
+		}
+	}
+}

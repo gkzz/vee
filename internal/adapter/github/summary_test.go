@@ -385,3 +385,71 @@ func TestTaskScopeSummary(t *testing.T) {
 		}
 	}
 }
+
+// Exercise the formatter directly until custom results can pass through v6 replay.
+func TestMixedCustomReview(t *testing.T) {
+	const image = `stage "build" image "team/runtime"`
+	for _, tc := range []struct {
+		fixture  string
+		complete bool
+		want     []string
+	}{
+		{fixture: "complete/image", complete: true, want: []string{image}},
+		{
+			fixture: "incomplete/mixed", complete: false,
+			want: []string{
+				image,
+				`job "lint" action "example/actions/check"  v1 → v2`,
+				`task "build:web" tool "example"  1.0.0 → 2.0.0`,
+				"tools:example\n        requested  1 → 2\n        locked     1.1.0 → 2.0.0",
+			},
+		},
+	} {
+		t.Run(tc.fixture, func(t *testing.T) {
+			path := filepath.Join("..", "..", "cli", "testdata", "v6", tc.fixture+".json")
+			r := readSavedReport(path, report.ReadV6)
+			if r == nil || r.Complete != tc.complete {
+				t.Fatal("unexpected base report")
+			}
+			r.Custom = &report.CustomResults{Changes: []report.CustomChange{
+				{Path: "tools", Name: "runtime", Before: map[string]int{"1": 2}, After: map[string]int{"2": 2}},
+				{Path: "tools", Name: "alias", Before: map[string]int{"1": 2}, After: map[string]int{"2\n## PRIVATE": 2}},
+			}}
+			summary, err := DependencySummary(strings.NewReader(r.Text()), !tc.complete, r, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tc.want {
+				if n := strings.Count(summary, want); n != 1 {
+					t.Errorf("built-in finding %q occurred %d times, want 1", want, n)
+				}
+			}
+			for _, want := range []string{
+				"    tools\n      custom manager \"runtime\" (regex)\n        before: \"1\" × 2\n        after: \"2\" × 2",
+				"    tools\n      custom manager \"alias\" (regex)\n        before: \"1\" × 2\n        after: \"2\\n## PRIVATE\" × 2",
+			} {
+				if strings.Count(summary, want) != 1 {
+					t.Error("expected each escaped custom finding exactly once")
+				}
+			}
+			log := ReviewLog(r, !tc.complete, "")
+			if tc.complete {
+				if log != "" || !strings.Contains(summary, "1 changed requirement, 2 custom manager results") {
+					t.Error("expected separate totals and no review guidance")
+				}
+			} else {
+				if !strings.Contains(log, "Comparison or replay needs attention.") || !strings.Contains(summary, "Comparison incomplete") {
+					t.Error("missing incomplete review guidance")
+				}
+				for _, total := range []string{"changed requirement", "tool update", "custom manager result"} {
+					if strings.Contains(summary, total) {
+						t.Errorf("unexpected %q total", total)
+					}
+				}
+			}
+			if strings.Contains(log, "PRIVATE") || strings.Contains(summary, "\n## PRIVATE") {
+				t.Error("custom value escaped the summary code block or entered review guidance")
+			}
+		})
+	}
+}

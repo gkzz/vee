@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -303,5 +304,72 @@ func checkV6Replay(t *testing.T, data []byte, reason string) {
 		} else if exit != 1 || out.Len() != 0 || !strings.Contains(diag.String(), reason) {
 			t.Errorf("%s: expected %q, got exit %d, stdout %q, stderr %q", source, reason, exit, out.String(), diag.String())
 		}
+	}
+}
+
+// Keep this compatibility check until #366 adds custom support to both v6 readers and writers.
+func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
+	data, err := os.ReadFile("testdata/v6/complete/image.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := report.ReadV6(data); err != nil || !r.Complete || len(r.Changes) != 1 {
+		t.Fatal("expected a complete v6 report with one built-in finding")
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var scope struct {
+		Checks []json.RawMessage `json:"checks"`
+	}
+	if err := json.Unmarshal(doc["scope"], &scope); err != nil {
+		t.Fatal(err)
+	}
+	scope.Checks = append(scope.Checks, json.RawMessage(`{"manager":"custom","kind":"regex","enabled":true,"options":{"names":["runtime"]}}`))
+	customScope, err := json.Marshal(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const changesError = "Cannot read report: unexpected field customChanges\n"
+	for _, tc := range []struct {
+		name              string
+		customCheck       bool
+		changes, wantDiag string
+	}{
+		{name: "scope-only", customCheck: true, wantDiag: "Cannot read report: scope: unsupported check \"custom.regex\"\n"},
+		{name: "changes-only", changes: `[]`, wantDiag: changesError},
+		{name: "empty", customCheck: true, changes: `[]`, wantDiag: changesError},
+		{
+			name: "mixed", customCheck: true,
+			changes:  `[{"packageFile":"tools","name":"runtime","before":{"1":2},"after":{"PRIVATE":2}}]`,
+			wantDiag: changesError,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := maps.Clone(doc)
+			if tc.customCheck {
+				candidate["scope"] = customScope
+			}
+			if tc.changes != "" {
+				candidate["customChanges"] = json.RawMessage(tc.changes)
+			}
+			input, err := json.Marshal(candidate)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "report.json")
+			writeFile(t, path, input)
+			for _, source := range []string{path, "-"} {
+				var stdin, out, diag bytes.Buffer
+				if source == "-" {
+					stdin.Write(input)
+				}
+				code := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
+				if code != 1 || out.Len() != 0 || diag.String() != tc.wantDiag {
+					t.Errorf("%s: expected rejection without partial output or custom values", source)
+				}
+			}
+		})
 	}
 }
