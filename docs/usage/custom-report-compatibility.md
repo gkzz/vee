@@ -9,9 +9,9 @@ This page tracks when custom manager reports can be written and replayed by the 
 | Custom manager comparison in text output | Available in the current source tree | Not available through Action JSON reports | Not applicable | Not applicable |
 | Custom manager scope and results in candidate JSON v6 | Not available | Not available | Not announced | Not announced |
 | Candidate v6 replay through the Action | Candidate runner tests cover built-in reports | Internal runner tests cover replay, logs and summaries. An actual Action workflow run is pending. | Not announced | Not announced |
-| Rejection of unsupported custom v6 reports by the reader | At revision `993712199c4b1a2d0dd3088135a5c8e84217fd03`, file and stdin tests reject custom scope and `customChanges`, including `customChanges: []`, before output | Actual Action workflow behavior has not been verified | Not applicable | Not applicable |
+| Rejection of unsupported custom v6 reports by the reader | At [revision `993712199c4b1a2d0dd3088135a5c8e84217fd03`](https://github.com/gkzz/vee/commit/993712199c4b1a2d0dd3088135a5c8e84217fd03), file and stdin tests rejected custom scope and `customChanges`, including `customChanges: []`, before output | Actual Action workflow behavior has not been verified | Not applicable | Not applicable |
 
-The revision above is the current `main` commit confirmed from the remote. The rejection result applies only to that revision and the cases in `TestShowV6RejectsUnsupportedCustomChanges`. It does not establish behavior for other reader revisions. The custom report extension is still pending, so the first supported CLI release and Action version or pin remain unannounced.
+The [rejection tests in PR #416](https://github.com/gkzz/vee/pull/416) ran at the revision shown above ([workflow run](https://github.com/gkzz/vee/actions/runs/53161565266)). The result applies only to that revision and the cases in `TestShowV6RejectsUnsupportedCustomChanges`. The custom report extension is still pending, so the first supported CLI release and Action version or pin remain unannounced.
 
 ## Updating this table
 
