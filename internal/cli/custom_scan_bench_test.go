@@ -19,7 +19,7 @@ type scanCase struct {
 type scanWant struct {
 	before, after string
 	count         int
-	overflow      bool
+	overflow      [2]bool // Before and after snapshots.
 }
 
 func scanCases() []scanCase {
@@ -62,12 +62,21 @@ func scanCases() []scanCase {
 			before: strings.Repeat("v1\n", min(n, 10000)), after: strings.Repeat("v2\n", n),
 			patterns: []string{version, "^" + version},
 			want: []scanWant{
-				{before: "1", after: "2", count: min(n, 10000), overflow: n > 10000},
+				{before: "1", after: "2", count: min(n, 10000), overflow: [2]bool{false, n > 10000}},
 				{before: "1", after: "2", count: 1},
 			},
 		})
 	}
-	return cases
+	return append(cases, scanCase{
+		name:     "before-matches=10001",
+		before:   strings.Repeat("v1\n", 10001),
+		after:    strings.Repeat("v2\n", 10000),
+		patterns: []string{version, "^" + version},
+		want: []scanWant{
+			{before: "1", after: "2", count: 10000, overflow: [2]bool{true, false}},
+			{before: "1", after: "2", count: 1},
+		},
+	})
 }
 
 func BenchmarkCustomScans(b *testing.B) {
@@ -107,9 +116,9 @@ func BenchmarkCustomScans(b *testing.B) {
 				for i, pair := range got {
 					want := c.expected(i)
 					for side, r := range pair {
-						if side == 1 && want.overflow {
+						if want.overflow[side] {
 							if r.err != custommanager.ErrMatchLimit || r.counts != nil {
-								b.Fatalf("manager %d: expected after overflow without counts", i)
+								b.Fatalf("manager %d side %d: expected overflow without counts", i, side)
 							}
 							continue
 						}
@@ -142,7 +151,7 @@ func (c scanCase) checkCLI(b *testing.B, rules []custommanager.Rule, code int, o
 	changes, wantCode := 0, 0
 	for i, rule := range rules {
 		want := c.expected(i)
-		if want.overflow {
+		if want.overflow[0] || want.overflow[1] {
 			wantCode = 1
 			if !strings.Contains(diag, fmt.Sprintf("custom manager %q: match limit exceeded", rule.Name)) {
 				b.Fatalf("missing overflow for %s: %s", rule.Name, diag)
