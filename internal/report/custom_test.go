@@ -29,21 +29,33 @@ func TestCustomTextShowsMatchLossBesideAffectedFinding(t *testing.T) {
 	r := Report{
 		Complete: false,
 		Custom: &CustomResults{Changes: []CustomChange{
-			{Path: "tools", Name: "first", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
-			{Path: "tools", Name: "second", Before: map[string]int{"3": 1}, After: map[string]int{"4": 1}},
+			{Path: "a/tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}},
+			{Path: "b/tools", Name: "runtime", Before: map[string]int{"3": 1}, After: map[string]int{"4": 1}},
+			{Path: "c/tools", Name: "runtime", Before: map[string]int{"5": 1}, After: map[string]int{"6": 1}},
 		}},
 		Diagnostics: []Diagnostic{
-			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "second": possible match loss`, Context: &DiagnosticContext{Check: "custom:second"}},
-			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "first": matching source line must stay private`},
-			{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "second": matching source line must stay private`},
+			{PackageFile: "b/tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": possible match loss`},
 		},
 	}
 	out := r.Text()
 	want := "Comparison incomplete\n\n" +
-		"tools\n  custom manager \"first\" (regex)\n    before: \"1\" × 1\n    after: \"2\" × 1\n" +
-		"\ntools\n  custom manager \"second\" (regex)\n    before: \"3\" × 1\n    after: \"4\" × 1\n    warning: possible match loss\n"
+		"a/tools\n  custom manager \"runtime\" (regex)\n    before: \"1\" × 1\n    after: \"2\" × 1\n" +
+		"\nb/tools\n  custom manager \"runtime\" (regex)\n    before: \"3\" × 1\n    after: \"4\" × 1\n    warning: possible match loss\n" +
+		"\nc/tools\n  custom manager \"runtime\" (regex)\n    before: \"5\" × 1\n    after: \"6\" × 1\n"
 	if out != want {
 		t.Fatalf("text mismatch\n got %q\nwant %q", out, want)
+	}
+}
+
+func TestCustomTextDoesNotShowDiagnosticDetails(t *testing.T) {
+	r := Report{
+		Complete:    false,
+		Custom:      &CustomResults{Changes: []CustomChange{{Path: "tools", Name: "runtime", Before: map[string]int{"1": 1}, After: map[string]int{"2": 1}}}},
+		Diagnostics: []Diagnostic{{PackageFile: "tools", Code: "customManagerIncomplete", Message: `custom manager "runtime": matching source line must stay private`}},
+	}
+	out := r.Text()
+	if strings.Contains(out, "matching source line") || strings.Contains(out, "warning: possible match loss") {
+		t.Fatalf("diagnostic details appeared in text: %s", out)
 	}
 }
 
