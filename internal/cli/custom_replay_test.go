@@ -16,14 +16,15 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 		privatePattern  = `CONFIDENTIAL_PATTERN_9f31 version: (?P<version>[0-9]+)`
 	)
 	cases := []struct {
-		name          string
-		entries       []string
-		before, after []byte
-		builtIn       bool
-		deleteFile    bool
-		wantExit      int
-		wantText      []string
-		avoidText     []string
+		name           string
+		entries        []string
+		before, after  []byte
+		builtIn        bool
+		deleteFile     bool
+		wantExit       int
+		wantText       []string
+		avoidText      []string
+		wantDiagnostic *customDiagnosticExpectation
 	}{
 		{
 			name:      "empty custom scope",
@@ -72,6 +73,11 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			wantExit:  1,
 			wantText:  []string{"Comparison incomplete", `custom manager "numeric" (regex)`, `after: "2" × 1`},
 			avoidText: []string{"custom manager \"partial\" (regex)", "custom manager result", "changed requirement", "PRIVATE", "SOURCE_LINE_CONFIDENTIAL"},
+			wantDiagnostic: &customDiagnosticExpectation{
+				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "partial",
+				reason: "empty or unmatched version capture",
+				stderr: ".github/workflows/ci.yml: custom manager \"partial\": empty or unmatched version capture\n",
+			},
 		},
 		{
 			name:      "partial match loss",
@@ -81,6 +87,11 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			wantExit:  1,
 			wantText:  []string{"Comparison incomplete", `custom manager "quoted" (regex)`, `before: "1" × 2`, `after: "2" × 1`},
 			avoidText: []string{"changed requirement", "SOURCE_LINE_CONFIDENTIAL"},
+			wantDiagnostic: &customDiagnosticExpectation{
+				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "quoted",
+				reason: "possible match loss",
+				stderr: ".github/workflows/ci.yml: custom manager \"quoted\": possible match loss\n",
+			},
 		},
 		{
 			name:      "total match loss",
@@ -90,6 +101,11 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			wantExit:  1,
 			wantText:  []string{"Comparison incomplete", `custom manager "quoted" (regex)`, `before: "1" × 1`, "after: none"},
 			avoidText: []string{"changed requirement", "SOURCE_LINE_CONFIDENTIAL"},
+			wantDiagnostic: &customDiagnosticExpectation{
+				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "quoted",
+				reason: "possible match loss",
+				stderr: ".github/workflows/ci.yml: custom manager \"quoted\": possible match loss\n",
+			},
 		},
 		{
 			name:    "file deletion",
@@ -107,6 +123,11 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			wantExit:  1,
 			wantText:  []string{"Comparison incomplete"},
 			avoidText: []string{"changed requirement", "custom manager result"},
+			wantDiagnostic: &customDiagnosticExpectation{
+				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "versions",
+				reason: "match limit exceeded",
+				stderr: ".github/workflows/ci.yml: custom manager \"versions\": match limit exceeded\n",
+			},
 		},
 	}
 
@@ -133,6 +154,9 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 				if code := runDiffWithFormat(t.Context(), args, &directText, &textDiag, true); code != tc.wantExit {
 					t.Fatalf("text exit = %d, want %d, stderr = %q", code, tc.wantExit, textDiag.String())
 				}
+				if tc.wantDiagnostic == nil && textDiag.Len() != 0 || tc.wantDiagnostic != nil && textDiag.String() != tc.wantDiagnostic.stderr {
+					t.Fatalf("direct stderr = %q, want %q", textDiag.String(), expectedStderr(tc.wantDiagnostic))
+				}
 				for _, want := range tc.wantText {
 					if !strings.Contains(directText.String(), want) {
 						t.Errorf("direct text missing %q", want)
@@ -145,11 +169,8 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 				}
 
 				var jsonOut, jsonDiag bytes.Buffer
-				if code := runDiffWithFormat(t.Context(), append(append([]string(nil), args...), "--json"), &jsonOut, &jsonDiag, true); code != tc.wantExit || jsonDiag.Len() != 0 {
+				if code := runDiffWithFormat(t.Context(), append(append([]string(nil), args...), "--json"), &jsonOut, &jsonDiag, true); code != tc.wantExit || jsonDiag.String() != "" {
 					t.Fatalf("JSON exit = %d, want %d, stderr = %q", code, tc.wantExit, jsonDiag.String())
-				}
-				if strings.Contains(jsonOut.String(), "CONFIDENTIAL_PATTERN_9f31") || strings.Contains(jsonOut.String(), "SOURCE_LINE_CONFIDENTIAL") || strings.Contains(jsonOut.String(), "PRIVATE") {
-					t.Fatal("JSON exposed a custom pattern or source line")
 				}
 				saved, err := report.ReadV6(jsonOut.Bytes())
 				if err != nil || saved.Custom == nil || saved.Text() != directText.String() {
@@ -158,31 +179,80 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 				if saved.Complete != (tc.wantExit == 0) {
 					t.Fatalf("report complete = %t, want %t", saved.Complete, tc.wantExit == 0)
 				}
+				if tc.wantDiagnostic == nil {
+					if len(saved.Diagnostics) != 0 {
+						t.Fatalf("unexpected diagnostics: %#v", saved.Diagnostics)
+					}
+				} else {
+					if len(saved.Diagnostics) != 1 {
+						t.Fatalf("diagnostic count = %d, want 1", len(saved.Diagnostics))
+					}
+					diagnostic := saved.Diagnostics[0]
+					if diagnostic.Code != tc.wantDiagnostic.code || diagnostic.PackageFile != tc.wantDiagnostic.path || diagnostic.Context == nil || diagnostic.Context.CustomName != tc.wantDiagnostic.name || diagnostic.Context.CustomReason != tc.wantDiagnostic.reason {
+						t.Fatalf("diagnostic identity = %#v, want code %q, path %q, name %q and reason %q", diagnostic, tc.wantDiagnostic.code, tc.wantDiagnostic.path, tc.wantDiagnostic.name, tc.wantDiagnostic.reason)
+					}
+				}
 
 				path := fmt.Sprintf("custom-%s.json", strings.ReplaceAll(tc.name, " ", "-"))
 				writeFile(t, path, jsonOut.Bytes())
+				outputs := map[string]string{
+					"direct stdout": directText.String(),
+					"direct stderr": textDiag.String(),
+					"JSON stdout":   jsonOut.String(),
+					"JSON stderr":   jsonDiag.String(),
+				}
 				for _, source := range []string{path, "-"} {
 					var stdin, replayText, replayDiag bytes.Buffer
 					if source == "-" {
 						stdin.Write(jsonOut.Bytes())
 					}
 					code := runShowWithReader([]string{source}, &stdin, &replayText, &replayDiag, report.ReadV6)
-					if code != tc.wantExit || replayDiag.String() != textDiag.String() || replayText.String() != directText.String() {
+					if code != tc.wantExit || replayDiag.String() != expectedStderr(tc.wantDiagnostic) || replayText.String() != directText.String() {
 						t.Errorf("%s replay exit = %d, diagnostics match direct = %t, text equals direct = %t", source, code, replayDiag.String() == textDiag.String(), replayText.String() == directText.String())
 					}
-					if strings.Contains(replayText.String(), "CONFIDENTIAL_PATTERN_9f31") || strings.Contains(replayText.String(), "SOURCE_LINE_CONFIDENTIAL") || strings.Contains(replayDiag.String(), "PRIVATE") {
-						t.Errorf("%s replay exposed a custom pattern or source line", source)
-					}
+					outputs[source+" stdout"] = replayText.String()
+					outputs[source+" stderr"] = replayDiag.String()
 				}
+				assertCustomReportPrivate(t, outputs)
 				if tc.name == "empty custom scope" && !strings.Contains(jsonOut.String(), `"customChanges":[]`) {
 					t.Fatal("enabled custom scope with no findings did not serialize an empty customChanges array")
 				}
-				if tc.wantExit != 0 && strings.Contains(directText.String(), "changed requirement") {
-					t.Fatal("incomplete comparison printed a total")
+				if tc.wantExit != 0 {
+					for label, output := range outputs {
+						if hasCustomReportTotal(output) {
+							t.Errorf("incomplete %s contains a custom manager result or changed requirement total", label)
+						}
+					}
 				}
 			})
 		}
 	}
+}
+
+type customDiagnosticExpectation struct {
+	code, path, name, reason, stderr string
+}
+
+func expectedStderr(want *customDiagnosticExpectation) string {
+	if want == nil {
+		return ""
+	}
+	return want.stderr
+}
+
+func assertCustomReportPrivate(t *testing.T, outputs map[string]string) {
+	t.Helper()
+	for label, output := range outputs {
+		for _, marker := range []string{"CONFIDENTIAL_PATTERN_9f31", "SOURCE_LINE_CONFIDENTIAL", "PRIVATE"} {
+			if strings.Contains(output, marker) {
+				t.Errorf("%s exposed private marker %q", label, marker)
+			}
+		}
+	}
+}
+
+func hasCustomReportTotal(output string) bool {
+	return strings.Contains(output, "custom manager result") || strings.Contains(output, "changed requirement")
 }
 
 func v6CustomReportSettings(builtIn bool, entries ...string) string {
