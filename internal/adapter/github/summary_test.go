@@ -150,19 +150,57 @@ func TestEmptyReviewOmitsUnknownMinimumSetting(t *testing.T) {
 func TestV6ReaderSummaryScopeAndFindings(t *testing.T) {
 	const defaults = "Enabled checks: Go requirements, npm dependencies and devDependencies, mise tool requests"
 	for _, tc := range []struct {
-		fixture string
-		want    []string
-		avoid   []string
-		logNote string
+		fixture  string
+		want     []string
+		avoid    []string
+		logNote  string
+		logAvoid []string
 	}{
-		{"complete/defaults", []string{"No changes detected", "Go requirements", "npm", "mise tool requests", "minimum version checks are disabled", "excludes mise lockfiles"}, []string{"task tool checks are enabled", "selected directories"}, defaults + "."},
-		{"complete/expanded-empty", []string{"root `mise.lock`", "Nested lockfiles elsewhere are excluded"}, nil, defaults + ", mise lockfiles."},
-		{"complete/workflow-empty", []string{"GitHub Actions steps", "No changes detected"}, []string{".github/workflows/ci.yml"}, defaults + ", GitHub Actions steps."},
-		{"complete/image-empty", []string{"Dockerfile base images", "No changes detected"}, []string{"stage \"build\"", "team/runtime"}, defaults + ", Dockerfile base images."},
-		{"complete/workflow", []string{"github-actions.step", ".github/workflows/ci.yml"}, []string{"No changes detected"}, ""},
-		{"complete/image", []string{"dockerfile.base-image", "Dockerfile"}, []string{"No changes detected"}, ""},
-		{"complete/mixed", []string{"1 tool update", "7 changed requirements"}, []string{"No changes detected"}, ""},
-		{"incomplete/mixed", []string{"Comparison or replay needs attention", "Comparison incomplete", "requested  1 → 2", "locked     1.1.0 → 2.0.0"}, []string{"No changes detected", "No changes confirmed", "changed requirement", "tool update"}, "Comparison or replay needs attention."},
+		{
+			fixture: "complete/defaults",
+			want:    []string{"No changes detected", "Go requirements", "npm", "mise tool requests", "minimum version checks are disabled", "excludes mise lockfiles"},
+			avoid:   []string{"task tool checks are enabled", "selected directories"},
+			logNote: defaults + ".",
+		},
+		{
+			fixture: "complete/expanded-empty",
+			want:    []string{"root `mise.lock`", "Nested lockfiles elsewhere are excluded"},
+			logNote: defaults + ", mise lockfiles.",
+		},
+		{
+			fixture: "complete/workflow-empty",
+			want:    []string{"GitHub Actions steps", "No changes detected"},
+			avoid:   []string{".github/workflows/ci.yml"},
+			logNote: defaults + ", GitHub Actions steps.",
+		},
+		{
+			fixture: "complete/image-empty",
+			want:    []string{"Dockerfile base images", "No changes detected"},
+			avoid:   []string{"stage \"build\"", "team/runtime"},
+			logNote: defaults + ", Dockerfile base images.",
+		},
+		{
+			fixture: "complete/workflow",
+			want:    []string{"github-actions.step", ".github/workflows/ci.yml"},
+			avoid:   []string{"No changes detected"},
+		},
+		{
+			fixture: "complete/image",
+			want:    []string{"dockerfile.base-image", "Dockerfile"},
+			avoid:   []string{"No changes detected"},
+		},
+		{
+			fixture: "complete/mixed",
+			want:    []string{"1 tool update", "7 changed requirements"},
+			avoid:   []string{"No changes detected"},
+		},
+		{
+			fixture:  "incomplete/mixed",
+			want:     []string{"Comparison or replay needs attention", "Comparison incomplete", "requested  1 → 2", "locked     1.1.0 → 2.0.0"},
+			avoid:    []string{"No changes detected", "No changes confirmed", "changed requirement", "tool update"},
+			logNote:  "Comparison or replay needs attention.",
+			logAvoid: []string{"No changes detected", "No changes confirmed"},
+		},
 	} {
 		t.Run(tc.fixture, func(t *testing.T) {
 			path := filepath.Join("..", "..", "cli", "testdata", "v6", tc.fixture+".json")
@@ -178,8 +216,17 @@ func TestV6ReaderSummaryScopeAndFindings(t *testing.T) {
 				t.Fatal(err)
 			}
 			log := ReviewLog(saved, !saved.Complete, "")
-			if tc.logNote == "" && log != "" || !strings.Contains(log, tc.logNote) {
-				t.Errorf("unexpected review guidance: %q, want %q", log, tc.logNote)
+			if tc.logNote == "" {
+				if log != "" {
+					t.Errorf("expected empty review log, got %q", log)
+				}
+			} else if !strings.Contains(log, tc.logNote) {
+				t.Errorf("review log missing %q: %s", tc.logNote, log)
+			}
+			for _, avoid := range tc.logAvoid {
+				if strings.Contains(log, avoid) {
+					t.Errorf("review log unexpectedly contains %q: %s", avoid, log)
+				}
 			}
 			for _, want := range tc.want {
 				if !strings.Contains(got, want) {
