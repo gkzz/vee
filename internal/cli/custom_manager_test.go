@@ -287,3 +287,50 @@ func TestCustomManagerInputLimitPreservesOtherChanges(t *testing.T) {
 		})
 	}
 }
+
+func TestCustomManagerDeletionAndTotalMatchLoss(t *testing.T) {
+	settings := customManagerSettings(customManagerEntry(false, "quoted", `version: "(?P<version>[0-9]+)"`))
+	before := []byte("- version: \"1\"\n")
+	const result = "\n.github/workflows/ci.yml\n  custom manager \"quoted\" (regex)\n" +
+		"    before: \"1\" × 1\n    after: none\n"
+	for _, mode := range []string{"staged", "revision"} {
+		t.Run(mode, func(t *testing.T) {
+			for _, tc := range []struct {
+				name              string
+				deleteFile        bool
+				exit              int
+				wantOut, wantDiag string
+			}{
+				{
+					name:       "deleted",
+					deleteFile: true,
+					wantOut:    result + "\n1 custom manager result\n",
+				},
+				{
+					name:     "unquoted",
+					exit:     1,
+					wantOut:  "Comparison incomplete\n" + result,
+					wantDiag: ".github/workflows/ci.yml: custom manager \"quoted\": possible match loss\n",
+				},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					args := prepareCustomManagerSnapshots(t, mode, settings, before, nil)
+					const path = ".github/workflows/ci.yml"
+					if tc.deleteFile {
+						testGit(t, "rm", path)
+					} else {
+						writeFile(t, path, []byte("- version: 1\n"))
+						testGit(t, "add", path)
+					}
+					if mode == "revision" {
+						commitRevision(t, "remove quoted version")
+					}
+					code, out, diag := runCustomManagerDiff(t, args...)
+					if code != tc.exit || out != tc.wantOut || diag != tc.wantDiag {
+						t.Fatalf("exit %d, want %d, stdout matched expected: %t, diagnostics matched expected: %t", code, tc.exit, out == tc.wantOut, diag == tc.wantDiag)
+					}
+				})
+			}
+		})
+	}
+}
