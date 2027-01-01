@@ -66,3 +66,9 @@ For [#243](https://github.com/gkzz/vee/issues/243), report the four offline chec
 Use fixed labels and status text. Never copy logs, dependency names, counts or arbitrary input into this summary. Writing the summary must preserve the job result.
 
 If mise or the Go writer fails, Bash appends a fixed message directing reviewers to the setup and test logs. If the summary file is also unavailable, keep the warning in the job log.
+
+## Candidate verification
+
+The [composite Action smoke test](../../../../../.github/workflows/test.yml) uses [isolated commits and test binaries](../../../../../.github/scripts/custom-action.sh) to verify the [custom replay contract](../../../show.md#custom-manager-replay). Require the built-in finding and both overlapping custom results in the log and job summary. Render the manager name as literal text. Exclude the pattern and source line from both outputs.
+
+The candidate runner selects the v6 reader in a test executable. The distributed runner keeps its public reader until the coordinated cutover.

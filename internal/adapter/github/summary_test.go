@@ -10,6 +10,14 @@ import (
 	"github.com/gkzz/vee/internal/report"
 )
 
+func TestEmptyCustomGuidanceIncludesRegexCheck(t *testing.T) {
+	r := &report.Report{Complete: true, Replay: &report.ReplayScope{Enabled: []string{"gomod.requirements", "npm.dependencies", "mise.tools", "custom.regex"}, CustomNames: []string{"PRIVATE_NAME"}}, Custom: &report.CustomResults{}}
+	note := ReviewLog(r, false, "")
+	if !strings.Contains(note, "custom regex managers") || strings.Contains(note, "PRIVATE_NAME") {
+		t.Errorf("unexpected empty guidance: %q", note)
+	}
+}
+
 func TestReviewUsesSavedSnapshot(t *testing.T) {
 	dir := t.TempDir()
 	path, target := filepath.Join(dir, "report.json"), filepath.Join(dir, "summary")
