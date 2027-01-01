@@ -464,6 +464,9 @@ func TestReferenceReplayWithUnavailableLock(t *testing.T) {
 				if r.Complete || len(r.Diagnostics) != 1 || r.Diagnostics[0].PackageFile != workflow || r.Diagnostics[0].Code != "workflowReferenceUnsupported" {
 					t.Fatalf("%v: expected one unsupported workflow reference", args)
 				}
+				if ctx := r.Diagnostics[0].Context; ctx == nil || ctx.JobID != "lint" {
+					t.Fatalf("%v: expected workflow diagnostic for job lint", args)
+				}
 				if len(r.Changes) != 3 || !strings.Contains(text, "Comparison incomplete") || !strings.Contains(text, "org/check") {
 					t.Fatalf("%v: missing confirmed changes in incomplete comparison", args)
 				}
