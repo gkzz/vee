@@ -26,8 +26,9 @@ const (
 var initialChecks = []string{goCheck, npmCheck, toolsCheck, minCheck, taskCheck, lockCheck, workflowCheck, imageCheck}
 
 type ReplayScope struct {
-	Enabled  []string
-	LockMode string
+	CustomNames []string
+	Enabled     []string
+	LockMode    string
 }
 
 type raw = json.RawMessage
@@ -102,12 +103,15 @@ func ReadV6(data []byte) (Report, error) {
 	}
 	var r Report
 	var scope raw
-	var changes, groups, diagnostics []raw
-	if err := assignRecord(root, targets{"schemaVersion": &r.SchemaVersion, "scope": &scope, "complete": &r.Complete, "changes": &changes, "groups": &groups, "diagnostics": &diagnostics}, nil); err != nil {
+	var changes, groups, diagnostics, custom []raw
+	if err := assignRecord(root, targets{"schemaVersion": &r.SchemaVersion, "scope": &scope, "complete": &r.Complete, "changes": &changes, "groups": &groups, "diagnostics": &diagnostics}, targets{"customChanges": &custom}); err != nil {
 		return Report{}, err
 	}
 	if err := r.readChecks(scope); err != nil {
 		return Report{}, fmt.Errorf("scope: %w", err)
+	}
+	if err := r.readCustom(custom); err != nil {
+		return Report{}, err
 	}
 	if r.Complete != (len(diagnostics) == 0) {
 		return Report{}, errors.New("complete conflicts with diagnostics")
@@ -163,6 +167,9 @@ func ReadV6(data []byte) (Report, error) {
 		}
 		r.Diagnostics = append(r.Diagnostics, issue)
 	}
+	if err := r.checkCustomLoss(exclusions); err != nil {
+		return Report{}, err
+	}
 	if err := r.readGroups(groups); err != nil {
 		return Report{}, fmt.Errorf("groups: %w", err)
 	}
@@ -193,6 +200,20 @@ func (r *Report) readChecks(scope raw) error {
 		var options raw
 		if err := decodeRecord(item, targets{"manager": &manager, "kind": &kind, "enabled": &enabled}, targets{"options": &options}); err != nil {
 			return err
+		}
+		if manager == "custom" && kind == "regex" {
+			if !enabled || seen[customCheck] {
+				return errors.New("invalid custom check")
+			}
+			seen[customCheck] = true
+			if err := decodeRecord(options, targets{"names": &r.Replay.CustomNames}, nil); err != nil {
+				return err
+			}
+			if err := validateCustomNames(r.Replay.CustomNames); err != nil {
+				return err
+			}
+			r.Replay.Enabled = append(r.Replay.Enabled, customCheck)
+			continue
 		}
 		name, err := checkName(manager, kind)
 		if err != nil {

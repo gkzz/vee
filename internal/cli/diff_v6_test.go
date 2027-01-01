@@ -70,17 +70,10 @@ tools = false
 	}
 }
 
-// Custom managers currently require text output. Replace the rejection checks
-// with scope and replay tests when v6 supports them (issue #366, proposal #411).
-func TestV6CustomManagersUseTextAndRejectJSON(t *testing.T) {
+func TestV6CustomManagersReplay(t *testing.T) {
 	pattern := `version: (?P<version>[0-9]+)`
 	settings := customManagerSettings(customManagerEntry(false, "versions", pattern))
 	for _, mode := range []string{"staged", "revision"} {
-		source := "staged"
-		if mode == "revision" {
-			source = "committed"
-		}
-		wantDiag := "Cannot compare " + source + " dependency declarations: invalid .veerc.json: custom managers require text output. Run without --json.\n"
 		for _, tc := range []struct {
 			name        string
 			before      []byte
@@ -130,8 +123,12 @@ func TestV6CustomManagersUseTextAndRejectJSON(t *testing.T) {
 					}
 
 					var jsonOut, jsonDiag bytes.Buffer
-					if code := runDiffWithFormat(t.Context(), append(diffArgs, "--json"), &jsonOut, &jsonDiag, true); code != 1 || jsonOut.Len() != 0 || jsonDiag.String() != wantDiag {
-						t.Fatalf("v6 JSON exit %d; stdout empty: %t; rejection diagnostic matches expected: %t", code, jsonOut.Len() == 0, jsonDiag.String() == wantDiag)
+					if code := runDiffWithFormat(t.Context(), append(diffArgs, "--json"), &jsonOut, &jsonDiag, true); code != 0 || jsonDiag.Len() != 0 {
+						t.Fatalf("v6 JSON exit %d: %s", code, jsonDiag.String())
+					}
+					saved, err := report.ReadV6(jsonOut.Bytes())
+					if err != nil || saved.Custom == nil || !slices.Equal(saved.Replay.CustomNames, []string{"versions"}) || saved.Text() != out.String() || strings.Contains(jsonOut.String(), "version: ") {
+						t.Fatalf("custom replay mismatch: %v", err)
 					}
 				})
 			}

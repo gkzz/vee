@@ -67,7 +67,6 @@ func validateCustomChange(c CustomChange) error {
 	return nil
 }
 
-// Only the internal prototype uses this format. The public v6 gate stays closed.
 func customRecord(change CustomChange) (record, error) {
 	if err := validateCustomChange(change); err != nil {
 		return nil, err
@@ -92,7 +91,7 @@ func readCustomRecord(item raw) (CustomChange, error) {
 	return decodeValidatedCustomRecord(item)
 }
 
-// A future ReadV6 integration can decode records from its already validated
+// ReadV6 decodes records from its validated
 // document here. Standalone inputs must go through readCustomRecord.
 func decodeValidatedCustomRecord(item raw) (CustomChange, error) {
 	var c CustomChange
@@ -149,8 +148,8 @@ func readCustomRecords(items []raw) (*CustomResults, error) {
 	return decodeValidatedCustomRecords(items)
 }
 
-// ReadV6 already checks every nested key and string in its input. When
-// integrated, pass its validated array directly to this collection decoder.
+// ReadV6 already checks every nested key and string in its input. Pass
+// its validated array directly to this collection decoder.
 func decodeValidatedCustomRecords(items []raw) (*CustomResults, error) {
 	results := &CustomResults{Changes: make([]CustomChange, 0, len(items))}
 	seen := make(customIdentities, len(items))
