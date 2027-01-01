@@ -22,6 +22,7 @@ For a failed review, [reproduce the comparison](usage/troubleshooting.md#reprodu
 | Consume reports in scripts | [JSON output](specs/staged-diff.md#json-output) and [exit status](specs/staged-diff.md#output-and-exit-status) |
 | Display a saved report | [`vee show`](specs/show.md) |
 | Migrate existing scripts | [Breaking changes and migration](specs/staged-diff.md#breaking-changes-and-migration) |
+| Prepare for the JSON v6 cutover | [JSON v6 migration guide](usage/json-v6-migration.md) |
 
 ## Development
 
