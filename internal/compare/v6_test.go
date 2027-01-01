@@ -1,6 +1,7 @@
 package compare
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -171,5 +172,50 @@ func TestV6BlockedOverlappingManifest(t *testing.T) {
 		if err != nil || len(r.Diagnostics) != 2 || r.Diagnostics[0].Context.Check != "github-actions.step" || r.Diagnostics[1].Context.Check != "dockerfile.base-image" {
 			t.Fatalf("missing ownership: %v %s", err, data)
 		}
+	}
+}
+
+func TestCustomV6CanonicalOrder(t *testing.T) {
+	input := diff.Result{CustomNames: []string{"a", "b"}, Custom: []diff.CustomChange{
+		{Path: "z", Name: "a", After: map[string]int{"v": 1}},
+		{Path: "x", Name: "b", After: map[string]int{"v": 2}},
+		{Path: "x", Name: "a", After: map[string]int{"v": 3}},
+	}}
+	data, err := BuildV6(input).JSONV6()
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Reverse(input.Custom)
+	if reversed, err := BuildV6(input).JSONV6(); err != nil || data != reversed {
+		t.Fatalf("unstable output: %v", err)
+	}
+	saved, err := report.ReadV6([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range saved.Custom.Changes {
+		if c.Path != input.Custom[i].Path || c.Name != input.Custom[i].Name {
+			t.Fatal("unexpected order")
+		}
+	}
+	var doc map[string]json.RawMessage
+	var rows []json.RawMessage
+	if json.Unmarshal([]byte(data), &doc) != nil || json.Unmarshal(doc["customChanges"], &rows) != nil || len(rows) != 3 {
+		t.Fatal("missing records")
+	}
+	for i := range 2 {
+		rows[i], rows[i+1] = rows[i+1], rows[i]
+		doc["customChanges"], err = json.Marshal(rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		invalid, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := report.ReadV6(invalid); err == nil {
+			t.Fatal("accepted noncanonical order")
+		}
+		rows[i], rows[i+1] = rows[i+1], rows[i]
 	}
 }

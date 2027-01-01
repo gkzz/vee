@@ -61,7 +61,7 @@ func (result *Result) compareCustom(path string, managers []custommanager.Manage
 	for _, m := range managers {
 		gap := func(reason string) {
 			result.ComparisonIssues[path] = append(result.ComparisonIssues[path], ComparisonIssue{
-				Code: "customManagerIncomplete", Message: fmt.Sprintf("custom manager %q: %s", m.Name, reason),
+				CustomName: m.Name, CustomReason: reason, Code: "customManagerIncomplete", Message: fmt.Sprintf("custom manager %q: %s", m.Name, reason),
 			})
 		}
 		if blocked != "" {

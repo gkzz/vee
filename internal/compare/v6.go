@@ -21,6 +21,16 @@ func BuildV6(result diff.Result) report.Report {
 		GitHubActions: result.GitHubActions, Dockerfile: result.Dockerfile,
 	})}
 	r.Replay = scope
+	if r.Custom != nil {
+		scope.Enabled = append(scope.Enabled, "custom.regex")
+		scope.CustomNames = slices.Clone(result.CustomNames)
+		slices.SortFunc(r.Custom.Changes, func(a, b report.CustomChange) int {
+			if a.Path != b.Path {
+				return strings.Compare(a.Path, b.Path)
+			}
+			return strings.Compare(a.Name, b.Name)
+		})
+	}
 	switch {
 	case result.MiseLock != nil:
 		scope.LockMode = "fixed"

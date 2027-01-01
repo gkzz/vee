@@ -30,7 +30,7 @@ func (r Report) v6Checks() ([]record, error) {
 	}
 	enabled := map[string]bool{}
 	for _, check := range r.Replay.Enabled {
-		if enabled[check] || !slices.Contains(initialChecks, check) {
+		if enabled[check] || check != customCheck && !slices.Contains(initialChecks, check) {
 			return nil, fmt.Errorf("duplicate or unsupported check %q", check)
 		}
 		enabled[check] = true
@@ -49,6 +49,15 @@ func (r Report) v6Checks() ([]record, error) {
 			check["options"] = record{"mode": r.Replay.LockMode, "directories": nonNil(r.MiseLockDirs)}
 		}
 		checks = append(checks, check)
+	}
+	if enabled[customCheck] != (r.Custom != nil) || enabled[customCheck] != (r.Replay.CustomNames != nil) {
+		return nil, errors.New("custom results conflict with scope")
+	}
+	if enabled[customCheck] {
+		if err := validateCustomNames(r.Replay.CustomNames); err != nil {
+			return nil, err
+		}
+		checks = append(checks, record{"manager": "custom", "kind": "regex", "enabled": true, "options": record{"names": r.Replay.CustomNames}})
 	}
 	return checks, nil
 }
@@ -107,6 +116,9 @@ func (d Diagnostic) v6Record() (record, error) {
 		ctx.Task != nil && !utf8.ValidString(*ctx.Task) || ctx.DepName != nil && !utf8.ValidString(*ctx.DepName) {
 		return nil, errors.New("invalid UTF-8 in diagnostic")
 	}
+	if ctx.Check == customCheck {
+		return d.customRecord()
+	}
 	item := checkFields(ctx.Check)
 	item["packageFile"], item["code"], item["message"] = d.PackageFile, d.Code, d.Message
 	details := record{}
@@ -143,7 +155,7 @@ func (r Report) JSONV6() (string, error) {
 }
 
 func (r Report) jsonV6(limit int) (string, error) {
-	if r.Custom != nil {
+	if r.Custom != nil && r.Replay == nil {
 		return "", ErrCustomJSON
 	}
 	checks, err := r.v6Checks()
@@ -182,6 +194,21 @@ func (r Report) jsonV6(limit int) (string, error) {
 		}
 		if err := put(item); err != nil {
 			return "", err
+		}
+	}
+	if r.Custom != nil {
+		buf.WriteString(`],"customChanges":[`)
+		for i, c := range r.Custom.Changes {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			row, err := customRecord(c)
+			if err != nil {
+				return "", err
+			}
+			if err := put(row); err != nil {
+				return "", err
+			}
 		}
 	}
 	buf.WriteString(`],"groups":[`)
