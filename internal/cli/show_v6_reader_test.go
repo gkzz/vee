@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -326,19 +327,34 @@ func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope.Checks = append(scope.Checks, json.RawMessage(`{"manager":"custom","kind":"regex","enabled":true,"options":{"names":["runtime"]}}`))
-	doc["scope"], err = json.Marshal(scope)
+	customScope, err := json.Marshal(scope)
 	if err != nil {
 		t.Fatal(err)
 	}
+	const changesError = "Cannot read report: unexpected field customChanges\n"
 	for _, tc := range []struct {
-		name, changes string
+		name              string
+		customCheck       bool
+		changes, wantDiag string
 	}{
-		{name: "empty", changes: `[]`},
-		{name: "mixed", changes: `[{"packageFile":"tools","name":"runtime","before":{"1":2},"after":{"PRIVATE":2}}]`},
+		{name: "scope-only", customCheck: true, wantDiag: "Cannot read report: scope: unsupported check \"custom.regex\"\n"},
+		{name: "changes-only", changes: `[]`, wantDiag: changesError},
+		{name: "empty", customCheck: true, changes: `[]`, wantDiag: changesError},
+		{
+			name: "mixed", customCheck: true,
+			changes:  `[{"packageFile":"tools","name":"runtime","before":{"1":2},"after":{"PRIVATE":2}}]`,
+			wantDiag: changesError,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			doc["customChanges"] = json.RawMessage(tc.changes)
-			input, err := json.Marshal(doc)
+			candidate := maps.Clone(doc)
+			if tc.customCheck {
+				candidate["scope"] = customScope
+			}
+			if tc.changes != "" {
+				candidate["customChanges"] = json.RawMessage(tc.changes)
+			}
+			input, err := json.Marshal(candidate)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -350,7 +366,7 @@ func TestShowV6RejectsUnsupportedCustomChanges(t *testing.T) {
 					stdin.Write(input)
 				}
 				code := runShowWithReader([]string{source}, &stdin, &out, &diag, report.ReadV6)
-				if code != 1 || out.Len() != 0 || diag.String() != "Cannot read report: unexpected field customChanges\n" {
+				if code != 1 || out.Len() != 0 || diag.String() != tc.wantDiag {
 					t.Errorf("%s: expected rejection without partial output or custom values", source)
 				}
 			}
