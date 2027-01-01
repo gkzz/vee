@@ -36,7 +36,7 @@ vee diff origin/main...HEAD --json > report-v6.json
 vee show report-v6.json
 ```
 
-The commands above are illustrative. Use the same new vee release for both commands and pin the matching vee-diff Action revision in CI.
+Keep `/opt/vee/compatible-old-reader` for archived v1–v5 reports it supports. Use the same new vee release for `vee diff` and `vee show` when working with v6 reports. Pin the matching vee-diff Action revision in CI.
 
 ## Verify the switch
 
