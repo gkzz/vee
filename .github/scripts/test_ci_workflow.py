@@ -1,4 +1,5 @@
 """Check the Test workflow's required jobs without a hosted runner."""
+import json
 import unittest
 from pathlib import Path
 
@@ -44,7 +45,7 @@ class TestWorkflow(unittest.TestCase):
         self.assertEqual(archives["name"], "Archive smoke test")
         self.assertEqual(archives["if"], "github.event_name != 'push'")
         self.assertEqual(archives["runs-on"], "ubuntu-latest")
-        for job in ("checks", "archives"):
+        for job in ("checks", "archives", "candidate"):
             with self.subTest(job=job):
                 self.assertNotIn("needs", self.jobs[job])
                 self.assertNotIn("continue-on-error", self.jobs[job])
@@ -63,7 +64,7 @@ class TestWorkflow(unittest.TestCase):
         return index, step
 
     def test_shared_setup(self):
-        for job in ("checks", "archives"):
+        for job in ("checks", "archives", "candidate"):
             with self.subTest(job=job):
                 steps = self.jobs[job]["steps"]
                 checkouts = [s["uses"] for s in steps if s.get("uses", "").startswith("actions/checkout@")]
@@ -95,6 +96,48 @@ class TestWorkflow(unittest.TestCase):
                 if command in (GO_TEST, SETTINGS):
                     self.assertEqual(step["env"]["GOPROXY"], "off")
                     self.assertEqual(step["env"]["GOSUMDB"], "off")
+
+    def test_candidate_matrix(self):
+        job = self.jobs["candidate"]
+        self.assertNotIn("if", job)
+        self.assertEqual(job["runs-on"], "ubuntu-latest")
+        self.assertEqual(job["strategy"]["fail-fast"], "false")
+        cases = [
+            "mixed", "empty", "custom", "overlap", "independent", "partial",
+            "total", "deleted", "overflow", "unsupported", "references",
+            "references-incomplete", "references-unavailable",
+        ]
+        full = json.dumps(cases, separators=(",", ":"))
+        matrix = job["strategy"]["matrix"]
+        self.assertEqual(set(matrix), {"scenario"})
+        expression = " ".join(matrix["scenario"].split())
+        expected = """${{ fromJSON(github.event_name == 'workflow_dispatch' && '%s' || '["mixed"]') }}"""
+        self.assertEqual(expression, expected % full)
+        self.assertEqual(job["env"]["CASE"], "${{ matrix.scenario }}")
+
+    def test_candidate_verification(self):
+        setup, fixture = self.required_step(
+            "candidate", "run", "mise exec go -- bash .github/scripts/candidate-action.sh")
+        self.assertEqual(fixture["id"], "fixture")
+        verify, verifier = self.required_step(
+            "candidate", "run", "bash .github/scripts/check-candidate.sh")
+        steps = self.jobs["candidate"]["steps"]
+        actions = [i for i, step in enumerate(steps)
+                   if step.get("uses") == "./.github/actions/vee-diff"]
+        self.assertEqual(len(actions), 1)
+        self.assertLess(setup, actions[0])
+        self.assertLess(actions[0], verify)
+        action = steps[actions[0]]
+        self.assertNotIn("if", action)
+        self.assertEqual(action["id"], "candidate_action")
+        self.assertEqual(action["continue-on-error"], "true")
+        self.assertEqual(action["with"]["job-summary"], "true")
+        self.assertEqual(verifier["env"], {
+            "OUTCOME": "${{ steps.candidate_action.outcome }}",
+            "FIXTURE": "${{ steps.fixture.outputs.dir }}",
+            "DIFF_STATUS": "${{ steps.candidate_action.outputs.diff-status }}",
+            "SHOW_STATUS": "${{ steps.candidate_action.outputs.show-status }}",
+        })
 
     def test_archive_verification(self):
         install, _ = self.required_step("archives", "run", "make install-go-apply")
