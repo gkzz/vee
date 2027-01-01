@@ -383,3 +383,70 @@ func TestReferencePlanRevalidatesBaselineSelection(t *testing.T) {
 		t.Fatalf("expected changed Dockerfile in revalidation, got %q", got)
 	}
 }
+
+func TestReferenceReplayWithUnavailableLock(t *testing.T) {
+	initTestRepository(t)
+	for _, dir := range []string{".config/mise", ".github/workflows"} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const workflow = ".github/workflows/ci.yml"
+	writeFile(t, ".config/mise/config.toml", []byte("tools.node='20'\n"))
+	testGit(t, "add", ".")
+	commitRevision(t, "base")
+	writeFile(t, ".config/mise/config.toml", []byte("tools.node='22'\n"))
+	writeFile(t, "Dockerfile", []byte("FROM node:22 AS build\n"))
+	writeFile(t, workflow, []byte("jobs:\n  lint:\n    steps:\n      - uses: org/check@v2\n      - uses: ${{ inputs.PRIVATE }}\n"))
+	testGit(t, "add", ".")
+	for _, mode := range []string{"--staged", strings.TrimSpace(string(revisionGitOutput(t, "rev-parse", "HEAD"))) + "...HEAD"} {
+		if mode != "--staged" {
+			commitRevision(t, "head")
+		}
+		for _, tc := range []struct {
+			flags []string
+			exit  int
+		}{
+			{[]string{"--dockerfile"}, 0},
+			{[]string{"--dockerfile", "--github-actions"}, 1},
+		} {
+			args := append([]string{mode, "--mise-lock"}, tc.flags...)
+			var out, diag bytes.Buffer
+			code := runDiffWithFormat(t.Context(), append(args, "--json"), &out, &diag, true)
+			if code != tc.exit || diag.Len() != 0 || strings.Contains(out.String(), "PRIVATE") {
+				t.Fatalf("%v: unexpected JSON result (exit %d)", args, code)
+			}
+			r, err := report.ReadV6(out.Bytes())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.MiseLock == nil || r.MiseLock.Status != "unavailable" || len(r.MiseLock.Updates) != 0 {
+				t.Fatalf("%v: expected an unavailable fixed lock without updates", args)
+			}
+			text := r.Text()
+			if strings.Count(text, "Mise lock data unavailable.") != 1 || !strings.Contains(text, "20 → 22") || !strings.Contains(text, "node:22") {
+				t.Fatalf("%v: missing confirmed change or incorrect lock notice count", args)
+			}
+			if r.Replay == nil || r.Replay.LockMode != "fixed" || !slices.Contains(r.Replay.Enabled, "dockerfile.base-image") ||
+				slices.Contains(r.Replay.Enabled, "github-actions.step") != slices.Contains(tc.flags, "--github-actions") {
+				t.Fatalf("%v: unexpected replay scope", args)
+			}
+			if tc.exit == 0 {
+				if !r.Complete || len(r.Diagnostics) != 0 || len(r.Changes) != 2 || !strings.Contains(text, "2 changed requirements") {
+					t.Fatalf("%v: unavailable lock should preserve complete totals", args)
+				}
+			} else {
+				if r.Complete || len(r.Diagnostics) != 1 || r.Diagnostics[0].PackageFile != workflow || r.Diagnostics[0].Code != "workflowReferenceUnsupported" {
+					t.Fatalf("%v: expected one unsupported workflow reference", args)
+				}
+				if len(r.Changes) != 3 || !strings.Contains(text, "Comparison incomplete") || !strings.Contains(text, "org/check") {
+					t.Fatalf("%v: missing confirmed changes in incomplete comparison", args)
+				}
+				if strings.Contains(text, "changed requirement") || strings.Contains(text, "tool update") {
+					t.Fatalf("%v: unexpected totals in incomplete comparison", args)
+				}
+			}
+			checkReferenceReplay(t, args, out.Bytes(), tc.exit)
+		}
+	}
+}
