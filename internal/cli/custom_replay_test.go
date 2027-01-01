@@ -22,6 +22,7 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 		builtIn        bool
 		deleteFile     bool
 		wantExit       int
+		wantWarnings   int
 		wantText       []string
 		avoidText      []string
 		wantDiagnostic *customDiagnosticExpectation
@@ -80,13 +81,14 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			},
 		},
 		{
-			name:      "partial match loss",
-			entries:   []string{customManagerEntry(false, "quoted", quotedPattern)},
-			before:    []byte("version: \"1\"\nversion: \"1\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
-			after:     []byte("version: 1\nversion: \"2\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
-			wantExit:  1,
-			wantText:  []string{"Comparison incomplete", `custom manager "quoted" (regex)`, `before: "1" × 2`, `after: "2" × 1`},
-			avoidText: []string{"changed requirement", "SOURCE_LINE_CONFIDENTIAL"},
+			name:         "partial match loss",
+			entries:      []string{customManagerEntry(false, "quoted", quotedPattern)},
+			before:       []byte("version: \"1\"\nversion: \"1\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
+			after:        []byte("version: 1\nversion: \"2\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
+			wantExit:     1,
+			wantWarnings: 1,
+			wantText:     []string{"Comparison incomplete", `custom manager "quoted" (regex)`, `before: "1" × 2`, `after: "2" × 1`},
+			avoidText:    []string{"changed requirement", "SOURCE_LINE_CONFIDENTIAL"},
 			wantDiagnostic: &customDiagnosticExpectation{
 				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "quoted",
 				reason: "possible match loss",
@@ -94,13 +96,14 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 			},
 		},
 		{
-			name:      "total match loss",
-			entries:   []string{customManagerEntry(false, "quoted", quotedPattern)},
-			before:    []byte("version: \"1\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
-			after:     []byte("version: 1\n# SOURCE_LINE_CONFIDENTIAL\n"),
-			wantExit:  1,
-			wantText:  []string{"Comparison incomplete", `custom manager "quoted" (regex)`, `before: "1" × 1`, "after: none"},
-			avoidText: []string{"changed requirement", "SOURCE_LINE_CONFIDENTIAL"},
+			name:         "total match loss",
+			entries:      []string{customManagerEntry(false, "quoted", quotedPattern)},
+			before:       []byte("version: \"1\"\n# SOURCE_LINE_CONFIDENTIAL\n"),
+			after:        []byte("version: 1\n# SOURCE_LINE_CONFIDENTIAL\n"),
+			wantExit:     1,
+			wantWarnings: 1,
+			wantText:     []string{"Comparison incomplete", `custom manager "quoted" (regex)`, `before: "1" × 1`, "after: none"},
+			avoidText:    []string{"changed requirement", "SOURCE_LINE_CONFIDENTIAL"},
 			wantDiagnostic: &customDiagnosticExpectation{
 				code: "customManagerIncomplete", path: ".github/workflows/ci.yml", name: "quoted",
 				reason: "possible match loss",
@@ -157,6 +160,9 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 				if tc.wantDiagnostic == nil && textDiag.Len() != 0 || tc.wantDiagnostic != nil && textDiag.String() != tc.wantDiagnostic.stderr {
 					t.Fatalf("direct stderr = %q, want %q", textDiag.String(), expectedStderr(tc.wantDiagnostic))
 				}
+				if count := strings.Count(directText.String(), "warning: possible match loss"); count != tc.wantWarnings {
+					t.Errorf("direct text has %d possible match loss warnings, want %d", count, tc.wantWarnings)
+				}
 				for _, want := range tc.wantText {
 					if !strings.Contains(directText.String(), want) {
 						t.Errorf("direct text missing %q", want)
@@ -209,6 +215,9 @@ func TestV6CustomReportOutputReplayParity(t *testing.T) {
 					code := runShowWithReader([]string{source}, &stdin, &replayText, &replayDiag, report.ReadV6)
 					if code != tc.wantExit || replayDiag.String() != expectedStderr(tc.wantDiagnostic) || replayText.String() != directText.String() {
 						t.Errorf("%s replay exit = %d, diagnostics match direct = %t, text equals direct = %t", source, code, replayDiag.String() == textDiag.String(), replayText.String() == directText.String())
+					}
+					if count := strings.Count(replayText.String(), "warning: possible match loss"); count != tc.wantWarnings {
+						t.Errorf("%s replay has %d possible match loss warnings, want %d", source, count, tc.wantWarnings)
 					}
 					outputs[source+" stdout"] = replayText.String()
 					outputs[source+" stderr"] = replayDiag.String()
