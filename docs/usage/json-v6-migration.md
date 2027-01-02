@@ -30,6 +30,8 @@ jq -e '
 ' report-v6.json
 ```
 
+`custom_changes` is `null` when custom scope is absent and `0` when custom managers are enabled but no changes are found. This distinction preserves coverage information.
+
 Upgrade the CLI, Action pins, and any supplied `vee-path` executable together across CI jobs. A v6 report needs a v6 reader. A v1–v5 archive needs a compatible older reader. Mixed-version jobs cannot replay each other's reports across the cutover.
 
 Keep an older compatible executable available for archives you still need to read. For example, use the preserved reader for an old report and the new release for new comparisons.
