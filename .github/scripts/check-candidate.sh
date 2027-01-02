@@ -31,7 +31,7 @@ for file in "$FIXTURE/log" "$FIXTURE/preview"; do
   if grep -Eq 'PRIVATE_|Unverified replay' "$file"; then exit 1; fi
   test "$(grep -Fc 'warning: possible match loss' "$file")" = "$warnings"
   if [[ $expected == 1 ]]; then
-    if grep -Eq 'changed requirement|custom manager result|tool update' "$file"; then exit 1; fi
+    if grep -Eq 'changed requirement|custom manager result|tool update|No dependency changes' "$file"; then exit 1; fi
     if [[ $show == skipped ]]; then
       if grep -Eq 'Enabled checks:|custom manager "' "$file"; then exit 1; fi
       continue
