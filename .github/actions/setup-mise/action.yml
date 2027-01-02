@@ -7,17 +7,17 @@ runs:
       shell: bash
       env:
         # CI has its own pin. Renovate groups it with min_version and the checksums.
-        MISE_VERSION: "2026.12.11"
+        MISE_VERSION: "2026.12.13"
         # Keep each expected SHA-256 in the repository so CI can verify the download.
         # Renovate uses the adjacent release tags to update these checksums.
-        # mise v2026.12.11 mise-linux-x64
-        MISE_SHA256_LINUX_X64: "6c1e98f33f4cdbdc9c6cb07e0b70b1dd46ccf7a7ecec4d04238465a7bdf80550"
-        # mise v2026.12.11 mise-linux-arm64
-        MISE_SHA256_LINUX_ARM64: "f8a90c49268878ad43daf65a25c2f46d9eac07ed0e734a4efafa3693bc539c71"
-        # mise v2026.12.11 mise-macos-x64
-        MISE_SHA256_MACOS_X64: "f0ca3f6b7777995b93e2df54f860ab499a935f0a093c7a8c6c6d0be0e0792c0d"
-        # mise v2026.12.11 mise-macos-arm64
-        MISE_SHA256_MACOS_ARM64: "552f040596c76c638db60e7a16070152ce58512eb2fa9b249ba4d1c632d77e8f"
+        # mise v2026.12.13 mise-linux-x64
+        MISE_SHA256_LINUX_X64: "225bf31aad27eaba7c04d9b4f70d3226f55ebfcd35f92f23e8ac4601c92e0ab2"
+        # mise v2026.12.13 mise-linux-arm64
+        MISE_SHA256_LINUX_ARM64: "01d2957d838ba992349f46e56e48e067be38937094fd93265a0365b374ad42e0"
+        # mise v2026.12.13 mise-macos-x64
+        MISE_SHA256_MACOS_X64: "c9b4d92398491e9d0759a3a918d5b69a47773c339f114de5c4a39983bbc1e039"
+        # mise v2026.12.13 mise-macos-arm64
+        MISE_SHA256_MACOS_ARM64: "b6fbbf5b6f35fb5be668c590197e5c2874ad96dae60836c507794e8506a6ecfa"
       run: |
         set -euo pipefail
         bash "$GITHUB_ACTION_PATH/../../../setup/mise-install.sh"
