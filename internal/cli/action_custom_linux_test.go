@@ -14,15 +14,7 @@ import (
 )
 
 func TestCustomReportsThroughActionRunner(t *testing.T) {
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VEE_TEST_BINARY", exe)
-	bin := filepath.Join(t.TempDir(), "vee")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec \"$VEE_TEST_BINARY\" -test.run '^TestV6ActionCommand$' -- vee-v6 \"$@\"\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
+	bin := candidateV6Executable(t)
 
 	patternRuntime := "ACTION_PATTERN_RUNTIME_4E91"
 	patternSecond := "ACTION_PATTERN_SECOND_7A32"
