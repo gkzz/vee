@@ -1,5 +1,7 @@
 # Development workflow
 
+[Your first contribution to vee](first-contribution.md) maps common changes to source files, tests and specifications.
+
 Start with [AGENTS.md](../../AGENTS.md) and the [specification index](../specs/README.md). Use the [TDD workflow](tdd.md) for behavior changes and the [writing guide](writing.md) for documentation. Place acceptance criteria beside the authoritative contract. State the contract's scope, inputs and observable outputs. Describe failure cases, side effects and verification conditions.
 
 ## Checks available now

@@ -1,5 +1,7 @@
 # Contributing to vee
 
+New to the codebase? [Find where to make your first change](docs/development/first-contribution.md) and choose the tests that cover it.
+
 Follow the [writing guide](docs/development/writing.md) for discussions, issues, pull requests and documentation.
 
 ## Report an issue
