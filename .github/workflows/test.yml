@@ -63,47 +63,59 @@ jobs:
           GOPROXY: 'off'
           GOSUMDB: 'off'
         run: mise exec go -- go run ./cmd/vee diff HEAD...HEAD --config --json
-      - name: Prepare candidate v6 custom comparison
-        id: custom
-        if: runner.os == 'Linux'
+
+  candidate:
+    name: Candidate Action (${{ matrix.scenario }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep the mixed smoke test on every PR. Dispatch Test for the full matrix.
+        scenario: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch'
+            && '["mixed","empty","custom","overlap","independent","partial","total","deleted","overflow","unsupported","references","references-incomplete","references-unavailable"]'
+            || '["mixed"]') }}
+    env:
+      GOTOOLCHAIN: local
+      CASE: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install mise
+        uses: ./.github/actions/setup-mise
+      - name: Trust the repository mise config
+        run: mise trust .config/mise/config.toml
+      - name: Install Go and dependencies
+        run: make install-go-apply
+      - name: Prepare candidate v6 comparison
+        id: fixture
         env:
           GOPROXY: 'off'
           GOSUMDB: 'off'
-        run: mise exec go -- bash .github/scripts/custom-action.sh
+        run: mise exec go -- bash .github/scripts/candidate-action.sh
       - name: Exercise the composite Action with candidate binaries
-        id: custom_action
-        if: runner.os == 'Linux'
+        id: candidate_action
+        continue-on-error: true
         uses: ./.github/actions/vee-diff
         env:
-          VEE_ACTION_RUNNER: ${{ steps.custom.outputs.dir }}/runner
+          VEE_ACTION_RUNNER: ${{ steps.fixture.outputs.dir }}/runner
         with:
-          vee-path: ${{ steps.custom.outputs.dir }}/vee
-          base-sha: ${{ steps.custom.outputs.base }}
-          head-sha: ${{ steps.custom.outputs.head }}
+          vee-path: ${{ steps.fixture.outputs.dir }}/vee
+          base-sha: ${{ steps.fixture.outputs.base }}
+          head-sha: ${{ steps.fixture.outputs.head }}
           config-path: .veerc.json
+          mise-lock: ${{ matrix.scenario == 'references-unavailable' }}
+          mise-lock-expanded: ${{ matrix.scenario == 'references' || matrix.scenario == 'references-incomplete' }}
           job-summary: 'true'
       - name: Verify candidate logs and job summary
-        if: runner.os == 'Linux'
         env:
-          FIXTURE: ${{ steps.custom.outputs.dir }}
-          DIFF_STATUS: ${{ steps.custom_action.outputs.diff-status }}
-          SHOW_STATUS: ${{ steps.custom_action.outputs.show-status }}
-        run: |
-          test "$DIFF_STATUS" = 0
-          test "$SHOW_STATUS" = 0
-          for file in "$FIXTURE/log" "$FIXTURE/preview"; do
-            grep -Fq '2 custom manager results' "$file"
-            for name in 'runtime<check>' mirror; do
-              header="custom manager \"$name\" (regex)"
-              test "$(grep -Fc "$header" "$file")" = 1
-              block=$(grep -F -A2 "$header" "$file" | sed 's/^ *//')
-              expected=$(printf '%s\nbefore: "1" × 1\nafter: "2" × 1' "$header")
-              test "$block" = "$expected"
-            done
-            test "$(sed 's/^ *//' "$file" | grep -Fxc '↑ dependencies:example  1.0.0 → 2.0.0')" = 1
-            if grep -Eq 'PRIVATE_|Unverified replay|context unavailable' "$file"; then exit 1; fi
-          done
-          grep -Eq '^    +custom manager "runtime<check>"' "$FIXTURE/preview"
+          OUTCOME: ${{ steps.candidate_action.outcome }}
+          FIXTURE: ${{ steps.fixture.outputs.dir }}
+          DIFF_STATUS: ${{ steps.candidate_action.outputs.diff-status }}
+          SHOW_STATUS: ${{ steps.candidate_action.outputs.show-status }}
+        run: bash .github/scripts/check-candidate.sh
 
   archives:
     name: Archive smoke test
