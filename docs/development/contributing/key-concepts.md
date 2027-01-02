@@ -18,6 +18,8 @@ The command `vee diff` uses several packages. The Go package `diff` handles only
 
 ### Why separate detection from classification?
 
+vee can confirm a change even when its direction is unknown.
+
 Suppose the same dependency stays in the `dependencies` section of the same `package.json`.
 In each example, `diff` matches the name and section and keeps both values.
 
@@ -51,9 +53,10 @@ For a [section change](../../../internal/cli/report_transition_test.go), the row
 If only the section changes, `versionChange` is `unchanged`.
 
 **Go files follow different [file matching rules](../../specs/git-snapshot.md#manifest-correspondence).**
-vee can pair two unmatched `go.mod` paths if the same module declaration occurs exactly once in each snapshot.
-If a dependency changes from `v1.0.0` to `v1.1.0`, vee reports [one upgrade at the new path](../../../internal/cli/diff_test.go).
-Moving the file alone produces no dependency change.
+vee matches `go.mod` files at the same path first if their module declarations agree.
+It can pair two remaining paths if the same module declaration occurs exactly once in each snapshot.
+For a matched move, changing a dependency from `v1.0.0` to `v1.1.0` produces [one upgrade at the new path](../../../internal/cli/diff_test.go).
+The move itself adds no dependency change.
 
 ## Complete, incomplete or no report
 
@@ -81,11 +84,15 @@ Both commands render a `report.Report`. They get it from different sources.
 
 | Step | `vee diff --staged` | `vee show report.json` |
 | --- | --- | --- |
-| Input | HEAD and the selected Git index | Saved JSON |
+| Input | The baseline and the selected Git index | Saved JSON |
 | Git required | Yes | No |
 | How vee gets the report | [`compare.Build`](../../../internal/compare/report.go) classifies detected changes | [`report.ReadJSON`](../../../internal/report/read.go) validates the saved report and keeps its classifications |
 | Text output | `Report.Text` | `Report.Text` |
 | Before writing | Recheck the staged snapshot | No snapshot check |
+
+For `vee diff --staged`, the baseline is normally `HEAD`.
+Before the first commit on a branch, vee uses an empty snapshot.
+An explicit [`--config-path`](../../specs/project-settings.md) requires a committed settings file and fails in that case.
 
 [`vee show`](../../../internal/cli/show.go) needs no project settings.
 It reuses [`Report.Text`](../../../internal/report/text.go) without running the comparison again.

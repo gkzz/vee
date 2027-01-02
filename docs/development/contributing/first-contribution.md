@@ -30,7 +30,7 @@ For saved JSON, see [how replay differs from comparison](key-concepts.md#compari
 
 ```mermaid
 flowchart TD
-    A["cli selects staged mode"] --> B["staged captures HEAD and relevant index entries"]
+    A["cli selects staged mode"] --> B["staged captures the baseline and relevant index entries"]
     B --> C["diff reads file contents through staged and matches declarations"]
     C --> D["diff.Result"]
     D --> E["compare classifies changes and builds the report"]
@@ -83,8 +83,8 @@ The [dependency tests](../../../internal/dependencies_test.go) check these [pack
 
 | Package | Must not depend on |
 | --- | --- |
-| `diff` | `staged`, `report` |
-| `compare` | `staged` |
+| `diff` | `staged`, `report`, `adapter` |
+| `compare` | `staged`, `adapter` |
 | `report` | Other internal package groups |
 
 A separate test checks direct imports only.
