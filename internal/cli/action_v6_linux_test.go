@@ -33,7 +33,8 @@ func TestV6ActionCommand(t *testing.T) {
 	}
 }
 
-func TestV6ActionReplay(t *testing.T) {
+func candidateV6Executable(t *testing.T) string {
+	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +47,11 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
+	return bin
+}
+
+func TestV6ActionReplay(t *testing.T) {
+	bin := candidateV6Executable(t)
 	for _, tc := range []struct {
 		name, extra       string
 		empty             bool
@@ -197,18 +203,7 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 }
 
 func TestV6ActionReferenceFailureParity(t *testing.T) {
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("VEE_TEST_BINARY", exe)
-	bin := filepath.Join(t.TempDir(), "vee")
-	const script = `#!/bin/sh
-exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
-`
-	if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
-		t.Fatal(err)
-	}
+	bin := candidateV6Executable(t)
 	for _, mode := range []string{"staged", "revision"} {
 		t.Run(mode, func(t *testing.T) {
 			initTestRepository(t)
@@ -262,11 +257,28 @@ exec "$VEE_TEST_BINARY" -test.run '^TestV6ActionCommand$' -- vee-v6 "$@"
 			if saved.Diagnostics[0].PackageFile != ".github/workflows/ci.yml" || saved.Diagnostics[0].Code != "workflowReferenceUnsupported" || saved.Diagnostics[1].PackageFile != "Dockerfile" || saved.Diagnostics[1].Code != "dockerfileImageUnsupported" {
 				t.Fatalf("unexpected diagnostic order: %+v", saved.Diagnostics)
 			}
-			if !strings.Contains(replay.String(), `job "lint" action "org/check"  v1 → v2`) || strings.Contains(replay.String(), "PRIVATE") || strings.Contains(replay.String(), "changed requirement") {
-				t.Fatalf("independent workflow finding missing, totals shown, or private input leaked: %s", replay.String())
+			for name, output := range map[string]string{
+				"saved report": string(savedData), "direct stdout": direct.String(), "direct stderr": directErr.String(),
+				"replay": replay.String(), "Action log": log.String(), "Action stderr": stderr.String(),
+			} {
+				if strings.Contains(output, "PRIVATE") {
+					t.Errorf("%s leaked an input value: %s", name, output)
+				}
 			}
-			if !strings.Contains(log.String(), "Comparison incomplete") || !strings.Contains(log.String(), "org/check") || strings.Contains(log.String(), "PRIVATE") {
-				t.Fatalf("Action log lost finding or exposed private input: %s", log.String())
+			for name, output := range map[string]string{"replay": replay.String(), "Action log": log.String()} {
+				for _, want := range []string{`job "lint" action "org/check"  v1 → v2`, `stage "build" image "node"  node:20 → node:22`, "Comparison incomplete"} {
+					if !strings.Contains(output, want) {
+						t.Errorf("%s missing %q: %s", name, want, output)
+					}
+				}
+				if strings.Contains(output, "changed requirement") || strings.Contains(output, "No dependency changes") {
+					t.Errorf("%s included totals for an incomplete comparison: %s", name, output)
+				}
+			}
+			workflowAt := strings.Index(stderr.String(), ".github/workflows/ci.yml:")
+			dockerAt := strings.Index(stderr.String(), "Dockerfile:")
+			if workflowAt < 0 || dockerAt <= workflowAt {
+				t.Fatalf("expected workflow then Dockerfile diagnostics, got %q", stderr.String())
 			}
 		})
 	}
