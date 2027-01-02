@@ -12,7 +12,7 @@ The `scope.checks` array lists each of the eight initial checks exactly once, ev
 
 Select only entries with `enabled: true` and identify each check by its `manager` and `kind`. Count ordinary rows in `changes` and updates inside `groups[].updates` separately. A group is not itself an update.
 
-When the custom check is enabled, count `customChanges` separately from built-in changes and grouped updates. The field is omitted when there is no custom scope. The array is empty only when none of the enabled managers report changes. Keep custom and built-in totals separate.
+When the custom check is enabled, count `customChanges` separately from built-in changes and grouped updates. The field is omitted when there is no custom scope. When custom scope has no findings, `customChanges` is `[]` even if built-in checks report changes.
 
 After validating the report, use `jq` to count ordinary changes, grouped updates and custom changes separately. This example rejects incomplete reports and other schema versions before counting.
 
@@ -30,7 +30,7 @@ jq -e '
 ' report-v6.json
 ```
 
-`custom_changes` is `null` when custom scope is absent and `0` when custom managers are enabled but no changes are found. This distinction preserves coverage information.
+`custom_changes` is `null` when custom scope is absent and `0` when the enabled custom check finds no changes.
 
 Upgrade the CLI, Action pins, and any supplied `vee-path` executable together across CI jobs. A v6 report needs a v6 reader. A v1–v5 archive needs a compatible older reader. Mixed-version jobs cannot replay each other's reports across the cutover.
 
