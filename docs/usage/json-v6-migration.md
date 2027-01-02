@@ -12,7 +12,7 @@ The `scope.checks` array lists each of the eight initial checks exactly once, ev
 
 Select only entries with `enabled: true` and identify each check by its `manager` and `kind`. Count ordinary rows in `changes` and updates inside `groups[].updates` separately. A group is not itself an update.
 
-When the custom check is enabled, count `customChanges` separately from built-in changes and grouped updates. The field is omitted when there is no custom scope. Enabled managers with no changes produce an empty array. Keep custom and built-in totals separate.
+When the custom check is enabled, count `customChanges` separately from built-in changes and grouped updates. The field is omitted when there is no custom scope. The array is empty only when none of the enabled managers report changes. Keep custom and built-in totals separate.
 
 After validating the report, use `jq` to count ordinary changes, grouped updates and custom changes separately. This example rejects incomplete reports and other schema versions before counting.
 
