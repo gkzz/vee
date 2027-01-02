@@ -1,29 +1,30 @@
 # Your first contribution to vee
 
-Pick the task closest to your change below. You can start with one file and
-[a nearby test](#choose-relevant-tests-and-specifications) before exploring the rest of vee.
-See the [development guide](README.md) for local setup and checks.
+Pick a task below. Open the source file and [choose a test](#choose-relevant-tests-and-specifications).
+See the [development guide](README.md) for setup and checks.
 
 ## Find where to make your change
 
-| I want to change… | Start here | Also check |
+| Task | Start here | Also check |
 | --- | --- | --- |
-| A `vee diff` flag or its default | [Diff arguments](../../internal/cli/diff.go) | [Help tests](../../internal/cli/usage_test.go) and [settings precedence](../specs/project-settings.md#precedence-and-examples) |
-| Which Git snapshots vee reads | [Staged changes](../../internal/staged/changes.go) or [revisions](../../internal/staged/revisions.go) | [Snapshot rules](../specs/git-snapshot.md) |
-| How vee reads npm declarations | [package_json.go](../../internal/diff/package_json.go) and [tests](../../internal/diff/package_json_test.go) | [Supported fields](../specs/package-json.md) |
-| How vee pairs a moved `go.mod` | [manifests.go](../../internal/diff/manifests.go) | [Manifest tests](../../internal/diff/manifests_test.go) |
-| How vee handles a moved `package.json` | [Path comparison](../../internal/diff/changes.go) | [`TestPackageJSONPathMove`](../../internal/diff/package_json_test.go) |
-| How vee reads Go requirements or matches declarations across types | [`declarations` or `compareEntries`](../../internal/diff/changes.go) | [Matching tests](../../internal/diff/changes_test.go) |
-| The direction of a version change | [Report builder](../../internal/compare/report.go) | [Classification tests](../../internal/compare/version_test.go) |
-| Dockerfile or workflow references | [dockerrefs](../../internal/dockerrefs) or [workflowrefs](../../internal/workflowrefs) | [How manager builds checks](../specs/internal/manager/README.md) |
-| Text formatting | [text.go](../../internal/report/text.go) | [Report tests](../../internal/report/report_test.go) |
-| JSON output or saved report validation | [Report types](../../internal/report/report.go) and [reader](../../internal/report/read.go) with [tests](../../internal/report/read_test.go) | [JSON contract](../specs/staged-diff.md#json-output) and [replay](../../internal/cli/show.go) |
-| GitHub Actions summaries or outputs | [GitHub adapter](../../internal/adapter/github) | [Review runner](../../internal/actionrun) and [Action usage](../usage/github-actions.md) |
+| `vee diff` flags and defaults | [Arguments](../../internal/cli/diff.go) | [Help tests](../../internal/cli/usage_test.go), [settings precedence](../specs/project-settings.md#precedence-and-examples) |
+| Git snapshot selection | [Staged changes](../../internal/staged/changes.go), [revisions](../../internal/staged/revisions.go) | [Snapshot rules](../specs/git-snapshot.md) |
+| Read npm declarations | [package_json.go](../../internal/diff/package_json.go) | [Tests](../../internal/diff/package_json_test.go), [supported fields](../specs/package-json.md) |
+| Match a moved `go.mod` | [manifests.go](../../internal/diff/manifests.go) | [Manifest tests](../../internal/diff/manifests_test.go) |
+| Handle a moved `package.json` | [Path comparison](../../internal/diff/changes.go) | [`TestPackageJSONPathMove`](../../internal/diff/package_json_test.go) |
+| Read Go requirements | [`declarations`](../../internal/diff/changes.go) | [Tests](../../internal/diff/changes_test.go) |
+| Match declarations across types | [`compareEntries`](../../internal/diff/changes.go) | [Matching tests](../../internal/diff/changes_test.go) |
+| Classify version changes | [Report builder](../../internal/compare/report.go) | [Classification tests](../../internal/compare/version_test.go) |
+| Dockerfile or workflow references | [dockerrefs](../../internal/dockerrefs), [workflowrefs](../../internal/workflowrefs) | [Check setup](../specs/internal/manager/README.md) |
+| Format text | [text.go](../../internal/report/text.go) | [Report tests](../../internal/report/report_test.go) |
+| Write JSON | [Report types](../../internal/report/report.go) | [JSON contract](../specs/staged-diff.md#json-output) |
+| Validate saved reports | [Reader](../../internal/report/read.go) | [Tests](../../internal/report/read_test.go), [replay](../../internal/cli/show.go) |
+| GitHub Actions summaries and outputs | [GitHub adapter](../../internal/adapter/github) | [Review runner](../../internal/actionrun), [Action usage](../usage/github-actions.md) |
 
 ## Follow a comparison
 
-The arrows trace data through `vee diff --staged`.
-To see which packages import each other, use the [CLI import diagram](architecture.md#cli-package-imports).
+The arrows show data flow for `vee diff --staged`.
+For imports, see the [CLI import diagram](architecture.md#cli-package-imports).
 
 ```mermaid
 flowchart TD
@@ -36,75 +37,88 @@ flowchart TD
     G --> H["cli revalidates the snapshot before writing"]
 ```
 
-1. Start at [main](../../cmd/vee/main.go). [`cli.Run`](../../internal/cli/cli.go) selects the subcommand. For `diff`, follow [`runDiff` and `runDiffWithFormat`](../../internal/cli/diff.go).
-2. In [changes.go](../../internal/staged/changes.go), follow `CaptureStaged` and then `Changes.Compare`. Look for the call to [`diff.Plan.CompareWithPreflight`](../../internal/diff/changes.go) that passes the inventories and a reader for file contents.
-3. Follow [`compare.Build`](../../internal/compare/report.go) to see how [confirmed changes survive diagnostics](../../internal/compare/report_test.go).
-4. Read [`Report.Text`](../../internal/report/text.go), then return to [`writeDiff`](../../internal/cli/diff.go). If snapshot verification fails, the CLI withholds the report. [`TestAlternateIndexRevalidationScope`](../../internal/cli/git_test.go) shows which index changes matter.
+| Step | Function | What happens? |
+| --- | --- | --- |
+| 1 | [`main`](../../cmd/vee/main.go) | Start vee |
+| 2 | [`cli.Run`](../../internal/cli/cli.go) | Select the command |
+| 3 | [`runDiff`](../../internal/cli/diff.go) | Call `runDiffWithFormat` to parse options |
+| 4 | [`staged.CaptureStaged`](../../internal/staged/changes.go) | Read HEAD and the index |
+| 5 | [`Changes.Compare`](../../internal/staged/changes.go) | Pass file lists and a reader to [`diff.Plan.CompareWithPreflight`](../../internal/diff/changes.go) |
+| 6 | [`compare.Build`](../../internal/compare/report.go) | Build a report from `diff.Result` |
+| 7 | [`Report.Text`](../../internal/report/text.go) | Format the report |
+| 8 | [`writeDiff`](../../internal/cli/diff.go) | Write only if the [snapshot check](../../internal/cli/git_test.go) passes |
 
-For [`vee show`](../../internal/cli/show.go), start at `runShow`.
-[`report.ReadJSON`](../../internal/report/read.go) validates a saved report.
-Replay joins the diagram at `report.Report` and renders text without Git,
-project settings or snapshot revalidation.
+**Saved reports.** [`vee show`](../../internal/cli/show.go) starts at `runShow`.
+[`report.ReadJSON`](../../internal/report/read.go) validates the report.
+Replay skips to step 7 without Git or project settings.
 
 ## Understand package boundaries
 
-Consider this illustrative edit to a dependency in `package.json`.
+| Package | Question | Job |
+| --- | --- | --- |
+| `cli` | What did the user request? | Parse arguments and control output |
+| `staged` | Which files should vee read? | Capture Git snapshots and recheck staged input |
+| [`diff`](../specs/internal/diff/README.md) | What changed? | Match declarations and keep both values |
+| [`compare`](../specs/internal/compare/README.md) | Which way did the version change? | Classify changes and build reports |
+| [`report`](../specs/internal/report/README.md) | What should users see? | Validate and render reports |
+
+### Example — an npm version change
+
+Consider this example in `package.json`.
 
 ```diff
 - "example-linter": "^1.0.0"
 + "example-linter": "^2.0.0"
 ```
 
-- [diff](../specs/internal/diff/README.md) matches the declaration and keeps both values.
-- [compare](../specs/internal/compare/README.md) assigns `unknown`. The [npm rules](../specs/package-json.md) order exact numeric versions. Both values here are ranges.
-- [report](../specs/internal/report/README.md) displays the confirmed edit. An unknown direction alone leaves the comparison complete.
+Both values are ranges. vee orders only [exact numeric npm versions](../specs/package-json.md).
+Compare `vee diff --staged --json` with the text output.
 
-For this example, inspect the same staged edit with `vee diff --staged --json`.
-
-| What looks wrong? | Where to look |
+| What looks wrong? | Check |
 | --- | --- |
-| The report pairs the wrong declarations | [`compareEntries` in diff](../../internal/diff/changes.go) |
-| The values match the edit, but `versionChange` differs from `unknown` | [`classifyVersionChange` in compare](../../internal/compare/report.go) |
-| `versionChange` is `unknown`, but the text shows an upgrade arrow instead of `?` | [`versionPair` in report](../../internal/report/text.go) |
+| The edit pairs the wrong declarations | [`diff.compareEntries`](../../internal/diff/changes.go) |
+| Both ranges are correct, but `versionChange` differs from `unknown` | [`compare.classifyVersionChange`](../../internal/compare/report.go) |
+| JSON says `unknown`, but text shows ↑ instead of `?` | [`report.versionPair`](../../internal/report/text.go) |
 
-Before adding an import, check the [package boundaries](architecture.md#package-boundaries)
-and [dependency tests](../../internal/dependencies_test.go).
-Both direct and indirect imports count.
+### Import rules
 
-- `staged` reads Git snapshots and revalidates the staged snapshot before output.
-- `diff` cannot depend on `staged` or `report`. You can pass sample file contents directly to the matching code.
-- `compare` cannot depend on `staged`. It builds a report from `diff.Result`, so you can test classification without creating a Git repository.
-- `report` validates saved reports and renders output without Git.
+These [package boundaries](architecture.md#package-boundaries) cover direct and indirect imports.
 
-See [ADR 0015](adr/0015-go-package-layout.md) for the layout and
-[ADR 0026](adr/0026-manager-factory.md) for why `diff` uses `manager`
-to reach workflow and Dockerfile checks.
+| Package | Must not depend on |
+| --- | --- |
+| `diff` | `staged`, `report` |
+| `compare` | `staged` |
+| `report` | Other internal package groups |
+
+See [ADR 0015](adr/0015-go-package-layout.md) for the layout.
+[ADR 0026](adr/0026-manager-factory.md) explains why `diff` uses `manager` for workflow and Dockerfile checks.
 
 ## Preserve existing behavior
 
-Ask two questions separately. Did vee confirm any changes?
-Could it compare everything in scope?
+| Signal | Meaning |
+| --- | --- |
+| `"versionChange": "unknown"` | vee found a change but cannot order the versions |
+| `"complete": false` | vee could not compare everything in scope |
 
-| Confirmed changes | Complete | Incomplete |
-| --- | --- | --- |
-| None | No changes found in scope | Gaps may hide changes |
-| Some | Report the changes | Report the changes and explain the gaps |
+An unknown direction alone leaves the comparison complete.
+If one file fails to parse, [keep confirmed changes](../../internal/compare/report_test.go) from other files.
+If the comparison is incomplete, an empty list does not prove that nothing changed.
 
-For example, if one manifest fails to parse while another has a confirmed edit,
-silently skipping the failure makes the result look complete.
-Check [diagnostics](../specs/staged-diff.md#diagnostics) and
-[exit status](../specs/staged-diff.md#output-and-exit-status) as well as the reported rows.
-
-- **Git changes** — Keep [snapshot reads](../specs/git-snapshot.md) local. Leave the index and worktree untouched. Check that unstaged edits stay out of staged results.
-- **Output changes** — Check stable ordering and escaping of repository input against the [report contract](../specs/internal/report/README.md).
-- **JSON changes** — Check the [schema version](../specs/staged-diff.md#json-output), writer and reader together. Try [saved reports](../specs/show.md) from supported versions outside a Git repository.
+| Area | What to check |
+| --- | --- |
+| [Git](../specs/git-snapshot.md) | Read locally. Never fetch or change the index or worktree. |
+| Staged changes | Exclude unstaged edits. |
+| Incomplete comparisons | Explain gaps in [diagnostics](../specs/staged-diff.md#diagnostics). Check the [exit status](../specs/staged-diff.md#output-and-exit-status). |
+| [Output](../specs/internal/report/README.md) | Keep ordering stable. Escape control characters. |
+| [JSON](../specs/staged-diff.md#json-output) | Check the schema version, writer and reader together. |
+| [Replay](../specs/show.md) | Open supported reports outside a Git repository. |
 
 ## Choose relevant tests and specifications
 
-Find the [package specification](../specs/internal/README.md) that mirrors the source directory.
-For behavior across packages, follow its links to the [product specifications](../specs/README.md).
-Start with a nearby `_test.go` file that can reproduce the problem.
-Run just the relevant package from the repository root.
+Match the source directory to its [package spec](../specs/internal/README.md).
+For shared behavior, see the [product specs](../specs/README.md).
+
+Start with one package. Run its tests from the repository root.
 
 | Change | Example test | Run without Git |
 | --- | --- | --- |
@@ -112,16 +126,11 @@ Run just the relevant package from the repository root.
 | Version classification | [`TestClassifyVersionChange`](../../internal/compare/version_test.go) | `go test ./internal/compare` |
 | Text and JSON output | [`TestIncompleteReportOutput`](../../internal/report/report_test.go) | `go test ./internal/report` |
 
-For Git integration, the [staged](../../internal/cli/index_test.go) and
-[revision](../../internal/cli/revision_diff_test.go) tests create temporary repositories.
-[`TestShowWithoutGit`](../../internal/cli/show_test.go) checks replay with Git unavailable.
+- **Git integration.** [Staged](../../internal/cli/index_test.go) and [revision](../../internal/cli/revision_diff_test.go) tests create temporary repositories.
+- **Replay.** [`TestShowWithoutGit`](../../internal/cli/show_test.go) runs without Git.
+- **Imports.** Run `go test -count=1 -v ./internal` after changing imports. This forces the [dependency tests](../../internal/dependencies_test.go) to rerun `go list`.
 
-After changing imports, run `go test -count=1 -v ./internal`.
-The [dependency tests](../../internal/dependencies_test.go) call `go list` to inspect other packages.
-`-count=1` makes them check the current imports even when Go has a cached result.
+If the expected behavior is unclear, [start a Discussion](discussions.md).
+For agreed behavior changes, follow the [TDD workflow](tdd.md) and [testing guide](testing.md).
 
-See the [testing guide](testing.md) for broader checks.
-If the expected behavior is still open, [start a Discussion](discussions.md).
-For agreed behavior changes, follow the [TDD workflow](tdd.md).
-Before opening a PR, run the [full checks for your change](../../CONTRIBUTING.md#prepare-and-verify-a-change)
-and use the [PR template](../../.github/pull_request_template.md).
+Before opening a PR, run the [full checks](../../CONTRIBUTING.md#prepare-and-verify-a-change) and use the [PR template](../../.github/pull_request_template.md).
