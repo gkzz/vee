@@ -8,7 +8,7 @@ vee compares Go, npm and mise declarations in locally available Git snapshots. T
 
 Each arrow points from a Go package to a package it imports directly.
 The diagram starts at `cmd/vee` and shows production imports within vee.
-For the order in which data moves through a staged comparison, [follow a comparison](first-contribution.md#follow-a-comparison).
+For the order in which data moves through a staged comparison, [follow a comparison](contributing/first-contribution.md#follow-a-comparison).
 
 ```mermaid
 flowchart TD

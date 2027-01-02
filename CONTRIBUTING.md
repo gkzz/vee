@@ -1,6 +1,6 @@
 # Contributing to vee
 
-New to the codebase? [Find where to make your first change](docs/development/first-contribution.md) and choose the tests that cover it.
+New to the codebase? Explore the [contributor guides](docs/development/contributing/README.md) or [find where to make your first change](docs/development/contributing/first-contribution.md).
 
 Follow the [writing guide](docs/development/writing.md) for discussions, issues, pull requests and documentation.
 
