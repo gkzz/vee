@@ -4,6 +4,36 @@ vee compares Go, npm and mise declarations in locally available Git snapshots. T
 
 ## Package boundaries
 
+### CLI package imports
+
+Each arrow points from a Go package to a package it imports directly.
+The diagram starts at `cmd/vee` and shows production imports within vee.
+For the order in which data moves through a staged comparison, [follow a comparison](first-contribution.md#follow-a-comparison).
+
+```mermaid
+flowchart TD
+    main["cmd/vee"] --> cli
+    cli --> staged
+    cli --> compare
+    cli --> diff
+    cli --> report
+    cli --> custommanager
+    staged --> diff
+    compare --> diff
+    compare --> report
+    diff --> manager
+    diff --> custommanager
+    manager --> custommanager
+    manager --> dockerrefs
+    manager --> workflowrefs
+```
+
+For example, `compare` imports `diff` to consume `diff.Result`.
+It also imports `report` to build `report.Report`, keeping presentation out of `diff`.
+The [dependency tests](../../internal/dependencies_test.go) forbid `diff` from depending on `report`, even through another package.
+
+### Package responsibilities
+
 - `cmd/vee` starts the command-line program.
 - `internal/actionrun` runs [dependency reviews](../specs/internal/actionrun/README.md) against local Git history and replays saved reports.
 - `internal/adapter/github` handles [GitHub Actions](../specs/internal/adapter/github/README.md) inputs, log protection, status outputs and summaries. The CI adapter uses the layout from [Discussion #98](https://github.com/gkzz/vee/discussions/98#discussioncomment-20490971). It runs outside the product CLI and makes no API requests.
