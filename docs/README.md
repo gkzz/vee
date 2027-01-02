@@ -26,6 +26,7 @@ For a failed review, [reproduce the comparison](usage/troubleshooting.md#reprodu
 
 ## Development
 
+- [Contributor guides](development/contributing/README.md)
 - [Development workflow](development/README.md)
 - [Specification-driven TDD](development/tdd.md)
 - [Testing strategy](development/testing.md)
