@@ -69,6 +69,8 @@ If mise or the Go writer fails, Bash appends a fixed message directing reviewers
 
 ## Candidate verification
 
-The [composite Action smoke test](../../../../../.github/workflows/test.yml) uses [isolated commits and test binaries](../../../../../.github/scripts/custom-action.sh) to verify the [custom replay contract](../../../show.md#custom-manager-replay). Require the built-in finding and both overlapping custom results in the log and job summary. Render the manager name as literal text. Exclude the pattern and source line from both outputs.
+The [composite Action smoke test](../../../../../.github/workflows/test.yml) uses [isolated commits and test binaries](../../../../../.github/scripts/candidate-action.sh) to verify the [custom replay contract](../../../show.md#custom-manager-replay). Require the built-in finding and both overlapping custom results in the log and job summary. Render the manager name as literal text. Exclude the pattern and source line from both outputs.
+
+Run the Test workflow manually to include empty and incomplete reports, match loss, file deletion, rejected settings and workflow and Dockerfile changes. The [verification script](../../../../../.github/scripts/check-candidate.sh) checks both Action outputs, the log and the job summary.
 
 The candidate runner selects the v6 reader in a test executable. The distributed runner keeps its public reader until the coordinated cutover.
